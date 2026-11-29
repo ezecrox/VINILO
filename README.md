@@ -293,3 +293,11 @@ El administrador ve cuántos lo leyeron y quiénes sí/no, puede editarlo (y vol
 
 Dos equipos (🍅 Tomate vs 🌿 Albahaca) juegan con el celular; la pantalla del bar muestra los hornos. Se elige la **cantidad de jugadores por lado** (1 a 30); con un QR único cada uno pone su nombre y se reparte solo en el equipo con menos gente. El admin (permiso *juegosControl*) inicia (conteo 10→0), arma los equipos y toca **Comenzar partida**.
 Rondas: **Amasado** (tocar o agitar), **Armado** (tocar solo el ingrediente que sigue en el pedido), **Horneado** (mantener el horno en la zona justa) y **La Pala** (cincha, vale doble). Se puntúa por promedio por jugador, así equipos desparejos compiten parejo; tope de toques por celular. Al final: equipo ganador, figuras de cada equipo, revancha o mezclar equipos.
+
+## Vinilo Coins (fidelidad, común a VINILO BAR y VINILO GALPON)
+
+- **Clientes:** se registran en `/coins` (QR del cartel de la pestaña *Resumen*) con nombre, celular, PIN y fecha de nacimiento. Obtienen su **QR personal**, ven saldo, nivel, movimientos, premios y cupones.
+- **Caja** (permiso *coins*): escanear el QR del cliente (cámara o código/celular/nombre) → sumar coins por **N° de venta de Fudo** (toma el total de la venta y no deja usarla dos veces) o por monto. Se informa el **descuento fijo del nivel** para aplicarlo en Fudo. **Validar cupón** por código y marcarlo usado.
+- **Reglas** (permiso *coinsConfig*): coins cada $X, compra mínima, validez de cupones, **niveles** por consumo de los últimos N días (multiplicador y % de descuento), **bonos** (bienvenida, cumpleaños ±3 días, primera visita a la otra sucursal, cada N visitas) y **promociones** por días/horario/sucursal/vigencia (se usa la mayor, combinada con el nivel).
+- **Premios:** producto, % o $ de descuento, costo en coins, nivel mínimo y sucursal. Al canjear se descuentan los coins y se genera un cupón; si vence sin usarse o se anula, los coins vuelven.
+- **Clientes / Resumen:** saldo, nivel y consumo de cada cliente; ajustes, anulaciones y cambio de PIN; métricas de 30 días.

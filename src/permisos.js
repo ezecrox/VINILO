@@ -5,6 +5,8 @@ const CATALOGO = [
   { grupo: 'Juegos', clave: 'juegos', menu: 'Bolsa de tragos', desc: 'Ver la bolsa de tragos: precios que suben y bajan según las ventas de Fudo (para mostrar en una pantalla)' },
   { grupo: 'Juegos', clave: 'juegosCrash', menu: 'Bolsa de tragos', desc: 'Lanzar un CRASH en la bolsa (bajan todos los precios por unos minutos)', requiere: 'juegos' },
   { grupo: 'Juegos', clave: 'juegosControl', menu: 'Pizzaiolo (juego QR)', desc: 'Reiniciar el ranking del Pizzaiolo y mostrar el podio del ganador', requiere: 'juegos' },
+  { grupo: 'Clientes', clave: 'coins', menu: 'Vinilo Coins', desc: 'Caja de Vinilo Coins: escanear el QR del cliente, sumar coins por consumo y validar cupones' },
+  { grupo: 'Clientes', clave: 'coinsConfig', menu: 'Vinilo Coins', desc: 'Definir reglas, niveles, bonos y premios; ajustar o anular coins y cupones', requiere: 'coins' },
   { grupo: 'General', clave: 'verStock', menu: 'Stock por almacén', desc: 'Ver el stock de los almacenes habilitados' },
   { grupo: 'General', clave: 'minimos', menu: 'Stock por almacén', desc: 'Definir stock mínimo por almacén', requiere: 'verStock' },
   { grupo: 'General', clave: 'verPedidos', menu: 'Notas de pedido', desc: 'Ver notas de pedido entre almacenes' },

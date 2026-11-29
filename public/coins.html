@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<title>Vinilo Coins</title>
+<link rel="icon" href="/favicon.png?v=2" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--rojo:#c8281e;--rojo2:#8e1a13;--oro:#ffcf3f;--ink:#1d1412;--mut:#7a6760;--line:#eadcd5;--bg:#f7f1ec}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;display:flex;justify-content:center;min-height:100vh}
+.app{width:100%;max-width:480px;min-height:100vh;background:var(--bg);padding-bottom:30px}
+h1,h2,h3,.lil{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;margin:0}
+.hero{background:radial-gradient(circle at 80% -10%,#3a1a14,#141414 70%);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 26px;border-radius:0 0 26px 26px;position:relative;overflow:hidden}
+.hero .logos{display:flex;gap:8px;align-items:center}.hero .logos img{width:44px;height:44px;border-radius:12px;background:#fff;object-fit:contain}
+.hero h1{font-size:40px;line-height:1;margin-top:14px;color:var(--oro);text-shadow:0 3px 0 var(--rojo2)}
+.hero p{margin:6px 0 0;color:#e8d7cf}
+.coin{display:inline-grid;place-items:center;width:1.4em;height:1.4em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff2b0,var(--oro) 55%,#c98d00);color:#7a4d00;font:900 .7em Nunito;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15);vertical-align:-.25em}
+.monedas{position:absolute;right:-10px;top:10px;font-size:60px;opacity:.9;transform:rotate(12deg)}
+.wrap{padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 2px 10px rgba(60,20,10,.06)}
+.card h3{font-size:20px;margin-bottom:8px}
+label{display:block;font-weight:800;font-size:14px;margin:10px 0 4px}
+input{font:700 17px Nunito;padding:13px;border:2px solid var(--line);border-radius:12px;width:100%;color:var(--ink);background:#fff}
+input:focus-visible,button:focus-visible{outline:3px solid #ff8a1f;outline-offset:2px}
+.btn{font:800 17px Nunito;border:0;border-radius:14px;padding:14px 16px;min-height:52px;background:var(--rojo);color:#fff;box-shadow:0 4px 0 var(--rojo2);width:100%;cursor:pointer}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--rojo2)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sec{background:#fff;color:var(--ink);box-shadow:0 0 0 2px var(--line) inset}.btn.oro{background:var(--oro);color:#4a2e00;box-shadow:0 4px 0 #c98d00}
+.btn.sm{min-height:40px;padding:8px 12px;font-size:15px;width:auto}
+.err{color:var(--rojo);font-weight:800;min-height:20px;margin-top:8px}
+.muted{color:var(--mut)}.small{font-size:13px}
+.tabs{display:flex;background:#efe5df;border-radius:14px;padding:4px;gap:4px}.tabs button{flex:1;border:0;background:none;font:800 15px Nunito;padding:10px 6px;border-radius:10px;color:var(--mut);cursor:pointer}.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.saldo{display:flex;align-items:center;gap:14px}.saldo .n{font:56px/1 "Lilita One";color:var(--ink)}.saldo small{display:block;color:var(--mut);font-weight:800}
+.nivel{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 12px;font-weight:900;background:#f3e9e3}
+.prog{height:12px;border-radius:99px;background:#efe5df;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--oro),#ff8a1f);border-radius:99px}
+.qrbox{background:#fff;border-radius:18px;padding:16px;text-align:center}.qrbox svg{width:100%;max-width:280px;height:auto}.qrbox .cod{font:900 26px Nunito;letter-spacing:.12em;margin-top:6px}
+.premios{display:grid;gap:10px}.premio{display:flex;gap:12px;align-items:center;border:2px solid var(--line);border-radius:16px;padding:12px}
+.premio .e{font-size:34px;width:46px;text-align:center}.premio b{display:block}.premio .c{margin-left:auto;text-align:right;white-space:nowrap}
+.premio .c b{font:22px "Lilita One"}
+.cupon{border:2px dashed var(--rojo);border-radius:16px;padding:14px;text-align:center;background:#fff7f5}.cupon .cod{font:900 34px Nunito;letter-spacing:.18em;color:var(--rojo)}
+.cupon.usado{border-color:var(--line);background:#fafafa;opacity:.7}.cupon.usado .cod{color:var(--mut);text-decoration:line-through}
+.mov{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f1e8e3}.mov:last-child{border:0}.mov .m{font:900 17px Nunito;white-space:nowrap}.mov .m.mas{color:#127a2e}.mov .m.menos{color:var(--rojo)}
+.mov.anul{opacity:.5;text-decoration:line-through}
+.promo{background:linear-gradient(90deg,#fff3cc,#fff);border:2px solid var(--oro);border-radius:14px;padding:10px 12px;font-weight:800}
+.reglas li{margin:4px 0}
+.modal{position:fixed;inset:0;background:rgba(20,10,8,.7);display:grid;place-items:center;padding:16px;z-index:20}.modal .card{width:100%;max-width:420px;text-align:center}
+.festejo{font-size:60px;animation:pop .6s cubic-bezier(.2,1.4,.4,1)}@keyframes pop{from{transform:scale(.3);opacity:0}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
+const guardar = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (_) { /* sin storage */ } };
+const pesos = (n) => '$ ' + Math.round(n || 0).toLocaleString('es-AR');
+const fecha = (f) => new Date(f).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+const DIAS = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
+const C = '<span class="coin">V</span>';
+let token = leer('vc_token'), info = null, yo = null, tab = 'premios';
+const app = $('#app');
+async function api(url, opt = {}) {
+  const r = await fetch(url, { method: opt.method || 'GET', headers: { 'Content-Type': 'application/json', ...(token ? { 'x-coins-token': token } : {}) }, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && token) { token = ''; guardar('vc_token', ''); }
+  if (!r.ok) throw new Error(d.error || 'Error de conexión');
+  return d;
+}
+const hero = (extra = '') => `<div class="hero"><div class="monedas">🪙</div><div class="logos"><img src="/logo.png" alt="Galpón"><img src="/gato.png" alt="Vinilo Bar"></div>
+  <h1>${esc(info ? info.nombre : 'Vinilo Coins')}</h1><p>Sumá coins en Vinilo Bar y en el Galpón y canjealos por premios.</p>${extra}</div>`;
+const promosTxt = () => (info.promos || []).map((p) => `<div class="promo">⚡ ${esc(p.nombre)}: <b>x${p.mult}</b> coins${p.dias && p.dias.length ? ` los ${p.dias.map((d) => DIAS[d]).join(', ')}` : ''}${p.desde && p.hasta ? ` de ${p.desde} a ${p.hasta}` : ''}${p.sucursal_id ? ` en ${esc((info.sucursales.find((s) => s.id === p.sucursal_id) || {}).nombre || '')}` : ''}</div>`).join('');
+const reglas = () => `<div class="card"><h3>¿Cómo funciona?</h3><ul class="reglas">
+  <li>Ganás <b>${info.coins_base} ${C}</b> cada <b>${pesos(info.monto_base)}</b> de consumo. Mostrá tu QR al pagar.</li>
+  ${info.bonos.bienvenida ? `<li>🎁 <b>${info.bonos.bienvenida} coins</b> de regalo al registrarte.</li>` : ''}
+  ${info.bonos.cumple ? `<li>🎂 <b>${info.bonos.cumple} coins</b> si venís en la semana de tu cumpleaños.</li>` : ''}
+  ${info.bonos.otra_sucursal ? `<li>📍 <b>${info.bonos.otra_sucursal} coins</b> la primera vez que vas a la otra sucursal.</li>` : ''}
+  ${info.bonos.visitas_cada && info.bonos.visitas_coins ? `<li>🔁 <b>${info.bonos.visitas_coins} coins</b> extra cada ${info.bonos.visitas_cada} visitas.</li>` : ''}
+  <li>Niveles según lo que consumiste en los últimos ${info.dias_nivel} días: ${info.niveles.map((n) => `${n.emoji} <b>${esc(n.nombre)}</b>${n.mult !== 1 ? ` (x${n.mult} coins${n.descuento ? `, ${n.descuento}% off` : ''})` : ''}`).join(' · ')}.</li>
+  <li>Canjeás coins por premios y te llevás un cupón válido por ${info.cupon_dias} días.</li></ul></div>`;
+
+function pantallaAcceso(modo = 'registro', msg = '') {
+  const c = new URLSearchParams(location.search).get('c');
+  app.innerHTML = `${hero()}<div class="wrap">${c ? '<div class="promo">📲 Escaneaste el QR de un cliente de Vinilo Coins. ¿Querés tener el tuyo? Registrate abajo.</div>' : ''}
+    ${!info.activo ? '<div class="card"><b>El programa está pausado por el momento.</b></div>' : ''}${promosTxt()}
+    <div class="tabs"><button data-m="registro" class="${modo === 'registro' ? 'on' : ''}">Quiero sumarme</button><button data-m="ingresar" class="${modo === 'ingresar' ? 'on' : ''}">Ya tengo cuenta</button></div>
+    <div class="card">${modo === 'registro' ? `<h3>Creá tu cuenta</h3>
+      <label for="r-n">Nombre</label><input id="r-n" maxlength="80" autocomplete="name">
+      <label for="r-c">Celular</label><input id="r-c" inputmode="tel" placeholder="Ej.: 11 5555 1234" autocomplete="tel">
+      <label for="r-f">Fecha de nacimiento <span class="muted small">(para tu regalo de cumpleaños)</span></label><input id="r-f" type="date">
+      <label for="r-e">Email <span class="muted small">(opcional)</span></label><input id="r-e" type="email" autocomplete="email">
+      <label for="r-p">Elegí un PIN de 4 a 6 números</label><input id="r-p" inputmode="numeric" maxlength="6" type="password" autocomplete="new-password">
+      <p class="muted small">Con tu celular y el PIN entrás desde cualquier teléfono.</p>
+      <div class="err" id="err">${esc(msg)}</div><button class="btn" id="go">Crear mi cuenta ${info.bonos.bienvenida ? `y recibir ${info.bonos.bienvenida} coins` : ''}</button>`
+    : `<h3>Ingresá</h3><label for="i-c">Celular</label><input id="i-c" inputmode="tel" autocomplete="tel"><label for="i-p">PIN</label><input id="i-p" inputmode="numeric" maxlength="6" type="password" autocomplete="current-password">
+      <div class="err" id="err">${esc(msg)}</div><button class="btn" id="go">Entrar</button><p class="muted small">¿Te olvidaste el PIN? Pedí en el local que te lo cambien.</p>`}</div>
+    ${reglas()}${premiosLista(false)}</div>`;
+  app.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => pantallaAcceso(b.dataset.m)));
+  $('#go').onclick = async () => {
+    const b = $('#go'); b.disabled = true; $('#err').textContent = '';
+    try {
+      const r = modo === 'registro'
+        ? await api('/api/coins/publico/registro', { method: 'POST', body: { nombre: $('#r-n').value, celular: $('#r-c').value, nacimiento: $('#r-f').value, email: $('#r-e').value, pin: $('#r-p').value } })
+        : await api('/api/coins/publico/ingresar', { method: 'POST', body: { celular: $('#i-c').value, pin: $('#i-p').value } });
+      token = r.token; guardar('vc_token', token); await cargar();
+      if (r.bienvenida) festejo('🎉', `¡Bienvenido/a! Te regalamos ${r.bienvenida} coins.`, 'Mostrá tu QR cada vez que consumas para sumar más.');
+    } catch (e) { $('#err').textContent = e.message; b.disabled = false; }
+  };
+}
+
+const premiosLista = (logueado) => `<div class="card"><h3>Premios</h3><div class="premios">${(logueado ? yo.programa : info).premios.map((p) => {
+    const niv = info.niveles[p.nivel_min]; const falta = logueado ? p.costo - yo.saldo : 0; const bloq = logueado && yo.nivel.indice < p.nivel_min;
+    return `<div class="premio"><div class="e">${esc(p.emoji || '🎁')}</div><div><b>${esc(p.nombre)}</b><span class="muted small">${esc(p.descripcion || '')}${p.nivel_min && niv ? ` · ${niv.emoji} desde ${esc(niv.nombre)}` : ''}${p.sucursal ? ` · solo ${esc(p.sucursal)}` : ''}</span></div>
+      <div class="c"><b>${p.costo}</b> ${C}${logueado ? `<br><button class="btn sm ${falta <= 0 && !bloq ? 'oro' : 'sec'}" data-canje="${p.id}" ${falta > 0 || bloq ? 'disabled' : ''}>${bloq ? 'Nivel' : falta > 0 ? `Faltan ${falta}` : 'Canjear'}</button>` : ''}</div></div>`; }).join('') || '<p class="muted">Pronto vas a ver los premios acá.</p>'}</div></div>`;
+
+function festejo(emo, titulo, texto, extra = '') {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card"><div class="festejo">${emo}</div><h2>${esc(titulo)}</h2><p class="muted">${esc(texto)}</p>${extra}<button class="btn" style="margin-top:12px">Listo</button></div>`;
+  document.body.appendChild(m); m.querySelector('.btn').onclick = () => m.remove();
+}
+
+async function cargar() {
+  try { yo = await api('/api/coins/publico/yo'); info = yo.programa; } catch (e) { yo = null; return pantallaAcceso('ingresar', token ? '' : e.message); }
+  pintar();
+}
+function pintar() {
+  const n = yo.nivel, sig = n.siguiente;
+  const pct = sig ? Math.min(100, Math.round(((n.gasto - (info.niveles[n.indice].desde || 0)) / Math.max(1, sig.desde - (info.niveles[n.indice].desde || 0))) * 100)) : 100;
+  const vig = yo.cupones.filter((c) => c.estado === 'VIGENTE');
+  app.innerHTML = `${hero(`<p style="margin-top:10px;font-weight:800">Hola, ${esc(yo.nombre.split(' ')[0])} 👋</p>`)}<div class="wrap">
+    <div class="card"><div class="saldo"><div style="font-size:46px">🪙</div><div><small>Tus coins</small><div class="n">${yo.saldo.toLocaleString('es-AR')}</div></div>
+      <button class="btn oro sm" id="qr" style="margin-left:auto">📲 Mi QR</button></div>
+      <div style="margin-top:12px"><span class="nivel">${n.emoji} Nivel ${esc(n.nombre)}${n.descuento ? ` · ${n.descuento}% off` : ''}${n.mult !== 1 ? ` · x${n.mult} coins` : ''}</span>
+      ${sig ? `<div class="prog"><i style="width:${pct}%"></i></div><p class="muted small" style="margin:4px 0 0">Te faltan <b>${pesos(sig.falta)}</b> de consumo para ${sig.emoji} ${esc(sig.nombre)} (últimos ${info.dias_nivel} días).</p>` : '<p class="muted small" style="margin:6px 0 0">¡Estás en el nivel más alto! 🏆</p>'}</div></div>
+    ${promosTxt()}
+    ${vig.length ? `<div class="card"><h3>🎟️ Cupones para usar</h3>${vig.map((c) => `<div class="cupon" style="margin-top:8px"><b>${esc(c.premio)}</b><div class="cod">${esc(c.codigo)}</div><span class="muted small">Mostralo en caja · vence el ${fecha(c.vence)}</span></div>`).join('')}</div>` : ''}
+    <div class="tabs"><button data-t="premios" class="${tab === 'premios' ? 'on' : ''}">Premios</button><button data-t="movs" class="${tab === 'movs' ? 'on' : ''}">Movimientos</button><button data-t="cupones" class="${tab === 'cupones' ? 'on' : ''}">Cupones</button><button data-t="perfil" class="${tab === 'perfil' ? 'on' : ''}">Perfil</button></div>
+    ${tab === 'premios' ? premiosLista(true) + reglas()
+    : tab === 'movs' ? `<div class="card"><h3>Movimientos</h3>${yo.movimientos.map((m) => `<div class="mov ${m.anulado ? 'anul' : ''}"><div><b>${esc(m.detalle || m.tipo)}</b><div class="muted small">${fecha(m.creado_en)}${m.sucursal ? ` · ${esc(m.sucursal)}` : ''}${m.monto ? ` · ${pesos(m.monto)}` : ''}</div></div><div class="m ${m.coins >= 0 ? 'mas' : 'menos'}">${m.coins >= 0 ? '+' : ''}${m.coins}</div></div>`).join('') || '<p class="muted">Todavía no tenés movimientos.</p>'}</div>`
+    : tab === 'cupones' ? `<div class="card"><h3>Mis cupones</h3>${yo.cupones.map((c) => `<div class="cupon ${c.estado === 'VIGENTE' ? '' : 'usado'}" style="margin-top:8px"><b>${esc(c.premio)}</b><div class="cod">${esc(c.codigo)}</div><span class="muted small">${c.estado === 'VIGENTE' ? `Vence el ${fecha(c.vence)}` : c.estado === 'USADO' ? `Usado el ${fecha(c.usado_en)}${c.sucursal ? ` en ${esc(c.sucursal)}` : ''}` : c.estado === 'VENCIDO' ? 'Venció (te devolvimos los coins)' : 'Anulado (te devolvimos los coins)'}</span></div>`).join('') || '<p class="muted">Cuando canjees un premio, tu cupón aparece acá.</p>'}</div>`
+    : `<div class="card"><h3>Mis datos</h3><label for="p-n">Nombre</label><input id="p-n" value="${esc(yo.nombre)}"><label for="p-e">Email</label><input id="p-e" type="email" value="${esc(yo.email || '')}">
+        <label for="p-f">Fecha de nacimiento</label><input id="p-f" type="date" value="${yo.nacimiento || ''}" ${yo.nacimiento ? 'disabled' : ''}>${yo.nacimiento ? '<p class="muted small">Para cambiarla pedilo en el local.</p>' : ''}
+        <p class="muted small">Celular: ${esc(yo.celular)} · Código: ${esc(yo.codigo)}</p><div class="err" id="err"></div>
+        <button class="btn" id="guardar">Guardar</button><button class="btn sec" id="salir" style="margin-top:10px">Cerrar sesión</button></div>`}
+  </div>`;
+  app.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { tab = b.dataset.t; pintar(); }));
+  $('#qr').onclick = mostrarQR;
+  app.querySelectorAll('[data-canje]').forEach((b) => (b.onclick = async () => {
+    const p = yo.programa.premios.find((x) => x.id === Number(b.dataset.canje));
+    if (!confirm(`¿Canjear ${p.costo} coins por "${p.nombre}"?`)) return;
+    b.disabled = true;
+    try { const r = await api('/api/coins/publico/canjear', { method: 'POST', body: { premio_id: p.id } }); await cargar();
+      festejo('🎟️', '¡Listo! Tu cupón', `Mostrá este código en caja. Vence el ${fecha(r.vence)}.`, `<div class="cupon" style="margin-top:10px"><b>${esc(r.premio)}</b><div class="cod">${esc(r.codigo)}</div></div>`);
+    } catch (e) { alert(e.message); b.disabled = false; }
+  }));
+  if ($('#guardar')) $('#guardar').onclick = async () => { try { await api('/api/coins/publico/yo', { method: 'PUT', body: { nombre: $('#p-n').value, email: $('#p-e').value, nacimiento: $('#p-f').value } }); await cargar(); } catch (e) { $('#err').textContent = e.message; } };
+  if ($('#salir')) $('#salir').onclick = () => { token = ''; guardar('vc_token', ''); yo = null; pantallaAcceso('ingresar'); };
+}
+async function mostrarQR() {
+  let q; try { q = await api('/api/coins/publico/qr'); } catch (e) { return alert(e.message); }
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card"><h2>Mi QR · ${esc(yo.nombre.split(' ')[0])}</h2><p class="muted">Mostralo en caja para sumar coins</p><div class="qrbox">${q.qr}<div class="cod">${esc(q.codigo)}</div></div>
+    <p class="muted small">${yo.saldo.toLocaleString('es-AR')} coins · ${yo.nivel.emoji} ${esc(yo.nivel.nombre)}</p><button class="btn">Cerrar</button></div>`;
+  document.body.appendChild(m); m.querySelector('.btn').onclick = () => m.remove();
+  try { if ('wakeLock' in navigator) { const w = await navigator.wakeLock.request('screen'); m.querySelector('.btn').addEventListener('click', () => w.release()); } } catch (_) { /* nada */ }
+}
+(async () => {
+  try { info = await api('/api/coins/publico/info'); } catch (e) { app.innerHTML = `${hero()}<div class="wrap"><div class="card">${esc(e.message)}</div></div>`; return; }
+  if (token) await cargar(); else pantallaAcceso('registro');
+})();
+}
+</script>
+</body>
+</html>

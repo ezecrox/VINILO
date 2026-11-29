@@ -753,3 +753,73 @@ DO $$ BEGIN
     INSERT INTO app_config (clave, valor) VALUES ('cp_importe_total_linea', '1');
   END IF;
 END $$;
+
+-- ===== Vinilo Coins (fidelidad, común a todas las sucursales) =====
+CREATE TABLE IF NOT EXISTS coins_clientes (
+  id          SERIAL PRIMARY KEY,
+  codigo      VARCHAR(12) NOT NULL UNIQUE,          -- va en el QR personal
+  token       VARCHAR(64) NOT NULL UNIQUE,          -- sesión del celular del cliente
+  nombre      VARCHAR(80) NOT NULL,
+  celular     VARCHAR(20) NOT NULL UNIQUE,
+  dni         VARCHAR(15),
+  email       VARCHAR(120),
+  nacimiento  DATE,
+  pin_hash    VARCHAR(200) NOT NULL,
+  activo      BOOLEAN NOT NULL DEFAULT TRUE,
+  bono_cumple INT,                                  -- año del último bono de cumpleaños
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS coins_movimientos (
+  id          SERIAL PRIMARY KEY,
+  cliente_id  INT NOT NULL REFERENCES coins_clientes(id) ON DELETE CASCADE,
+  tipo        VARCHAR(12) NOT NULL CHECK (tipo IN ('CONSUMO','BONO','CANJE','DEVOLUCION','AJUSTE','ANULACION')),
+  coins       INT NOT NULL,
+  monto       NUMERIC(14,2),
+  sucursal_id INT REFERENCES sucursales(id),
+  cuenta_fudo VARCHAR(10),
+  venta_fudo  VARCHAR(30),
+  detalle     VARCHAR(200),
+  usuario_id  INT REFERENCES usuarios(id),
+  anulado     BOOLEAN NOT NULL DEFAULT FALSE,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_cm_cliente ON coins_movimientos (cliente_id, creado_en);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cm_venta ON coins_movimientos (cuenta_fudo, venta_fudo) WHERE venta_fudo IS NOT NULL AND tipo = 'CONSUMO' AND NOT anulado;
+CREATE TABLE IF NOT EXISTS coins_premios (
+  id          SERIAL PRIMARY KEY,
+  nombre      VARCHAR(80) NOT NULL,
+  descripcion VARCHAR(250),
+  emoji       VARCHAR(8),
+  costo       INT NOT NULL CHECK (costo > 0),
+  tipo        VARCHAR(12) NOT NULL DEFAULT 'PRODUCTO' CHECK (tipo IN ('PORCENTAJE','MONTO','PRODUCTO')),
+  valor       NUMERIC(12,2),
+  nivel_min   INT NOT NULL DEFAULT 0,               -- índice del nivel mínimo para canjearlo
+  sucursal_id INT REFERENCES sucursales(id),        -- NULL = ambas
+  activo      BOOLEAN NOT NULL DEFAULT TRUE,
+  orden       INT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS coins_cupones (
+  id          SERIAL PRIMARY KEY,
+  codigo      VARCHAR(10) NOT NULL UNIQUE,
+  cliente_id  INT NOT NULL REFERENCES coins_clientes(id) ON DELETE CASCADE,
+  premio_id   INT REFERENCES coins_premios(id) ON DELETE SET NULL,
+  premio      VARCHAR(120) NOT NULL,
+  costo       INT NOT NULL,
+  estado      VARCHAR(10) NOT NULL DEFAULT 'VIGENTE' CHECK (estado IN ('VIGENTE','USADO','VENCIDO','ANULADO')),
+  vence       TIMESTAMPTZ NOT NULL,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  usado_en    TIMESTAMPTZ,
+  usado_por   INT REFERENCES usuarios(id),
+  sucursal_id INT REFERENCES sucursales(id)
+);
+CREATE INDEX IF NOT EXISTS idx_cc_cliente ON coins_cupones (cliente_id, estado);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_config WHERE clave = 'seed_coins') THEN
+    INSERT INTO coins_premios (nombre, descripcion, emoji, costo, tipo, valor, nivel_min, orden) VALUES
+      ('Fernet de la casa', 'Un fernet con coca de regalo', '🥃', 150, 'PRODUCTO', NULL, 0, 1),
+      ('10% de descuento', '10% en tu próxima cuenta', '🏷️', 200, 'PORCENTAJE', 10, 0, 2),
+      ('Pizza Margherita', 'Una pizza margherita de regalo', '🍕', 400, 'PRODUCTO', NULL, 0, 3),
+      ('$ 15.000 de descuento', 'Descuento fijo en tu cuenta', '💸', 600, 'MONTO', 15000, 1, 4);
+    INSERT INTO app_config (clave, valor) VALUES ('seed_coins', '1');
+  END IF;
+END $$;
