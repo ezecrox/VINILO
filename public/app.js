@@ -2762,6 +2762,8 @@
     { id: 'programador', titulo: 'Manual del Programador de días', para: 'Quien arma la programación', desc: 'Sucursales, asignación de empleados, grilla semanal, programar uno o varios días y copiar la semana.', paginas: 9, ok: () => puede('programacion') || puede('sucursales') },
     { id: 'conteo', titulo: 'Manual de Conteo de Inventario', para: 'Quien cuenta y quien aplica', desc: 'Crear un conteo, contar desde el celular entre varios, sumar, escanear códigos y revisar y aplicar las diferencias.', paginas: 7, ok: () => puede('contar') || puede('ajustar') },
     { id: 'checklist', titulo: 'Manual de Checklist de Apertura y Cierre', para: 'Personal del local y encargados', desc: 'Completar la apertura y el cierre desde el celular, anotar temperaturas y caja, finalizar, historial y plantillas.', paginas: 8, ok: () => true },
+    { id: 'coins-admin', titulo: 'Manual de Vinilo Coins: administración y caja', para: 'Cajeros, encargados y administración', desc: 'Escanear el QR del cliente, sumar coins con la venta de Fudo, validar cupones, clientes, premios, reglas, niveles, bonos y promociones.', paginas: 10, ok: () => true },
+    { id: 'coins-clientes', titulo: 'Vinilo Coins: guía para clientes', para: 'Clientes de Vinilo Bar y el Galpón', desc: 'Registrarse, mostrar el QR para sumar coins, niveles, canjear premios y usar los cupones. Para compartir con los clientes.', paginas: 5, ok: () => true },
   ];
   VIEWS.manuales = async (main) => {
     const lista = MANUALES; // todos los manuales son públicos para todos los usuarios
