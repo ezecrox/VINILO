@@ -169,6 +169,76 @@ module.exports = function registrarChecklist({ route, query, tx, fail, permitir,
     return { desde, hasta, registros: rows.map((r) => ({ ...r, id: Number(r.id), items: Number(r.items), hechos: Number(r.hechos) })), faltantes };
   });
 
+  // ---- Estadísticas: realizados / no realizados por checklist, día, tarea y persona ----
+  route('GET', '/api/checklist/estadisticas', async ({ user, url }) => {
+    permitir(user, 'checklistConfig');
+    const hoy = jornadaActual();
+    const hasta = fechaOk(url.searchParams.get('hasta')) || hoy;
+    const desde = fechaOk(url.searchParams.get('desde')) || new Date(Date.parse(hasta) - 29 * 86400e3).toISOString().slice(0, 10);
+    if (desde > hasta) fail(400, 'Período inválido');
+    if (Date.parse(hasta) - Date.parse(desde) > 370 * 86400e3) fail(400, 'El período no puede superar un año');
+    const suc = idPos(url.searchParams.get('sucursal_id'));
+    const { rows: sucs } = await query(`SELECT id, nombre FROM sucursales WHERE activo ${suc ? 'AND id = $1' : ''} ORDER BY nombre`, suc ? [suc] : []);
+    const { rows: pls } = await query(`SELECT id, nombre, tipo, sucursal_id, hora_limite, orden, (creado_en AT TIME ZONE '${TZ}')::date::text AS desde FROM checklist_plantillas WHERE activo ORDER BY orden, id`);
+    const { rows: regs } = await query(
+      `SELECT r.id, r.plantilla_id, r.sucursal_id, r.jornada::text AS jornada, r.estado, r.completado_en, uc.nombre AS completado_por,
+              (SELECT count(*)::int FROM checklist_items i WHERE i.plantilla_id = r.plantilla_id AND i.activo) AS items,
+              (SELECT count(*)::int FROM checklist_respuestas x JOIN checklist_items i ON i.id = x.item_id WHERE x.registro_id = r.id AND x.hecho AND i.activo) AS hechos
+       FROM checklist_registros r LEFT JOIN usuarios uc ON uc.id = r.completado_por
+       WHERE r.jornada BETWEEN $1 AND $2 ${suc ? 'AND r.sucursal_id = $3' : ''}`, suc ? [desde, hasta, suc] : [desde, hasta]);
+    const clave = (j, pid, sid) => `${j}|${pid}|${sid}`;
+    const porClave = new Map(regs.map((r) => [clave(r.jornada, Number(r.plantilla_id), Number(r.sucursal_id)), r]));
+    const vacio = () => ({ esperadas: 0, a_tiempo: 0, tarde: 0, incompletas: 0, no_realizadas: 0, pendientes_hoy: 0 });
+    const sumar = (o, k) => { o[k]++; if (k !== 'pendientes_hoy') o.esperadas++; };
+    const total = vacio(), porDia = new Map(), porCk = new Map();
+    const horas = new Map(); // minutos de finalización por checklist (para el promedio)
+    for (let f = desde; f <= hasta; f = new Date(Date.parse(f) + 86400e3).toISOString().slice(0, 10)) {
+      if (f > hoy) break;
+      for (const s of sucs) for (const p of pls) {
+        if (p.sucursal_id && Number(p.sucursal_id) !== Number(s.id)) continue;
+        if (f < p.desde) continue; // antes de existir la plantilla no cuenta
+        const r = porClave.get(clave(f, Number(p.id), Number(s.id)));
+        let k;
+        if (r && r.estado === 'COMPLETO') k = vencida(f, p.hora_limite, new Date(r.completado_en)) ? 'tarde' : 'a_tiempo';
+        else if (f === hoy && !vencida(f, p.hora_limite)) k = 'pendientes_hoy'; // todavía está a tiempo
+        else k = r ? 'incompletas' : 'no_realizadas';
+        const ck = `${p.id}|${s.id}`;
+        if (!porCk.has(ck)) porCk.set(ck, { plantilla_id: Number(p.id), nombre: p.nombre, tipo: p.tipo, hora_limite: p.hora_limite, sucursal_id: Number(s.id), sucursal: s.nombre, ...vacio() });
+        if (!porDia.has(f)) porDia.set(f, { jornada: f, ...vacio() });
+        sumar(total, k); sumar(porCk.get(ck), k); sumar(porDia.get(f), k);
+        if (r && r.estado === 'COMPLETO' && r.completado_en) {
+          const hm = new Date(r.completado_en).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).split(':').map(Number);
+          let min = hm[0] * 60 + hm[1]; if (hm[0] < CORTE) min += 24 * 60; // la madrugada cuenta como continuación del día
+          (horas.get(ck) || horas.set(ck, []).get(ck)).push(min);
+        }
+      }
+    }
+    const pct = (o) => (o.esperadas ? Math.round(((o.a_tiempo + o.tarde) / o.esperadas) * 1000) / 10 : null);
+    const checklists = [...porCk.entries()].map(([k, o]) => { const hs = horas.get(k) || [];
+      const prom = hs.length ? Math.round(hs.reduce((a, b) => a + b, 0) / hs.length) % (24 * 60) : null;
+      return { ...o, cumplimiento: pct(o), hora_promedio: prom === null ? null : `${String(Math.floor(prom / 60)).padStart(2, '0')}:${String(prom % 60).padStart(2, '0')}` }; });
+    // Tareas: en cuántos checklists empezados se marcó cada una
+    const { rows: items } = await query(
+      `SELECT i.id, i.texto, i.seccion, i.obligatorio, p.nombre AS checklist, p.tipo, count(r.id)::int AS registros,
+              count(x.item_id) FILTER (WHERE x.hecho)::int AS hechas
+       FROM checklist_items i JOIN checklist_plantillas p ON p.id = i.plantilla_id
+       JOIN checklist_registros r ON r.plantilla_id = p.id AND r.jornada BETWEEN $1 AND $2 ${suc ? 'AND r.sucursal_id = $3' : ''}
+       LEFT JOIN checklist_respuestas x ON x.registro_id = r.id AND x.item_id = i.id
+       WHERE i.activo AND p.activo GROUP BY i.id, i.texto, i.seccion, i.obligatorio, p.nombre, p.tipo, p.orden, i.orden ORDER BY p.orden, i.orden`, suc ? [desde, hasta, suc] : [desde, hasta]);
+    // Personas: checklists finalizados y tareas marcadas
+    const { rows: personas } = await query(
+      `SELECT u.id, u.nombre,
+              (SELECT count(*)::int FROM checklist_registros r WHERE r.completado_por = u.id AND r.estado = 'COMPLETO' AND r.jornada BETWEEN $1 AND $2 ${suc ? 'AND r.sucursal_id = $3' : ''}) AS finalizados,
+              (SELECT count(*)::int FROM checklist_respuestas x JOIN checklist_registros r ON r.id = x.registro_id WHERE x.usuario_id = u.id AND x.hecho AND r.jornada BETWEEN $1 AND $2 ${suc ? 'AND r.sucursal_id = $3' : ''}) AS tareas
+       FROM usuarios u WHERE EXISTS (SELECT 1 FROM checklist_respuestas x JOIN checklist_registros r ON r.id = x.registro_id WHERE x.usuario_id = u.id AND r.jornada BETWEEN $1 AND $2 ${suc ? 'AND r.sucursal_id = $3' : ''})
+          OR EXISTS (SELECT 1 FROM checklist_registros r WHERE r.completado_por = u.id AND r.jornada BETWEEN $1 AND $2 ${suc ? 'AND r.sucursal_id = $3' : ''})
+       ORDER BY 3 DESC, 4 DESC`, suc ? [desde, hasta, suc] : [desde, hasta]);
+    return { desde, hasta, hoy, sucursal_id: suc, sucursales: (await query('SELECT id, nombre FROM sucursales WHERE activo ORDER BY nombre')).rows.map((x) => ({ id: Number(x.id), nombre: x.nombre })),
+      total: { ...total, cumplimiento: pct(total) }, checklists, dias: [...porDia.values()],
+      tareas: items.map((i) => ({ ...i, id: Number(i.id), obligatorio: isTrue(i.obligatorio), registros: Number(i.registros), hechas: Number(i.hechas), pct: i.registros ? Math.round((i.hechas / i.registros) * 1000) / 10 : null })),
+      personas: personas.map((x) => ({ id: Number(x.id), nombre: x.nombre, finalizados: Number(x.finalizados), tareas: Number(x.tareas) })) };
+  });
+
   // ---- Plantillas ----
   route('GET', '/api/checklist/plantillas', async ({ user }) => {
     permitir(user, 'checklistConfig');

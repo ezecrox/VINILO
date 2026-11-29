@@ -2537,11 +2537,12 @@
 
   // ---------- Checklist de apertura y cierre ----------
   const CK_ICO = { APERTURA: '🌅', CIERRE: '🌙', OTRO: '📋' };
-  const tabsCk = (act) => (puede('checklistConfig') ? `<div class="tabs"><a href="#/checklist" class="${act === 'hoy' ? 'on' : ''}">Hoy</a><a href="#/checklist?tab=historial" class="${act === 'historial' ? 'on' : ''}">Historial</a><a href="#/checklist?tab=plantillas" class="${act === 'plantillas' ? 'on' : ''}">Plantillas</a></div>` : '');
+  const tabsCk = (act) => (puede('checklistConfig') ? `<div class="tabs"><a href="#/checklist" class="${act === 'hoy' ? 'on' : ''}">Hoy</a><a href="#/checklist?tab=historial" class="${act === 'historial' ? 'on' : ''}">Historial</a><a href="#/checklist?tab=estadisticas" class="${act === 'estadisticas' ? 'on' : ''}">Estadísticas</a><a href="#/checklist?tab=plantillas" class="${act === 'plantillas' ? 'on' : ''}">Plantillas</a></div>` : '');
   VIEWS.checklist = async (main) => {
     const q = new URLSearchParams(location.hash.split('?')[1] || '');
     if (q.get('r')) return vistaRegistroCk(main, Number(q.get('r')));
     if (q.get('tab') === 'historial' && puede('checklistConfig')) return historialCk(main);
+    if (q.get('tab') === 'estadisticas' && puede('checklistConfig')) return estadisticasCk(main);
     if (q.get('tab') === 'plantillas' && puede('checklistConfig')) return plantillasCk(main);
     let sel = q.get('s') || (() => { try { return localStorage.getItem('ck_suc'); } catch (_) { return null; } })();
     const d = await api('/api/checklist/hoy' + (sel ? '?sucursal_id=' + sel : ''));
@@ -2633,6 +2634,71 @@
       if (pend.size || (document.activeElement && document.activeElement.closest && document.activeElement.closest('.ck-item, .modal'))) return;
       try { const y = window.scrollY; d = await api('/api/checklist/registros/' + id); pintar(); window.scrollTo(0, y); } catch (_) { /* sin conexión */ }
     }, 20000);
+  }
+
+  // Estadísticas de checklists: realizados / no realizados
+  const CK_EST = [
+    { k: 'a_tiempo', lbl: 'A tiempo', ico: '✓', col: '#0aac23' },
+    { k: 'tarde', lbl: 'Completo tarde', ico: '⏰', col: '#fbb315' },
+    { k: 'incompletas', lbl: 'Empezado sin terminar', ico: '⏳', col: '#f18a59' },
+    { k: 'no_realizadas', lbl: 'No realizado', ico: '✕', col: '#dc3c3d' },
+  ];
+  async function estadisticasCk(main) {
+    const q = new URLSearchParams(location.hash.split('?')[1] || '');
+    const dias = Number(q.get('dias')) || (q.get('desde') ? 0 : 30);
+    const hasta = q.get('hasta') || '', desde = q.get('desde') || (dias ? new Date(Date.now() - (dias - 1) * 86400e3 - 3 * 3600e3).toISOString().slice(0, 10) : '');
+    const d = await api('/api/checklist/estadisticas?' + new URLSearchParams({ desde, hasta, sucursal_id: q.get('s') || '' }));
+    const t = d.total, pctTxt = (v) => (v === null ? '—' : `${String(v).replace('.', ',')}%`);
+    const maxDia = Math.max(1, ...d.dias.map((x) => x.esperadas));
+    const barra = (v, col) => `<div class="cke-bar"><i style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${col}"></i></div>`;
+    const colPct = (v) => (v === null ? '#c2c2c2' : v >= 90 ? '#0aac23' : v >= 70 ? '#fbb315' : '#dc3c3d');
+    const tareas = d.tareas.filter((x) => x.registros).sort((a, b) => a.pct - b.pct || b.registros - a.registros);
+    const ir = (o) => { const p = new URLSearchParams({ tab: 'estadisticas', ...o }); location.hash = '#/checklist?' + p; };
+    main.innerHTML = `${tabsCk('estadisticas')}<h1>Estadísticas de checklists</h1><p class="sub">Del ${fmtDia(d.desde)} al ${fmtDia(d.hasta)}${d.hasta >= d.hoy ? ' (hoy se cuenta solo lo que ya venció)' : ''}.</p>
+      <div class="toolbar">
+        <div class="ct-chips">${[7, 30, 90].map((n) => `<button class="ct-chip ${dias === n ? 'on' : ''}" data-dias="${n}">Últimos ${n} días</button>`).join('')}</div>
+        <div class="f"><label>Desde</label><input type="date" id="ce-d" value="${d.desde}"></div><div class="f"><label>Hasta</label><input type="date" id="ce-h" value="${d.hasta}"></div>
+        ${d.sucursales.length > 1 ? `<div class="f"><label>Sucursal</label><select id="ce-s"><option value="">Todas</option>${d.sucursales.map((x) => `<option value="${x.id}" ${d.sucursal_id === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>` : ''}
+        <button class="btn sec" id="ce-ok">Ver</button></div>
+      ${!t.esperadas ? '<div class="card empty">No hay checklists para medir en ese período.</div>' : `
+      <div class="cke-kpis">
+        <div class="card cke-kpi cke-main"><small>Cumplimiento</small><b style="color:${colPct(t.cumplimiento)}">${pctTxt(t.cumplimiento)}</b><span>${t.a_tiempo + t.tarde} de ${t.esperadas} checklists hechos</span></div>
+        ${CK_EST.map((e) => `<div class="card cke-kpi"><small><i style="background:${e.col}"></i>${e.ico} ${e.lbl}</small><b>${t[e.k]}</b><span>${t.esperadas ? Math.round((t[e.k] / t.esperadas) * 100) : 0}% del total</span></div>`).join('')}
+      </div>
+      <div class="card mt"><div class="cke-cab"><b>Por día</b><div class="cke-ley">${CK_EST.map((e) => `<span><i style="background:${e.col}"></i>${e.ico} ${e.lbl}</span>`).join('')}</div></div>
+        <div class="cke-graf" id="ce-graf">${d.dias.map((x) => `<button class="cke-col" data-dia="${x.jornada}" aria-label="${fmtDia(x.jornada)}">
+            <div class="cke-pila" style="height:${(x.esperadas / maxDia) * 100}%">${CK_EST.filter((e) => x[e.k]).map((e) => `<i style="flex:${x[e.k]};background:${e.col}"></i>`).join('')}</div>
+            <small>${d.dias.length <= 31 || Number(x.jornada.slice(8)) % 5 === 1 ? x.jornada.slice(8) : ''}</small></button>`).join('')}</div>
+        <div class="cke-tip" id="ce-tip" hidden></div>
+        <p class="stock-hint" style="margin:6px 0 0">Tocá un día para ver el detalle en el historial.${t.pendientes_hoy ? ` Hoy hay ${t.pendientes_hoy} checklist(s) que todavía están a tiempo y no se cuentan.` : ''}</p></div>
+      <h3 class="mt">Por checklist</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Checklist</th><th>Sucursal</th><th class="num">Días</th>${CK_EST.map((e) => `<th class="num" title="${e.lbl}">${e.ico} ${e.lbl}</th>`).join('')}<th style="min-width:150px">Cumplimiento</th><th class="num">Hora prom.</th></tr></thead><tbody>
+        ${d.checklists.map((c) => `<tr><td>${CK_ICO[c.tipo]} <b>${esc(c.nombre)}</b>${c.hora_limite ? `<div class="muted" style="font-size:.78rem">hasta las ${esc(c.hora_limite)}</div>` : ''}</td><td>${esc(c.sucursal)}</td><td class="num">${c.esperadas}</td>
+          ${CK_EST.map((e) => `<td class="num">${c[e.k] || '<span class="muted">0</span>'}</td>`).join('')}
+          <td><div class="cke-pct">${barra(c.cumplimiento, colPct(c.cumplimiento))}<b>${pctTxt(c.cumplimiento)}</b></div></td><td class="num">${c.hora_promedio || '—'}</td></tr>`).join('')}</tbody></table></div>
+      <div class="cke-2 mt">
+        <div><h3>Tareas que más se saltean</h3><p class="stock-hint" style="margin:-4px 0 8px">De los checklists empezados, en qué porcentaje se marcó cada tarea.</p>
+          ${tareas.length ? `<div class="tbl-wrap"><table><thead><tr><th>Tarea</th><th style="min-width:140px">Realizada</th><th class="num">Veces</th></tr></thead><tbody>
+            ${tareas.map((x, i) => `<tr class="${i >= 12 ? 'cke-mas' : ''}" ${i >= 12 ? 'hidden' : ''}><td>${esc(x.texto)}<div class="muted" style="font-size:.76rem">${CK_ICO[x.tipo]} ${esc(x.checklist)}${x.seccion ? ` · ${esc(x.seccion)}` : ''}${x.obligatorio ? '' : ' · opcional'}</div></td>
+              <td><div class="cke-pct">${barra(x.pct, colPct(x.pct))}<b>${pctTxt(x.pct)}</b></div></td><td class="num">${x.hechas}/${x.registros}</td></tr>`).join('')}</tbody></table></div>
+            ${tareas.length > 12 ? `<button class="btn ghost sm mt" id="ce-mas">Ver las ${tareas.length} tareas</button>` : ''}` : '<div class="card empty">Sin checklists empezados en el período.</div>'}</div>
+        <div><h3>Quién los hace</h3><p class="stock-hint" style="margin:-4px 0 8px">Checklists que finalizó y tareas que marcó cada persona.</p>
+          ${d.personas.length ? `<div class="tbl-wrap"><table><thead><tr><th>Persona</th><th class="num">Finalizados</th><th class="num">Tareas marcadas</th></tr></thead><tbody>
+            ${d.personas.map((x) => `<tr><td>${esc(x.nombre)}</td><td class="num">${x.finalizados}</td><td class="num">${x.tareas}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Nadie marcó tareas en el período.</div>'}</div>
+      </div>`}`;
+    $$('[data-dias]').forEach((b) => (b.onclick = () => ir({ dias: b.dataset.dias, ...(q.get('s') ? { s: q.get('s') } : {}) })));
+    $('#ce-ok').onclick = () => ir({ desde: $('#ce-d').value, hasta: $('#ce-h').value, ...($('#ce-s') && $('#ce-s').value ? { s: $('#ce-s').value } : {}) });
+    if ($('#ce-s')) $('#ce-s').onchange = () => $('#ce-ok').click();
+    if ($('#ce-mas')) $('#ce-mas').onclick = (e) => { $$('.cke-mas').forEach((r) => (r.hidden = false)); e.target.remove(); };
+    const tip = $('#ce-tip');
+    $$('.cke-col').forEach((b) => {
+      const x = d.dias.find((y) => y.jornada === b.dataset.dia);
+      b.onmouseenter = b.onfocus = () => { if (!tip) return; tip.hidden = false;
+        tip.innerHTML = `<b>${diaSem(x.jornada)} ${fmtDia(x.jornada)}</b>${CK_EST.map((e) => `<div><i style="background:${e.col}"></i>${e.ico} ${e.lbl}<span>${x[e.k]}</span></div>`).join('')}<div class="cke-tip-t">Hechos ${x.a_tiempo + x.tarde} de ${x.esperadas}</div>`;
+        const r = b.getBoundingClientRect(), g = $('#ce-graf').getBoundingClientRect(); tip.style.left = Math.min(g.width - 190, Math.max(0, r.left - g.left + r.width / 2 - 95)) + 'px'; };
+      b.onmouseleave = b.onblur = () => { if (tip) tip.hidden = true; };
+      b.onclick = () => { location.hash = `#/checklist?tab=historial&desde=${x.jornada}&hasta=${x.jornada}`; };
+    });
   }
 
   async function historialCk(main) {
