@@ -300,6 +300,7 @@ Carrera multijugador en primera persona (hasta 40 jugadores). Cada uno, desde el
 
 - Laberinto nuevo en cada carrera, con callejones sin salida y algunos atajos. El admin elige el mapa: **1 · Fácil** (15×15), **2 · Medio** (21×21), **3 · Difícil** (29×29) o **4 · Experto** (39×39, el horno a 190 casillas o más: 2 a 3 minutos).
 - **Premios escondidos** (configurable: cantidad de 0 a 10 y texto del premio, por defecto 5 × "Cerveza gratis"). Están en callejones, lejos de la salida y del horno; el primero que pasa por encima se lo lleva. En la pantalla aparecen recién cuando alguien los encuentra.
+- Andan **personajes perdidos** por el laberinto (los ven todos igual): el guardacárcel (pelado, cara de loco, callado; cuando te ve se queda quieto y te sigue con la mirada, y si le pegás con la pala se le cae la botella de cerveza verde), un perrito que te sigue un rato y ladra, el pizzaiolo que busca el horno, el DJ (se le cae el vinilo), la moza (se le cae la bandeja) y un ratón. Lo que se cae queda en el piso. El perrito y el ratón esquivan la pala.
 - Las paredes tienen cada tanto los logos de la casa y frases pintadas ("Queso. Salsa. Repetir.", "In pizza we trust"…).
 - Controles: joystick (caminar y girar), arrastrar en la pantalla para mirar, botón **PALA** (o W/A/S/D y espacio en la compu).
 - Si te cruzás a otro, un palazo lo deja aturdido 1,5 s y lo empuja un poco. Es solo para divertirse.

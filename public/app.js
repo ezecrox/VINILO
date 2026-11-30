@@ -2619,9 +2619,9 @@
           ${control ? '<button class="bv-btn pz-ini" id="lb-ini">▶ Iniciar juego</button><button class="bv-btn pz-ini" id="lb-go" hidden>🍕 Largar carrera</button><button class="bv-btn" id="lb-fin" hidden>⏹ Terminar</button>' : ''}
           <button class="bv-btn" id="lb-nuevo">🔀 Otro laberinto</button><button class="bv-btn" id="lb-lib">🔓 Liberar</button><button class="bv-btn" id="lb-tv">📺 Modo TV</button></div></div>
       <div class="lb-wrap" id="lb-wrap"></div>
-      <p class="pg-ayuda">Cada uno juega en primera persona desde el celular. En la pantalla se ve el laberinto entero con cada pizzaiolo y su nombre. Los premios escondidos aparecen en el mapa recién cuando alguien los encuentra.</p></div>`;
+      <p class="pg-ayuda">Cada uno juega en primera persona desde el celular. En la pantalla se ve el laberinto entero con cada pizzaiolo y su nombre. Los premios escondidos aparecen en el mapa recién cuando alguien los encuentra. También andan perdidos el guardacárcel, un perrito, el pizzaiolo, el DJ, la moza y un ratón.</p></div>`;
     let sala = null, qrSvg = '', ws = null, vivo = true, previa = true, arranca = 0, contando = false;
-    let mapa = null, E = { fase: 'lobby', llegaron: [] }, relojOff = 0, J = [], P = [], pafs = [];
+    let mapa = null, E = { fase: 'lobby', llegaron: [] }, relojOff = 0, J = [], P = [], N = [], pafs = [];
     const enviar = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
     let cfg = { nivel: 4, premios: 5, premio: 'Cerveza gratis' }; try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('lb_cfg') || '{}') }; } catch (_) { /* nada */ }
     const mandarCfg = () => { try { localStorage.setItem('lb_cfg', JSON.stringify(cfg)); } catch (_) { /* nada */ } enviar({ t: 'config', ...cfg }); };
@@ -2644,7 +2644,8 @@
         else if (m.t === 'estado') { const antes = E.fase; E = m; if (m.cfg) { cfg = m.cfg; verCfg(); } relojOff = m.ahora - Date.now(); E._fin = m.fin != null ? Date.now() + m.fin : null; E._cuenta = Date.now() + (m.cuenta || 0);
           if (m.fase !== 'lobby' && previa) previa = false; if (antes !== m.fase || m.fase !== 'carrera') pintar(); else pintarLlegadas(); if (m.fase === 'fin' && antes !== 'fin') confeti(); }
         else if (m.t === 'jug') { J = m.lista; contar(); if (E.fase === 'lobby' && !previa) pintarLobby(); else if (previa) pintar(); botones(); }
-        else if (m.t === 'pos') P = m.j;
+        else if (m.t === 'pos') { P = m.j; N = m.n || []; }
+        else if (m.t === 'caido') { if (mapa) (mapa.caidos = mapa.caidos || []).push(m.c); }
         else if (m.t === 'paf') pafs.push({ x: m.x, y: m.y, t: performance.now() });
         else if (m.t === 'premio') { if (mapa && mapa.premios[m.i]) mapa.premios[m.i][2] = 1; pafs.push({ x: m.x, y: m.y, t: performance.now(), txt: '🍺 ' + m.nombre }); }
       };
@@ -2718,6 +2719,11 @@
       // premios: se ven en el mapa recién cuando alguien los encontró (al final, todos)
       g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const [x, y, tom] of mapa.premios || []) { if (!tom && E.fase !== 'fin') continue; g.globalAlpha = tom ? 1 : .55; g.font = `${Math.min(k * 1.1, 30)}px sans-serif`; g.fillText('🍺', x * k, y * k); g.globalAlpha = 1; }
+      // personajes perdidos y lo que se les cayó
+      g.font = `${Math.min(k * .5, 12)}px sans-serif`;
+      for (const [x, y, tipo] of mapa.caidos || []) g.fillText({ botella: '🍾', vinilo: '💿', bandeja: '🍽️' }[tipo] || '•', x * k, y * k);
+      g.font = `${Math.min(k * .9, 22)}px sans-serif`;
+      for (const [tipo, x, y, , f] of N) { g.globalAlpha = f & 1 ? .5 : 1; g.fillText(['👮', '🐶', '👨‍🍳', '🎧', '💁', '🐭'][tipo] || '•', x * k, y * k); g.globalAlpha = 1; }
       // jugadores: punto con su color y su nombre
       const rad = Math.min(k * .42, 11), quien = new Map(J.map((j) => [j.id, j]));
       for (const [id, x, y, , st, ll] of P) { if (ll) continue; const j = quien.get(id) || { nombre: '', c: '#f6ede3' };

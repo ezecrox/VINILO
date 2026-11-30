@@ -79,28 +79,94 @@ function generar(cfg = CFG_INICIAL) {
 const esPared = (m, x, y) => { const fx = Math.floor(x), fy = Math.floor(y); return fx < 0 || fy < 0 || fx >= m.n || fy >= m.n || m.filas[fy][fx] === '#'; };
 const vistaDirecta = (m, ax, ay, bx, by) => { for (let i = 1; i < 8; i++) { const k = i / 8; if (esPared(m, ax + (bx - ax) * k, ay + (by - ay) * k)) return false; } return true; };
 
+// ---------- personajes perdidos en el laberinto ----------
+// 0 guardacárcel · 1 perrito · 2 pizzaiolo · 3 DJ · 4 moza · 5 ratón
+const NPC = [
+  { nom: 'guardacárcel', vel: 0.9, cae: 'botella', golpe: '¡Se le cayó la birra al guardacárcel!' },
+  { nom: 'perrito', vel: 1.8, esquiva: 'El perrito esquivó la pala 🐶' },
+  { nom: 'pizzaiolo', vel: 1.1, golpe: '¡Mamma mia! 🤌' },
+  { nom: 'DJ', vel: 1.0, cae: 'vinilo', golpe: '¡Se le cayó el vinilo al DJ!' },
+  { nom: 'moza', vel: 1.3, cae: 'bandeja', golpe: '¡Se le cayó la bandeja a la moza!' },
+  { nom: 'ratón', vel: 2.8, esquiva: 'El ratón se escapó 🐭' },
+];
+const CANT_NPC = { 1: 5, 2: 7, 3: 9, 4: 12 };
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function crearNpcs(m) {
+  const n = CANT_NPC[m.nivel] || 8, tipos = [0, 1, 2, 3, 4, 5];
+  while (tipos.length < n) tipos.push([0, 2, 3, 4, 5, 0, 1][crypto.randomInt(7)]);
+  const out = [];
+  for (const k of tipos) {
+    for (let t = 0; t < 300; t++) {
+      const x = 1 + crypto.randomInt(m.n - 2), y = 1 + crypto.randomInt(m.n - 2);
+      if (m.filas[y][x] !== '.' || x + y < 8 || Math.abs(x + 0.5 - m.horno.x) + Math.abs(y + 0.5 - m.horno.y) < 4 || out.some((o) => Math.abs(o.x - x) + Math.abs(o.y - y) < 5)) continue;
+      out.push({ k, x: x + 0.5, y: y + 0.5, a: crypto.randomInt(628) / 100, tx: x + 0.5, ty: y + 0.5, st: 0, obj: true, mira: false, huye: 0, sigue: null, hasta: 0 });
+      break;
+    }
+  }
+  return out;
+}
+const libre = (m, x, y) => !esPared(m, x, y);
+function proximaCasilla(m, n) {
+  const cx = Math.floor(n.x), cy = Math.floor(n.y);
+  const atras = [Math.round(-Math.cos(n.a)), Math.round(-Math.sin(n.a))];
+  let op = DIRS.filter(([dx, dy]) => libre(m, cx + dx + 0.5, cy + dy + 0.5));
+  if (op.length > 1) op = op.filter(([dx, dy]) => !(dx === atras[0] && dy === atras[1]));
+  const [dx, dy] = op[crypto.randomInt(op.length)] || [0, 0];
+  n.tx = cx + dx + 0.5; n.ty = cy + dy + 0.5;
+}
+function moverNpcs(s, dt) {
+  const m = s.mapa, ahora = Date.now(), jug = [...s.jugadores.values()].filter((j) => !j.llego);
+  for (const n of s.npcs || []) {
+    if (n.st > ahora) continue;
+    const cerca = jug.map((j) => ({ j, d: Math.hypot(j.x - n.x, j.y - n.y) })).filter((o) => o.d < 6 && vistaDirecta(m, n.x, n.y, o.j.x, o.j.y)).sort((a, b) => a.d - b.d)[0];
+    // El guardacárcel no dice nada: se queda quieto y te sigue con la mirada
+    if (n.k === 0) { n.mira = !!cerca; if (cerca) { n.a = Math.atan2(cerca.j.y - n.y, cerca.j.x - n.x); continue; } }
+    // El perrito se pega un rato al que encuentra
+    if (n.k === 1 && n.huye < ahora) {
+      if (!n.sigue && cerca && cerca.d < 3.5 && n.hasta < ahora - 4000) { n.sigue = cerca.j.id; n.hasta = ahora + 5000; }
+      const j = n.sigue && s.jugadores.get(n.sigue);
+      if (j && n.hasta > ahora && !j.llego && vistaDirecta(m, n.x, n.y, j.x, j.y)) {
+        const d = Math.hypot(j.x - n.x, j.y - n.y); n.a = Math.atan2(j.y - n.y, j.x - n.x);
+        if (d > 0.9) { const p = Math.min(d - 0.9, 2.6 * dt), nx = n.x + Math.cos(n.a) * p, ny = n.y + Math.sin(n.a) * p; if (libre(m, nx, ny)) { n.x = nx; n.y = ny; } }
+        n.tx = Math.floor(n.x) + 0.5; n.ty = Math.floor(n.y) + 0.5; continue;
+      }
+      if (n.sigue) { n.sigue = null; n.hasta = ahora; }
+    }
+    const vel = NPC[n.k].vel * (n.huye > ahora ? 2.2 : 1);
+    let p = vel * dt;
+    for (let i = 0; i < 3 && p > 0; i++) {
+      const d = Math.hypot(n.tx - n.x, n.ty - n.y);
+      if (d < 0.001) { proximaCasilla(m, n); continue; }
+      n.a = Math.atan2(n.ty - n.y, n.tx - n.x);
+      if (d <= p) { n.x = n.tx; n.y = n.ty; p -= d; proximaCasilla(m, n); } else { n.x += (n.tx - n.x) / d * p; n.y += (n.ty - n.y) / d * p; p = 0; }
+    }
+  }
+}
+const npcsMsg = (s) => (s.npcs || []).map((n) => [n.k, Math.round(n.x * 100) / 100, Math.round(n.y * 100) / 100, Math.round(n.a * 100) / 100, (n.st > Date.now() ? 1 : 0) | (n.obj ? 0 : 2) | (n.mira ? 4 : 0)]);
+
 // ---------- salas ----------
 const publico = (s) => [...s.jugadores.values()].map((j) => ({ id: j.id, nombre: j.nombre, c: j.color, conectado: !!(j.ws && j.ws.abierto) }));
 function aTodos(s, m, conTv = true) { const txt = JSON.stringify(m); for (const j of s.jugadores.values()) if (j.ws && j.ws.abierto) j.ws.enviar(txt); if (conTv && s.tv && s.tv.abierto) s.tv.enviar(txt); }
 const estado = (s) => ({ t: 'estado', fase: s.fase, cuenta: s.cuentaFin ? s.cuentaFin - Date.now() : 0, inicio: s.inicio, ahora: Date.now(), llegaron: s.llegaron.map((l) => ({ ...l, premios: premiosDe(s, l.id) })), jugando: s.jugadores.size, fin: s.finEn ? s.finEn - Date.now() : null,
   cfg: s.cfg, niveles: NIVELES, premios: { total: s.mapa.premios.length, quedan: s.mapa.premios.filter((p) => !p.por).length, ganadores: ganadores(s) } });
-const mapaMsg = (s) => ({ t: 'mapa', ...s.mapa, premios: s.mapa.premios.map((p) => [p.x, p.y, p.por ? 1 : 0]) });
+const mapaMsg = (s) => ({ t: 'mapa', ...s.mapa, caidos: s.mapa.caidos || [], premios: s.mapa.premios.map((p) => [p.x, p.y, p.por ? 1 : 0]) });
 const premiosDe = (s, id) => s.mapa.premios.filter((p) => p.por && p.por.id === id).length;
 const ganadores = (s) => { const m = new Map(); for (const p of s.mapa.premios) if (p.por) { const g = m.get(p.por.id) || { id: p.por.id, nombre: p.por.nombre, n: 0 }; g.n++; m.set(p.por.id, g); } return [...m.values()]; };
 function avisar(s) { aTodos(s, estado(s)); aTodos(s, { t: 'jug', lista: publico(s) }); }
 function ubicarEnSalida(s, j, i) { const a = (i % 6) * 0.12 - 0.3; j.x = s.mapa.inicio.x + (i % 3 - 1) * 0.18; j.y = s.mapa.inicio.y + Math.floor(i / 3 % 3 - 1) * 0.18; j.a = Math.PI / 4 + a * 0.2; j.st = 0; j.llego = null; j.t = Date.now(); }
 function nuevaCarrera(s) {
-  s.mapa = generar(s.cfg); s.fase = 'lobby'; s.llegaron = []; s.inicio = null; s.cuentaFin = null; s.finEn = null; clearTimeout(s.tFin);
+  s.mapa = generar(s.cfg); s.mapa.caidos = []; s.npcs = crearNpcs(s.mapa); s.fase = 'lobby'; s.llegaron = []; s.inicio = null; s.cuentaFin = null; s.finEn = null; clearTimeout(s.tFin);
   [...s.jugadores.values()].forEach((j, i) => ubicarEnSalida(s, j, i));
   aTodos(s, mapaMsg(s)); avisar(s);
 }
 function crearSala() {
   const s = { codigo: nuevoCodigo(), tv: null, jugadores: new Map(), fase: 'lobby', llegaron: [], visto: Date.now(), colorI: 0, cfg: { ...CFG_INICIAL } };
-  s.mapa = generar(s.cfg);
+  s.mapa = generar(s.cfg); s.mapa.caidos = []; s.npcs = crearNpcs(s.mapa);
   s.tick = setInterval(() => {
     if (!s.jugadores.size) return;
+    moverNpcs(s, 0.1);
     const j = [...s.jugadores.values()].map((p) => [p.id, Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round(p.a * 100) / 100, p.st > Date.now() ? 1 : 0, p.llego ? 1 : 0]);
-    aTodos(s, { t: 'pos', j });
+    aTodos(s, { t: 'pos', j, n: npcsMsg(s) });
   }, 100);
   s.tick.unref && s.tick.unref();
   salas.set(s.codigo, s);
@@ -184,6 +250,20 @@ function conectarJugador(ws, codigo) {
         ws.enviar({ t: 'acerto', a: o.nombre });
         if (s.tv && s.tv.abierto) s.tv.enviar({ t: 'paf', x: o.x, y: o.y });
       }
+      // personajes del laberinto
+      (s.npcs || []).forEach((n, i) => {
+        if (n.st > ahora) return;
+        const dx = n.x - yo.x, dy = n.y - yo.y, d = Math.hypot(dx, dy);
+        if (d > 1.35 || d < 0.01) return;
+        let dif = Math.atan2(dy, dx) - yo.a; while (dif > Math.PI) dif -= 2 * Math.PI; while (dif < -Math.PI) dif += 2 * Math.PI;
+        if (Math.abs(dif) > 0.9 || !vistaDirecta(s.mapa, yo.x, yo.y, n.x, n.y)) return;
+        const T = NPC[n.k];
+        if (T.esquiva) { n.huye = ahora + 2500; n.sigue = null; n.hasta = ahora; n.a = Math.atan2(dy, dx); ws.enviar({ t: 'acerto', a: T.nom, txt: T.esquiva, npc: n.k }); return; }
+        n.st = ahora + 1800;
+        if (T.cae && n.obj) { n.obj = false; const c = [Math.round((n.x + Math.cos(n.a) * 0.3) * 100) / 100, Math.round((n.y + Math.sin(n.a) * 0.3) * 100) / 100, T.cae]; s.mapa.caidos.push(c); aTodos(s, { t: 'caido', c }); }
+        ws.enviar({ t: 'acerto', a: T.nom, txt: T.golpe, npc: n.k });
+        if (s.tv && s.tv.abierto) s.tv.enviar({ t: 'paf', x: n.x, y: n.y });
+      });
     } else if (yo && m.t === 'llegue') {
       if (s.fase !== 'carrera' || yo.llego) return;
       if (Math.hypot(yo.x - s.mapa.horno.x, yo.y - s.mapa.horno.y) > 1.2) return;
