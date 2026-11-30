@@ -37,6 +37,13 @@ input{font:700 18px Nunito;padding:14px;border:2px solid #eadcd5;border-radius:1
 #pala:active{transform:translateY(3px);box-shadow:0 3px 0 #8e1a13}
 #girar{position:absolute;left:0;right:0;bottom:190px;text-align:center;font-weight:900;color:#f5c232;text-shadow:0 2px 4px #000;display:none}
 @media (orientation:portrait){#girar{display:block}}
+#toast{position:absolute;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(13,9,9,.82);border-radius:99px;padding:6px 14px;font-weight:900;font-size:14px;display:none;pointer-events:none;white-space:nowrap}
+#premio{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+#premio div{background:#f5c232;color:#20130f;border-radius:24px;padding:16px 26px;box-shadow:0 8px 0 #8a5a00;animation:pop .35s ease-out}
+#premio b{display:block;font:40px 'Lilita One',sans-serif}
+@keyframes pop{from{transform:scale(.4)}to{transform:scale(1)}}
+#res table{margin:10px auto;border-collapse:collapse;font-weight:800;text-align:left}#res td{padding:3px 8px}#res tr.yo{color:#f5c232}
+.tusp{background:#f5c232;color:#20130f;border-radius:14px;padding:8px 14px;font-weight:900;display:inline-block;margin:6px 0}
 #res{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,9,9,.85);text-align:center;padding:20px}
 #res .msg{max-width:440px}
 #res ol{text-align:left;font-weight:800;font-size:18px;margin:12px auto;display:inline-block}
@@ -46,12 +53,14 @@ input{font:700 18px Nunito;padding:14px;border:2px solid #eadcd5;border-radius:1
 <div id="ingreso"><div class="card" id="card"></div></div>
 <div id="juego">
   <canvas id="cv"></canvas>
-  <div class="hud" id="hud-top"><span id="h-t">⏱ 0:00</span><span id="h-j">👥 1</span></div>
+  <div class="hud" id="hud-top"><span id="h-t">⏱ 0:00</span><span id="h-p" hidden>🍺 0</span><span id="h-j">👥 1</span></div>
+  <div id="toast"></div>
   <div class="hud" id="centro"></div>
   <div id="paf"></div>
   <div id="girar">↻ Girá el celular para ver mejor</div>
   <div id="joy" aria-label="Moverse"><i></i></div>
   <button id="pala" aria-label="Pegar con la pala">PALA</button>
+  <div id="premio"></div>
   <div id="res"></div>
 </div>
 <script>
@@ -82,25 +91,29 @@ const enviar = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)
 function recibir(m) {
   if (m.t === 'error') { const e = $('#err'); if (e && !unido) { e.textContent = m.msg; $('#go').disabled = false; } return; }
   if (m.t === 'unido') { const primera = !unido; unido = true; yoColor = m.color; VEL = m.vel || VEL; if (primera) { px = m.x; py = m.y; pa = m.a; } empezar(); return; }
-  if (m.t === 'mapa') { const nuevo = !mapa || mapa.filas.join() !== m.filas.join(); mapa = m; if (nuevo) { llegue = false; } return; }
+  if (m.t === 'mapa') { const nuevo = !mapa || mapa.filas.join() !== m.filas.join(); mapa = m; if (nuevo) { llegue = false; misPremios = 0; } return; }
+  if (m.t === 'premio') { if (mapa && mapa.premios[m.i]) mapa.premios[m.i][2] = 1; if (m.nombre !== nombre) toast(`🍺 ${m.nombre} encontró un premio escondido`); return; }
+  if (m.t === 'premioTuyo') { misPremios = m.total; const el = $('#premio'); el.innerHTML = `<div>¡Encontraste un premio!<b>🍺 ${esc(m.premio)}</b>Reclamalo en la barra al terminar</div>`; el.style.display = 'flex'; clearTimeout(premioT); premioT = setTimeout(() => { el.style.display = 'none'; }, 2600); sonido('premio'); try { navigator.vibrate && navigator.vibrate([60, 40, 60, 40, 200]); } catch (_) { /* nada */ } return; }
   if (m.t === 'estado') { const antes = fase; est = m; fase = m.fase; relojOff = m.ahora - Date.now();
     if (antes !== fase) { if (fase === 'cuenta') { llegue = false; sonido('cuenta'); } if (fase === 'carrera') sonido('largada'); if (fase === 'fin') sonido('fin'); }
+    const hp = $('#h-p'); if (m.premios && m.premios.total) { hp.hidden = false; hp.textContent = `🍺 ${m.premios.quedan}/${m.premios.total}`; } else hp.hidden = true;
     pintarHud(); return; }
   if (m.t === 'jug') { jug = new Map(m.lista.map((j) => [j.id, j])); $('#h-j').textContent = '👥 ' + m.lista.length; return; }
   if (m.t === 'pos') { const ahora = performance.now();
     for (const [id, x, y, a, st, ll] of m.j) {
-      if (id === ID) { if (fase !== 'carrera' && Math.hypot(x - px, y - py) > .3) { px = x; py = y; } continue; }
+      if (id === ID) { if (!congelado && fase !== 'carrera' && Math.hypot(x - px, y - py) > .3) { px = x; py = y; } continue; }
       const o = otros.get(id) || { x1: x, y1: y, a1: a, t1: ahora };
       otros.set(id, { x0: o.x1, y0: o.y1, a0: o.a1, t0: o.t1, x1: x, y1: y, a1: a, t1: ahora, st, ll, visto: ahora });
     }
     for (const [id, o] of otros) if (ahora - o.visto > 2000) otros.delete(id);
     return; }
-  if (m.t === 'corr') { px = m.x; py = m.y; return; }
+  if (m.t === 'corr') { if (congelado) return; px = m.x; py = m.y; return; }
   if (m.t === 'golpe') { stunHasta = performance.now() + 1500; kbx = m.dx; kby = m.dy; kbHasta = performance.now() + 220; golpeado = m.por; mostrarPaf('¡PAF!', `Te pegó ${m.por}`); sonido('paf'); try { navigator.vibrate && navigator.vibrate([80, 40, 120]); } catch (_) { /* nada */ } return; }
   if (m.t === 'acerto') { mostrarPaf('¡Le diste!', `a ${m.a}`); sonido('acierto'); return; }
   if (m.t === 'liberado') { liberado = true; unido = false; $('#juego').style.display = 'none'; $('#ingreso').style.display = 'flex'; $('#card').innerHTML = '<h2 style="color:#20130f">¡Gracias por jugar!</h2><p>La partida terminó. Escaneá el QR de la pantalla para volver a jugar.</p>'; }
 }
-let pafT = 0;
+let congelado = false, pafT = 0, premioT = 0, toastT = 0, misPremios = 0;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { el.style.display = 'none'; }, 2500); }
 function mostrarPaf(a, b) { const el = $('#paf'); el.innerHTML = `${esc(a)}<small>${esc(b)}</small>`; el.style.display = 'block'; clearTimeout(pafT); pafT = setTimeout(() => { el.style.display = 'none'; }, 1100); }
 
 // ---------- ingreso ----------
@@ -137,7 +150,30 @@ const TEX = [
   lienzo(TX, TX, (g) => { g.drawImage(LAD0, 0, 0); g.fillStyle = '#141010'; g.fillRect(12, 10, 40, 44); g.fillStyle = '#f5c232'; g.beginPath(); g.arc(32, 32, 15, 0, 7); g.fill(); g.fillStyle = '#c8281e'; g.beginPath(); g.arc(32, 32, 6, 0, 7); g.fill(); g.fillStyle = '#f6ede3'; g.font = 'bold 7px sans-serif'; g.textAlign = 'center'; g.fillText('VINILO', 32, 52); }),
   lienzo(TX, TX, (g) => { g.drawImage(LAD0, 0, 0); g.fillStyle = '#f6ede3'; g.fillRect(10, 12, 44, 40); g.fillStyle = '#e0a24a'; g.beginPath(); g.arc(32, 32, 16, 0, 7); g.fill(); g.fillStyle = '#d8301f'; g.beginPath(); g.arc(32, 32, 13, 0, 7); g.fill(); g.fillStyle = '#fbf3df'; [[27, 28], [37, 30], [31, 38]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }); }),
 ];
-const texDe = (x, y) => { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; const k = h % 20; return k < 11 ? 0 : k < 15 ? 1 : k < 17 ? 2 : k < 18 ? 3 : k < 19 ? 4 : 5; };
+// Logos de la casa y frases pintadas en las paredes (128×128 para que se lean)
+const imgLogo = (src, f) => { const i = new Image(); i.onload = () => f(i); i.src = src; };
+const cartel = (src, fondo) => { const c = lienzo(128, 128, (g) => { g.drawImage(LAD0, 0, 0, 128, 128); });
+  imgLogo(src, (i) => { const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(19, 19, 94, 94); g.fillStyle = fondo; g.fillRect(14, 14, 94, 94); g.strokeStyle = '#141010'; g.lineWidth = 3; g.strokeRect(14, 14, 94, 94); const k = Math.min(82 / i.width, 82 / i.height); g.drawImage(i, 61 - i.width * k / 2, 61 - i.height * k / 2, i.width * k, i.height * k); });
+  return c; };
+const FRASES = [['Queso.', 'Salsa.', 'Repetir.'], ['Más queso,', 'menos', 'drama'], ['In pizza', 'we trust'], ['La masa', 'manda'], ['Horno', 'a 450°'], ['Sin pizza', 'no hay', 'paraíso'], ['Amasá', 'tu', 'destino']];
+const pintada = (lineas, color) => { const c = lienzo(128, 128, () => {}); const dib = () => { const g = c.getContext('2d'); g.drawImage(LAD0, 0, 0, 128, 128); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const tam = lineas.length > 2 ? 26 : 30; g.font = `${tam}px "Lilita One", Impact, sans-serif`;
+  lineas.forEach((l, i) => { const y = 64 + (i - (lineas.length - 1) / 2) * (tam + 4); g.save(); g.translate(64, y); g.rotate(-.06); let k = Math.min(1, 116 / g.measureText(l).width); g.scale(k, 1); g.lineWidth = 6; g.strokeStyle = 'rgba(20,10,8,.85)'; g.strokeText(l, 0, 0); g.fillStyle = color; g.fillText(l, 0, 0); g.restore(); });
+  g.fillStyle = color; g.globalAlpha = .7; for (let i = 0; i < 3; i++) g.fillRect(30 + i * 31, 64 + lineas.length * 15 + 6, 2, 6 + i * 4); g.globalAlpha = 1; };
+  dib(); try { document.fonts && document.fonts.ready.then(dib); } catch (_) { /* nada */ } return c; };
+const LOGOS = [cartel('/gato.png', '#f6ede3'), cartel('/logo.png', '#f6ede3')];
+const PINTADAS = FRASES.map((f, i) => pintada(f, ['#f6ede3', '#f5c232', '#ffffff', '#f5c232'][i % 4]));
+const texDe = (x, y) => { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; const k = h % 64;
+  if (k < 34) return TEX[0]; if (k < 48) return TEX[1]; if (k < 51) return TEX[2]; if (k < 53) return TEX[3]; if (k < 54) return TEX[4]; if (k < 55) return TEX[5];
+  if (k < 59) return LOGOS[(h >>> 8) % LOGOS.length]; return PINTADAS[(h >>> 8) % PINTADAS.length]; };
+const CERVEZA = lienzo(48, 64, (g) => {
+  g.lineWidth = 2.5; g.strokeStyle = '#141010'; g.lineJoin = 'round';
+  g.fillStyle = 'rgba(255,207,63,.25)'; g.beginPath(); g.arc(22, 36, 22, 0, 7); g.fill();
+  g.fillStyle = '#f5b51e'; g.beginPath(); g.moveTo(8, 22); g.lineTo(34, 22); g.lineTo(32, 60); g.lineTo(10, 60); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = '#141010'; g.beginPath(); g.arc(36, 40, 8, -1.3, 1.3); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(12, 20, 6, 0, 7); g.arc(21, 16, 8, 0, 7); g.arc(30, 20, 6, 0, 7); g.fill(); g.stroke(); g.fillRect(8, 18, 26, 6);
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(14, 28, 3, 26); g.fillStyle = '#ffcf3f'; g.font = 'bold 12px sans-serif'; g.fillText('✶', 0, 10); g.fillText('✶', 38, 14);
+});
 
 // ---------- sprites ----------
 const SPW = 64, SPH = 96;
@@ -219,15 +255,17 @@ function dibujar(ahora) {
     zbuf[c] = d;
     const h = H / Math.max(.05, d);
     let wx = lado === 0 ? py + d * ry : px + d * rx; wx -= Math.floor(wx);
-    let tx = Math.floor(wx * TX); if ((lado === 0 && rx > 0) || (lado === 1 && ry < 0)) tx = TX - tx - 1;
+    const T = texDe(mx, my), TW = T.width;
+    let tx = Math.floor(wx * TW); if ((lado === 0 && rx < 0) || (lado === 1 && ry > 0)) tx = TW - tx - 1;
     const y0 = hz - h / 2;
-    ctx.drawImage(TEX[texDe(mx, my)], tx, 0, 1, TX, c, y0, 1, h);
+    ctx.drawImage(T, tx, 0, 1, T.height, c, y0, 1, h);
     const osc = Math.min(.88, d / 13 + (lado ? .18 : 0));
     if (osc > .02) { ctx.fillStyle = `rgba(13,7,5,${osc})`; ctx.fillRect(c, y0, 1, h); }
   }
   // sprites
   const lista = [];
   lista.push({ x: mapa.horno.x, y: mapa.horno.y, img: HORNO, esc: 1.25, horno: true });
+  for (const [x, y, tomado] of mapa.premios || []) if (!tomado) lista.push({ x, y, img: CERVEZA, esc: .42 + Math.sin(ahora / 300) * .03, brillo: true });
   for (const [x, y, k] of mapa.deco) lista.push({ x: x + .5, y: y + .5, img: DECO[k], esc: .45 });
   const t = performance.now() - 100;
   for (const [id, o] of otros) {
@@ -254,7 +292,7 @@ function dibujar(ahora) {
       const ix = Math.floor((c - x0) / ancho * s.img.width);
       ctx.drawImage(s.img, ix, 0, 1, s.img.height, c, top, 1, alto);
     }
-    if (!s.horno && osc > .05) { ctx.fillStyle = `rgba(13,7,5,${osc})`; for (let c = Math.max(0, x0); c < Math.min(W, x1); c++) if (tY < zbuf[c]) ctx.fillRect(c, top, 1, alto); }
+    if (!s.horno && !s.brillo && osc > .05) { ctx.fillStyle = `rgba(13,7,5,${osc})`; for (let c = Math.max(0, x0); c < Math.min(W, x1); c++) if (tY < zbuf[c]) ctx.fillRect(c, top, 1, alto); }
     if (s.horno && tY < zbuf[Math.max(0, Math.min(W - 1, scrX))]) { const g2 = ctx.createRadialGradient(scrX, piso - alto * .25, 2, scrX, piso - alto * .25, alto); g2.addColorStop(0, 'rgba(255,170,60,.35)'); g2.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = g2; ctx.fillRect(scrX - alto, top - alto * .5, alto * 2, alto * 2); }
     if (s.nombre && Math.sqrt(s.d) < 7 && scrX > 0 && scrX < W && tY < zbuf[scrX]) {
       ctx.font = `bold ${Math.max(7, Math.min(14, 14 / Math.sqrt(s.d) * 2))}px sans-serif`; ctx.textAlign = 'center';
@@ -307,7 +345,7 @@ function bucle(ahora) {
     else if (fase === 'carrera' && libre && !llegue && Math.abs(av) > .08) { const v = VEL * Math.max(-.6, Math.min(1, av)); mover(px + Math.cos(pa) * v * dt, py + Math.sin(pa) * v * dt); paso += dt * 11 * Math.abs(av); }
     if (swing > 0) swing = Math.max(0, swing - dt / .32);
     if (fase === 'carrera' && !llegue && Math.hypot(px - mapa.horno.x, py - mapa.horno.y) < .95) { llegue = true; enviar({ t: 'llegue' }); sonido('fin'); }
-    if (ahora - ultEnvio > 80 && (Math.abs(px - ex) + Math.abs(py - ey) + Math.abs(pa - ea) > .01)) { ultEnvio = ahora; ex = px; ey = py; ea = pa; enviar({ t: 'mov', x: px, y: py, a: pa }); }
+    if (!congelado && ahora - ultEnvio > 80 && (Math.abs(px - ex) + Math.abs(py - ey) + Math.abs(pa - ea) > .01)) { ultEnvio = ahora; ex = px; ey = py; ea = pa; enviar({ t: 'mov', x: px, y: py, a: pa }); }
     dibujar(ahora);
     if (fase === 'carrera' && est.inicio) { const s = Math.max(0, Math.floor((Date.now() + relojOff - est.inicio) / 1000)); $('#h-t').textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
     if (fase === 'cuenta') { const n = Math.max(0, Math.ceil((est.cuenta - (Date.now() - (est._r || (est._r = Date.now())))) / 1000)); const el = $('#cnt'); if (el && el.textContent !== String(n || '¡YA!')) el.textContent = n || '¡YA!'; }
@@ -317,11 +355,21 @@ function bucle(ahora) {
 function pintarHud() {
   const c = $('#centro'), r = $('#res');
   r.style.display = 'none';
-  if (fase === 'lobby') c.innerHTML = '<div class="msg"><h2>¡Estás en la salida!</h2><p>Mirá la pantalla del bar: la carrera arranca cuando el admin largue. Llevá la pizza al horno antes que nadie.</p></div>';
+  if (fase === 'lobby') c.innerHTML = `<div class="msg"><h2>¡Estás en la salida!</h2><p>Mirá la pantalla del bar: la carrera arranca cuando el admin largue. Llevá la pizza al horno antes que nadie.</p>${est.premios && est.premios.total ? `<p class="tusp">🍺 Hay ${est.premios.total} premios escondidos (${esc((mapa && mapa.premio) || 'premio')}): pasá por encima para ganarlos</p>` : ''}</div>`;
   else if (fase === 'cuenta') { est._r = Date.now(); c.innerHTML = '<div class="grande" id="cnt">3</div>'; }
   else if (fase === 'carrera') { const mio = (est.llegaron || []).find((x) => x.id === ID); c.innerHTML = mio ? `<div class="msg"><h2>¡Llegaste ${mio.puesto}.º! 🍕</h2><p>${fmtMs(mio.ms)} · Mirá cómo llegan los demás en la pantalla.</p></div>` : ''; }
   else if (fase === 'fin') { c.innerHTML = ''; const ll = est.llegaron || []; r.style.display = 'flex';
-    r.innerHTML = `<div class="msg"><h2 style="font-size:40px;color:#f5c232">${ll[0] ? `¡Ganó ${esc(ll[0].nombre)}!` : 'Nadie llegó al horno'}</h2>${ll.length ? `<ol>${ll.slice(0, 5).map((x) => `<li>${esc(x.nombre)} · ${fmtMs(x.ms)}</li>`).join('')}</ol>` : ''}<p>Esperá la revancha en la pantalla del bar.</p></div>`; }
+    const filas = tablaFinal(est), prem = (mapa && mapa.premio) || 'premio', mios = (est.premios && est.premios.ganadores || []).find((g) => g.id === ID);
+    r.innerHTML = `<div class="msg"><h2 style="font-size:36px;color:#f5c232">${ll[0] ? `¡Ganó ${esc(ll[0].nombre)}!` : 'Nadie llegó al horno'}</h2>
+      ${mios ? `<div class="tusp">🍺 Ganaste ${mios.n} × ${esc(prem)} · mostrá esta pantalla en la barra</div>` : ''}
+      ${filas.length ? `<table>${filas.slice(0, 12).map((f) => `<tr class="${f.id === ID ? 'yo' : ''}"><td>${f.puesto}</td><td>${esc(f.nombre)}</td><td>${f.tiempo}</td><td>${f.n ? '🍺'.repeat(Math.min(f.n, 5)) : ''}</td></tr>`).join('')}</table>` : ''}
+      <p>Esperá la revancha en la pantalla del bar.</p></div>`; }
+}
+function tablaFinal(e) {
+  const g = (e.premios && e.premios.ganadores) || [], ll = e.llegaron || [];
+  const filas = ll.map((x) => ({ id: x.id, puesto: x.puesto + '.º', nombre: x.nombre, tiempo: fmtMs(x.ms), n: x.premios || 0 }));
+  for (const x of g) if (!ll.some((l) => l.id === x.id)) filas.push({ id: x.id, puesto: '—', nombre: x.nombre, tiempo: 'no llegó', n: x.n });
+  return filas;
 }
 const fmtMs = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -335,11 +383,14 @@ function sonido(k) {
   else if (k === 'acierto') { tono(660, .1); setTimeout(() => tono(990, .15), 90); }
   else if (k === 'cuenta') [0, 1000, 2000].forEach((d) => setTimeout(() => tono(440, .15), d));
   else if (k === 'largada') tono(880, .4);
+  else if (k === 'premio') [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => tono(f, .14, 'triangle', .1), i * 90));
   else if (k === 'fin') [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tono(f, .2), i * 120));
 }
 
 if (!SALA) { $('#card').innerHTML = '<h2 style="color:#20130f">Laberinto del Pizzaiolo</h2><p>Escaneá el QR que aparece en la pantalla del bar para entrar al juego.</p>'; }
 else { pantallaIngreso(); conectar(); }
+// Solo para pruebas visuales (#prueba): ubicar la cámara sin moverse en el servidor
+if (location.hash === '#prueba') window.__lb = { mapa: () => mapa, texDe: (x, y) => [TEX.indexOf(texDe(x, y)), LOGOS.indexOf(texDe(x, y)), PINTADAS.indexOf(texDe(x, y))], ver: (x, y, a) => { congelado = true; px = x; py = y; pa = a; } };
 requestAnimationFrame(bucle);
 }
 </script>

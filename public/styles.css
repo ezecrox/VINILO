@@ -1101,3 +1101,10 @@ body.tv .gh-arena, body.tv .gh-wrap .esc { max-height: calc(100vh - 110px); max-
 body.tv .lb-arena { min-height: calc(100vh - 120px); }
 @media (max-width: 800px) { .lb-arena { grid-template-columns: 1fr; } .lb-lado { flex-direction: row; flex-wrap: wrap; } .lb-dato { flex: 1; } .lb-podio { width: 100%; } }
 .lb-res .gh-trofeo { font-size: 4.5rem; line-height: 1; }
+.lb-pg { color: #f5c232 !important; font-weight: 800; margin: 4px 0 0; }
+.lb-tabla { max-height: 60%; overflow: auto; margin: 10px 0; border-radius: 14px; background: #241713; padding: 6px 10px; min-width: min(560px, 90%); }
+.lb-tabla table { width: 100%; border-collapse: collapse; font-weight: 800; color: #fff; }
+.lb-tabla th { color: #cdb8ad; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; text-align: left; padding: 4px 8px; position: sticky; top: 0; background: #241713; }
+.lb-tabla td { padding: 3px 8px; border-top: 1px solid #3a2a24; text-align: left; } .lb-tabla td:nth-child(3) { font-variant-numeric: tabular-nums; }
+.lb-res h2 { font-size: 2.2rem !important; } .lb-res .gh-trofeo { font-size: 3rem; }
+#lb-premio { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #ccc; }

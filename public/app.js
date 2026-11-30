@@ -2613,28 +2613,48 @@
     const control = puede('juegosControl');
     main.innerHTML = `<div class="pz lb">
       <div class="pz-top"><div class="pz-marca"><img src="/gato.png" alt=""><div><h1>Laberinto del Pizzaiolo</h1><p id="lb-sub">Conectando…</p></div></div>
-        <div class="pz-acc">${control ? '<button class="bv-btn pz-ini" id="lb-ini">▶ Iniciar juego</button><button class="bv-btn pz-ini" id="lb-go" hidden>🍕 Largar carrera</button><button class="bv-btn" id="lb-fin" hidden>⏹ Terminar</button>' : ''}
+        <div class="pz-acc">${control ? `<label class="pg-obj">Mapa <select id="lb-nivel"><option value="1">1 · Fácil</option><option value="2">2 · Medio</option><option value="3">3 · Difícil</option><option value="4">4 · Experto</option></select></label>
+          <label class="pg-obj">Premios <select id="lb-np">${Array.from({ length: 11 }, (_, i) => `<option>${i}</option>`).join('')}</select></label>
+          <label class="pg-obj">Premio <input id="lb-premio" maxlength="30" size="14"></label>` : ''}
+          ${control ? '<button class="bv-btn pz-ini" id="lb-ini">▶ Iniciar juego</button><button class="bv-btn pz-ini" id="lb-go" hidden>🍕 Largar carrera</button><button class="bv-btn" id="lb-fin" hidden>⏹ Terminar</button>' : ''}
           <button class="bv-btn" id="lb-nuevo">🔀 Otro laberinto</button><button class="bv-btn" id="lb-lib">🔓 Liberar</button><button class="bv-btn" id="lb-tv">📺 Modo TV</button></div></div>
       <div class="lb-wrap" id="lb-wrap"></div>
-      <p class="pg-ayuda">Cada uno juega en primera persona desde el celular. En la pantalla se ve el laberinto entero con todos los pizzaiolos, sin decir quién es quién.</p></div>`;
+      <p class="pg-ayuda">Cada uno juega en primera persona desde el celular. En la pantalla se ve el laberinto entero con cada pizzaiolo y su nombre. Los premios escondidos aparecen en el mapa recién cuando alguien los encuentra.</p></div>`;
     let sala = null, qrSvg = '', ws = null, vivo = true, previa = true, arranca = 0, contando = false;
     let mapa = null, E = { fase: 'lobby', llegaron: [] }, relojOff = 0, J = [], P = [], pafs = [];
     const enviar = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+    let cfg = { nivel: 4, premios: 5, premio: 'Cerveza gratis' }; try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('lb_cfg') || '{}') }; } catch (_) { /* nada */ }
+    const mandarCfg = () => { try { localStorage.setItem('lb_cfg', JSON.stringify(cfg)); } catch (_) { /* nada */ } enviar({ t: 'config', ...cfg }); };
+    const verCfg = () => { if (!$('#lb-nivel')) return; if (document.activeElement !== $('#lb-nivel')) $('#lb-nivel').value = String(cfg.nivel); if (document.activeElement !== $('#lb-np')) $('#lb-np').value = String(cfg.premios); if (document.activeElement !== $('#lb-premio')) $('#lb-premio').value = cfg.premio; };
+    if ($('#lb-nivel')) {
+      verCfg();
+      $('#lb-nivel').onchange = (e) => { if (E.fase === 'carrera' && !confirm('Hay una carrera en curso. El mapa nuevo se usa en la próxima. ¿Seguir?')) { verCfg(); return; } cfg.nivel = Number(e.target.value); mandarCfg(); };
+      $('#lb-np').onchange = (e) => { cfg.premios = Number(e.target.value); mandarCfg(); };
+      $('#lb-premio').onchange = (e) => { cfg.premio = e.target.value.trim() || 'Cerveza gratis'; mandarCfg(); };
+    }
     const conectar = () => {
       let guardada = ''; try { guardada = sessionStorage.getItem('lb_sala') || ''; } catch (_) { /* nada */ }
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/laberinto?rol=tv&token=${encodeURIComponent(S.token)}&sala=${guardada}`);
+      ws.onopen = () => { if (control) mandarCfg(); };
       ws.onmessage = async (e) => {
         let m; try { m = JSON.parse(e.data); } catch (_) { return; }
         if (m.t === 'sala') { sala = m.codigo; try { sessionStorage.setItem('lb_sala', sala); } catch (_) { /* nada */ }
           try { const q = await api('/api/laberinto/qr?sala=' + sala); qrSvg = q.qr; } catch (_) { /* nada */ } $('#lb-sub').textContent = `Sala ${sala} · escaneá el QR con el celular`; pintar(); }
         else if (m.t === 'mapa') { mapa = m; fondo = null; }
-        else if (m.t === 'estado') { const antes = E.fase; E = m; relojOff = m.ahora - Date.now(); E._fin = m.fin != null ? Date.now() + m.fin : null; E._cuenta = Date.now() + (m.cuenta || 0);
+        else if (m.t === 'estado') { const antes = E.fase; E = m; if (m.cfg) { cfg = m.cfg; verCfg(); } relojOff = m.ahora - Date.now(); E._fin = m.fin != null ? Date.now() + m.fin : null; E._cuenta = Date.now() + (m.cuenta || 0);
           if (m.fase !== 'lobby' && previa) previa = false; if (antes !== m.fase || m.fase !== 'carrera') pintar(); else pintarLlegadas(); if (m.fase === 'fin' && antes !== 'fin') confeti(); }
         else if (m.t === 'jug') { J = m.lista; contar(); if (E.fase === 'lobby' && !previa) pintarLobby(); else if (previa) pintar(); }
         else if (m.t === 'pos') P = m.j;
         else if (m.t === 'paf') pafs.push({ x: m.x, y: m.y, t: performance.now() });
+        else if (m.t === 'premio') { if (mapa && mapa.premios[m.i]) mapa.premios[m.i][2] = 1; pafs.push({ x: m.x, y: m.y, t: performance.now(), txt: '🍺 ' + m.nombre }); }
       };
       ws.onclose = () => { if (vivo) { $('#lb-sub').textContent = 'Reconectando…'; setTimeout(conectar, 1500); } };
+    };
+    const filasFinal = () => {
+      const ll = E.llegaron || [], g = (E.premios && E.premios.ganadores) || [];
+      const f = ll.map((x) => ({ puesto: ['🥇', '🥈', '🥉'][x.puesto - 1] || x.puesto + '.º', nombre: x.nombre, tiempo: fmt(x.ms), n: x.premios || 0 }));
+      for (const x of g) if (!ll.some((l) => l.id === x.id)) f.push({ puesto: '—', nombre: x.nombre, tiempo: 'no llegó', n: x.n });
+      return f;
     };
     const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     const contar = () => { const el = $('#lb-n'); if (el) el.textContent = J.filter((j) => j.conectado).length; };
@@ -2647,6 +2667,7 @@
             <div class="lb-dato"><small>Jugando</small><b id="lb-n">0</b></div>
             <div class="lb-dato"><small>Tiempo</small><b id="lb-reloj">0:00</b></div>
             <div class="lb-dato"><small>Llegaron al horno</small><b id="lb-ll">0</b></div>
+            <div class="lb-dato" id="lb-pd"><small id="lb-pt">Premios escondidos</small><b id="lb-pq">0</b></div>
             <div id="lb-podio" class="lb-podio"></div>
           </div>
           <div class="lb-mapa"><canvas id="lb-cv" width="900" height="900" aria-label="Mapa del laberinto con los jugadores"></canvas><div class="lb-over" id="lb-over"></div></div>
@@ -2655,7 +2676,10 @@
     };
     const pintarLlegadas = () => {
       const ll = E.llegaron || []; const n = $('#lb-ll'); if (n) n.textContent = ll.length;
-      const p = $('#lb-podio'); if (p) p.innerHTML = ll.length ? ll.slice(0, 5).map((x, i) => `<div><span>${['🥇', '🥈', '🥉', '4.º', '5.º'][i]}</span><b>${esc(x.nombre)}</b><em>${fmt(x.ms)}</em></div>`).join('') : '<p>El primero que llegue al horno 🔥 gana.</p>';
+      const pr = E.premios || { total: 0, quedan: 0, ganadores: [] };
+      if ($('#lb-pd')) { $('#lb-pd').hidden = !pr.total; $('#lb-pt').textContent = `🍺 ${(mapa && mapa.premio) || 'Premios'} · quedan`; $('#lb-pq').textContent = `${pr.quedan} de ${pr.total}`; }
+      const p = $('#lb-podio'); if (p) p.innerHTML = (ll.length ? ll.slice(0, 5).map((x, i) => `<div><span>${['🥇', '🥈', '🥉', '4.º', '5.º'][i]}</span><b>${esc(x.nombre)}</b><em>${fmt(x.ms)}${x.premios ? ' · ' + '🍺'.repeat(Math.min(5, x.premios)) : ''}</em></div>`).join('') : '<p>El primero que llegue al horno 🔥 gana.</p>')
+        + (pr.ganadores.length ? `<p class="lb-pg">🍺 Encontraron premio: ${pr.ganadores.map((g) => `${esc(g.nombre)}${g.n > 1 ? ' ×' + g.n : ''}`).join(', ')}</p>` : '');
     };
     const pintarLobby = () => { const o = $('#lb-over'); if (o && E.fase === 'lobby') pintarOver(); };
     const pintarOver = () => {
@@ -2665,8 +2689,8 @@
           <p class="pg-cod">Sala <b>${esc(sala || '…')}</b>${control ? ' · cuando estén, tocá <b>🍕 Largar carrera</b>' : ''}</p></div>`;
       else if (E.fase === 'cuenta') h = '<div class="lb-cuenta" id="lb-cnt">3</div>';
       else if (E.fase === 'fin') { const ll = E.llegaron || [];
-        h = `<div class="lb-res"><div class="gh-trofeo">🏆</div><h2>${ll[0] ? `¡Ganó ${esc(ll[0].nombre)}!` : 'Nadie llegó al horno'}</h2>${ll[0] ? `<p>Llegó en ${fmt(ll[0].ms)}</p>` : ''}
-          <div class="lb-top">${ll.slice(0, 3).map((x, i) => `<div class="p${i + 1}"><span>${['🥇', '🥈', '🥉'][i]}</span><b>${esc(x.nombre)}</b><em>${fmt(x.ms)}</em></div>`).join('')}</div>
+        h = `<div class="lb-res"><div class="gh-trofeo">🏆</div><h2>${ll[0] ? `¡Ganó ${esc(ll[0].nombre)}!` : 'Nadie llegó al horno'}</h2>
+          ${filasFinal().length ? `<div class="lb-tabla"><table><thead><tr><th>Puesto</th><th>Jugador</th><th>Tiempo</th><th>${esc((mapa && mapa.premio) || 'Premios')}</th></tr></thead><tbody>${filasFinal().map((f) => `<tr><td>${f.puesto}</td><td>${esc(f.nombre)}</td><td>${f.tiempo}</td><td>${f.n ? '🍺'.repeat(Math.min(f.n, 5)) + (f.n > 1 ? ' ×' + f.n : '') : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
           ${control ? '<div class="pg-fin-acc"><button class="bv-btn" id="lb-rev">🔁 Revancha (otro laberinto)</button><button class="bv-btn" id="lb-otros">👥 Que jueguen otros</button></div>' : ''}</div>`; }
       o.innerHTML = h; o.className = 'lb-over' + (h ? ' on' : '');
       if ($('#lb-rev')) $('#lb-rev').onclick = () => enviar({ t: 'largar' });
@@ -2691,11 +2715,17 @@
       const hx = mapa.horno.x * k, hy = mapa.horno.y * k, pul = 1 + Math.sin(t / 250) * .15;
       const gr = g.createRadialGradient(hx, hy, 2, hx, hy, k * 2.6 * pul); gr.addColorStop(0, 'rgba(255,200,80,.85)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gr; g.fillRect(hx - k * 3, hy - k * 3, k * 6, k * 6);
       g.font = `${k * 1.5}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔥', hx, hy);
-      // jugadores: todos iguales (sin nombres ni colores)
-      for (const [, x, y, , st, ll] of P) { if (ll) continue;
-        g.beginPath(); g.arc(x * k, y * k, k * .42, 0, 7); g.fillStyle = st ? '#ffcf3f' : '#f6ede3'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#141010'; g.stroke(); }
-      pafs = pafs.filter((p) => t - p.t < 900);
-      for (const p of pafs) { const a = (t - p.t) / 900; g.globalAlpha = 1 - a; g.font = `bold ${k * (1.2 + a)}px "Lilita One", sans-serif`; g.fillStyle = '#ffcf3f'; g.strokeStyle = '#8e1a13'; g.lineWidth = 3; g.strokeText('¡PAF!', p.x * k, p.y * k - k * (1 + a * 1.5)); g.fillText('¡PAF!', p.x * k, p.y * k - k * (1 + a * 1.5)); g.globalAlpha = 1; }
+      // premios: se ven en el mapa recién cuando alguien los encontró (al final, todos)
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const [x, y, tom] of mapa.premios || []) { if (!tom && E.fase !== 'fin') continue; g.globalAlpha = tom ? 1 : .55; g.font = `${Math.min(k * 1.1, 30)}px sans-serif`; g.fillText('🍺', x * k, y * k); g.globalAlpha = 1; }
+      // jugadores: punto con su color y su nombre
+      const rad = Math.min(k * .42, 11), quien = new Map(J.map((j) => [j.id, j]));
+      for (const [id, x, y, , st, ll] of P) { if (ll) continue; const j = quien.get(id) || { nombre: '', c: '#f6ede3' };
+        g.beginPath(); g.arc(x * k, y * k, rad, 0, 7); g.fillStyle = j.c; g.fill(); g.lineWidth = st ? 4 : 2; g.strokeStyle = st ? '#ffcf3f' : '#fff'; g.stroke();
+        if (j.nombre) { g.font = '800 15px Nunito, sans-serif'; const tw = g.measureText(j.nombre).width, ty = y * k - rad - 11; g.fillStyle = 'rgba(13,9,9,.78)'; g.fillRect(x * k - tw / 2 - 5, ty - 9, tw + 10, 18); g.fillStyle = '#fff'; g.fillText(j.nombre, x * k, ty + 1); } }
+      pafs = pafs.filter((p) => t - p.t < (p.txt ? 2200 : 900));
+      for (const p of pafs) { if (p.txt) { const a = (t - p.t) / 2200; g.globalAlpha = 1 - a * a; g.font = '900 22px Nunito, sans-serif'; g.lineWidth = 4; g.strokeStyle = '#141010'; g.fillStyle = '#f5c232'; g.strokeText(p.txt, p.x * k, p.y * k - k - a * 30); g.fillText(p.txt, p.x * k, p.y * k - k - a * 30); g.globalAlpha = 1; continue; }
+        const a = (t - p.t) / 900; g.globalAlpha = 1 - a; g.font = `bold ${k * (1.2 + a)}px "Lilita One", sans-serif`; g.fillStyle = '#ffcf3f'; g.strokeStyle = '#8e1a13'; g.lineWidth = 3; g.strokeText('¡PAF!', p.x * k, p.y * k - k * (1 + a * 1.5)); g.fillText('¡PAF!', p.x * k, p.y * k - k * (1 + a * 1.5)); g.globalAlpha = 1; }
       const r = $('#lb-reloj'); if (r) r.textContent = E.fase === 'carrera' && E.inicio ? fmt(Date.now() + relojOff - E.inicio) + (E._fin ? ` · cierra en ${Math.ceil(Math.max(0, E._fin - Date.now()) / 1000)} s` : '') : E.fase === 'fin' && E.llegaron && E.llegaron[0] ? fmt(E.llegaron[0].ms) : '0:00';
       if (E.fase === 'cuenta') { const c = $('#lb-cnt'); if (c) { const n = Math.ceil(Math.max(0, E._cuenta - Date.now() - 500) / 1000); c.textContent = n || '¡YA!'; } }
     };
