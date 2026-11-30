@@ -28,4 +28,24 @@ module.exports = function ({ query }) {
       await query("INSERT INTO app_config (clave, valor) VALUES ('diag_desc_20261130', '1') ON CONFLICT DO NOTHING");
     } catch (e) { console.warn('DIAGDESC error: ' + e.message); }
   }, 12000);
+  // Segunda pasada: detalle de las ventas con descuento (ítems, mozo, mesa)
+  setTimeout(async () => {
+    try {
+      const { rows } = await query("SELECT 1 FROM app_config WHERE clave = 'diag_desc_20261130b'");
+      if (rows.length) return;
+      const cta = fudo.cuentasTablero().find((c) => c.id === 'galpon'); if (!cta) return;
+      const out = [];
+      for (const id of ['7568', '7567', '7528', '7490', '7483', '7482', '7481', '7477', '7476', '7473']) {
+        const v = await cta.get('/sales/' + id, { include: 'items,items.product,waiter,table' });
+        const inc = v.included || [];
+        const prod = Object.fromEntries(inc.filter((x) => x.type === 'Product').map((x) => [x.id, x.attributes.name]));
+        const its = inc.filter((x) => x.type === 'Item' && !(x.attributes || {}).canceled).map((x) => ({ p: prod[((x.relationships.product || {}).data || {}).id] || ((x.relationships.product || {}).data || {}).id, q: x.attributes.quantity, $: x.attributes.price }));
+        const w = inc.find((x) => x.type === 'User' || x.type === 'Waiter'); const tb = inc.find((x) => x.type === 'Table');
+        out.push({ v: id, mozo: w ? (w.attributes.name || w.attributes.firstName || JSON.stringify(w.attributes).slice(0, 60)) : null, mesa: tb ? tb.attributes.number : null, items: its });
+      }
+      const txt = JSON.stringify(out);
+      for (let i = 0, n = 0; i < txt.length; i += 3500, n++) console.log(`DIAGDESC2 parte ${n}: ` + txt.slice(i, i + 3500));
+      await query("INSERT INTO app_config (clave, valor) VALUES ('diag_desc_20261130b', '1') ON CONFLICT DO NOTHING");
+    } catch (e) { console.warn('DIAGDESC2 error: ' + e.message); }
+  }, 15000);
 };
