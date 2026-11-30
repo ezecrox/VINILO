@@ -206,6 +206,7 @@
     transferencia: '<path d="M4 8h14"/><path d="m14 4 4 4-4 4"/><path d="M20 16H6"/><path d="m10 12-4 4 4 4"/>',
     consumo: '<path d="M6 3h12l-1.2 7.2A4.9 4.9 0 0 1 12 14.5a4.9 4.9 0 0 1-4.8-4.3L6 3Z"/><path d="M12 14.5V20"/><path d="M8 21h8"/><path d="M6.6 7h10.8"/>',
     coins: '<circle cx="12" cy="12" r="9"/><path d="M9 8l3 8 3-8"/>',
+    laberinto: '<path d="M3 3h18v18H3z"/><path d="M7 3v10h4M15 7v14M7 17h4M11 7h4M19 11h-4"/>',
     hornos: '<path d="M3 20V12a9 8 0 0 1 18 0v8z"/><path d="M8 20v-4a4 4 0 0 1 8 0v4"/><path d="M12 4V2"/>',
     pong: '<rect x="2" y="6" width="3" height="9" rx="1"/><rect x="19" y="9" width="3" height="9" rx="1"/><circle cx="12" cy="12" r="3"/>',
     pizzaiolo: '<path d="M12 2 2 21h20z"/><circle cx="10" cy="14" r="1.4" fill="currentColor"/><circle cx="14" cy="16" r="1.4" fill="currentColor"/><circle cx="12" cy="10" r="1.2" fill="currentColor"/>',
@@ -278,6 +279,7 @@
     { id: 'pizzaiolo', lbl: 'Pizzaiolo (juego QR)', ok: () => puede('juegos') },
     { id: 'pong', lbl: 'Pong Pizza', ok: () => puede('juegos') },
     { id: 'hornos', lbl: 'Guerra de Hornos', ok: () => puede('juegos') },
+    { id: 'laberinto', lbl: 'Laberinto', ok: () => puede('juegos') },
     { sec: 'Ayuda' },
     { id: 'manuales', lbl: 'Manuales', ok: () => true },
   ];
@@ -2603,6 +2605,122 @@
     pintar(); botones(); conectar(); raf = requestAnimationFrame(tick);
     const vigia = setInterval(() => { if (!location.hash.startsWith('#/hornos')) VIEWS.hornos._fin(); }, 500);
     VIEWS.hornos._fin = () => { vivo = false; document.querySelectorAll('.cd10').forEach((x) => x.remove()); clearInterval(vigia); cancelAnimationFrame(raf); removeEventListener('keydown', kd); document.body.classList.remove('tv'); try { ws && ws.close(); } catch (_) { /* nada */ } VIEWS.hornos._fin = null; };
+  };
+
+  // ---------- Juegos: Laberinto del Pizzaiolo (primera persona en el celu, mapa anónimo en la TV) ----------
+  VIEWS.laberinto = async (main) => {
+    if (VIEWS.laberinto._fin) VIEWS.laberinto._fin();
+    const control = puede('juegosControl');
+    main.innerHTML = `<div class="pz lb">
+      <div class="pz-top"><div class="pz-marca"><img src="/gato.png" alt=""><div><h1>Laberinto del Pizzaiolo</h1><p id="lb-sub">Conectando…</p></div></div>
+        <div class="pz-acc">${control ? '<button class="bv-btn pz-ini" id="lb-ini">▶ Iniciar juego</button><button class="bv-btn pz-ini" id="lb-go" hidden>🍕 Largar carrera</button><button class="bv-btn" id="lb-fin" hidden>⏹ Terminar</button>' : ''}
+          <button class="bv-btn" id="lb-nuevo">🔀 Otro laberinto</button><button class="bv-btn" id="lb-lib">🔓 Liberar</button><button class="bv-btn" id="lb-tv">📺 Modo TV</button></div></div>
+      <div class="lb-wrap" id="lb-wrap"></div>
+      <p class="pg-ayuda">Cada uno juega en primera persona desde el celular. En la pantalla se ve el laberinto entero con todos los pizzaiolos, sin decir quién es quién.</p></div>`;
+    let sala = null, qrSvg = '', ws = null, vivo = true, previa = true, arranca = 0, contando = false;
+    let mapa = null, E = { fase: 'lobby', llegaron: [] }, relojOff = 0, J = [], P = [], pafs = [];
+    const enviar = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+    const conectar = () => {
+      let guardada = ''; try { guardada = sessionStorage.getItem('lb_sala') || ''; } catch (_) { /* nada */ }
+      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/laberinto?rol=tv&token=${encodeURIComponent(S.token)}&sala=${guardada}`);
+      ws.onmessage = async (e) => {
+        let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+        if (m.t === 'sala') { sala = m.codigo; try { sessionStorage.setItem('lb_sala', sala); } catch (_) { /* nada */ }
+          try { const q = await api('/api/laberinto/qr?sala=' + sala); qrSvg = q.qr; } catch (_) { /* nada */ } $('#lb-sub').textContent = `Sala ${sala} · escaneá el QR con el celular`; pintar(); }
+        else if (m.t === 'mapa') { mapa = m; fondo = null; }
+        else if (m.t === 'estado') { const antes = E.fase; E = m; relojOff = m.ahora - Date.now(); E._fin = m.fin != null ? Date.now() + m.fin : null; E._cuenta = Date.now() + (m.cuenta || 0);
+          if (m.fase !== 'lobby' && previa) previa = false; if (antes !== m.fase || m.fase !== 'carrera') pintar(); else pintarLlegadas(); if (m.fase === 'fin' && antes !== 'fin') confeti(); }
+        else if (m.t === 'jug') { J = m.lista; contar(); if (E.fase === 'lobby' && !previa) pintarLobby(); else if (previa) pintar(); }
+        else if (m.t === 'pos') P = m.j;
+        else if (m.t === 'paf') pafs.push({ x: m.x, y: m.y, t: performance.now() });
+      };
+      ws.onclose = () => { if (vivo) { $('#lb-sub').textContent = 'Reconectando…'; setTimeout(conectar, 1500); } };
+    };
+    const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const contar = () => { const el = $('#lb-n'); if (el) el.textContent = J.filter((j) => j.conectado).length; };
+    const pintar = () => {
+      const w = $('#lb-wrap'); if (!w) return;
+      if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ titulo: '¡Laberinto del Pizzaiolo!', texto: 'Sos un pizzaiolo con la pizza en la pala, en primera persona. Encontrá el horno antes que nadie. Si te cruzás a otro en un pasillo… ¡palazo!', qr: qrSvg,
+        extra: `<p class="pg-cod">👥 ${J.length} en la salida · Sala <b>${esc(sala || '…')}</b></p>` })}</div>`; botones(); return; }
+      w.innerHTML = `<div class="lb-arena" id="lb-arena">
+          <div class="lb-lado">
+            <div class="lb-dato"><small>Jugando</small><b id="lb-n">0</b></div>
+            <div class="lb-dato"><small>Tiempo</small><b id="lb-reloj">0:00</b></div>
+            <div class="lb-dato"><small>Llegaron al horno</small><b id="lb-ll">0</b></div>
+            <div id="lb-podio" class="lb-podio"></div>
+          </div>
+          <div class="lb-mapa"><canvas id="lb-cv" width="900" height="900" aria-label="Mapa del laberinto con los jugadores"></canvas><div class="lb-over" id="lb-over"></div></div>
+        </div>`;
+      contar(); pintarLlegadas(); pintarOver(); botones();
+    };
+    const pintarLlegadas = () => {
+      const ll = E.llegaron || []; const n = $('#lb-ll'); if (n) n.textContent = ll.length;
+      const p = $('#lb-podio'); if (p) p.innerHTML = ll.length ? ll.slice(0, 5).map((x, i) => `<div><span>${['🥇', '🥈', '🥉', '4.º', '5.º'][i]}</span><b>${esc(x.nombre)}</b><em>${fmt(x.ms)}</em></div>`).join('') : '<p>El primero que llegue al horno 🔥 gana.</p>';
+    };
+    const pintarLobby = () => { const o = $('#lb-over'); if (o && E.fase === 'lobby') pintarOver(); };
+    const pintarOver = () => {
+      const o = $('#lb-over'); if (!o) return; let h = '';
+      if (E.fase === 'lobby') h = `<div class="lb-lobby"><div class="lb-qr">${qrSvg}</div><h2>¡A la salida!</h2><p>Escaneá el QR, poné tu nombre y esperá la largada.</p>
+          <div class="lb-nombres">${J.map((j) => `<span class="${j.conectado ? '' : 'off'}">${esc(j.nombre)}</span>`).join('') || '<em>Esperando pizzaiolos…</em>'}</div>
+          <p class="pg-cod">Sala <b>${esc(sala || '…')}</b>${control ? ' · cuando estén, tocá <b>🍕 Largar carrera</b>' : ''}</p></div>`;
+      else if (E.fase === 'cuenta') h = '<div class="lb-cuenta" id="lb-cnt">3</div>';
+      else if (E.fase === 'fin') { const ll = E.llegaron || [];
+        h = `<div class="lb-res"><div class="gh-trofeo">🏆</div><h2>${ll[0] ? `¡Ganó ${esc(ll[0].nombre)}!` : 'Nadie llegó al horno'}</h2>${ll[0] ? `<p>Llegó en ${fmt(ll[0].ms)}</p>` : ''}
+          <div class="lb-top">${ll.slice(0, 3).map((x, i) => `<div class="p${i + 1}"><span>${['🥇', '🥈', '🥉'][i]}</span><b>${esc(x.nombre)}</b><em>${fmt(x.ms)}</em></div>`).join('')}</div>
+          ${control ? '<div class="pg-fin-acc"><button class="bv-btn" id="lb-rev">🔁 Revancha (otro laberinto)</button><button class="bv-btn" id="lb-otros">👥 Que jueguen otros</button></div>' : ''}</div>`; }
+      o.innerHTML = h; o.className = 'lb-over' + (h ? ' on' : '');
+      if ($('#lb-rev')) $('#lb-rev').onclick = () => enviar({ t: 'largar' });
+      if ($('#lb-otros')) $('#lb-otros').onclick = () => enviar({ t: 'liberar' });
+    };
+    // ---- mapa ----
+    let fondo = null, raf = 0;
+    const armarFondo = (L) => {
+      const c = document.createElement('canvas'); c.width = c.height = 900; const g = c.getContext('2d'), k = 900 / L.n;
+      g.fillStyle = '#2b1a12'; g.fillRect(0, 0, 900, 900);
+      for (let y = 0; y < L.n; y++) for (let x = 0; x < L.n; x++) if (L.filas[y][x] === '#') { g.fillStyle = (x + y) % 2 ? '#b4482b' : '#a94025'; g.fillRect(x * k, y * k, k + .5, k + .5); }
+      g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < L.n; y++) for (let x = 0; x < L.n; x++) if (L.filas[y][x] === '#' && y + 1 < L.n && L.filas[y + 1][x] !== '#') g.fillRect(x * k, (y + 1) * k, k, k * .25);
+      g.fillStyle = '#2f8f3c'; g.fillRect(k, k, k, k); g.fillStyle = '#fff'; g.font = `bold ${k * .6}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('S', k * 1.5, k * 1.55);
+      return c;
+    };
+    const dibujar = (t) => {
+      if (!vivo) return; raf = requestAnimationFrame(dibujar);
+      const cv = $('#lb-cv'); if (!cv || !mapa) return;
+      if (!fondo) fondo = armarFondo(mapa);
+      const g = cv.getContext('2d'), k = 900 / mapa.n; g.drawImage(fondo, 0, 0);
+      // horno con brillo
+      const hx = mapa.horno.x * k, hy = mapa.horno.y * k, pul = 1 + Math.sin(t / 250) * .15;
+      const gr = g.createRadialGradient(hx, hy, 2, hx, hy, k * 2.6 * pul); gr.addColorStop(0, 'rgba(255,200,80,.85)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gr; g.fillRect(hx - k * 3, hy - k * 3, k * 6, k * 6);
+      g.font = `${k * 1.5}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔥', hx, hy);
+      // jugadores: todos iguales (sin nombres ni colores)
+      for (const [, x, y, , st, ll] of P) { if (ll) continue;
+        g.beginPath(); g.arc(x * k, y * k, k * .42, 0, 7); g.fillStyle = st ? '#ffcf3f' : '#f6ede3'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#141010'; g.stroke(); }
+      pafs = pafs.filter((p) => t - p.t < 900);
+      for (const p of pafs) { const a = (t - p.t) / 900; g.globalAlpha = 1 - a; g.font = `bold ${k * (1.2 + a)}px "Lilita One", sans-serif`; g.fillStyle = '#ffcf3f'; g.strokeStyle = '#8e1a13'; g.lineWidth = 3; g.strokeText('¡PAF!', p.x * k, p.y * k - k * (1 + a * 1.5)); g.fillText('¡PAF!', p.x * k, p.y * k - k * (1 + a * 1.5)); g.globalAlpha = 1; }
+      const r = $('#lb-reloj'); if (r) r.textContent = E.fase === 'carrera' && E.inicio ? fmt(Date.now() + relojOff - E.inicio) + (E._fin ? ` · cierra en ${Math.ceil(Math.max(0, E._fin - Date.now()) / 1000)} s` : '') : E.fase === 'fin' && E.llegaron && E.llegaron[0] ? fmt(E.llegaron[0].ms) : '0:00';
+      if (E.fase === 'cuenta') { const c = $('#lb-cnt'); if (c) { const n = Math.ceil(Math.max(0, E._cuenta - Date.now() - 500) / 1000); c.textContent = n || '¡YA!'; } }
+    };
+    const confeti = () => { const o = $('#lb-over'); if (!o) return; for (let i = 0; i < 90; i++) { const p = document.createElement('i'); p.className = 'pg-cf'; p.style.left = Math.random() * 100 + '%'; p.style.background = ['#c8281e', '#ffcf3f', '#2f8f3c', '#fff', '#ff8a1f'][i % 5];
+      p.style.animationDelay = Math.random() * 1.2 + 's'; p.style.animationDuration = 2 + Math.random() * 1.8 + 's'; o.appendChild(p); setTimeout(() => p.remove(), 4500); } };
+    // ---- botones ----
+    const botones = () => {
+      if (!$('#lb-ini')) return;
+      $('#lb-ini').hidden = !previa || contando;
+      $('#lb-go').hidden = previa || E.fase !== 'lobby'; $('#lb-go').disabled = !J.length;
+      $('#lb-fin').hidden = E.fase !== 'carrera' && E.fase !== 'cuenta';
+    };
+    if ($('#lb-ini')) {
+      $('#lb-ini').onclick = () => { arranca = Date.now() + 10000; contando = true; botones();
+        conteoDiez(arranca, { titulo: '¡Arranca el Laberinto del Pizzaiolo!', alTerminar: () => { contando = false; if (!vivo) return; previa = false; pintar(); } }); };
+      $('#lb-go').onclick = () => enviar({ t: 'largar' });
+      $('#lb-fin').onclick = () => enviar({ t: 'terminar' });
+    }
+    $('#lb-nuevo').onclick = () => { if (E.fase === 'carrera' && !confirm('Hay una carrera en curso. ¿Cambiar de laberinto igual?')) return; enviar({ t: 'nuevo' }); };
+    $('#lb-lib').onclick = () => { if (confirm('¿Sacar a todos los jugadores de la sala?')) enviar({ t: 'liberar' }); };
+    $('#lb-tv').onclick = () => { document.body.classList.toggle('tv'); $('#lb-tv').textContent = document.body.classList.contains('tv') ? '✕ Salir' : '📺 Modo TV';
+      try { if (document.body.classList.contains('tv')) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.fullscreenElement && document.exitFullscreen(); } catch (_) { /* nada */ } };
+    pintar(); conectar(); raf = requestAnimationFrame(dibujar);
+    const vigia = setInterval(() => { if (!location.hash.startsWith('#/laberinto')) VIEWS.laberinto._fin(); }, 500);
+    VIEWS.laberinto._fin = () => { vivo = false; document.querySelectorAll('.cd10').forEach((x) => x.remove()); clearInterval(vigia); cancelAnimationFrame(raf); document.body.classList.remove('tv'); try { ws && ws.close(); } catch (_) { /* nada */ } VIEWS.laberinto._fin = null; };
   };
 
   VIEWS.pong = async (main) => {

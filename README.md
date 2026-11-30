@@ -294,6 +294,17 @@ El administrador ve cuántos lo leyeron y quiénes sí/no, puede editarlo (y vol
 Dos equipos (🍅 Tomate vs 🌿 Albahaca) juegan con el celular; la pantalla del bar muestra los hornos. Se elige la **cantidad de jugadores por lado** (1 a 30); con un QR único cada uno pone su nombre y se reparte solo en el equipo con menos gente. El admin (permiso *juegosControl*) inicia (conteo 10→0), arma los equipos y toca **Comenzar partida**.
 Rondas: **Amasado** (tocar o agitar), **Armado** (tocar solo el ingrediente que sigue en el pedido), **Horneado** (mantener el horno en la zona justa) y **La Pala** (cincha, vale doble). Se puntúa por promedio por jugador, así equipos desparejos compiten parejo; tope de toques por celular. Al final: equipo ganador, figuras de cada equipo, revancha o mezclar equipos.
 
+## Juegos → Laberinto del Pizzaiolo
+
+Carrera multijugador en primera persona (hasta 40 jugadores). Cada uno, desde el celular (`/laberinto?sala=CÓDIGO`, por QR), es un pizzaiolo con la pizza en la pala y tiene que llegar al horno del final del laberinto. El primero que llega gana; desde esa llegada quedan 25 segundos para que lleguen los demás.
+
+- Laberinto nuevo en cada carrera: 39×39 casillas con callejones sin salida y algunos atajos; el horno queda a 190 casillas o más de la salida (2 a 3 minutos de juego).
+- Controles: joystick (caminar y girar), arrastrar en la pantalla para mirar, botón **PALA** (o W/A/S/D y espacio en la compu).
+- Si te cruzás a otro, un palazo lo deja aturdido 1,5 s y lo empuja un poco. Es solo para divertirse.
+- En la pantalla general (Juegos → Laberinto) se ve cuántos juegan, el tiempo, quién llegó y el mapa completo con todos los jugadores como puntos iguales, sin decir quién es quién.
+- Quien tenga *Controlar juegos* inicia, larga la carrera, termina, pide revancha con otro laberinto o libera la sala.
+- El servidor valida la velocidad y las paredes, así que no se puede hacer trampa atravesando muros.
+
 ## Vinilo Coins (fidelidad, común a VINILO BAR y VINILO GALPON)
 
 - **Clientes:** se registran en `/coins` (QR del cartel de la pestaña *Resumen*) con nombre, celular, PIN y fecha de nacimiento. Obtienen su **QR personal**, ven saldo, nivel, movimientos, premios y cupones.

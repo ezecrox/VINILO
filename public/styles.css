@@ -1073,3 +1073,31 @@ body.tv .gh-arena, body.tv .gh-wrap .esc { max-height: calc(100vh - 110px); max-
 .vc-mul { background: #faf8f5; margin-bottom: 10px; } .vc-dias { display: flex; gap: 4px; flex-wrap: wrap; } .vc-dias label { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 7px; font-size: .82rem; background: #fff; cursor: pointer; }
 .vc-kpis { grid-template-columns: repeat(5, 1fr); } @media (max-width: 900px) { .vc-kpis { grid-template-columns: 1fr 1fr; } }
 .vc-qr { text-align: center; } .vc-qrimg svg { width: 220px; height: 220px; }
+
+/* ---------- Laberinto del Pizzaiolo (TV) ---------- */
+.lb-wrap { margin-top: 14px; }
+.lb-arena { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 18px; align-items: start; background: #141010; border-radius: 22px; padding: 18px; color: #fff; }
+.lb-lado { display: flex; flex-direction: column; gap: 12px; }
+.lb-dato { background: #241713; border-radius: 16px; padding: 12px 16px; }
+.lb-dato small { display: block; color: #cdb8ad; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; }
+.lb-dato b { font: 2.6rem/1.1 "Lilita One", Nunito, sans-serif; color: #f5c232; }
+.lb-podio { display: flex; flex-direction: column; gap: 6px; }
+.lb-podio div { display: flex; gap: 8px; align-items: baseline; background: #241713; border-radius: 12px; padding: 8px 12px; }
+.lb-podio b { flex: 1; } .lb-podio em { color: #cdb8ad; font-style: normal; font-variant-numeric: tabular-nums; } .lb-podio p { color: #cdb8ad; margin: 0; }
+.lb-mapa { position: relative; width: 100%; max-width: min(100%, 78vh); aspect-ratio: 1; justify-self: center; }
+.lb-mapa canvas { width: 100%; height: 100%; border-radius: 14px; display: block; }
+.lb-over { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; border-radius: 14px; background: rgba(13, 9, 9, .82); overflow: hidden; padding: 20px; }
+.lb-over.on { display: flex; flex-direction: column; }
+.lb-over h2 { font: 2.6rem "Lilita One", Nunito, sans-serif; color: #f5c232; margin: 6px 0; }
+.lb-over p { color: #efe3dc; margin: 4px 0; }
+.lb-lobby { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 560px; }
+.lb-qr { background: #fff; border-radius: 14px; padding: 10px; width: 220px; } .lb-qr svg { width: 100%; height: auto; display: block; }
+.lb-nombres { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.lb-nombres span { background: #f6ede3; color: #20130f; border-radius: 99px; padding: 4px 12px; font-weight: 800; } .lb-nombres span.off { opacity: .45; }
+.lb-cuenta { font: 12rem/1 "Lilita One", Nunito, sans-serif; color: #f5c232; text-shadow: 0 10px 0 #8e1a13; }
+.lb-top { display: flex; gap: 12px; justify-content: center; align-items: flex-end; margin: 14px 0; }
+.lb-top div { background: #241713; border-radius: 16px; padding: 12px 18px; display: flex; flex-direction: column; min-width: 140px; }
+.lb-top .p1 { background: #8e1a13; padding-block: 22px; } .lb-top span { font-size: 2rem; } .lb-top em { color: #cdb8ad; font-style: normal; }
+body.tv .lb-arena { min-height: calc(100vh - 120px); }
+@media (max-width: 800px) { .lb-arena { grid-template-columns: 1fr; } .lb-lado { flex-direction: row; flex-wrap: wrap; } .lb-dato { flex: 1; } .lb-podio { width: 100%; } }
+.lb-res .gh-trofeo { font-size: 4.5rem; line-height: 1; }

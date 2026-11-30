@@ -67,6 +67,7 @@ function serveStatic(req, res, pathname) {
   if (pathname === '/jugar' || pathname === '/jugar/') file = path.join(PUBLIC_DIR, 'juego.html'); // juego QR para comensales
   if (pathname === '/pong' || pathname === '/pong/') file = path.join(PUBLIC_DIR, 'pong.html'); // control del Pong Pizza
   if (pathname === '/hornos' || pathname === '/hornos/') file = path.join(PUBLIC_DIR, 'hornos.html'); // control de Guerra de Hornos
+  if (pathname === '/laberinto' || pathname === '/laberinto/') file = path.join(PUBLIC_DIR, 'laberinto.html'); // juego del Laberinto del Pizzaiolo
   if (pathname === '/coins' || pathname === '/coins/') file = path.join(PUBLIC_DIR, 'coins.html'); // portal de clientes de Vinilo Coins
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC_DIR, 'index.html');
   // Siempre revalidar: así cada publicación nueva llega al navegador sin tener que forzar la recarga
@@ -1020,6 +1021,7 @@ const server = http.createServer(async (req, res) => {
 });
 require('./src/pong')({ route, fail, permitir, server, currentUser });
 require('./src/hornos')({ route, fail, permitir, server, currentUser });
+require('./src/laberinto')({ route, fail, permitir, server, currentUser });
 require('./src/coins')({ route, query, tx, fail, permitir, toInt, str });
 
 
