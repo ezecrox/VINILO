@@ -1021,6 +1021,7 @@ const server = http.createServer(async (req, res) => {
 require('./src/pong')({ route, fail, permitir, server, currentUser });
 require('./src/hornos')({ route, fail, permitir, server, currentUser });
 require('./src/coins')({ route, query, tx, fail, permitir, toInt, str });
+require('./src/diag_descuentos')({ query });
 
 
 // Prueba única (pedida por el dueño): cambiar en Fudo el precio de "Franco de Aji Picante" (ID 157) a 88888
