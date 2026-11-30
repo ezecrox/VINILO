@@ -2643,7 +2643,7 @@
         else if (m.t === 'mapa') { mapa = m; fondo = null; }
         else if (m.t === 'estado') { const antes = E.fase; E = m; if (m.cfg) { cfg = m.cfg; verCfg(); } relojOff = m.ahora - Date.now(); E._fin = m.fin != null ? Date.now() + m.fin : null; E._cuenta = Date.now() + (m.cuenta || 0);
           if (m.fase !== 'lobby' && previa) previa = false; if (antes !== m.fase || m.fase !== 'carrera') pintar(); else pintarLlegadas(); if (m.fase === 'fin' && antes !== 'fin') confeti(); }
-        else if (m.t === 'jug') { J = m.lista; contar(); if (E.fase === 'lobby' && !previa) pintarLobby(); else if (previa) pintar(); }
+        else if (m.t === 'jug') { J = m.lista; contar(); if (E.fase === 'lobby' && !previa) pintarLobby(); else if (previa) pintar(); botones(); }
         else if (m.t === 'pos') P = m.j;
         else if (m.t === 'paf') pafs.push({ x: m.x, y: m.y, t: performance.now() });
         else if (m.t === 'premio') { if (mapa && mapa.premios[m.i]) mapa.premios[m.i][2] = 1; pafs.push({ x: m.x, y: m.y, t: performance.now(), txt: '🍺 ' + m.nombre }); }
