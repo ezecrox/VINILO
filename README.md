@@ -294,20 +294,30 @@ El administrador ve cuántos lo leyeron y quiénes sí/no, puede editarlo (y vol
 Dos equipos (🍅 Tomate vs 🌿 Albahaca) juegan con el celular; la pantalla del bar muestra los hornos. Se elige la **cantidad de jugadores por lado** (1 a 30); con un QR único cada uno pone su nombre y se reparte solo en el equipo con menos gente. El admin (permiso *juegosControl*) inicia (conteo 10→0), arma los equipos y toca **Comenzar partida**.
 Rondas: **Amasado** (tocar o agitar), **Armado** (tocar solo el ingrediente que sigue en el pedido), **Horneado** (mantener el horno en la zona justa) y **La Pala** (cincha, vale doble). Se puntúa por promedio por jugador, así equipos desparejos compiten parejo; tope de toques por celular. Al final: equipo ganador, figuras de cada equipo, revancha o mezclar equipos.
 
-## Juegos → Laberinto del Pizzaiolo
+## Juegos → Pizzaiolo por Junín
 
-Carrera multijugador en primera persona (hasta 40 jugadores). Cada uno, desde el celular (`/laberinto?sala=CÓDIGO`, por QR), es un pizzaiolo con la pizza en la pala y tiene que llegar al horno del final del laberinto. El primero que llega gana; desde esa llegada quedan 25 segundos para que lleguen los demás.
+Carrera multijugador en primera persona por Junín de noche (hasta 40 jugadores). Cada uno, desde el celular (`/laberinto?sala=CÓDIGO`, por QR), es un pizzaiolo con la pizza en la pala y tiene que llevarla al **horno de El Galpón** (Urquiza 77). El primero que llega gana; desde esa llegada quedan 25 segundos para los demás.
 
-- Laberinto nuevo en cada carrera, con callejones sin salida y algunos atajos. El admin elige el mapa: **1 · Fácil** (15×15), **2 · Medio** (21×21), **3 · Difícil** (29×29) o **4 · Experto** (39×39, el horno a 190 casillas o más: 2 a 3 minutos).
-- **Premios escondidos** (configurable: cantidad de 0 a 10 y texto del premio, por defecto 5 × "Cerveza gratis"). Están en callejones, lejos de la salida y del horno; el primero que pasa por encima se lo lleva. En la pantalla aparecen recién cuando alguien los encuentra.
-- Andan **personajes perdidos** por el laberinto (los ven todos igual): el guardacárcel (pelado, cara de loco, callado; cuando te ve se queda quieto y te sigue con la mirada, y si le pegás con la pala se le cae la botella de cerveza verde), un perrito que te sigue un rato y ladra, el pizzaiolo que busca el horno, el DJ (se le cae el vinilo), la moza (se le cae la bandeja) y un ratón. Lo que se cae queda en el piso. El perrito y el ratón esquivan la pala.
-- Las paredes tienen cada tanto los logos de la casa y frases pintadas ("Queso. Salsa. Repetir.", "In pizza we trust"…).
+- **Mundo abierto** (`src/ciudad.js`): la cuadrícula del centro, de noche y con faroles. La numeración arranca en la plaza 25 de Mayo. El trazado está simplificado y las distancias son aproximadas.
+  - Calles: Belgrano, Rivadavia, Roque Sáenz Peña, General Paz, Pellegrini; Italia, Benito de Miguel, Mayor López, Arias, Urquiza, Gandini, Alberdi, 25 de Mayo y Av. San Martín.
+  - Lugares: Plaza 25 de Mayo con la pirámide, Municipalidad, Iglesia San Ignacio, Banco Nación, Escuela N.º 1, Teatro San Carlos, Estación Junín con las vías y un tren, Parque Borchex y Laguna El Carpincho con su muelle.
+- **Se puede entrar** al **Vinilo Bar** (Sáenz Peña 212) y a **El Galpón** (Urquiza 77), armados según sus planos: salones, mesas, barras, cocina, estanterías, bacha, escenario, baños y el horno. También a la iglesia y a la estación. Cada esquina tiene su cartel con los nombres de las calles, y arriba del celular se ve dónde estás (por ejemplo, "Urquiza al 0").
+- **Salida** (la elige el admin): 1 · desde el Vinilo Bar, 2 · desde la Plaza, 3 · desde la Estación, 4 · desde la Laguna (la más lejos).
 - Controles: joystick (caminar y girar), arrastrar en la pantalla para mirar, botón **PALA** (o W/A/S/D y espacio en la compu).
 - Si te cruzás a otro, un palazo lo deja aturdido 1,5 s y lo empuja un poco. Es solo para divertirse.
-- En la pantalla general (Juegos → Laberinto) se ve cuántos juegan, el tiempo, quién llegó, cuántos premios quedan y el mapa completo con cada jugador (color y nombre).
+- **Premios escondidos por la ciudad** (configurable: cantidad de 0 a 10 y texto del premio, por defecto 5 × "Cerveza gratis"). El primero que pasa por encima se lo lleva. En la pantalla aparecen recién cuando alguien los encuentra.
+- Andan **personajes** por la ciudad (los ven todos igual):
+  - el guardacárcel (pelado, cara de loco, callado; cuando te ve se queda quieto y te sigue con la mirada, y si le pegás con la pala se le cae la botella de cerveza verde);
+  - un perrito que te sigue un rato y ladra;
+  - el pizzaiolo que busca el horno;
+  - el DJ (se le cae el vinilo) y la moza (se le cae la bandeja), que arrancan en el Vinilo Bar;
+  - un ratón.
+
+  Lo que se cae queda en el piso. El perrito y el ratón esquivan la pala.
+- En la pantalla general (Juegos → Pizzaiolo por Junín) se ve el plano de Junín con cada jugador (color y nombre), los personajes, cuántos juegan, el tiempo, quién llegó y cuántos premios quedan.
 - Al final se listan las llegadas con el tiempo y los premios de cada uno (también los que encontraron premio y no llegaron). El celular de cada ganador muestra su premio para reclamarlo en la barra.
-- Quien tenga *Controlar juegos* inicia, larga la carrera, termina, pide revancha con otro laberinto o libera la sala.
-- El servidor valida la velocidad y las paredes, así que no se puede hacer trampa atravesando muros.
+- Quien tenga *Controlar juegos* elige la salida y los premios, inicia, larga la carrera, termina, pide revancha o libera la sala.
+- El servidor valida la velocidad y las paredes, así que no se puede atravesar edificios.
 
 ## Vinilo Coins (fidelidad, común a VINILO BAR y VINILO GALPON)
 

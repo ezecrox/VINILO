@@ -279,7 +279,7 @@
     { id: 'pizzaiolo', lbl: 'Pizzaiolo (juego QR)', ok: () => puede('juegos') },
     { id: 'pong', lbl: 'Pong Pizza', ok: () => puede('juegos') },
     { id: 'hornos', lbl: 'Guerra de Hornos', ok: () => puede('juegos') },
-    { id: 'laberinto', lbl: 'Laberinto', ok: () => puede('juegos') },
+    { id: 'laberinto', lbl: 'Pizzaiolo por Junín', ok: () => puede('juegos') },
     { sec: 'Ayuda' },
     { id: 'manuales', lbl: 'Manuales', ok: () => true },
   ];
@@ -2607,19 +2607,19 @@
     VIEWS.hornos._fin = () => { vivo = false; document.querySelectorAll('.cd10').forEach((x) => x.remove()); clearInterval(vigia); cancelAnimationFrame(raf); removeEventListener('keydown', kd); document.body.classList.remove('tv'); try { ws && ws.close(); } catch (_) { /* nada */ } VIEWS.hornos._fin = null; };
   };
 
-  // ---------- Juegos: Laberinto del Pizzaiolo (primera persona en el celu, mapa anónimo en la TV) ----------
+  // ---------- Juegos: Pizzaiolo por Junín (primera persona en el celu por la ciudad, mapa en la TV) ----------
   VIEWS.laberinto = async (main) => {
     if (VIEWS.laberinto._fin) VIEWS.laberinto._fin();
     const control = puede('juegosControl');
     main.innerHTML = `<div class="pz lb">
-      <div class="pz-top"><div class="pz-marca"><img src="/gato.png" alt=""><div><h1>Laberinto del Pizzaiolo</h1><p id="lb-sub">Conectando…</p></div></div>
-        <div class="pz-acc">${control ? `<label class="pg-obj">Mapa <select id="lb-nivel"><option value="1">1 · Fácil</option><option value="2">2 · Medio</option><option value="3">3 · Difícil</option><option value="4">4 · Experto</option></select></label>
+      <div class="pz-top"><div class="pz-marca"><img src="/gato.png" alt=""><div><h1>Pizzaiolo por Junín</h1><p id="lb-sub">Conectando…</p></div></div>
+        <div class="pz-acc">${control ? `<label class="pg-obj">Salida <select id="lb-nivel"><option value="1">1 · Desde el Vinilo Bar</option><option value="2">2 · Desde la Plaza</option><option value="3">3 · Desde la Estación</option><option value="4">4 · Desde la Laguna</option></select></label>
           <label class="pg-obj">Premios <select id="lb-np">${Array.from({ length: 11 }, (_, i) => `<option>${i}</option>`).join('')}</select></label>
           <label class="pg-obj">Premio <input id="lb-premio" maxlength="30" size="14"></label>` : ''}
           ${control ? '<button class="bv-btn pz-ini" id="lb-ini">▶ Iniciar juego</button><button class="bv-btn pz-ini" id="lb-go" hidden>🍕 Largar carrera</button><button class="bv-btn" id="lb-fin" hidden>⏹ Terminar</button>' : ''}
-          <button class="bv-btn" id="lb-nuevo">🔀 Otro laberinto</button><button class="bv-btn" id="lb-lib">🔓 Liberar</button><button class="bv-btn" id="lb-tv">📺 Modo TV</button></div></div>
+          <button class="bv-btn" id="lb-nuevo">🔀 Repartir de nuevo</button><button class="bv-btn" id="lb-lib">🔓 Liberar</button><button class="bv-btn" id="lb-tv">📺 Modo TV</button></div></div>
       <div class="lb-wrap" id="lb-wrap"></div>
-      <p class="pg-ayuda">Cada uno juega en primera persona desde el celular. En la pantalla se ve el laberinto entero con cada pizzaiolo y su nombre. Los premios escondidos aparecen en el mapa recién cuando alguien los encuentra. También andan perdidos el guardacárcel, un perrito, el pizzaiolo, el DJ, la moza y un ratón.</p></div>`;
+      <p class="pg-ayuda">Cada uno juega en primera persona desde el celular. En la pantalla se ve el plano de Junín con cada pizzaiolo y su nombre; gana el primero que lleva la pizza al horno de El Galpón. Los premios escondidos aparecen en el mapa recién cuando alguien los encuentra. También andan perdidos el guardacárcel, un perrito, el pizzaiolo, el DJ, la moza y un ratón.</p></div>`;
     let sala = null, qrSvg = '', ws = null, vivo = true, previa = true, arranca = 0, contando = false;
     let mapa = null, E = { fase: 'lobby', llegaron: [] }, relojOff = 0, J = [], P = [], N = [], pafs = [];
     const enviar = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -2628,7 +2628,7 @@
     const verCfg = () => { if (!$('#lb-nivel')) return; if (document.activeElement !== $('#lb-nivel')) $('#lb-nivel').value = String(cfg.nivel); if (document.activeElement !== $('#lb-np')) $('#lb-np').value = String(cfg.premios); if (document.activeElement !== $('#lb-premio')) $('#lb-premio').value = cfg.premio; };
     if ($('#lb-nivel')) {
       verCfg();
-      $('#lb-nivel').onchange = (e) => { if (E.fase === 'carrera' && !confirm('Hay una carrera en curso. El mapa nuevo se usa en la próxima. ¿Seguir?')) { verCfg(); return; } cfg.nivel = Number(e.target.value); mandarCfg(); };
+      $('#lb-nivel').onchange = (e) => { if (E.fase === 'carrera' && !confirm('Hay una carrera en curso. La salida nueva se usa en la próxima. ¿Seguir?')) { verCfg(); return; } cfg.nivel = Number(e.target.value); mandarCfg(); };
       $('#lb-np').onchange = (e) => { cfg.premios = Number(e.target.value); mandarCfg(); };
       $('#lb-premio').onchange = (e) => { cfg.premio = e.target.value.trim() || 'Cerveza gratis'; mandarCfg(); };
     }
@@ -2661,7 +2661,7 @@
     const contar = () => { const el = $('#lb-n'); if (el) el.textContent = J.filter((j) => j.conectado).length; };
     const pintar = () => {
       const w = $('#lb-wrap'); if (!w) return;
-      if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ titulo: '¡Laberinto del Pizzaiolo!', texto: 'Sos un pizzaiolo con la pizza en la pala, en primera persona. Encontrá el horno antes que nadie. Si te cruzás a otro en un pasillo… ¡palazo!', qr: qrSvg,
+      if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ titulo: '¡Pizzaiolo por Junín!', texto: 'Sos un pizzaiolo con la pizza en la pala, perdido de noche por Junín. Llevala al horno de El Galpón (Urquiza 77) antes que nadie. Si te cruzás a otro en un pasillo… ¡palazo!', qr: qrSvg,
         extra: `<p class="pg-cod">👥 ${J.length} en la salida · Sala <b>${esc(sala || '…')}</b></p>` })}</div>`; botones(); return; }
       w.innerHTML = `<div class="lb-arena" id="lb-arena">
           <div class="lb-lado">
@@ -2671,7 +2671,7 @@
             <div class="lb-dato" id="lb-pd"><small id="lb-pt">Premios escondidos</small><b id="lb-pq">0</b></div>
             <div id="lb-podio" class="lb-podio"></div>
           </div>
-          <div class="lb-mapa"><canvas id="lb-cv" width="900" height="900" aria-label="Mapa del laberinto con los jugadores"></canvas><div class="lb-over" id="lb-over"></div></div>
+          <div class="lb-mapa"><canvas id="lb-cv" width="900" height="900" aria-label="Mapa de Junín con los jugadores"></canvas><div class="lb-over" id="lb-over"></div></div>
         </div>`;
       contar(); pintarLlegadas(); pintarOver(); botones();
     };
@@ -2692,46 +2692,71 @@
       else if (E.fase === 'fin') { const ll = E.llegaron || [];
         h = `<div class="lb-res"><div class="gh-trofeo">🏆</div><h2>${ll[0] ? `¡Ganó ${esc(ll[0].nombre)}!` : 'Nadie llegó al horno'}</h2>
           ${filasFinal().length ? `<div class="lb-tabla"><table><thead><tr><th>Puesto</th><th>Jugador</th><th>Tiempo</th><th>${esc((mapa && mapa.premio) || 'Premios')}</th></tr></thead><tbody>${filasFinal().map((f) => `<tr><td>${f.puesto}</td><td>${esc(f.nombre)}</td><td>${f.tiempo}</td><td>${f.n ? '🍺'.repeat(Math.min(f.n, 5)) + (f.n > 1 ? ' ×' + f.n : '') : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-          ${control ? '<div class="pg-fin-acc"><button class="bv-btn" id="lb-rev">🔁 Revancha (otro laberinto)</button><button class="bv-btn" id="lb-otros">👥 Que jueguen otros</button></div>' : ''}</div>`; }
+          ${control ? '<div class="pg-fin-acc"><button class="bv-btn" id="lb-rev">🔁 Revancha</button><button class="bv-btn" id="lb-otros">👥 Que jueguen otros</button></div>' : ''}</div>`; }
       o.innerHTML = h; o.className = 'lb-over' + (h ? ' on' : '');
       if ($('#lb-rev')) $('#lb-rev').onclick = () => enviar({ t: 'largar' });
       if ($('#lb-otros')) $('#lb-otros').onclick = () => enviar({ t: 'liberar' });
     };
     // ---- mapa ----
     let fondo = null, raf = 0;
+    // Plano de Junín: 4 px por casilla, con nombres de calles y lugares
+    const KM = 4;
+    const COL_CASILLA = { ' ': '#2b2d33', '.': '#8f8a80', _: '#9c4a34', g: '#2f6b37', r: '#5d554d', l: '#7d7d85', m: '#7a4f2e', t: '#9fb6cf', p: '#7f7d78', c: '#cfc8b8', o: '#a85c3c', d: '#8a6440', w: '#1e4a73', H: '#b4482b',
+      b: '#4a2f1c', e: '#3a2214', z: '#9aa3ad', q: '#1a1a1a', T: '#5a3a22', u: '#5a3a22', i: '#2a1414', j: '#7a3520', k: '#d9e2ea', a: '#d8cbb0', s: '#d8cbb0', 0: '#3c342e',
+      V: '#c8281e', G: '#f5c232', M: '#efe2c4', I: '#b9b2a6', E: '#a94025', C: '#7a1414', N: '#c9c3b5', S: '#ead9b6', R: '#2f5d9e', x: '#1f4a26' };
+    const TECHOS = ['#5b4c40', '#6b5a4a', '#57493e', '#715e4c', '#4f4339', '#665446', '#5d5d62', '#6a5848', '#5f4f42'];
     const armarFondo = (L) => {
-      const c = document.createElement('canvas'); c.width = c.height = 900; const g = c.getContext('2d'), k = 900 / L.n;
-      g.fillStyle = '#2b1a12'; g.fillRect(0, 0, 900, 900);
-      for (let y = 0; y < L.n; y++) for (let x = 0; x < L.n; x++) if (L.filas[y][x] === '#') { g.fillStyle = (x + y) % 2 ? '#b4482b' : '#a94025'; g.fillRect(x * k, y * k, k + .5, k + .5); }
-      g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < L.n; y++) for (let x = 0; x < L.n; x++) if (L.filas[y][x] === '#' && y + 1 < L.n && L.filas[y + 1][x] !== '#') g.fillRect(x * k, (y + 1) * k, k, k * .25);
-      g.fillStyle = '#2f8f3c'; g.fillRect(k, k, k, k); g.fillStyle = '#fff'; g.font = `bold ${k * .6}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('S', k * 1.5, k * 1.55);
+      const c = document.createElement('canvas'); c.width = L.w * KM; c.height = L.h * KM; const g = c.getContext('2d');
+      const chico = document.createElement('canvas'); chico.width = L.w; chico.height = L.h; const gc = chico.getContext('2d'), im = gc.createImageData(L.w, L.h), d = im.data;
+      const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+      const cache = {};
+      for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+        const ch = L.filas[y][x]; const col = cache[ch] || (cache[ch] = rgb(COL_CASILLA[ch] || ('123456789'.includes(ch) ? TECHOS[ch - 1] : '#3c342e')));
+        const o = (y * L.w + x) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+      }
+      gc.putImageData(im, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(chico, 0, 0, c.width, c.height);
+      // árboles y faroles
+      for (const p of L.props || []) { if (p.t === 'arbol') { g.fillStyle = 'rgba(28,70,34,.9)'; g.beginPath(); g.arc(p.x * KM, p.y * KM, 5, 0, 7); g.fill(); } else if (p.t === 'farol') { g.fillStyle = 'rgba(255,225,140,.55)'; g.beginPath(); g.arc(p.x * KM, p.y * KM, 3, 0, 7); g.fill(); } }
+      // calles
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 18px Nunito, sans-serif';
+      const rot = (txt, x, y, ang) => { g.save(); g.translate(x, y); g.rotate(ang); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; g.strokeText(txt, 0, 0); g.fillStyle = '#e9e3d5'; g.fillText(txt, 0, 0); g.restore(); };
+      const P = L.calles.v[1].a;
+      L.calles.h.forEach((cl, r) => { for (let c2 = 0; c2 < L.calles.v.length - 1; c2 += 3) { const x = (c2 * P + P / 2 + 4) * KM, y = (cl.a + cl.b + 1) / 2 * KM; if (L.filas[Math.floor(y / KM)][Math.floor(x / KM)] === ' ') rot(cl.nom, x, y, 0); } });
+      L.calles.v.forEach((cl, k) => { for (let r = (k % 2); r < L.calles.h.length - 1; r += 2) { const x = (cl.a + cl.b + 1) / 2 * KM, y = (r * P + P / 2 + 4) * KM; if (L.filas[Math.floor(y / KM)][Math.floor(x / KM)] === ' ') rot(cl.nom, x, y, -Math.PI / 2); } });
+      // lugares
+      g.font = '900 21px Nunito, sans-serif';
+      for (const z of L.zonas) {
+        const x = (z.x0 + z.x1 + 1) / 2 * KM, y = (z.y0 + z.y1 + 1) / 2 * KM, tw = g.measureText(z.nom).width;
+        const dest = z.nom === 'El Galpón' || z.nom === 'Vinilo Bar';
+        g.fillStyle = dest ? 'rgba(200,40,30,.92)' : 'rgba(13,9,9,.72)'; g.fillRect(x - tw / 2 - 7, y - 14, tw + 14, 28); g.fillStyle = dest ? '#fff' : '#f5c232'; g.fillText(z.nom, x, y + 1);
+      }
       return c;
     };
     const dibujar = (t) => {
       if (!vivo) return; raf = requestAnimationFrame(dibujar);
       const cv = $('#lb-cv'); if (!cv || !mapa) return;
-      if (!fondo) fondo = armarFondo(mapa);
-      const g = cv.getContext('2d'), k = 900 / mapa.n; g.drawImage(fondo, 0, 0);
+      if (!fondo) { fondo = armarFondo(mapa); cv.width = fondo.width; cv.height = fondo.height; cv.parentElement.style.maxWidth = `calc(78vh * ${(mapa.w / mapa.h).toFixed(3)})`; }
+      const g = cv.getContext('2d'), k = KM; g.drawImage(fondo, 0, 0);
       // horno con brillo
       const hx = mapa.horno.x * k, hy = mapa.horno.y * k, pul = 1 + Math.sin(t / 250) * .15;
-      const gr = g.createRadialGradient(hx, hy, 2, hx, hy, k * 2.6 * pul); gr.addColorStop(0, 'rgba(255,200,80,.85)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gr; g.fillRect(hx - k * 3, hy - k * 3, k * 6, k * 6);
-      g.font = `${k * 1.5}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔥', hx, hy);
+      const gr = g.createRadialGradient(hx, hy, 2, hx, hy, 34 * pul); gr.addColorStop(0, 'rgba(255,200,80,.85)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gr; g.fillRect(hx - 40, hy - 40, 80, 80);
+      g.font = '30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔥', hx, hy);
       // premios: se ven en el mapa recién cuando alguien los encontró (al final, todos)
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (const [x, y, tom] of mapa.premios || []) { if (!tom && E.fase !== 'fin') continue; g.globalAlpha = tom ? 1 : .55; g.font = `${Math.min(k * 1.1, 30)}px sans-serif`; g.fillText('🍺', x * k, y * k); g.globalAlpha = 1; }
+      for (const [x, y, tom] of mapa.premios || []) { if (!tom && E.fase !== 'fin') continue; g.globalAlpha = tom ? 1 : .55; g.font = '24px sans-serif'; g.fillText('🍺', x * k, y * k); g.globalAlpha = 1; }
       // personajes perdidos y lo que se les cayó
-      g.font = `${Math.min(k * .5, 12)}px sans-serif`;
+      g.font = '13px sans-serif';
       for (const [x, y, tipo] of mapa.caidos || []) g.fillText({ botella: '🍾', vinilo: '💿', bandeja: '🍽️' }[tipo] || '•', x * k, y * k);
-      g.font = `${Math.min(k * .9, 22)}px sans-serif`;
+      g.font = '20px sans-serif';
       for (const [tipo, x, y, , f] of N) { g.globalAlpha = f & 1 ? .5 : 1; g.fillText(['👮', '🐶', '👨‍🍳', '🎧', '💁', '🐭'][tipo] || '•', x * k, y * k); g.globalAlpha = 1; }
       // jugadores: punto con su color y su nombre
-      const rad = Math.min(k * .42, 11), quien = new Map(J.map((j) => [j.id, j]));
+      const rad = 8, quien = new Map(J.map((j) => [j.id, j]));
       for (const [id, x, y, , st, ll] of P) { if (ll) continue; const j = quien.get(id) || { nombre: '', c: '#f6ede3' };
         g.beginPath(); g.arc(x * k, y * k, rad, 0, 7); g.fillStyle = j.c; g.fill(); g.lineWidth = st ? 4 : 2; g.strokeStyle = st ? '#ffcf3f' : '#fff'; g.stroke();
         if (j.nombre) { g.font = '800 15px Nunito, sans-serif'; const tw = g.measureText(j.nombre).width, ty = y * k - rad - 11; g.fillStyle = 'rgba(13,9,9,.78)'; g.fillRect(x * k - tw / 2 - 5, ty - 9, tw + 10, 18); g.fillStyle = '#fff'; g.fillText(j.nombre, x * k, ty + 1); } }
       pafs = pafs.filter((p) => t - p.t < (p.txt ? 2200 : 900));
-      for (const p of pafs) { if (p.txt) { const a = (t - p.t) / 2200; g.globalAlpha = 1 - a * a; g.font = '900 22px Nunito, sans-serif'; g.lineWidth = 4; g.strokeStyle = '#141010'; g.fillStyle = '#f5c232'; g.strokeText(p.txt, p.x * k, p.y * k - k - a * 30); g.fillText(p.txt, p.x * k, p.y * k - k - a * 30); g.globalAlpha = 1; continue; }
-        const a = (t - p.t) / 900; g.globalAlpha = 1 - a; g.font = `bold ${k * (1.2 + a)}px "Lilita One", sans-serif`; g.fillStyle = '#ffcf3f'; g.strokeStyle = '#8e1a13'; g.lineWidth = 3; g.strokeText('¡PAF!', p.x * k, p.y * k - k * (1 + a * 1.5)); g.fillText('¡PAF!', p.x * k, p.y * k - k * (1 + a * 1.5)); g.globalAlpha = 1; }
+      for (const p of pafs) { if (p.txt) { const a = (t - p.t) / 2200; g.globalAlpha = 1 - a * a; g.font = '900 22px Nunito, sans-serif'; g.lineWidth = 4; g.strokeStyle = '#141010'; g.fillStyle = '#f5c232'; g.strokeText(p.txt, p.x * k, p.y * k - 16 - a * 30); g.fillText(p.txt, p.x * k, p.y * k - 16 - a * 30); g.globalAlpha = 1; continue; }
+        const a = (t - p.t) / 900; g.globalAlpha = 1 - a; g.font = `bold ${22 * (1 + a)}px "Lilita One", sans-serif`; g.fillStyle = '#ffcf3f'; g.strokeStyle = '#8e1a13'; g.lineWidth = 3; g.strokeText('¡PAF!', p.x * k, p.y * k - 14 - a * 24); g.fillText('¡PAF!', p.x * k, p.y * k - 14 - a * 24); g.globalAlpha = 1; }
       const r = $('#lb-reloj'); if (r) r.textContent = E.fase === 'carrera' && E.inicio ? fmt(Date.now() + relojOff - E.inicio) + (E._fin ? ` · cierra en ${Math.ceil(Math.max(0, E._fin - Date.now()) / 1000)} s` : '') : E.fase === 'fin' && E.llegaron && E.llegaron[0] ? fmt(E.llegaron[0].ms) : '0:00';
       if (E.fase === 'cuenta') { const c = $('#lb-cnt'); if (c) { const n = Math.ceil(Math.max(0, E._cuenta - Date.now() - 500) / 1000); c.textContent = n || '¡YA!'; } }
     };
@@ -2746,11 +2771,11 @@
     };
     if ($('#lb-ini')) {
       $('#lb-ini').onclick = () => { arranca = Date.now() + 10000; contando = true; botones();
-        conteoDiez(arranca, { titulo: '¡Arranca el Laberinto del Pizzaiolo!', alTerminar: () => { contando = false; if (!vivo) return; previa = false; pintar(); } }); };
+        conteoDiez(arranca, { titulo: '¡Arranca Pizzaiolo por Junín!', alTerminar: () => { contando = false; if (!vivo) return; previa = false; pintar(); } }); };
       $('#lb-go').onclick = () => enviar({ t: 'largar' });
       $('#lb-fin').onclick = () => enviar({ t: 'terminar' });
     }
-    $('#lb-nuevo').onclick = () => { if (E.fase === 'carrera' && !confirm('Hay una carrera en curso. ¿Cambiar de laberinto igual?')) return; enviar({ t: 'nuevo' }); };
+    $('#lb-nuevo').onclick = () => { if (E.fase === 'carrera' && !confirm('Hay una carrera en curso. ¿Volver a repartir igual?')) return; enviar({ t: 'nuevo' }); };
     $('#lb-lib').onclick = () => { if (confirm('¿Sacar a todos los jugadores de la sala?')) enviar({ t: 'liberar' }); };
     $('#lb-tv').onclick = () => { document.body.classList.toggle('tv'); $('#lb-tv').textContent = document.body.classList.contains('tv') ? '✕ Salir' : '📺 Modo TV';
       try { if (document.body.classList.contains('tv')) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.fullscreenElement && document.exitFullscreen(); } catch (_) { /* nada */ } };
