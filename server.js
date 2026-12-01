@@ -1136,15 +1136,16 @@ async function camposProductoFudo() {
 // Diagnóstico de solo lectura (una vez): qué pide la API de Fudo para crear productos e ingredientes (spec oficial)
 async function specCrearFudo() {
   try {
-    const { rows } = await pool.query("INSERT INTO app_config (clave, valor) VALUES ('diag_spec_crear_fudo', 'en curso') ON CONFLICT (clave) DO NOTHING RETURNING clave");
+    const { rows } = await pool.query("INSERT INTO app_config (clave, valor) VALUES ('diag_spec_crear_fudo2', 'en curso') ON CONFLICT (clave) DO NOTHING RETURNING clave");
     if (!rows.length) return;
     const url = (process.env.FUDO_API_URL || 'https://api.fu.do/v1alpha1').replace(/\/$/, '') + '/openapi.yml';
     const txt = await (await fetch(url, { signal: AbortSignal.timeout(20000) })).text();
-    const tramo = (clave) => { const i = txt.indexOf(clave); return i < 0 ? null : txt.slice(i, i + 9000); };
-    const out = { largo: txt.length, products: tramo('\n  /products:\n'), ingredients: tramo('\n  /ingredients:\n'), categories: tramo('\n  /product-categories:\n') };
-    await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_spec_crear_fudo'", [JSON.stringify(out)]);
+    // el bloque "post:" de cada ruta (hasta la ruta siguiente)
+    const post = (ruta) => { const i = txt.indexOf(`\n  ${ruta}:\n`); if (i < 0) return null; const fin = txt.indexOf('\n  /', i + 5); const bloque = txt.slice(i, fin < 0 ? undefined : fin); const j = bloque.indexOf('\n    post:'); return j < 0 ? 'sin post' : bloque.slice(j, j + 14000); };
+    const out = { largo: txt.length, products: post('/products'), ingredients: post('/ingredients'), categories: post('/product-categories') };
+    await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_spec_crear_fudo2'", [JSON.stringify(out)]);
     console.log('Spec Fudo para crear: guardada', txt.length);
-  } catch (e) { await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_spec_crear_fudo'", ['error: ' + e.message]).catch(() => {}); }
+  } catch (e) { await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_spec_crear_fudo2'", ['error: ' + e.message]).catch(() => {}); }
 }
 console.log(`Iniciando VINILO APP (Node ${process.version})…`);
 migrate()
