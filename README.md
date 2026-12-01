@@ -109,6 +109,15 @@ En **Operaciones → Stock desde texto** se pega o escribe una lista libre con p
 
 **Descripción en el mismo texto** (con permiso de Productos): lo que va después de `|`, `:`, `-` o `descripción:` se toma como la descripción del producto, siempre que tenga al menos tres palabras, para no confundirlo con "tomate: 8" o "Coca - cola". Por ejemplo, "margherita: tomate, muzzarella y albahaca fresca" o "fernet branca 6 | Fernet Branca 750 ml". La tabla muestra la descripción actual y la nueva (editable), con la opción *Actualizar*. Al confirmar se guarda y se publica en Fudo, en el GALPON y el BAR, igual que desde la ficha del producto. Si el renglón no trae cantidad, o el producto no tiene gestión de stock (por ejemplo, una pizza de la carta), solo se actualiza la descripción. En ese caso la búsqueda prioriza los productos de venta por sobre los ingredientes.
 
+**Descripción propuesta:** es la del texto, es decir, la escrita después del separador. Si no hay separador, se propone el nombre tal como se escribió, pero ahí la casilla *Actualizar* viene destildada, para no pisar descripciones buenas sin querer.
+
+**Productos que no existen:** si un renglón no coincide con ningún producto, se propone **➕ Crear nuevo** con el nombre tal como se escribió (por ejemplo, "3 kg de Queso Sardo" → "Queso Sardo", en KG). Se puede elegir **Ingrediente** o **Producto** y la unidad (UN, KG, G, LT, ML). Por defecto es ingrediente, salvo que el renglón traiga solo una descripción. La opción de crear también está en la lista de cualquier renglón. Al confirmar, primero se crean los productos y después se registra el stock. Los productos nuevos:
+- tienen código `ING-…` o `PRD-…` y categoría "Ingredientes / Nuevos" o "Nuevos";
+- quedan en la sucursal del almacén, con la descripción del texto;
+- tienen gestión de stock si son ingredientes o si se les cargó una cantidad.
+
+Si ya existe uno activo con el mismo nombre y tipo, se usa ese en lugar de duplicarlo. Se crean solo en esta app: en Fudo hay que darlos de alta aparte. Crear productos requiere el permiso de Productos.
+
 La tabla muestra el stock actual y cómo queda. Se puede cambiar el producto de cada renglón (o buscar otro), corregir la cantidad o destildarlo. Nada se guarda hasta confirmar. Al confirmar se registra un movimiento normal (aparece en Movimientos). Permisos: los mismos de ajuste, recepción y consumo.
 
 ## Integración con Fudo (proveedores, productos e ingredientes)

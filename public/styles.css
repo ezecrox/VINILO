@@ -1125,3 +1125,6 @@ body.tv .lb-arena { min-height: calc(100vh - 120px); }
 .st-av { color: #7a4a00; }
 .st-tbl td { vertical-align: top; }
 .st-desc textarea { width: 100%; min-width: 220px; font: inherit; font-size: .9rem; } .st-desc .check { font-size: .85rem; }
+.cf-nuevo { background: #e3edf9; color: #1d4f8f; }
+.st-nuevo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-width: 380px; }
+.st-nuevo input { flex: 1 1 100%; } .st-nuevo select { flex: 1; }

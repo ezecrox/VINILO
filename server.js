@@ -611,6 +611,33 @@ route('PUT', '/api/productos/:id', async ({ user, body, params }) => {
   }
   return { ok: true };
 });
+// Alta rápida (Stock desde texto): crea un producto o ingrediente con lo mínimo, en la sucursal del almacén.
+// Si ya existe uno activo con el mismo nombre y tipo, devuelve ese (no duplica).
+route('POST', '/api/productos/rapido', async ({ user, body }) => {
+  permitir(user, 'productos');
+  const nombre = str(body.nombre, 200);
+  if (!nombre || nombre.length < 2) fail(400, 'Poné el nombre del producto nuevo');
+  const tipo = body.tipo === 'PRODUCTO' ? 'PRODUCTO' : 'INGREDIENTE';
+  const unidad = (str(body.unidad, 20) || 'UN').toUpperCase();
+  const desc = str(body.descripcion, 2000);
+  const normN = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const { rows: ya } = await query(`SELECT id, nombre FROM productos WHERE activo AND tipo = $1 ${sqlProdSuc(user)}`, [tipo]);
+  const igual = ya.find((p) => normN(p.nombre) === normN(nombre));
+  if (igual) return { id: Number(igual.id), existente: true };
+  let sucursal = null;
+  if (body.almacen_id != null) { const { rows: a } = await query('SELECT sucursal_id FROM almacenes WHERE id = $1', [toInt(body.almacen_id)]); sucursal = a[0] && a[0].sucursal_id != null ? Number(a[0].sucursal_id) : null; }
+  for (let i = 0; i < 5; i++) {
+    const codigo = `${tipo === 'INGREDIENTE' ? 'ING' : 'PRD'}-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 36 * 36).toString(36).toUpperCase()}`;
+    try {
+      const { rows } = await query(`INSERT INTO productos (codigo, nombre, categoria, unidad, activo, tipo, descripcion, gestion_stock) VALUES ($1,$2,$3,$4,TRUE,$5,$6,$7) RETURNING id`,
+        [codigo, nombre, tipo === 'INGREDIENTE' ? 'Ingredientes / Nuevos' : 'Nuevos', unidad, tipo, desc, body.gestion_stock === false ? false : true]);
+      const id = Number(rows[0].id);
+      if (sucursal) await query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, sucursal]);
+      return { id, codigo, creado: true };
+    } catch (e) { if (!(e.code === '23505' || /duplicate|unique/i.test(e.message))) throw e; }
+  }
+  fail(500, 'No se pudo generar un código para el producto nuevo');
+});
 // Descripciones en lote (Stock desde texto): guarda y publica en Fudo las que cambian
 route('POST', '/api/productos/descripciones', async ({ user, body }) => {
   permitir(user, 'productos');

@@ -30,6 +30,17 @@ const numero = (t) => {
 };
 const esCodigoNum = (t) => /^0\d+$/.test(t); // "000", "0000": parte del nombre (harina 000)
 
+// Nombre tal como lo escribió el usuario (con mayúsculas y acentos), sin cantidades ni unidades: para crear productos nuevos
+function nombreEscrito(resto) {
+  let tk = String(resto || '').replace(/(\d)([a-záéíóúñ])/gi, '$1 $2').split(/\s+/).filter(Boolean)
+    .filter((t) => { const n = norm(t); return n && !Number.isFinite(numero(n)) && !UNIDADES_TXT[n] && !ENVASES.has(n) && !/^[x=:\-–—|]+$/.test(t); });
+  while (tk.length && RELLENO.has(norm(tk[0]))) tk.shift();
+  while (tk.length && RELLENO.has(norm(tk[tk.length - 1]))) tk.pop();
+  const s = tk.join(' ').replace(/[:,;|]+$/, '').trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+const UNIDAD_NUEVA = { kg: 'KG', kgs: 'KG', kilo: 'KG', kilos: 'KG', k: 'KG', g: 'G', gr: 'G', grs: 'G', gramo: 'G', gramos: 'G', l: 'LT', lt: 'LT', lts: 'LT', litro: 'LT', litros: 'LT', ml: 'ML', cc: 'ML', cm3: 'ML' };
+
 /** Separa un renglón en nombre, cantidad y unidad escrita. */
 function partirRenglon(original) {
   let s = norm(original).replace(/(\d)([a-z])/g, '$1 $2').replace(/([a-z])(\d)/g, (m, a, b) => (a === 'x' ? `x ${b}` : `${a} ${b}`));
@@ -128,6 +139,7 @@ function interpretar(texto, productos) {
     const cand = qTok.length ? base.map((p) => ({ p, s: puntaje(qTok, qTxt, p) })).filter((x) => x.s >= 0.35).sort((a, b) => b.s - a.s || (a.p.tipo === 'INGREDIENTE' ? -1 : 0) - (b.p.tipo === 'INGREDIENTE' ? -1 : 0) || a.p.nombre.length - b.p.nombre.length).slice(0, 6) : [];
     const elegido = cand[0] && cand[0].s >= 0.55 ? cand[0] : null;
     let cantidad = r.cant, aviso = null;
+    const cantTexto = r.cant === null ? null : Math.round(r.cant * 1000) / 1000;
     if (elegido && r.unidad && cantidad !== null) {
       const [base, f] = UNIDADES_TXT[r.unidad], uni = String(elegido.p.unidad || 'UN').toUpperCase();
       const uniBase = /^(KG|KGS|KILO)/.test(uni) ? 'KG' : /^(G|GR|GRS)$/.test(uni) ? 'G' : /^(LT|L|LTS|LITRO)/.test(uni) ? 'LT' : /^(ML|CC)$/.test(uni) ? 'ML' : 'UN';
@@ -149,7 +161,11 @@ function interpretar(texto, productos) {
     // Dos candidatos casi iguales (p. ej. "Hielo Rolo" y "Hielo molido", o el ingrediente y el producto de venta): que lo confirme el usuario
     if (elegido && cand[1] && cand[0].s - cand[1].s < 0.04) { if (conf === 'alta') conf = 'media'; const otro = cand[1].p; aviso = `${aviso ? aviso + '. ' : ''}También puede ser "${otro.nombre}"${otro.tipo !== elegido.p.tipo ? ` (${otro.tipo === 'INGREDIENTE' ? 'ingrediente' : 'producto'})` : ''}`; }
     return {
-      original, nombre: r.nombre, descripcion: descripcion ? descripcion.slice(0, 2000) : null, cantidad, unidad_texto: r.unidad || r.envase || null, aviso, confianza: conf,
+      original, nombre: r.nombre, descripcion: descripcion ? descripcion.slice(0, 2000) : null, descripcion_explicita: !!descripcion,
+      // para crear el producto si no existe
+      nuevo: { nombre: nombreEscrito(resto).slice(0, 200), unidad: (r.unidad && UNIDAD_NUEVA[r.unidad]) || 'UN', cantidad: cantTexto === null ? null : Math.round(cantTexto),
+        tipo: r.unidad && UNIDAD_NUEVA[r.unidad] ? 'INGREDIENTE' : (descripcion && r.cant === null ? 'PRODUCTO' : 'INGREDIENTE') },
+      cantidad, unidad_texto: r.unidad || r.envase || null, aviso, confianza: conf,
       producto_id: elegido ? elegido.p.id : null,
       candidatos: cand.map((c) => ({ id: c.p.id, codigo: c.p.codigo, nombre: c.p.nombre, unidad: c.p.unidad, tipo: c.p.tipo, descripcion: c.p.descripcion || null, fudo: !!(c.p.fudo_id || c.p.fudo_bar_id), gestion_stock: !!c.p.gestion_stock, categoria: c.p.categoria, stock: c.p.stock, puntaje: Math.round(c.s * 100) })),
     };
@@ -182,3 +198,4 @@ module.exports.interpretar = interpretar;
 module.exports.partirRenglon = partirRenglon;
 module.exports.renglones = renglones;
 module.exports.separarDescripcion = separarDescripcion;
+module.exports.nombreEscrito = nombreEscrito;

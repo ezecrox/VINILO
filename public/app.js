@@ -846,34 +846,41 @@
       <div id="st-res"></div>`;
     $$('.st-op').forEach((b) => b.addEventListener('click', () => { op = b.dataset.op; $$('.st-op').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); if (L.length) pintar(); }));
     const recordar = () => { try { localStorage.setItem('vinilo_st_txt', JSON.stringify({ op, alm: $('#st-alm').value, txt: $('#st-txt').value })); } catch (_) { /* sin storage */ } };
-    const CONF = { alta: ['Seguro', 'cf-alta'], media: ['Revisar', 'cf-media'], baja: ['Dudoso', 'cf-baja'], nada: ['Sin coincidencia', 'cf-nada'], manual: ['Elegido a mano', 'cf-alta'] };
-    const cand = (l) => l.candidatos.find((c) => c.id === l.producto_id);
+    const CONF = { alta: ['Seguro', 'cf-alta'], media: ['Revisar', 'cf-media'], baja: ['Dudoso', 'cf-baja'], nada: ['Sin coincidencia', 'cf-nada'], manual: ['Elegido a mano', 'cf-alta'], nuevo: ['Nuevo', 'cf-nuevo'] };
+    const puedeCrear = puede('productos');
+    // producto nuevo (todavía no existe): se arma con lo escrito en el renglón
+    const cand = (l) => (l.crear ? { id: null, unidad: l.nUnidad, stock: 0, gestion_stock: true, descripcion: null, tipo: l.nTipo } : l.candidatos.find((c) => c.id === l.producto_id));
+    const okCrear = (l) => puedeCrear && l.incluir && l.crear && (l.nNombre || '').trim().length >= 2;
     const queda = (l) => { const c = cand(l); if (!c || c.stock == null || c.gestion_stock === false || l.cantidad === '' || l.cantidad == null) return null; const n = Number(l.cantidad); return op === 'AJUSTE' ? n : op === 'RECEPCION' ? c.stock + n : c.stock - n; };
     const conDesc = puede('productos');
     const tieneCant = (l) => l.cantidad !== '' && l.cantidad != null;
-    const okStock = (l) => { const c = cand(l); return l.incluir && l.producto_id && c && c.gestion_stock !== false && tieneCant(l) && Number.isInteger(Number(l.cantidad)) && (op === 'AJUSTE' ? Number(l.cantidad) >= 0 && !(c.stock != null && Number(l.cantidad) === c.stock) : Number(l.cantidad) > 0); };
-    const okDesc = (l) => conDesc && l.incluir && l.producto_id && l.actDesc && (l.descripcion || '').trim() && ((cand(l) || {}).descripcion || '') !== l.descripcion.trim();
+    const okStock = (l) => { const c = cand(l); return l.incluir && (l.producto_id || okCrear(l)) && c && c.gestion_stock !== false && tieneCant(l) && Number.isInteger(Number(l.cantidad)) && (op === 'AJUSTE' ? Number(l.cantidad) >= 0 && !(c.stock != null && Number(l.cantidad) === c.stock) : Number(l.cantidad) > 0); };
+    const okDesc = (l) => conDesc && l.incluir && !l.crear && l.producto_id && l.actDesc && (l.descripcion || '').trim() && ((cand(l) || {}).descripcion || '') !== l.descripcion.trim();
     function pintar() {
-      const ok = L.filter(okStock), okD = L.filter(okDesc);
+      const ok = L.filter(okStock), okD = L.filter(okDesc), okN = L.filter(okCrear);
       const igual = (l) => { const c = cand(l) || {}; const descOk = !l.descripcion || (c.descripcion || '') === l.descripcion.trim() || !l.actDesc; const stockOk = !tieneCant(l) || c.gestion_stock === false || (op === 'AJUSTE' && Number(l.cantidad) === c.stock); return descOk && stockOk; };
-      const faltan = L.filter((l) => l.incluir && (!l.producto_id || (!okStock(l) && !okDesc(l) && !igual(l)))).length;
+      const faltan = L.filter((l) => l.incluir && (l.crear ? !okCrear(l) : (!l.producto_id || (!okStock(l) && !okDesc(l) && !igual(l))))).length;
       const verDesc = conDesc && L.some((l) => l.descripcion);
-      const btn = [ok.length ? `${{ AJUSTE: 'Registrar ajuste', RECEPCION: 'Registrar ingreso', CONSUMO: 'Registrar consumo' }[op]} (${ok.length})` : '', okD.length ? `${ok.length ? 'y a' : 'A'}ctualizar ${okD.length} ${okD.length === 1 ? 'descripción' : 'descripciones'}` : ''].filter(Boolean).join(' ') || 'Registrar';
+      const btn = [okN.length ? `Crear ${okN.length} ${okN.length === 1 ? 'nuevo' : 'nuevos'},` : '', ok.length ? `${{ AJUSTE: 'Registrar ajuste', RECEPCION: 'Registrar ingreso', CONSUMO: 'Registrar consumo' }[op]} (${ok.length})` : '', okD.length ? `${ok.length ? 'y a' : 'A'}ctualizar ${okD.length} ${okD.length === 1 ? 'descripción' : 'descripciones'}` : ''].filter(Boolean).join(' ').replace(/,$/, '') || 'Registrar';
       $('#st-res').innerHTML = `<div class="card"><h2>Propuesta</h2>
         <div class="tbl-wrap"><table class="st-tbl"><thead><tr><th>Escribiste</th><th>Producto o ingrediente</th><th class="num">Cantidad</th><th class="num">Stock actual</th><th class="num">Queda</th>${verDesc ? '<th>Descripción</th>' : ''}<th></th></tr></thead><tbody>
-        ${L.map((l, i) => { const c = cand(l), q = queda(l), cf = CONF[l.manual ? 'manual' : l.confianza] || CONF.nada;
+        ${L.map((l, i) => { const c = cand(l), q = queda(l), cf = CONF[l.crear ? 'nuevo' : l.manual ? 'manual' : l.confianza] || CONF.nada;
           return `<tr class="${l.incluir ? '' : 'inactive'}">
             <td><span class="code">${esc(l.original)}</span>${l.aviso ? `<div class="stock-hint st-av">⚠ ${esc(l.aviso)}</div>` : ''}</td>
             <td><div class="st-prod"><span class="st-cf ${cf[1]}">${cf[0]}</span><select data-p="${i}" aria-label="Producto para ${esc(l.original)}">
-              ${l.producto_id ? '' : '<option value="">— Elegí un producto —</option>'}${l.candidatos.map((x) => `<option value="${x.id}" ${x.id === l.producto_id ? 'selected' : ''}>${x.tipo === 'INGREDIENTE' ? '🥫 ' : ''}${esc(x.nombre)} · ${esc(x.unidad)}${x.puntaje != null ? ` (${x.puntaje}%)` : ''}</option>`).join('')}
-              <option value="buscar">🔎 Buscar otro…</option></select></div>
+              ${l.producto_id || l.crear ? '' : '<option value="">— Elegí un producto —</option>'}${l.candidatos.map((x) => `<option value="${x.id}" ${x.id === l.producto_id ? 'selected' : ''}>${x.tipo === 'INGREDIENTE' ? '🥫 ' : ''}${esc(x.nombre)} · ${esc(x.unidad)}${x.puntaje != null ? ` (${x.puntaje}%)` : ''}</option>`).join('')}
+              <option value="buscar">🔎 Buscar otro…</option>${puedeCrear ? `<option value="nuevo" ${l.crear ? 'selected' : ''}>➕ Crear nuevo${l.nuevo && l.nuevo.nombre ? `: ${esc(l.nuevo.nombre)}` : ''}</option>` : ''}</select></div>
+              ${l.crear ? `<div class="st-nuevo"><input data-nn="${i}" value="${esc(l.nNombre || '')}" maxlength="200" placeholder="Nombre del producto nuevo" aria-label="Nombre del producto nuevo">
+                <select data-nt="${i}" aria-label="Tipo"><option value="INGREDIENTE" ${l.nTipo === 'INGREDIENTE' ? 'selected' : ''}>🥫 Ingrediente</option><option value="PRODUCTO" ${l.nTipo === 'PRODUCTO' ? 'selected' : ''}>🍕 Producto</option></select>
+                <select data-nu="${i}" aria-label="Unidad">${['UN', 'KG', 'G', 'LT', 'ML'].map((u) => `<option ${l.nUnidad === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
+                <div class="stock-hint">Se crea en esta app (con gestión de stock) en la sucursal del almacén. En Fudo hay que darlo de alta aparte.</div></div>` : ''}
               ${l.buscando ? `<input class="st-busca" data-b="${i}" list="st-todos" placeholder="Escribí para buscar…" autocomplete="off">` : ''}</td>
             <td class="num"><input class="st-cant" data-c="${i}" type="number" step="1" min="0" inputmode="numeric" value="${l.cantidad == null ? '' : esc(l.cantidad)}" aria-label="Cantidad" placeholder="${l.descripcion ? 'sin stock' : ''}"> <span class="muted">${c ? esc(c.unidad) : ''}</span></td>
             <td class="num">${c && c.stock != null ? fmtN(c.stock) : '<span class="muted">—</span>'}</td>
             <td class="num">${q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`}</td>
             ${verDesc ? `<td class="st-desc">${l.descripcion != null ? `<textarea data-d="${i}" rows="2" maxlength="2000" aria-label="Descripción nueva">${esc(l.descripcion)}</textarea>
-              <label class="check"><input type="checkbox" data-ad="${i}" ${l.actDesc ? 'checked' : ''}> Actualizar${c && c.fudo ? ' (también en Fudo)' : ''}</label>
-              ${c ? `<div class="stock-hint">${c.descripcion ? `Actual: ${esc(c.descripcion.length > 90 ? c.descripcion.slice(0, 90) + '…' : c.descripcion)}` : 'Hoy no tiene descripción'}${c.descripcion && c.descripcion === (l.descripcion || '').trim() ? ' · <b>sin cambios</b>' : ''}</div>` : ''}` : '<span class="muted">—</span>'}</td>` : ''}
+              ${l.crear ? '<div class="stock-hint">Se guarda al crearlo.</div>' : `<label class="check"><input type="checkbox" data-ad="${i}" ${l.actDesc ? 'checked' : ''}> Actualizar${c && c.fudo ? ' (también en Fudo)' : ''}</label>`}
+              ${c && !l.crear ? `<div class="stock-hint">${c.descripcion ? `Actual: ${esc(c.descripcion.length > 90 ? c.descripcion.slice(0, 90) + '…' : c.descripcion)}` : 'Hoy no tiene descripción'}${c.descripcion && c.descripcion === (l.descripcion || '').trim() ? ' · <b>sin cambios</b>' : ''}</div>` : ''}` : '<span class="muted">—</span>'}</td>` : ''}
             <td class="num"><label class="check" title="Incluir este renglón"><input type="checkbox" data-i="${i}" ${l.incluir ? 'checked' : ''}> Cargar</label></td></tr>`; }).join('')}
         </tbody></table></div>
         <datalist id="st-todos">${(todos || []).map((p) => `<option value="${esc(p.codigo)} — ${esc(p.nombre)}"></option>`).join('')}</datalist>
@@ -883,7 +890,8 @@
       $$('[data-p]').forEach((s) => s.addEventListener('change', async () => {
         const l = L[s.dataset.p];
         if (s.value === 'buscar') { l.buscando = true; if (!todos) todos = (await api('/api/productos').catch(() => [])).filter((p) => p.activo); pintar(); const inp = $(`[data-b="${s.dataset.p}"]`); if (inp) inp.focus(); return; }
-        l.producto_id = Number(s.value) || null; l.manual = true; pintar();
+        if (s.value === 'nuevo') { l.crear = true; l.producto_id = null; if (l.nuevo && l.nuevo.cantidad != null && (l.cantidad === '' || l.cantidad == null || l.cantidad !== l.nuevo.cantidad)) l.cantidad = l.nuevo.cantidad; pintar(); return; }
+        l.crear = false; l.producto_id = Number(s.value) || null; l.manual = true; pintar();
       }));
       $$('[data-b]').forEach((inp) => inp.addEventListener('change', () => {
         const l = L[inp.dataset.b], cod = inp.value.split(' — ')[0].trim(), p = (todos || []).find((x) => x.codigo === cod);
@@ -893,21 +901,36 @@
       }));
       $$('[data-c]').forEach((inp) => inp.addEventListener('change', () => { L[inp.dataset.c].cantidad = inp.value === '' ? '' : Number(inp.value); pintar(); }));
       $$('[data-i]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.i].incluir = ch.checked; pintar(); }));
+      $$('[data-nn]').forEach((x) => x.addEventListener('change', () => { L[x.dataset.nn].nNombre = x.value.trim(); pintar(); }));
+      $$('[data-nt]').forEach((x) => x.addEventListener('change', () => { L[x.dataset.nt].nTipo = x.value; pintar(); }));
+      $$('[data-nu]').forEach((x) => x.addEventListener('change', () => { L[x.dataset.nu].nUnidad = x.value; pintar(); }));
       $$('[data-ad]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.ad].actDesc = ch.checked; pintar(); }));
       $$('[data-d]').forEach((t) => t.addEventListener('change', () => { L[t.dataset.d].descripcion = t.value; pintar(); }));
       $('#st-ok').onclick = async () => {
         // mismo producto en varios renglones: se suman
+        const nuevos = okN;
         const porId = new Map();
-        for (const l of ok) porId.set(l.producto_id, (porId.get(l.producto_id) || 0) + Number(l.cantidad));
+        for (const l of ok) if (!l.crear) porId.set(l.producto_id, (porId.get(l.producto_id) || 0) + Number(l.cantidad));
+        const conStockNuevo = ok.filter((l) => l.crear).length;
         const descs = new Map(); for (const l of okD) descs.set(l.producto_id, l.descripcion.trim());
         const alm = Number($('#st-alm').value);
         const negativos = op === 'CONSUMO' ? ok.filter((l) => (queda(l) ?? 0) < 0).length : 0;
         const verbo = { AJUSTE: 'Fijar el stock contado de', RECEPCION: 'Sumar stock a', CONSUMO: 'Restar stock a' }[op];
-        const partes = [porId.size ? `${verbo} ${porId.size} ${porId.size === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}` : '', descs.size ? `Actualizar ${descs.size} ${descs.size === 1 ? 'descripción' : 'descripciones'} (también en Fudo, GALPON y BAR)` : ''].filter(Boolean);
-        if (!confirm(`${partes.join('\n')}?${porId.size < ok.length ? '\n\nLos renglones del mismo producto se suman.' : ''}${negativos ? `\n\n⚠ ${negativos} quedarían en negativo: el sistema no lo va a permitir.` : ''}`)) return;
+        const partes = [nuevos.length ? `Crear ${nuevos.length} ${nuevos.length === 1 ? 'producto nuevo' : 'productos nuevos'}: ${nuevos.map((l) => `${l.nNombre} (${l.nTipo === 'INGREDIENTE' ? 'ingrediente' : 'producto'}, ${l.nUnidad})`).join(', ')}` : '', porId.size + conStockNuevo ? `${verbo} ${porId.size + conStockNuevo} ${porId.size + conStockNuevo === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}` : '', descs.size ? `Actualizar ${descs.size} ${descs.size === 1 ? 'descripción' : 'descripciones'} (también en Fudo, GALPON y BAR)` : ''].filter(Boolean);
+        if (!confirm(`${partes.join('\n')}?${porId.size + conStockNuevo < ok.length ? '\n\nLos renglones del mismo producto se suman.' : ''}${negativos ? `\n\n⚠ ${negativos} quedarían en negativo: el sistema no lo va a permitir.` : ''}`)) return;
         const b = $('#st-ok'); b.disabled = true; b.textContent = 'Guardando…';
         const hecho = [];
         try {
+          if (nuevos.length) {
+            let creados = 0, existentes = 0;
+            for (const l of nuevos) {
+              const r = await api('/api/productos/rapido', { method: 'POST', body: { nombre: l.nNombre, tipo: l.nTipo, unidad: l.nUnidad, descripcion: (l.descripcion || '').trim() || null, almacen_id: alm, gestion_stock: l.nTipo === 'INGREDIENTE' || okStock(l) } });
+              l.crear = false; l.producto_id = r.id; l.candidatos.unshift({ id: r.id, nombre: l.nNombre, unidad: l.nUnidad, tipo: l.nTipo, stock: 0, gestion_stock: true });
+              if (r.existente) existentes++; else creados++;
+              if (okStock(l)) porId.set(r.id, (porId.get(r.id) || 0) + Number(l.cantidad));
+            }
+            hecho.push(`➕ ${creados ? `Se ${creados === 1 ? 'creó 1 producto nuevo' : `crearon ${creados} productos nuevos`}` : ''}${existentes ? `${creados ? ' y ' : ''}${existentes} ya existía${existentes === 1 ? '' : 'n'} con ese nombre (se usó el existente)` : ''}. Los encontrás en <a href="#/productos">Productos</a>.`);
+          }
           if (porId.size) {
             const body = { tipo: op, items: [...porId].map(([producto_id, cantidad]) => ({ producto_id, cantidad })), observacion: $('#st-obs').value, referencia: 'Desde texto' };
             if (op === 'RECEPCION') body.destino_id = alm; else body.origen_id = alm;
@@ -940,7 +963,14 @@
       const b = $('#st-go'); b.disabled = true; b.textContent = 'Buscando…';
       try {
         const r = await api('/api/stock/interpretar', { method: 'POST', body: { texto, almacen_id: Number(alm) } });
-        L = r.lineas.map((l) => ({ ...l, incluir: true, manual: false, actDesc: !!l.descripcion }));
+        // La descripción propuesta es la del texto: la escrita después del separador o, si no hay, el nombre tal como se escribió.
+        // Si no se encontró el producto, se propone crearlo (ingrediente o producto) con lo escrito.
+        L = r.lineas.map((l) => {
+          const x = { ...l, incluir: true, manual: false, actDesc: !!l.descripcion_explicita, descripcion: l.descripcion || (l.nuevo && l.nuevo.nombre) || null,
+            nNombre: l.nuevo ? l.nuevo.nombre : '', nTipo: l.nuevo ? l.nuevo.tipo : 'INGREDIENTE', nUnidad: l.nuevo ? l.nuevo.unidad : 'UN' };
+          if (!x.producto_id && puede('productos') && x.nNombre) { x.crear = true; if (l.nuevo.cantidad != null) x.cantidad = l.nuevo.cantidad; }
+          return x;
+        });
         pintar(); $('#st-res').scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) { toast(err.message, true); }
       b.disabled = false; b.textContent = '🔎 Buscar productos';
