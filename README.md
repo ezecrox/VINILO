@@ -91,11 +91,13 @@ El importador de la pantalla acepta tanto ese mismo formato (ID, Categoría, Sub
 
 Si el código ya existe, el producto se actualiza (se puede reimportar sin duplicar). También se aceptan encabezados como `descripcion`, `rubro`, `sku`.
 
-## Integración con Fudo (proveedores y productos)
+## Integración con Fudo (proveedores, productos e ingredientes)
 
 La app trae los proveedores desde Fudo y mantiene sus cambios: crea los nuevos, actualiza nombre, email, teléfono, dirección, CUIT, comentario y estado, y deja **inactivos** los que se borran en Fudo. El campo *Contacto* es solo de esta app. La relación es por el **Id de Fudo** (los proveedores importados desde la planilla de Fudo ya quedan vinculados).
 
 **Productos:** se traen nombre, categoría (`Categoría / Subcategoría`, igual que el maestro) y estado; los nuevos se crean con código = ID de Fudo y los borrados quedan inactivos. **Stock, unidad y alertas no se tocan**: se manejan solo en esta app. Los 199 productos del maestro inicial quedan vinculados por su ID.
+
+**Ingredientes (insumos):** se traen de Fudo (`/ingredients`) de las dos cuentas, el GALPON y el BAR. Quedan en el maestro de **Productos** con la etiqueta 🥫 *Ingrediente* y la categoría `Ingredientes / <categoría de Fudo>`. Se trae el nombre, la unidad (KG, G, LT, ML, UN…) y el costo. Los códigos son `I<id>` para los del Galpón y `BI<id>` para los del Bar. Cada ingrediente queda en la sucursal de su cuenta, y si el mismo ingrediente está en las dos cuentas, se une por nombre. Para los ingredientes de las dos cuentas, el Galpón manda en nombre, categoría y costo; el Bar solo completa los que no están en el Galpón. Los que se borran en Fudo quedan inactivos. **El stock y las alertas no se tocan.** En Productos se pueden filtrar con **Tipo → Ingredientes**. El usuario de Fudo de cada apiKey necesita permiso para ver ingredientes.
 
 Se sincroniza al arrancar, cada `FUDO_SYNC_MINUTES` minutos (30 por defecto; con el plan gratuito de Render solo mientras el servicio está despierto) y con los botones **Sincronizar con Fudo** en Proveedores y en Productos.
 

@@ -35,7 +35,7 @@ async function fudoGet(path, params, reintento = true) {
   });
   if (res.status === 401 && reintento) { tokenCache = null; return fudoGet(path, params, false); }
   if (res.status === 403) {
-    const que = path.includes('provider') ? 'Proveedores' : 'Productos';
+    const que = path.includes('provider') ? 'Proveedores' : path.includes('ingredient') ? 'Ingredientes' : 'Productos';
     throw new Error(`Fudo denegó el acceso (403): el usuario de Fudo dueño de la apiKey no tiene permiso para ver ${que}. `
       + `En Fudo, asignale un rol con acceso a ${que} (por ejemplo Administrador) y volvé a sincronizar.`);
   }
@@ -284,7 +284,7 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
       const remotos = await listarCon(cta.get, '/products');
       r.leidos = remotos.length;
       // Índice por nombre de los productos que todavía no están vinculados al BAR
-      const { rows: libres } = await pool.query('SELECT id, nombre FROM productos WHERE fudo_bar_id IS NULL');
+      const { rows: libres } = await pool.query("SELECT id, nombre FROM productos WHERE fudo_bar_id IS NULL AND tipo <> 'INGREDIENTE'");
       const porNombre = new Map();
       for (const p of libres) { const k = normNombre(p.nombre); porNombre.set(k, porNombre.has(k) ? null : p); } // null = nombre repetido, no se adivina
       const vistos = new Set();
@@ -340,11 +340,121 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
   try { return await enCurso.productosBar; } finally { enCurso.productosBar = null; }
 }
 
+// ---------- Ingredientes (insumos) ----------
+// Fudo: GET /ingredients (name, cost, stock, minStock, stockControl) con include=ingredientCategory,unit.
+// En Vinilo quedan en el maestro de productos con tipo INGREDIENTE, categoría "Ingredientes / <categoría de Fudo>",
+// unidad y costo de Fudo. El stock lo sigue manejando la app (no se pisa con el de Fudo).
+const UNIDADES = { kilogramo: 'KG', kilogramos: 'KG', kilo: 'KG', kilos: 'KG', kg: 'KG', gramo: 'G', gramos: 'G', gr: 'G', g: 'G', litro: 'LT', litros: 'LT', l: 'LT', lt: 'LT', lts: 'LT',
+  mililitro: 'ML', mililitros: 'ML', ml: 'ML', centimetro: 'CM', centimetros: 'CM', cm: 'CM', metro: 'M', metros: 'M', unidad: 'UN', unidades: 'UN', u: 'UN', un: 'UN', unid: 'UN', cc: 'CC', onza: 'OZ', oz: 'OZ', docena: 'DOC', porcion: 'PORC', porciones: 'PORC', paquete: 'PAQ', caja: 'CAJA', botella: 'BOT', lata: 'LATA', bolsa: 'BOLSA' };
+function unidadDe(u) {
+  if (!u) return null;
+  const a = u.attributes || {};
+  for (const v of [a.symbol, a.abbreviation, a.shortName, a.code, a.name]) { const k = normNombre(v); if (k && UNIDADES[k]) return UNIDADES[k]; }
+  const txt = limpio(a.symbol || a.abbreviation || a.shortName || a.name, 20);
+  return txt ? txt.toUpperCase() : null;
+}
+async function listarIngredientes(get) {
+  const data = [], incl = new Map();
+  let conInclude = true;
+  for (let page = 1; page <= 500; page++) {
+    let r;
+    const params = { 'page[size]': PAGE_SIZE, 'page[number]': page, sort: 'id' };
+    try { r = await get('/ingredients', conInclude ? { ...params, include: 'ingredientCategory,unit' } : params); }
+    catch (e) { if (conInclude && /HTTP 400/.test(e.message)) { conInclude = false; page--; continue; } throw e; }
+    const lote = Array.isArray(r.data) ? r.data : [];
+    data.push(...lote);
+    for (const x of r.included || []) incl.set(`${x.type}:${x.id}`, x);
+    if (lote.length < PAGE_SIZE) break;
+  }
+  return { data, incl };
+}
+async function sincronizarIngredientes(pool, origen = 'MANUAL', cuenta = 'galpon') {
+  const esBar = cuenta === 'bar';
+  const cta = esBar ? cuentasTablero().find((c) => c.id === 'bar') : null;
+  if (esBar && !cta) throw new Error('Falta configurar el Fudo de VINILO BAR (FUDO_BAR_API_KEY y FUDO_BAR_API_SECRET en Render).');
+  if (!esBar && !configurado()) throw new Error('La integración con Fudo no está configurada (faltan FUDO_API_KEY y FUDO_API_SECRET en Render).');
+  const clave = esBar ? 'ingredientesBar' : 'ingredientes', entidad = esBar ? 'ingredientes_bar' : 'ingredientes', col = esBar ? 'fudo_bar_ing_id' : 'fudo_ing_id', otra = esBar ? 'fudo_ing_id' : 'fudo_bar_ing_id';
+  if (enCurso[clave]) return enCurso[clave];
+  enCurso[clave] = (async () => {
+    const { rows: lg } = await pool.query('INSERT INTO fudo_sync_log (entidad, origen) VALUES ($1, $2) RETURNING id', [entidad, origen]);
+    const logId = lg[0].id;
+    const r = { leidos: 0, creados: 0, actualizados: 0, vinculados: 0, desactivados: 0, avisos: [] };
+    try {
+      const suc = await sucursalDeCuenta(pool, cuenta);
+      const { data: remotos, incl } = await listarIngredientes(esBar ? cta.get : fudoGet);
+      r.leidos = remotos.length;
+      // Ingredientes todavía sin vínculo con esta cuenta: se vinculan por nombre (p. ej. el mismo insumo en el Galpón y en el Bar)
+      const { rows: libres } = await pool.query(`SELECT id, nombre FROM productos WHERE tipo = 'INGREDIENTE' AND ${col} IS NULL`);
+      const porNombre = new Map();
+      for (const p of libres) { const k = normNombre(p.nombre); porNombre.set(k, porNombre.has(k) ? null : p); }
+      const vistos = new Set();
+      for (const item of remotos) {
+        const fid = String(item.id), a = item.attributes || {};
+        const nombre = limpio(a.name, 200); if (!nombre) continue;
+        vistos.add(fid);
+        const rc = item.relationships && item.relationships.ingredientCategory && item.relationships.ingredientCategory.data;
+        const cat = rc && incl.get(`IngredientCategory:${rc.id}`);
+        const categoria = `Ingredientes${cat && cat.attributes && cat.attributes.name ? ' / ' + limpio(cat.attributes.name, 60) : ''}`.slice(0, 80);
+        const ru = item.relationships && item.relationships.unit && item.relationships.unit.data;
+        const unidad = unidadDe(ru && incl.get(`Unit:${ru.id}`));
+        const costo = Number.isFinite(Number(a.cost)) ? Number(a.cost) : null;
+        let { rows } = await pool.query(`SELECT * FROM productos WHERE ${col} = $1`, [fid]);
+        let p = rows[0];
+        if (!p) {
+          const cand = porNombre.get(normNombre(nombre));
+          if (cand) { await pool.query(`UPDATE productos SET ${col} = $2, actualizado_en = now() WHERE id = $1`, [cand.id, fid]); porNombre.delete(normNombre(nombre)); r.vinculados++; ({ rows } = await pool.query('SELECT * FROM productos WHERE id = $1', [cand.id])); p = rows[0]; }
+        }
+        if (p) {
+          // El Galpón manda en nombre y categoría; si el ingrediente es solo del Bar, manda el Bar
+          const manda = !esBar || !p[otra];
+          const nuevoNombre = manda ? nombre : p.nombre, nuevaCat = manda ? categoria : p.categoria;
+          const nuevaUni = unidad && (manda || !p.unidad || p.unidad === 'UN') ? unidad : p.unidad;
+          const nuevoCosto = manda && costo !== null ? costo : (p.costo === null || p.costo === undefined ? costo : Number(p.costo));
+          const activo = p.activo === true || p.activo === 't';
+          if (p.nombre !== nuevoNombre || (p.categoria || null) !== nuevaCat || p.unidad !== nuevaUni || Number(p.costo) !== Number(nuevoCosto) || !activo) {
+            await pool.query('UPDATE productos SET nombre=$2, categoria=$3, unidad=$4, costo=$5, activo=TRUE, fudo_sync_en=now(), actualizado_en=now() WHERE id=$1', [p.id, nuevoNombre, nuevaCat, nuevaUni, nuevoCosto]);
+            r.actualizados++;
+          }
+          if (suc) await pool.query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [p.id, suc]);
+        } else {
+          const pref = esBar ? 'BI' : 'I';
+          const { rows: ocupado } = await pool.query('SELECT 1 FROM productos WHERE codigo = $1', [`${pref}${fid}`]);
+          const codigo = ocupado.length ? `${pref}F${fid}` : `${pref}${fid}`;
+          try {
+            const { rows: n } = await pool.query(
+              `INSERT INTO productos (codigo, nombre, categoria, unidad, activo, tipo, costo, ${col}, fudo_sync_en) VALUES ($1,$2,$3,$4,TRUE,'INGREDIENTE',$5,$6,now()) RETURNING id`,
+              [codigo, nombre, categoria, unidad || 'UN', costo, fid]);
+            if (suc) await pool.query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [n[0].id, suc]);
+            r.creados++;
+          } catch (e) {
+            if (e.code === '23505' || /duplicate|unique/i.test(e.message)) r.avisos.push(`"${nombre}" (Fudo ${esBar ? 'BAR ' : ''}${fid}): código ${codigo} en uso`); else throw e;
+          }
+        }
+      }
+      // Borrados en Fudo: si el ingrediente no sigue en la otra cuenta, queda inactivo
+      if (remotos.length) {
+        const { rows: locales } = await pool.query(`SELECT id, ${col} AS fid FROM productos WHERE ${col} IS NOT NULL AND ${otra} IS NULL AND activo`);
+        for (const p of locales) if (!vistos.has(String(p.fid))) { await pool.query('UPDATE productos SET activo = FALSE, fudo_sync_en = now(), actualizado_en = now() WHERE id = $1', [p.id]); r.desactivados++; }
+      }
+      await pool.query('UPDATE fudo_sync_log SET fin=now(), ok=TRUE, leidos=$2, creados=$3, actualizados=$4, desactivados=$5, detalle=$6 WHERE id=$1',
+        [logId, r.leidos, r.creados, r.actualizados + r.vinculados, r.desactivados, [r.vinculados ? `${r.vinculados} vinculados por nombre con ingredientes existentes` : null, ...r.avisos].filter(Boolean).join('\n') || null]);
+      console.log(`Fudo ingredientes ${esBar ? 'BAR' : 'GALPON'} (${origen}): ${r.leidos} leídos, ${r.creados} nuevos, ${r.actualizados} actualizados, ${r.vinculados} vinculados, ${r.desactivados} desactivados`);
+      return r;
+    } catch (e) {
+      await pool.query('UPDATE fudo_sync_log SET fin=now(), ok=FALSE, detalle=$2 WHERE id=$1', [logId, String(e.message).slice(0, 1000)]).catch(() => {});
+      console.error(`Error sincronizando ingredientes ${esBar ? 'del BAR ' : ''}con Fudo:`, e.message);
+      throw e;
+    }
+  })();
+  try { return await enCurso[clave]; } finally { enCurso[clave] = null; }
+}
+const sincronizarIngredientesBar = (pool, origen = 'MANUAL') => sincronizarIngredientes(pool, origen, 'bar');
+
 /** Sincroniza todas las entidades; un error en una no frena las otras. */
 async function sincronizarTodo(pool, origen = 'MANUAL') {
   const out = {};
-  const tareas = [['proveedores', sincronizarProveedores], ['productos', sincronizarProductos]];
-  if (cuentasTablero().some((c) => c.id === 'bar')) tareas.push(['productos_bar', sincronizarProductosBar]);
+  const tareas = [['proveedores', sincronizarProveedores], ['productos', sincronizarProductos], ['ingredientes', sincronizarIngredientes]];
+  if (cuentasTablero().some((c) => c.id === 'bar')) tareas.push(['productos_bar', sincronizarProductosBar], ['ingredientes_bar', sincronizarIngredientesBar]);
   for (const [k, fn] of tareas) {
     try { out[k] = await fn(pool, origen); } catch (e) { out[k] = { error: e.message }; }
   }
@@ -427,4 +537,4 @@ async function cuentasDeUsuario(pool, user) {
   for (const c of cs) { const s = await sucursalDeCuenta(pool, c.id); if (s === null || user.sucursales.includes(s)) out.push(c); }
   return out;
 }
-module.exports = { listarCon, cuentasDeUsuario, sincronizarProductosBar, sucursalDeCuenta, cambiarPrecioFudo, fudoEnviar, cuentasTablero, crearCliente, fudoGet, configurado, sincronizarProveedores, sincronizarProductos, sincronizarTodo, iniciarSincronizacionAutomatica, direccionLegible };
+module.exports = { sincronizarIngredientes, sincronizarIngredientesBar, listarCon, cuentasDeUsuario, sincronizarProductosBar, sucursalDeCuenta, cambiarPrecioFudo, fudoEnviar, cuentasTablero, crearCliente, fudoGet, configurado, sincronizarProveedores, sincronizarProductos, sincronizarTodo, iniciarSincronizacionAutomatica, direccionLegible };

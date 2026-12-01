@@ -513,7 +513,7 @@ route('PUT', '/api/almacenes/:id', async ({ user, body, params }) => {
 
 // ---------- Productos ----------
 const PRODUCTO_COLS = `id, codigo, nombre, categoria, unidad, alerta_vencimiento, fecha_vencimiento,
-  alerta_cuidado, alerta_frio, nota_alerta, activo, fudo_id, fudo_bar_id, gestion_stock, gestion_produccion, codigo_barras,
+  alerta_cuidado, alerta_frio, nota_alerta, activo, fudo_id, fudo_bar_id, tipo, costo, fudo_ing_id, fudo_bar_ing_id, gestion_stock, gestion_produccion, codigo_barras,
   (SELECT string_agg(ps.sucursal_id::text, ',') FROM producto_sucursales ps WHERE ps.producto_id = productos.id) AS sucursales_csv,
   CASE WHEN fecha_vencimiento IS NULL THEN NULL ELSE (fecha_vencimiento - CURRENT_DATE) END AS dias_venc`;
 
@@ -521,6 +521,8 @@ function normalizarProducto(r) {
   return {
     ...r,
     id: Number(r.id),
+    costo: r.costo === null || r.costo === undefined ? null : Number(r.costo),
+    tipo: r.tipo || 'PRODUCTO',
     alerta_vencimiento: isTrue(r.alerta_vencimiento),
     alerta_cuidado: isTrue(r.alerta_cuidado),
     alerta_frio: isTrue(r.alerta_frio),
@@ -877,17 +879,19 @@ const { pool } = require('./src/db');
 route('GET', '/api/fudo/estado', async ({ user }) => {
   permitirAlguno(user, 'compras', 'productos', 'proveedores');
   const ultimo = {};
-  for (const e of ['proveedores', 'productos', 'productos_bar']) {
+  for (const e of ['proveedores', 'productos', 'productos_bar', 'ingredientes', 'ingredientes_bar']) {
     const { rows } = await query('SELECT * FROM fudo_sync_log WHERE entidad = $1 ORDER BY id DESC LIMIT 1', [e]);
     ultimo[e] = rows[0] || null;
   }
   const { rows: v } = await query(`SELECT (SELECT count(*)::int FROM proveedores WHERE fudo_id IS NOT NULL) AS prov,
-    (SELECT count(*)::int FROM productos WHERE fudo_id IS NOT NULL) AS prod, (SELECT count(*)::int FROM productos WHERE fudo_bar_id IS NOT NULL) AS prod_bar`);
+    (SELECT count(*)::int FROM productos WHERE fudo_id IS NOT NULL) AS prod, (SELECT count(*)::int FROM productos WHERE fudo_bar_id IS NOT NULL) AS prod_bar,
+    (SELECT count(*)::int FROM productos WHERE fudo_ing_id IS NOT NULL) AS ing, (SELECT count(*)::int FROM productos WHERE fudo_bar_ing_id IS NOT NULL) AS ing_bar`);
   return {
     configurado: fudo.configurado(), minutos: Number(process.env.FUDO_SYNC_MINUTES ?? 30),
     ultimo: ultimo.proveedores, ultimo_productos: ultimo.productos, ultimos: ultimo,
     vinculados: Number(v[0].prov), vinculados_productos: Number(v[0].prod), vinculados_productos_bar: Number(v[0].prod_bar),
     bar_configurado: fudo.cuentasTablero().some((c) => c.id === 'bar'), ultimo_productos_bar: ultimo.productos_bar,
+    vinculados_ingredientes: Number(v[0].ing), vinculados_ingredientes_bar: Number(v[0].ing_bar), ultimo_ingredientes: ultimo.ingredientes, ultimo_ingredientes_bar: ultimo.ingredientes_bar,
   };
 });
 route('POST', '/api/fudo/sincronizar', async ({ user, url }) => {
@@ -895,11 +899,18 @@ route('POST', '/api/fudo/sincronizar', async ({ user, url }) => {
   if (!fudo.configurado()) fail(400, 'La integración con Fudo no está configurada: cargá FUDO_API_KEY y FUDO_API_SECRET en Render.');
   const entidad = url.searchParams.get('entidad') || 'proveedores';
   if (entidad === 'productos_bar') { try { return await fudo.sincronizarProductosBar(pool, 'MANUAL'); } catch (e) { fail(502, e.message); } }
+  if (entidad === 'ingredientes') { try { return await fudo.sincronizarIngredientes(pool, 'MANUAL'); } catch (e) { fail(502, e.message); } }
+  if (entidad === 'ingredientes_bar') { try { return await fudo.sincronizarIngredientesBar(pool, 'MANUAL'); } catch (e) { fail(502, e.message); } }
   const fn = entidad === 'productos' ? fudo.sincronizarProductos : fudo.sincronizarProveedores;
   try {
     const r = await fn(pool, 'MANUAL');
     // Al sincronizar productos se sincronizan también los del BAR (si está configurado)
     if (entidad === 'productos' && fudo.cuentasTablero().some((c) => c.id === 'bar')) { try { r.bar = await fudo.sincronizarProductosBar(pool, 'MANUAL'); } catch (e) { r.bar = { error: e.message }; } }
+    // ...y los ingredientes de las dos cuentas
+    if (entidad === 'productos') {
+      try { r.ingredientes = await fudo.sincronizarIngredientes(pool, 'MANUAL'); } catch (e) { r.ingredientes = { error: e.message }; }
+      if (fudo.cuentasTablero().some((c) => c.id === 'bar')) { try { r.ingredientes_bar = await fudo.sincronizarIngredientesBar(pool, 'MANUAL'); } catch (e) { r.ingredientes_bar = { error: e.message }; } }
+    }
     return r;
   } catch (e) { fail(502, e.message); }
 });

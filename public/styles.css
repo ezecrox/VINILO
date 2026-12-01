@@ -1108,3 +1108,4 @@ body.tv .lb-arena { min-height: calc(100vh - 120px); }
 .lb-tabla td { padding: 3px 8px; border-top: 1px solid #3a2a24; text-align: left; } .lb-tabla td:nth-child(3) { font-variant-numeric: tabular-nums; }
 .lb-res h2 { font-size: 2.2rem !important; } .lb-res .gh-trofeo { font-size: 3rem; }
 #lb-premio { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #ccc; }
+.b-ing { background: #fff2d6; color: #7a4a00; }

@@ -823,3 +823,11 @@ DO $$ BEGIN
     INSERT INTO app_config (clave, valor) VALUES ('seed_coins', '1');
   END IF;
 END $$;
+
+-- Ingredientes (insumos) traídos de Fudo: quedan en el maestro de productos con tipo INGREDIENTE
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS tipo VARCHAR(12) NOT NULL DEFAULT 'PRODUCTO';
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS costo NUMERIC(14,2);
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS fudo_ing_id VARCHAR(20);
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS fudo_bar_ing_id VARCHAR(20);
+CREATE INDEX IF NOT EXISTS productos_fudo_ing_idx ON productos (fudo_ing_id);
+CREATE INDEX IF NOT EXISTS productos_fudo_bar_ing_idx ON productos (fudo_bar_ing_id);

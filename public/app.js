@@ -3839,7 +3839,7 @@
   const chipsSuc = (p, sucs) => (p.sucursales || []).map((id) => { const s = sucs.find((x) => x.id === id); return s ? `<span class="badge suc-chip ${/BAR/i.test(s.nombre) ? 'bar' : 'gal'}">${esc(s.nombre.replace(/^VINILO\s*/i, ''))}</span>` : ''; }).join(' ');
   VIEWS.productos = async (main) => {
     const [productos, fe, sucs] = await Promise.all([api('/api/productos?todos=1'), api('/api/fudo/estado').catch(() => null), sucursalesLista()]);
-    const u = fe && fe.ultimo_productos, ub = fe && fe.ultimo_productos_bar;
+    const u = fe && fe.ultimo_productos, ub = fe && fe.ultimo_productos_bar, ui = fe && fe.ultimo_ingredientes, uib = fe && fe.ultimo_ingredientes_bar;
     const sucsVis = S.user.sucursales ? sucs.filter((x) => S.user.sucursales.includes(x.id)) : sucs;
     const lineaSync = (x) => (x ? `Última: ${fmtFecha(x.fin || x.inicio)} · ${x.ok === false ? `<b class="bad">Error: ${esc(x.detalle || '')}</b>` : x.ok ? `${x.leidos} leídos, ${x.creados} nuevos, ${x.actualizados} actualizados, ${x.desactivados} desactivados` : 'en curso…'}` : 'Todavía no se sincronizó.');
     const fudoHtml = !fe ? '' : !fe.configurado
@@ -3849,7 +3849,8 @@
           ${fe.bar_configurado ? `<span class="stock-hint"><b>BAR</b> · ${lineaSync(ub)}${ub && ub.ok && ub.detalle ? ' · ' + esc(ub.detalle.split('\n')[0]) : ''}</span><br><span class="stock-hint"><b>GALPON</b> · </span>` : ''}
           <span class="stock-hint">${u ? `Última: ${fmtFecha(u.fin || u.inicio)} · ${u.ok === false ? `<b class="bad">Error: ${esc(u.detalle || '')}</b>` : u.ok ? `${u.leidos} leídos, ${u.creados} nuevos, ${u.actualizados} actualizados, ${u.desactivados} desactivados` : 'en curso…'}` : 'Todavía no se sincronizó.'}
           ${u && u.ok && u.detalle ? `<br>⚠ ${esc(u.detalle).replace(/\n/g, '<br>⚠ ')}` : ''}</span><br>
-          <span class="stock-hint">De Fudo se toman nombre, categoría y estado. Stock, unidad y alertas se manejan solo en esta app.</span></div>
+          <span class="stock-hint">🥫 <b>Ingredientes</b> · GALPON: ${fe.vinculados_ingredientes || 0}${fe.bar_configurado ? ` · BAR: ${fe.vinculados_ingredientes_bar || 0}` : ''} · ${lineaSync(ui)}${fe.bar_configurado && uib ? ` · BAR: ${uib.ok === false ? `<b class="bad">Error: ${esc(uib.detalle || '')}</b>` : uib.ok ? `${uib.leidos} leídos` : 'en curso…'}` : ''}</span><br>
+          <span class="stock-hint">De los productos de Fudo se toman nombre, categoría y estado; de los ingredientes, además, la unidad y el costo. El stock y las alertas se manejan solo en esta app.</span></div>
           <button class="btn sec" id="pr-sync">Sincronizar con Fudo</button></div>`;
     main.innerHTML = `
       <h1>Productos</h1><p class="sub">Maestro de productos y alertas (vencimiento próximo, producto de cuidado, cadena de frío).</p>
@@ -3858,6 +3859,7 @@
         <div class="grow"><label>Buscar</label><input id="pr-q" placeholder="Código, nombre o categoría…"></div>
         ${sucs.length ? `<div class="f"><label>Sucursal *</label><select id="pr-suc"><option value="">Elegí sucursal…</option>${sucsVis.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}<option value="ninguna">Sin sucursal (compartidos)</option><option value="todas">${S.user.sucursales ? 'Todas mis sucursales' : 'Todas las sucursales'}</option></select></div>` : ''}
         <div class="f"><label>Categoría *</label><select id="pr-cat"></select></div>
+        <div class="f"><label>Tipo</label><select id="pr-tipo"><option value="">Todos</option><option value="PRODUCTO">Productos</option><option value="INGREDIENTE">Ingredientes</option></select></div>
         <div class="f"><label>Gestión de stock</label><select id="pr-gs"><option value="">Todos</option><option value="si">Con gestión de stock</option><option value="no">Solo maestro (sin gestión)</option><option value="prod">Con gestión de producción</option></select></div>
         <div class="f"><label>Alerta</label><select id="pr-al"><option value="">Todas</option><option value="any">Con alguna alerta</option><option value="venc">Vencimiento próximo</option><option value="cuid">De cuidado</option><option value="frio">Cadena de frío</option></select></div>
         <label class="check" style="margin-bottom:10px"><input type="checkbox" id="pr-inac"> Ver inactivos</label>
@@ -3895,13 +3897,13 @@
       const al = $('#pr-al').value;
       const inac = $('#pr-inac').checked;
       const cat = $('#pr-cat').value;
-      const gs = $('#pr-gs').value;
-      const rows = productos.filter((p) => (inac || p.activo) && enSuc(p, sfSel)
+      const gs = $('#pr-gs').value, tipo = $('#pr-tipo').value;
+      const rows = productos.filter((p) => (inac || p.activo) && enSuc(p, sfSel) && (!tipo || (p.tipo || 'PRODUCTO') === tipo)
         && (cat === '*' || (cat === SIN_CAT ? !p.categoria : p.categoria === cat)) && (!gs || (gs === 'prod' ? p.gestion_produccion : gs === 'si' ? p.gestion_stock : !p.gestion_stock))
         && (!q || `${p.codigo} ${p.nombre} ${p.categoria || ''}`.toLowerCase().includes(q))
         && (!al || (al === 'any' && tieneAlerta(p)) || (al === 'venc' && p.alerta_vencimiento) || (al === 'cuid' && p.alerta_cuidado) || (al === 'frio' && p.alerta_frio)));
       $('#pr-tbl').innerHTML = rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Unidad</th><th>Stock</th><th>Alertas</th><th>Nota</th><th></th></tr></thead><tbody>
-        ${rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)}${p.fudo_id || p.fudo_bar_id ? ' <span class="badge b-rol" title="Sincronizado desde Fudo">Fudo</span>' : ''}${p.activo ? '' : ' (inactivo)'} ${chipsSuc(p, sucs)}</td><td>${esc(p.categoria || '')}</td><td>${esc(p.unidad)}</td>
+        ${rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)}${p.tipo === 'INGREDIENTE' ? ' <span class="badge b-ing" title="Ingrediente (insumo) de Fudo">🥫 Ingrediente</span>' : ''}${p.fudo_id || p.fudo_bar_id || p.fudo_ing_id || p.fudo_bar_ing_id ? ' <span class="badge b-rol" title="Sincronizado desde Fudo">Fudo</span>' : ''}${p.costo != null ? ` <span class="muted" title="Costo en Fudo">· costo $ ${Number(p.costo).toLocaleString('es-AR', { maximumFractionDigits: 2 })}</span>` : ''}${p.activo ? '' : ' (inactivo)'} ${chipsSuc(p, sucs)}</td><td>${esc(p.categoria || '')}</td><td>${esc(p.unidad)}</td>
           <td>${p.gestion_produccion ? `<button class="gs-tog prod" data-receta="${p.id}" title="Producto que se produce: tocá para ver o editar la receta">🍳 Receta</button> ` : ''}<button class="gs-tog ${p.gestion_stock ? 'on' : ''}" data-gs="${p.id}" title="${p.gestion_stock ? 'Se opera en la app (recepción, consumo, transferencias…). Tocá para pasarlo a solo maestro.' : 'Solo maestro: no se opera. Tocá para activar la gestión de stock.'}">${p.gestion_stock ? '✓ Gestiona' : 'Solo maestro'}</button></td>
           <td>${badgesAlerta(p)}</td><td class="muted">${esc(p.nota_alerta || '')}</td><td class="num"><button class="btn ghost sm" data-ed="${p.id}">Editar</button></td></tr>`).join('')}
         </tbody></table></div><div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><p class="muted" style="margin:0">${rows.length} de ${productos.length} productos · ${productos.filter((p) => p.gestion_stock).length} con gestión de stock</p>
@@ -3921,14 +3923,15 @@
       if ($('#pr-gs-off')) $('#pr-gs-off').onclick = () => cambiarGestion(rows.filter((p) => p.gestion_stock).map((p) => p.id), false, `${rows.filter((p) => p.gestion_stock).length} productos filtrados`);
       $$('[data-ed]').forEach((b) => b.addEventListener('click', () => editarProducto(productos.find((p) => p.id == b.dataset.ed))));
     };
-    ['#pr-q', '#pr-al', '#pr-cat', '#pr-gs'].forEach((s) => $(s) && $(s).addEventListener('input', pintar));
+    ['#pr-q', '#pr-al', '#pr-cat', '#pr-gs', '#pr-tipo'].forEach((s) => $(s) && $(s).addEventListener('input', pintar));
     ['#pr-suc', '#pr-inac'].forEach((s) => $(s) && $(s).addEventListener('input', () => { armarCategorias($('#pr-cat').value); pintar(); }));
     $('#pr-new').onclick = () => editarProducto(null);
     if ($('#pr-sync')) $('#pr-sync').onclick = async () => {
       const b = $('#pr-sync'); b.disabled = true; b.textContent = 'Sincronizando…';
       try {
         const r = await api('/api/fudo/sincronizar?entidad=productos', { method: 'POST' });
-        toast(`Fudo GALPON: ${r.creados} nuevos, ${r.actualizados} actualizados${r.bar ? (r.bar.error ? ` · BAR: error ${r.bar.error}` : ` · BAR: ${r.bar.vinculados} vinculados, ${r.bar.creados} nuevos`) : ''}`);
+        const ing = (x, n) => (x ? (x.error ? ` · Ingredientes ${n}: error ${x.error}` : ` · Ingredientes ${n}: ${x.creados} nuevos, ${x.actualizados} actualizados${x.vinculados ? `, ${x.vinculados} vinculados` : ''}`) : '');
+        toast(`Fudo GALPON: ${r.creados} nuevos, ${r.actualizados} actualizados${r.bar ? (r.bar.error ? ` · BAR: error ${r.bar.error}` : ` · BAR: ${r.bar.vinculados} vinculados, ${r.bar.creados} nuevos`) : ''}${ing(r.ingredientes, 'GALPON')}${ing(r.ingredientes_bar, 'BAR')}`);
         router();
       } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = 'Sincronizar con Fudo'; }
     };
