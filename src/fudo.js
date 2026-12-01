@@ -345,7 +345,7 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
 // En Vinilo quedan en el maestro de productos con tipo INGREDIENTE, categoría "Ingredientes / <categoría de Fudo>",
 // unidad y costo de Fudo. El stock lo sigue manejando la app (no se pisa con el de Fudo).
 const UNIDADES = { kilogramo: 'KG', kilogramos: 'KG', kilo: 'KG', kilos: 'KG', kg: 'KG', gramo: 'G', gramos: 'G', gr: 'G', g: 'G', litro: 'LT', litros: 'LT', l: 'LT', lt: 'LT', lts: 'LT',
-  mililitro: 'ML', mililitros: 'ML', ml: 'ML', centimetro: 'CM', centimetros: 'CM', cm: 'CM', metro: 'M', metros: 'M', unidad: 'UN', unidades: 'UN', u: 'UN', un: 'UN', unid: 'UN', cc: 'CC', onza: 'OZ', oz: 'OZ', docena: 'DOC', porcion: 'PORC', porciones: 'PORC', paquete: 'PAQ', caja: 'CAJA', botella: 'BOT', lata: 'LATA', bolsa: 'BOLSA' };
+  litre: 'LT', liter: 'LT', litres: 'LT', liters: 'LT', unit: 'UN', units: 'UN', kilogram: 'KG', kilograms: 'KG', gram: 'G', grams: 'G', millilitre: 'ML', milliliter: 'ML', ounce: 'OZ', dozen: 'DOC', mililitro: 'ML', mililitros: 'ML', ml: 'ML', centimetro: 'CM', centimetros: 'CM', cm: 'CM', metro: 'M', metros: 'M', unidad: 'UN', unidades: 'UN', u: 'UN', un: 'UN', unid: 'UN', cc: 'CC', onza: 'OZ', oz: 'OZ', docena: 'DOC', porcion: 'PORC', porciones: 'PORC', paquete: 'PAQ', caja: 'CAJA', botella: 'BOT', lata: 'LATA', bolsa: 'BOLSA' };
 function unidadDe(u) {
   if (!u) return null;
   const a = u.attributes || {};
