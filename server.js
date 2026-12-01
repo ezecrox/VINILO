@@ -1133,12 +1133,25 @@ async function camposProductoFudo() {
     await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_campos_producto_fudo'", [JSON.stringify(out).slice(0, 4000)]);
   } catch (e) { console.error('Diagnóstico campos Fudo:', e.message); }
 }
+// Diagnóstico de solo lectura (una vez): qué pide la API de Fudo para crear productos e ingredientes (spec oficial)
+async function specCrearFudo() {
+  try {
+    const { rows } = await pool.query("INSERT INTO app_config (clave, valor) VALUES ('diag_spec_crear_fudo', 'en curso') ON CONFLICT (clave) DO NOTHING RETURNING clave");
+    if (!rows.length) return;
+    const url = (process.env.FUDO_API_URL || 'https://api.fu.do/v1alpha1').replace(/\/$/, '') + '/openapi.yml';
+    const txt = await (await fetch(url, { signal: AbortSignal.timeout(20000) })).text();
+    const tramo = (clave) => { const i = txt.indexOf(clave); return i < 0 ? null : txt.slice(i, i + 9000); };
+    const out = { largo: txt.length, products: tramo('\n  /products:\n'), ingredients: tramo('\n  /ingredients:\n'), categories: tramo('\n  /product-categories:\n') };
+    await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_spec_crear_fudo'", [JSON.stringify(out)]);
+    console.log('Spec Fudo para crear: guardada', txt.length);
+  } catch (e) { await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_spec_crear_fudo'", ['error: ' + e.message]).catch(() => {}); }
+}
 console.log(`Iniciando VINILO APP (Node ${process.version})…`);
 migrate()
   .then(() => server.listen(PORT, '0.0.0.0', () => {
     console.log(`Vinilo Almacén escuchando en puerto ${PORT}`);
     fudo.iniciarSincronizacionAutomatica(pool);
     crosschex.iniciarSincronizacionAutomatica(pool); push.iniciarProgramador();
-    setTimeout(pruebaPrecioFudo, 12000); setTimeout(camposProductoFudo, 15000);
+    setTimeout(pruebaPrecioFudo, 12000); setTimeout(camposProductoFudo, 15000); setTimeout(specCrearFudo, 18000);
   }))
   .catch((err) => { console.error('Error al inicializar la base de datos:', err.message || err); process.exit(1); });
