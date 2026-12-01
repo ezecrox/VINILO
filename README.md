@@ -116,7 +116,7 @@ En **Operaciones → Stock desde texto** se pega o escribe una lista libre con p
 - quedan en la sucursal del almacén, con la descripción del texto;
 - tienen gestión de stock si son ingredientes o si se les cargó una cantidad.
 
-Si ya existe uno activo con el mismo nombre y tipo, se usa ese en lugar de duplicarlo. Se crean solo en esta app: en Fudo hay que darlos de alta aparte. Crear productos requiere el permiso de Productos.
+Si ya existe uno activo con el mismo nombre y tipo, se usa ese en lugar de duplicarlo. **Alta en Fudo:** los **productos** nuevos se pueden crear también en Fudo, en el GALPON, en el BAR o en los dos. Por defecto se marca el Fudo de la sucursal del almacén, o los dos si el almacén no tiene sucursal. Fudo exige **precio de venta** y **categoría** (se elige entre las categorías de cada cuenta), y el nombre puede tener hasta 45 caracteres. La descripción del texto se envía recortada a 255 caracteres, que es el máximo de Fudo. El producto queda vinculado (`fudo_id` / `fudo_bar_id`), así que la sincronización no lo duplica. Si Fudo rechaza el alta, el producto queda en la app y se muestra el motivo. **Los ingredientes no se pueden crear en Fudo**, porque su API no tiene alta de ingredientes, así que esos se crean solo en la app. Crear productos requiere el permiso de Productos.
 
 La tabla muestra el stock actual y cómo queda. Se puede cambiar el producto de cada renglón (o buscar otro), corregir la cantidad o destildarlo. Nada se guarda hasta confirmar. Al confirmar se registra un movimiento normal (aparece en Movimientos). Permisos: los mismos de ajuste, recepción y consumo.
 

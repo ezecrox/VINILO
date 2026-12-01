@@ -508,7 +508,8 @@ async function cambiarPrecioFudo(fudoId, precio) {
 
 // Cambia la descripción de un producto en una cuenta de Fudo ('galpon' o 'bar'). No lanza error: devuelve { ok, error }.
 async function cambiarDescripcionFudo(cuenta, fudoId, descripcion) {
-  const id = String(fudoId), valor = descripcion || '';
+  const id = String(fudoId), valor = String(descripcion || '').trim().slice(0, 255);
+  if (!valor) return { ok: true, nota: 'Fudo no permite descripciones vacías: quedó la que tenía' };
   let enviar = fudoEnviar;
   if (cuenta === 'bar') { const c = cuentasTablero().find((x) => x.id === 'bar'); if (!c) return { ok: false, error: 'El Fudo del BAR no está configurado' }; enviar = c.get.enviar; }
   else if (!configurado()) return { ok: false, error: 'Fudo no está configurado' };
@@ -545,6 +546,38 @@ async function publicarPendientes(pool) {
   const { rows } = await pool.query('SELECT id FROM productos WHERE descripcion_pendiente ORDER BY id LIMIT 50');
   for (const r of rows) await publicarDescripcion(pool, r.id).catch(() => {});
   return rows.length;
+}
+
+// Envío con la cuenta que corresponda
+function enviarCon(cuenta) {
+  if (cuenta === 'bar') { const c = cuentasTablero().find((x) => x.id === 'bar'); return c ? c.get.enviar : null; }
+  return configurado() ? fudoEnviar : null;
+}
+// Categorías de productos de una cuenta (para elegir dónde crear el producto). Caché de 10 min.
+const catCache = {};
+async function categoriasProductoFudo(cuenta) {
+  const c = cuentasTablero().find((x) => x.id === cuenta); if (!c) return [];
+  if (catCache[cuenta] && catCache[cuenta].t > Date.now() - 600000) return catCache[cuenta].lista;
+  const cats = await listarCon(c.get, '/product-categories');
+  const porId = new Map(cats.map((x) => [String(x.id), { nombre: limpio(x.attributes && x.attributes.name, 90), padre: x.relationships && x.relationships.parentCategory && x.relationships.parentCategory.data ? String(x.relationships.parentCategory.data.id) : null }]));
+  const lista = cats.map((x) => { const e = porId.get(String(x.id)), pa = e.padre && porId.get(e.padre); return { id: String(x.id), nombre: pa && pa.nombre ? `${pa.nombre} / ${e.nombre}` : e.nombre }; })
+    .filter((x) => x.nombre).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  catCache[cuenta] = { t: Date.now(), lista };
+  return lista;
+}
+/** Crea un producto en Fudo (POST /products). Fudo exige nombre (≤45), precio y categoría; la descripción va de 1 a 255. */
+async function crearProductoFudo(cuenta, { nombre, precio, categoriaId, descripcion, codigo }) {
+  const enviar = enviarCon(cuenta);
+  if (!enviar) return { ok: false, error: `El Fudo ${cuenta === 'bar' ? 'del BAR' : 'del GALPON'} no está configurado` };
+  const attributes = { name: String(nombre).trim().slice(0, 45), price: Number(precio) };
+  const d = String(descripcion || '').trim().slice(0, 255); if (d) attributes.description = d;
+  if (codigo) attributes.code = String(codigo).slice(0, 45);
+  const cuerpo = { data: { type: 'Product', attributes, relationships: { productCategory: { data: { id: String(categoriaId), type: 'ProductCategory' } } } } };
+  let r;
+  try { r = await enviar('POST', '/products', cuerpo); } catch (e) { return { ok: false, error: e.message }; }
+  if (r.ok && r.body && r.body.data && r.body.data.id) { delete catCache[cuenta]; return { ok: true, id: String(r.body.data.id) }; }
+  const det = typeof r.body === 'string' ? r.body.slice(0, 200) : JSON.stringify((r.body && r.body.errors) || r.body).slice(0, 300);
+  return { ok: false, error: `HTTP ${r.status}${det ? ': ' + det : ''}${r.status === 403 ? ' (el usuario de Fudo de esta cuenta no tiene permiso para crear productos)' : ''}` };
 }
 
 // Cliente de lectura para otra cuenta de Fudo (otra sucursal), con su propio token. Solo lo usa el tablero.
@@ -591,4 +624,4 @@ async function cuentasDeUsuario(pool, user) {
   for (const c of cs) { const s = await sucursalDeCuenta(pool, c.id); if (s === null || user.sucursales.includes(s)) out.push(c); }
   return out;
 }
-module.exports = { publicarDescripcion, publicarPendientes, cambiarDescripcionFudo, sincronizarIngredientes, sincronizarIngredientesBar, listarCon, cuentasDeUsuario, sincronizarProductosBar, sucursalDeCuenta, cambiarPrecioFudo, fudoEnviar, cuentasTablero, crearCliente, fudoGet, configurado, sincronizarProveedores, sincronizarProductos, sincronizarTodo, iniciarSincronizacionAutomatica, direccionLegible };
+module.exports = { categoriasProductoFudo, crearProductoFudo, publicarDescripcion, publicarPendientes, cambiarDescripcionFudo, sincronizarIngredientes, sincronizarIngredientesBar, listarCon, cuentasDeUsuario, sincronizarProductosBar, sucursalDeCuenta, cambiarPrecioFudo, fudoEnviar, cuentasTablero, crearCliente, fudoGet, configurado, sincronizarProveedores, sincronizarProductos, sincronizarTodo, iniciarSincronizacionAutomatica, direccionLegible };

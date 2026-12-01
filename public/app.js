@@ -850,12 +850,28 @@
     const puedeCrear = puede('productos');
     // producto nuevo (todavía no existe): se arma con lo escrito en el renglón
     const cand = (l) => (l.crear ? { id: null, unidad: l.nUnidad, stock: 0, gestion_stock: true, descripcion: null, tipo: l.nTipo } : l.candidatos.find((c) => c.id === l.producto_id));
-    const okCrear = (l) => puedeCrear && l.incluir && l.crear && (l.nNombre || '').trim().length >= 2;
+    let FC = null; // { cuentas: [{ id, nombre, sucursal_id, categorias }] }
+    const cargarFudo = async () => { if (FC || !puedeCrear) return; try { FC = await api('/api/fudo/categorias'); } catch (_) { FC = { cuentas: [] }; } };
+    const ctasFudo = () => (FC ? FC.cuentas.filter((c) => c.categorias && c.categorias.length) : []);
+    // en qué Fudo se crea por defecto: el de la sucursal del almacén (o los dos si el almacén no tiene sucursal)
+    const fudoPorDefecto = () => { const a = S.almacenes.find((x) => String(x.id) === String($('#st-alm').value)); const suc = a && a.sucursal_id; return Object.fromEntries(ctasFudo().map((c) => [c.id, !suc || c.sucursal_id === suc])); };
+    const fudoMarcado = (l) => l.nTipo === 'PRODUCTO' && l.fudo && Object.values(l.fudo).some(Boolean);
+    const fudoListo = (l) => !fudoMarcado(l) || (Number(l.precio) > 0 && (l.nNombre || '').trim().length <= 45 && Object.entries(l.fudo).every(([k, v]) => !v || (l.cat && l.cat[k])));
+    const okCrear = (l) => puedeCrear && l.incluir && l.crear && (l.nNombre || '').trim().length >= 2 && fudoListo(l);
     const queda = (l) => { const c = cand(l); if (!c || c.stock == null || c.gestion_stock === false || l.cantidad === '' || l.cantidad == null) return null; const n = Number(l.cantidad); return op === 'AJUSTE' ? n : op === 'RECEPCION' ? c.stock + n : c.stock - n; };
     const conDesc = puede('productos');
     const tieneCant = (l) => l.cantidad !== '' && l.cantidad != null;
     const okStock = (l) => { const c = cand(l); return l.incluir && (l.producto_id || okCrear(l)) && c && c.gestion_stock !== false && tieneCant(l) && Number.isInteger(Number(l.cantidad)) && (op === 'AJUSTE' ? Number(l.cantidad) >= 0 && !(c.stock != null && Number(l.cantidad) === c.stock) : Number(l.cantidad) > 0); };
     const okDesc = (l) => conDesc && l.incluir && !l.crear && l.producto_id && l.actDesc && (l.descripcion || '').trim() && ((cand(l) || {}).descripcion || '') !== l.descripcion.trim();
+    function resumen() {
+      const ok = L.filter(okStock), okD = L.filter(okDesc), okN = L.filter(okCrear);
+      const igual = (l) => { const c = cand(l) || {}; const descOk = !l.descripcion || (c.descripcion || '') === l.descripcion.trim() || !l.actDesc; const stockOk = !tieneCant(l) || c.gestion_stock === false || (op === 'AJUSTE' && Number(l.cantidad) === c.stock); return descOk && stockOk; };
+      const faltan = L.filter((l) => l.incluir && (l.crear ? !okCrear(l) : (!l.producto_id || (!okStock(l) && !okDesc(l) && !igual(l))))).length;
+      const btn = [okN.length ? `Crear ${okN.length} ${okN.length === 1 ? 'nuevo' : 'nuevos'},` : '', ok.length ? `${{ AJUSTE: 'Registrar ajuste', RECEPCION: 'Registrar ingreso', CONSUMO: 'Registrar consumo' }[op]} (${ok.length})` : '', okD.length ? `${ok.length ? 'y a' : 'A'}ctualizar ${okD.length} ${okD.length === 1 ? 'descripción' : 'descripciones'}` : ''].filter(Boolean).join(' ').replace(/,$/, '') || 'Registrar';
+      return { ok, okD, okN, faltan, btn };
+    }
+    // actualiza solo el botón (mientras se escribe, sin redibujar la tabla)
+    const pie = () => { const r = resumen(), b = $('#st-ok'); if (b) { b.disabled = !((r.ok.length || r.okD.length || r.okN.length) && !r.faltan); b.textContent = r.btn; } };
     function pintar() {
       const ok = L.filter(okStock), okD = L.filter(okDesc), okN = L.filter(okCrear);
       const igual = (l) => { const c = cand(l) || {}; const descOk = !l.descripcion || (c.descripcion || '') === l.descripcion.trim() || !l.actDesc; const stockOk = !tieneCant(l) || c.gestion_stock === false || (op === 'AJUSTE' && Number(l.cantidad) === c.stock); return descOk && stockOk; };
@@ -873,11 +889,17 @@
               ${l.crear ? `<div class="st-nuevo"><input data-nn="${i}" value="${esc(l.nNombre || '')}" maxlength="200" placeholder="Nombre del producto nuevo" aria-label="Nombre del producto nuevo">
                 <select data-nt="${i}" aria-label="Tipo"><option value="INGREDIENTE" ${l.nTipo === 'INGREDIENTE' ? 'selected' : ''}>🥫 Ingrediente</option><option value="PRODUCTO" ${l.nTipo === 'PRODUCTO' ? 'selected' : ''}>🍕 Producto</option></select>
                 <select data-nu="${i}" aria-label="Unidad">${['UN', 'KG', 'G', 'LT', 'ML'].map((u) => `<option ${l.nUnidad === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
-                <div class="stock-hint">Se crea en esta app (con gestión de stock) en la sucursal del almacén. En Fudo hay que darlo de alta aparte.</div></div>` : ''}
+                ${l.nTipo === 'PRODUCTO' && ctasFudo().length ? `<div class="st-fudo">
+                  <div class="st-fudo-ctas">${ctasFudo().map((c) => `<label class="check"><input type="checkbox" data-nf="${i}" data-cta="${c.id}" ${l.fudo && l.fudo[c.id] ? 'checked' : ''}> Crear en Fudo ${esc(c.nombre.replace(/^VINILO\s*/i, ''))}</label>`).join('')}</div>
+                  ${fudoMarcado(l) ? `<input data-np="${i}" type="number" min="0" step="1" inputmode="numeric" value="${l.precio == null ? '' : esc(l.precio)}" placeholder="Precio de venta en Fudo *" aria-label="Precio de venta en Fudo">
+                    ${ctasFudo().filter((c) => l.fudo[c.id]).map((c) => `<label class="st-cat"><span>Categoría ${esc(c.nombre.replace(/^VINILO\s*/i, ''))}</span><select data-nc="${i}" data-cta="${c.id}" aria-label="Categoría en Fudo ${esc(c.nombre)}"><option value="">Categoría en ${esc(c.nombre.replace(/^VINILO\s*/i, ''))} *</option>${c.categorias.map((k) => `<option value="${k.id}" ${l.cat && l.cat[c.id] === k.id ? 'selected' : ''}>${esc(k.nombre)}</option>`).join('')}</select></label>`).join('')}
+                    ${(l.nNombre || '').length > 45 ? `<div class="stock-hint bad">En Fudo el nombre puede tener hasta 45 caracteres (tiene ${(l.nNombre || '').length}).</div>` : ''}
+                    ${!fudoListo(l) ? '<div class="stock-hint bad">Falta el precio o la categoría para crearlo en Fudo.</div>' : '<div class="stock-hint">Se crea también en Fudo, con la descripción del texto (hasta 255 caracteres).</div>'}` : '<div class="stock-hint">Sin tildar: se crea solo en esta app.</div>'}
+                  </div>` : `<div class="stock-hint">${l.nTipo === 'INGREDIENTE' ? 'Fudo no permite crear ingredientes desde otra app: se crea solo en esta app (en Fudo, darlo de alta a mano).' : 'Se crea en esta app, en la sucursal del almacén.'}</div>`}</div>` : ''}
               ${l.buscando ? `<input class="st-busca" data-b="${i}" list="st-todos" placeholder="Escribí para buscar…" autocomplete="off">` : ''}</td>
             <td class="num"><input class="st-cant" data-c="${i}" type="number" step="1" min="0" inputmode="numeric" value="${l.cantidad == null ? '' : esc(l.cantidad)}" aria-label="Cantidad" placeholder="${l.descripcion ? 'sin stock' : ''}"> <span class="muted">${c ? esc(c.unidad) : ''}</span></td>
             <td class="num">${c && c.stock != null ? fmtN(c.stock) : '<span class="muted">—</span>'}</td>
-            <td class="num">${q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`}</td>
+            <td class="num" data-q="${i}">${q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`}</td>
             ${verDesc ? `<td class="st-desc">${l.descripcion != null ? `<textarea data-d="${i}" rows="2" maxlength="2000" aria-label="Descripción nueva">${esc(l.descripcion)}</textarea>
               ${l.crear ? '<div class="stock-hint">Se guarda al crearlo.</div>' : `<label class="check"><input type="checkbox" data-ad="${i}" ${l.actDesc ? 'checked' : ''}> Actualizar${c && c.fudo ? ' (también en Fudo)' : ''}</label>`}
               ${c && !l.crear ? `<div class="stock-hint">${c.descripcion ? `Actual: ${esc(c.descripcion.length > 90 ? c.descripcion.slice(0, 90) + '…' : c.descripcion)}` : 'Hoy no tiene descripción'}${c.descripcion && c.descripcion === (l.descripcion || '').trim() ? ' · <b>sin cambios</b>' : ''}</div>` : ''}` : '<span class="muted">—</span>'}</td>` : ''}
@@ -890,7 +912,7 @@
       $$('[data-p]').forEach((s) => s.addEventListener('change', async () => {
         const l = L[s.dataset.p];
         if (s.value === 'buscar') { l.buscando = true; if (!todos) todos = (await api('/api/productos').catch(() => [])).filter((p) => p.activo); pintar(); const inp = $(`[data-b="${s.dataset.p}"]`); if (inp) inp.focus(); return; }
-        if (s.value === 'nuevo') { l.crear = true; l.producto_id = null; if (l.nuevo && l.nuevo.cantidad != null && (l.cantidad === '' || l.cantidad == null || l.cantidad !== l.nuevo.cantidad)) l.cantidad = l.nuevo.cantidad; pintar(); return; }
+        if (s.value === 'nuevo') { l.crear = true; l.producto_id = null; if (l.nTipo === 'PRODUCTO') { await cargarFudo(); if (!l.fudo) l.fudo = fudoPorDefecto(); } if (l.nuevo && l.nuevo.cantidad != null && (l.cantidad === '' || l.cantidad == null || l.cantidad !== l.nuevo.cantidad)) l.cantidad = l.nuevo.cantidad; pintar(); return; }
         l.crear = false; l.producto_id = Number(s.value) || null; l.manual = true; pintar();
       }));
       $$('[data-b]').forEach((inp) => inp.addEventListener('change', () => {
@@ -899,13 +921,16 @@
         if (!l.candidatos.some((x) => x.id === p.id)) l.candidatos.unshift({ id: p.id, codigo: p.codigo, nombre: p.nombre, unidad: p.unidad, tipo: p.tipo, stock: null, puntaje: null });
         l.producto_id = p.id; l.manual = true; l.buscando = false; pintar();
       }));
-      $$('[data-c]').forEach((inp) => inp.addEventListener('change', () => { L[inp.dataset.c].cantidad = inp.value === '' ? '' : Number(inp.value); pintar(); }));
+      $$('[data-c]').forEach((inp) => inp.addEventListener('input', () => { const i = inp.dataset.c; L[i].cantidad = inp.value === '' ? '' : Number(inp.value); const q = queda(L[i]); const td = $(`[data-q="${i}"]`); if (td) td.innerHTML = q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`; pie(); }));
       $$('[data-i]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.i].incluir = ch.checked; pintar(); }));
-      $$('[data-nn]').forEach((x) => x.addEventListener('change', () => { L[x.dataset.nn].nNombre = x.value.trim(); pintar(); }));
-      $$('[data-nt]').forEach((x) => x.addEventListener('change', () => { L[x.dataset.nt].nTipo = x.value; pintar(); }));
+      $$('[data-nn]').forEach((x) => x.addEventListener('input', () => { L[x.dataset.nn].nNombre = x.value.trim(); pie(); }));
+      $$('[data-nt]').forEach((x) => x.addEventListener('change', async () => { const l = L[x.dataset.nt]; l.nTipo = x.value; if (l.nTipo === 'PRODUCTO') { await cargarFudo(); if (!l.fudo) l.fudo = fudoPorDefecto(); } pintar(); }));
+      $$('[data-nf]').forEach((x) => x.addEventListener('change', () => { const l = L[x.dataset.nf]; l.fudo = { ...(l.fudo || {}), [x.dataset.cta]: x.checked }; pintar(); }));
+      $$('[data-np]').forEach((x) => x.addEventListener('input', () => { L[x.dataset.np].precio = x.value === '' ? null : Number(x.value); pie(); }));
+      $$('[data-nc]').forEach((x) => x.addEventListener('change', () => { const l = L[x.dataset.nc]; l.cat = { ...(l.cat || {}), [x.dataset.cta]: x.value }; pintar(); }));
       $$('[data-nu]').forEach((x) => x.addEventListener('change', () => { L[x.dataset.nu].nUnidad = x.value; pintar(); }));
       $$('[data-ad]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.ad].actDesc = ch.checked; pintar(); }));
-      $$('[data-d]').forEach((t) => t.addEventListener('change', () => { L[t.dataset.d].descripcion = t.value; pintar(); }));
+      $$('[data-d]').forEach((t) => t.addEventListener('input', () => { L[t.dataset.d].descripcion = t.value; pie(); }));
       $('#st-ok').onclick = async () => {
         // mismo producto en varios renglones: se suman
         const nuevos = okN;
@@ -916,20 +941,24 @@
         const alm = Number($('#st-alm').value);
         const negativos = op === 'CONSUMO' ? ok.filter((l) => (queda(l) ?? 0) < 0).length : 0;
         const verbo = { AJUSTE: 'Fijar el stock contado de', RECEPCION: 'Sumar stock a', CONSUMO: 'Restar stock a' }[op];
-        const partes = [nuevos.length ? `Crear ${nuevos.length} ${nuevos.length === 1 ? 'producto nuevo' : 'productos nuevos'}: ${nuevos.map((l) => `${l.nNombre} (${l.nTipo === 'INGREDIENTE' ? 'ingrediente' : 'producto'}, ${l.nUnidad})`).join(', ')}` : '', porId.size + conStockNuevo ? `${verbo} ${porId.size + conStockNuevo} ${porId.size + conStockNuevo === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}` : '', descs.size ? `Actualizar ${descs.size} ${descs.size === 1 ? 'descripción' : 'descripciones'} (también en Fudo, GALPON y BAR)` : ''].filter(Boolean);
+        const partes = [nuevos.length ? `Crear ${nuevos.length} ${nuevos.length === 1 ? 'producto nuevo' : 'productos nuevos'}: ${nuevos.map((l) => `${l.nNombre} (${l.nTipo === 'INGREDIENTE' ? 'ingrediente' : 'producto'}, ${l.nUnidad}${fudoMarcado(l) ? `, también en Fudo ${Object.entries(l.fudo).filter(([, v]) => v).map(([k]) => (k === 'bar' ? 'BAR' : 'GALPON')).join(' y ')} a $ ${l.precio}` : ''})`).join(', ')}` : '', porId.size + conStockNuevo ? `${verbo} ${porId.size + conStockNuevo} ${porId.size + conStockNuevo === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}` : '', descs.size ? `Actualizar ${descs.size} ${descs.size === 1 ? 'descripción' : 'descripciones'} (también en Fudo, GALPON y BAR)` : ''].filter(Boolean);
         if (!confirm(`${partes.join('\n')}?${porId.size + conStockNuevo < ok.length ? '\n\nLos renglones del mismo producto se suman.' : ''}${negativos ? `\n\n⚠ ${negativos} quedarían en negativo: el sistema no lo va a permitir.` : ''}`)) return;
         const b = $('#st-ok'); b.disabled = true; b.textContent = 'Guardando…';
         const hecho = [];
         try {
           if (nuevos.length) {
-            let creados = 0, existentes = 0;
+            let creados = 0, existentes = 0; const fudoOk = [], fudoMal = [];
             for (const l of nuevos) {
-              const r = await api('/api/productos/rapido', { method: 'POST', body: { nombre: l.nNombre, tipo: l.nTipo, unidad: l.nUnidad, descripcion: (l.descripcion || '').trim() || null, almacen_id: alm, gestion_stock: l.nTipo === 'INGREDIENTE' || okStock(l) } });
+              const r = await api('/api/productos/rapido', { method: 'POST', body: { nombre: l.nNombre, tipo: l.nTipo, unidad: l.nUnidad, descripcion: (l.descripcion || '').trim() || null, almacen_id: alm, gestion_stock: l.nTipo === 'INGREDIENTE' || okStock(l),
+                ...(fudoMarcado(l) ? { precio: l.precio, fudo: Object.fromEntries(Object.entries(l.fudo).filter(([, v]) => v).map(([k]) => [k, { categoria_id: l.cat[k] }])) } : {}) } });
+              if (r.fudo) for (const [k, f] of Object.entries(r.fudo)) (f.ok ? fudoOk : fudoMal).push(`${l.nNombre} → ${k === 'bar' ? 'BAR' : 'GALPON'}${f.ok ? ` (ID ${f.id})` : `: ${f.error}`}`);
               l.crear = false; l.producto_id = r.id; l.candidatos.unshift({ id: r.id, nombre: l.nNombre, unidad: l.nUnidad, tipo: l.nTipo, stock: 0, gestion_stock: true });
               if (r.existente) existentes++; else creados++;
               if (okStock(l)) porId.set(r.id, (porId.get(r.id) || 0) + Number(l.cantidad));
             }
-            hecho.push(`➕ ${creados ? `Se ${creados === 1 ? 'creó 1 producto nuevo' : `crearon ${creados} productos nuevos`}` : ''}${existentes ? `${creados ? ' y ' : ''}${existentes} ya existía${existentes === 1 ? '' : 'n'} con ese nombre (se usó el existente)` : ''}. Los encontrás en <a href="#/productos">Productos</a>.`);
+            hecho.push(`➕ ${creados ? `Se ${creados === 1 ? 'creó 1 producto nuevo' : `crearon ${creados} productos nuevos`}` : ''}${existentes ? `${creados ? ' y ' : ''}${existentes} ya existía${existentes === 1 ? '' : 'n'} con ese nombre (se usó el existente)` : ''}. Los encontrás en <a href="#/productos">Productos</a>.`
+              + (fudoOk.length ? `<br>🔄 Creado${fudoOk.length === 1 ? '' : 's'} en Fudo: ${fudoOk.map(esc).join(' · ')}` : '')
+              + (fudoMal.length ? `<br><b class="bad">⚠ No se pudo crear en Fudo:</b> ${fudoMal.map(esc).join(' · ')}<br><span class="muted">El producto quedó en la app; en Fudo se puede dar de alta a mano y la sincronización no lo vincula sola (se puede fusionar desde Productos).</span>` : ''));
           }
           if (porId.size) {
             const body = { tipo: op, items: [...porId].map(([producto_id, cantidad]) => ({ producto_id, cantidad })), observacion: $('#st-obs').value, referencia: 'Desde texto' };
@@ -971,6 +1000,7 @@
           if (!x.producto_id && puede('productos') && x.nNombre) { x.crear = true; if (l.nuevo.cantidad != null) x.cantidad = l.nuevo.cantidad; }
           return x;
         });
+        if (L.some((l) => l.crear && l.nTipo === 'PRODUCTO')) { await cargarFudo(); L.forEach((l) => { if (l.crear && l.nTipo === 'PRODUCTO' && !l.fudo) l.fudo = fudoPorDefecto(); }); }
         pintar(); $('#st-res').scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) { toast(err.message, true); }
       b.disabled = false; b.textContent = '🔎 Buscar productos';

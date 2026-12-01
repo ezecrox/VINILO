@@ -624,6 +624,14 @@ route('POST', '/api/productos/rapido', async ({ user, body }) => {
   const { rows: ya } = await query(`SELECT id, nombre FROM productos WHERE activo AND tipo = $1 ${sqlProdSuc(user)}`, [tipo]);
   const igual = ya.find((p) => normN(p.nombre) === normN(nombre));
   if (igual) return { id: Number(igual.id), existente: true };
+  // Alta en Fudo (solo productos; la API de Fudo no permite crear ingredientes)
+  const pedidoFudo = tipo === 'PRODUCTO' && body.fudo && typeof body.fudo === 'object' ? body.fudo : null;
+  const cuentasFudo = pedidoFudo ? Object.keys(pedidoFudo).filter((k) => ['galpon', 'bar'].includes(k) && pedidoFudo[k] && pedidoFudo[k].categoria_id) : [];
+  const precio = Number(body.precio);
+  if (cuentasFudo.length) {
+    if (!(precio > 0)) fail(400, `Para crear "${nombre}" en Fudo poné el precio de venta`);
+    if (nombre.length > 45) fail(400, `En Fudo el nombre puede tener hasta 45 caracteres: "${nombre}" tiene ${nombre.length}`);
+  }
   let sucursal = null;
   if (body.almacen_id != null) { const { rows: a } = await query('SELECT sucursal_id FROM almacenes WHERE id = $1', [toInt(body.almacen_id)]); sucursal = a[0] && a[0].sucursal_id != null ? Number(a[0].sucursal_id) : null; }
   for (let i = 0; i < 5; i++) {
@@ -633,10 +641,31 @@ route('POST', '/api/productos/rapido', async ({ user, body }) => {
         [codigo, nombre, tipo === 'INGREDIENTE' ? 'Ingredientes / Nuevos' : 'Nuevos', unidad, tipo, desc, body.gestion_stock === false ? false : true]);
       const id = Number(rows[0].id);
       if (sucursal) await query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, sucursal]);
-      return { id, codigo, creado: true };
+      const fudoRes = {};
+      for (const cta of cuentasFudo) {
+        const r = await fudo.crearProductoFudo(cta, { nombre, precio, categoriaId: pedidoFudo[cta].categoria_id, descripcion: desc, codigo });
+        fudoRes[cta] = r;
+        if (r.ok) {
+          await query(`UPDATE productos SET ${cta === 'bar' ? 'fudo_bar_id' : 'fudo_id'} = $2, fudo_sync_en = now() WHERE id = $1`, [id, r.id]);
+          const suc = await fudo.sucursalDeCuenta(pool, cta);
+          if (suc) await query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, suc]);
+        }
+      }
+      return { id, codigo, creado: true, fudo: fudoRes };
     } catch (e) { if (!(e.code === '23505' || /duplicate|unique/i.test(e.message))) throw e; }
   }
   fail(500, 'No se pudo generar un código para el producto nuevo');
+});
+// Cuentas de Fudo con sus categorías de productos (para crear productos nuevos en Fudo)
+route('GET', '/api/fudo/categorias', async ({ user }) => {
+  permitir(user, 'productos');
+  const out = [];
+  for (const c of fudo.cuentasTablero()) {
+    let categorias = [], error = null;
+    try { categorias = await fudo.categoriasProductoFudo(c.id); } catch (e) { error = e.message; }
+    out.push({ id: c.id, nombre: c.nombre, sucursal_id: await fudo.sucursalDeCuenta(pool, c.id), categorias, error });
+  }
+  return { cuentas: out };
 });
 // Descripciones en lote (Stock desde texto): guarda y publica en Fudo las que cambian
 route('POST', '/api/productos/descripciones', async ({ user, body }) => {
@@ -1118,41 +1147,12 @@ async function pruebaPrecioFudo() {
   } catch (e) { console.error('Prueba precio Fudo · error:', e.message); }
 }
 
-// Diagnóstico de solo lectura (una vez): qué campos trae un producto de Fudo en cada cuenta (para la descripción)
-async function camposProductoFudo() {
-  try {
-    const { rows } = await pool.query("INSERT INTO app_config (clave, valor) VALUES ('diag_campos_producto_fudo', 'en curso') ON CONFLICT (clave) DO NOTHING RETURNING clave");
-    if (!rows.length) return;
-    const out = {};
-    for (const c of fudo.cuentasTablero()) {
-      const r = await c.get('/products', { 'page[size]': 5, 'page[number]': 1 }).catch((e) => ({ error: e.message }));
-      const d = (r.data || []);
-      out[c.id] = r.error ? { error: r.error } : { campos: [...new Set(d.flatMap((x) => Object.keys(x.attributes || {})))], ejemplo: d.map((x) => ({ id: x.id, description: x.attributes && x.attributes.description })).slice(0, 3) };
-    }
-    console.log('Campos de producto en Fudo:', JSON.stringify(out));
-    await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_campos_producto_fudo'", [JSON.stringify(out).slice(0, 4000)]);
-  } catch (e) { console.error('Diagnóstico campos Fudo:', e.message); }
-}
-// Diagnóstico de solo lectura (una vez): qué pide la API de Fudo para crear productos e ingredientes (spec oficial)
-async function specCrearFudo() {
-  try {
-    const { rows } = await pool.query("INSERT INTO app_config (clave, valor) VALUES ('diag_spec_crear_fudo2', 'en curso') ON CONFLICT (clave) DO NOTHING RETURNING clave");
-    if (!rows.length) return;
-    const url = (process.env.FUDO_API_URL || 'https://api.fu.do/v1alpha1').replace(/\/$/, '') + '/openapi.yml';
-    const txt = await (await fetch(url, { signal: AbortSignal.timeout(20000) })).text();
-    // el bloque "post:" de cada ruta (hasta la ruta siguiente)
-    const post = (ruta) => { const i = txt.indexOf(`\n  ${ruta}:\n`); if (i < 0) return null; const fin = txt.indexOf('\n  /', i + 5); const bloque = txt.slice(i, fin < 0 ? undefined : fin); const j = bloque.indexOf('\n    post:'); return j < 0 ? 'sin post' : bloque.slice(j, j + 14000); };
-    const out = { largo: txt.length, products: post('/products'), ingredients: post('/ingredients'), categories: post('/product-categories') };
-    await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_spec_crear_fudo2'", [JSON.stringify(out)]);
-    console.log('Spec Fudo para crear: guardada', txt.length);
-  } catch (e) { await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_spec_crear_fudo2'", ['error: ' + e.message]).catch(() => {}); }
-}
 console.log(`Iniciando VINILO APP (Node ${process.version})…`);
 migrate()
   .then(() => server.listen(PORT, '0.0.0.0', () => {
     console.log(`Vinilo Almacén escuchando en puerto ${PORT}`);
     fudo.iniciarSincronizacionAutomatica(pool);
     crosschex.iniciarSincronizacionAutomatica(pool); push.iniciarProgramador();
-    setTimeout(pruebaPrecioFudo, 12000); setTimeout(camposProductoFudo, 15000); setTimeout(specCrearFudo, 18000);
+    setTimeout(pruebaPrecioFudo, 12000);
   }))
   .catch((err) => { console.error('Error al inicializar la base de datos:', err.message || err); process.exit(1); });
