@@ -1,23 +1,21 @@
-// Juegos → Pizzaiolo por Junín: carrera en primera persona por la ciudad (mundo abierto) hasta el horno de El Galpón.
+// Juegos → Laberinto del Pizzaiolo: carrera en primera persona por un laberinto 3D hasta el horno.
 // Cada celular dibuja su vista 3D; el servidor genera el laberinto, valida movimientos, golpes de pala y llegadas,
 // y reparte las posiciones. La pantalla del bar muestra el mapa completo con cada jugador y su nombre.
 // Hay premios escondidos (configurables) que se ganan pasando por encima, y cuatro niveles de laberinto.
 const crypto = require('crypto');
 const { aceptar } = require('./ws');
 const qr = require('./qr');
-const { CIUDAD, SOLIDOS, OPACOS } = require('./ciudad');
 
 const salas = new Map();
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const COLORES = ['#c8281e', '#3d86e0', '#2f8f3c', '#f5c232', '#8e44ad', '#ff8a1f', '#16a5a5', '#e8579b', '#6b4f2a', '#4a4a4a'];
-const VEL = 3.6;            // casillas por segundo (el celular usa la misma)
-
-// Niveles: desde dónde se sale (cada vez más lejos de El Galpón)
+const VEL = 3.2;            // casillas por segundo (el celular usa la misma)
+// Niveles elegibles por el admin: habitaciones por lado y largo mínimo del camino más corto
 const NIVELES = {
-  1: { nom: 'Desde el Vinilo Bar' },
-  2: { nom: 'Desde la Plaza 25 de Mayo' },
-  3: { nom: 'Desde la Estación' },
-  4: { nom: 'Desde la Laguna El Carpincho' },
+  1: { nom: 'Fácil', lado: 7, min: 40 },      // 15×15
+  2: { nom: 'Medio', lado: 10, min: 80 },     // 21×21
+  3: { nom: 'Difícil', lado: 14, min: 130 },  // 29×29
+  4: { nom: 'Experto', lado: 19, min: 190 },  // 39×39 (2 a 3 minutos)
 };
 const CFG_INICIAL = { nivel: 4, premios: 5, premio: 'Cerveza gratis' };
 const limpiarCfg = (c = {}, base = CFG_INICIAL) => ({
@@ -29,28 +27,57 @@ const nuevoCodigo = () => { let c; do { c = Array.from({ length: 4 }, () => LETR
 const limpiarNombre = (n) => String(n || '').replace(/[<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const baseUrl = (req) => (process.env.PUBLIC_URL || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}`).replace(/\/$/, '');
 
-// ---------- ciudad ----------
-// El mundo es fijo (src/ciudad.js); en cada carrera cambian la salida, los premios y los personajes.
+// ---------- laberinto ----------
 function generar(cfg = CFG_INICIAL) {
-  const C = CIUDAD, sal = C.salidas[cfg.nivel] || C.salidas[4];
-  const PREMIABLE = '._gmtpcodr';
-  const premios = [];
-  for (let t = 0; t < 6000 && premios.length < cfg.premios; t++) {
-    const x = 1 + crypto.randomInt(C.w - 2), y = 1 + crypto.randomInt(C.h - 2);
-    if (!PREMIABLE.includes(C.filas[y][x])) continue;
-    const px = x + 0.5, py = y + 0.5;
-    if (Math.hypot(px - sal.x, py - sal.y) < 18 || Math.hypot(px - C.horno.x, py - C.horno.y) < 4) continue;
-    if (C.props.some((p) => p.r && Math.hypot(p.x - px, p.y - py) < p.r + 0.6)) continue;
-    const sep = t < 3000 ? 35 : 15;
-    if (premios.some((p) => Math.hypot(p.x - px, p.y - py) < sep)) continue;
-    premios.push({ x: px, y: py, por: null });
+  const NV = NIVELES[cfg.nivel] || NIVELES[4];
+  for (let intento = 0; intento < 40; intento++) {
+    const R = NV.lado, N = R * 2 + 1;
+    const g = Array.from({ length: N }, () => Array(N).fill('#'));
+    const vis = Array.from({ length: R }, () => Array(R).fill(false));
+    const pila = [[0, 0]]; vis[0][0] = true; g[1][1] = '.';
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (pila.length) {
+      const [cx, cy] = pila[pila.length - 1];
+      const op = dirs.map(([dx, dy]) => [cx + dx, cy + dy, dx, dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < R && y < R && !vis[y][x]);
+      if (!op.length) { pila.pop(); continue; }
+      const [x, y, dx, dy] = op[crypto.randomInt(op.length)];
+      vis[y][x] = true; g[cy * 2 + 1 + dy][cx * 2 + 1 + dx] = '.'; g[y * 2 + 1][x * 2 + 1] = '.'; pila.push([x, y]);
+    }
+    // Atajos: abrir algunas paredes internas para que haya vueltas y los jugadores se crucen
+    let abiertas = 0;
+    for (let k = 0; k < 4000 && abiertas < Math.round(R * R * 0.07); k++) {
+      const x = 1 + crypto.randomInt(N - 2), y = 1 + crypto.randomInt(N - 2);
+      if (g[y][x] !== '#') continue;
+      const h = (x % 2 === 0 && y % 2 === 1 && g[y][x - 1] === '.' && g[y][x + 1] === '.'), v = (x % 2 === 1 && y % 2 === 0 && g[y - 1][x] === '.' && g[y + 1][x] === '.');
+      if (h || v) { g[y][x] = '.'; abiertas++; }
+    }
+    // Horno: la casilla más lejana (en recorrido) desde la salida
+    const dist = Array.from({ length: N }, () => Array(N).fill(-1)); dist[1][1] = 0; const cola = [[1, 1]]; let lejos = [1, 1];
+    while (cola.length) { const [x, y] = cola.shift(); for (const [dx, dy] of dirs) { const nx = x + dx, ny = y + dy; if (g[ny][nx] === '.' && dist[ny][nx] < 0) { dist[ny][nx] = dist[y][x] + 1; cola.push([nx, ny]); if (dist[ny][nx] > dist[lejos[1]][lejos[0]]) lejos = [nx, ny]; } } }
+    const largo = dist[lejos[1]][lejos[0]];
+    if (largo < NV.min && intento < 39) continue; // recorrido mínimo largo: partidas de 2 a 3 minutos
+    // Decoración en pasillos (no bloquea): ayuda a orientarse
+    const deco = []; const tipos = 4, maxDeco = Math.round(46 * (R * R) / 361);
+    for (let k = 0; k < 600 && deco.length < maxDeco; k++) {
+      const x = 1 + crypto.randomInt(N - 2), y = 1 + crypto.randomInt(N - 2);
+      if (g[y][x] !== '.' || (x < 4 && y < 4) || (Math.abs(x - lejos[0]) < 3 && Math.abs(y - lejos[1]) < 3) || deco.some((d) => Math.abs(d[0] - x) + Math.abs(d[1] - y) < 4)) continue;
+      deco.push([x, y, crypto.randomInt(tipos)]);
+    }
+    // Premios escondidos: preferentemente en callejones sin salida, lejos de la salida, del horno y entre sí
+    const premios = [];
+    const libres = []; for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (g[y][x] === '.' && dist[y][x] >= Math.max(8, largo * 0.15) && Math.abs(x - lejos[0]) + Math.abs(y - lejos[1]) > 4) {
+      const paredes = dirs.filter(([dx, dy]) => g[y + dy][x + dx] === '#').length; libres.push([x, y, paredes === 3 ? 0 : 1, crypto.randomInt(1000)]); }
+    libres.sort((a, b) => a[2] - b[2] || a[3] - b[3]);
+    for (const sep of [Math.round(N / 3), Math.round(N / 5), 3]) for (const [x, y] of libres) {
+      if (premios.length >= cfg.premios) break;
+      if (premios.some((p) => Math.abs(p.x - 0.5 - x) + Math.abs(p.y - 0.5 - y) < sep) || deco.some((d) => d[0] === x && d[1] === y)) continue;
+      premios.push({ x: x + 0.5, y: y + 0.5, por: null });
+    }
+    return { n: N, filas: g.map((r) => r.join('')), inicio: { x: 1.5, y: 1.5 }, horno: { x: lejos[0] + 0.5, y: lejos[1] + 0.5 }, deco, largo, nivel: cfg.nivel, premios, premio: cfg.premio };
   }
-  return { w: C.w, h: C.h, filas: C.filas, props: C.props, zonas: C.zonas, calles: C.calles, solidos: C.solidos, opacos: C.opacos,
-    horno: C.horno, inicio: { x: sal.x, y: sal.y, a: sal.a }, salida: sal.nom, nivel: cfg.nivel, premios, premio: cfg.premio };
 }
-const esPared = (m, x, y) => { const fx = Math.floor(x), fy = Math.floor(y); return fx < 0 || fy < 0 || fx >= m.w || fy >= m.h || SOLIDOS.includes(m.filas[fy][fx]); };
-const esOpaco = (m, x, y) => { const fx = Math.floor(x), fy = Math.floor(y); return fx < 0 || fy < 0 || fx >= m.w || fy >= m.h || OPACOS.includes(m.filas[fy][fx]); };
-const vistaDirecta = (m, ax, ay, bx, by) => { const n = Math.max(8, Math.ceil(Math.hypot(bx - ax, by - ay) * 2)); for (let i = 1; i < n; i++) { const k = i / n; if (esOpaco(m, ax + (bx - ax) * k, ay + (by - ay) * k)) return false; } return true; };
+const esPared = (m, x, y) => { const fx = Math.floor(x), fy = Math.floor(y); return fx < 0 || fy < 0 || fx >= m.n || fy >= m.n || m.filas[fy][fx] === '#'; };
+const vistaDirecta = (m, ax, ay, bx, by) => { for (let i = 1; i < 8; i++) { const k = i / 8; if (esPared(m, ax + (bx - ax) * k, ay + (by - ay) * k)) return false; } return true; };
 
 // ---------- personajes perdidos en el laberinto ----------
 // 0 guardacárcel · 1 perrito · 2 pizzaiolo · 3 DJ · 4 moza · 5 ratón
@@ -62,7 +89,7 @@ const NPC = [
   { nom: 'moza', vel: 1.3, cae: 'bandeja', golpe: '¡Se le cayó la bandeja a la moza!' },
   { nom: 'ratón', vel: 2.8, esquiva: 'El ratón se escapó 🐭' },
 ];
-const CANT_NPC = { 1: 14, 2: 14, 3: 14, 4: 14 };
+const CANT_NPC = { 1: 5, 2: 7, 3: 9, 4: 12 };
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function crearNpcs(m) {
   const n = CANT_NPC[m.nivel] || 8, tipos = [0, 1, 2, 3, 4, 5];
@@ -70,10 +97,8 @@ function crearNpcs(m) {
   const out = [];
   for (const k of tipos) {
     for (let t = 0; t < 300; t++) {
-      // DJ y moza arrancan en el Vinilo Bar; el pizzaiolo y el ratón, por El Galpón; el perrito, en la plaza; el resto, por la ciudad
-      const z = { 3: 'Vinilo Bar', 4: 'Vinilo Bar', 5: 'El Galpón', 1: 'Plaza 25 de Mayo' }[k] && t < 150 ? m.zonas.find((q) => q.nom === { 3: 'Vinilo Bar', 4: 'Vinilo Bar', 5: 'El Galpón', 1: 'Plaza 25 de Mayo' }[k]) : null;
-      const x = z ? z.x0 + crypto.randomInt(z.x1 - z.x0 + 1) : 1 + crypto.randomInt(m.w - 2), y = z ? z.y0 + crypto.randomInt(z.y1 - z.y0 + 1) : 1 + crypto.randomInt(m.h - 2);
-      if (!'._gmtpco'.includes(m.filas[y][x]) || Math.hypot(x + 0.5 - m.inicio.x, y + 0.5 - m.inicio.y) < 6 || Math.hypot(x + 0.5 - m.horno.x, y + 0.5 - m.horno.y) < 3 || out.some((o) => Math.abs(o.x - x - 0.5) + Math.abs(o.y - y - 0.5) < 5)) continue;
+      const x = 1 + crypto.randomInt(m.n - 2), y = 1 + crypto.randomInt(m.n - 2);
+      if (m.filas[y][x] !== '.' || x + y < 8 || Math.abs(x + 0.5 - m.horno.x) + Math.abs(y + 0.5 - m.horno.y) < 4 || out.some((o) => Math.abs(o.x - x) + Math.abs(o.y - y) < 5)) continue;
       out.push({ k, x: x + 0.5, y: y + 0.5, a: crypto.randomInt(628) / 100, tx: x + 0.5, ty: y + 0.5, st: 0, obj: true, mira: false, huye: 0, sigue: null, hasta: 0 });
       break;
     }
@@ -128,7 +153,7 @@ const mapaMsg = (s) => ({ t: 'mapa', ...s.mapa, caidos: s.mapa.caidos || [], pre
 const premiosDe = (s, id) => s.mapa.premios.filter((p) => p.por && p.por.id === id).length;
 const ganadores = (s) => { const m = new Map(); for (const p of s.mapa.premios) if (p.por) { const g = m.get(p.por.id) || { id: p.por.id, nombre: p.por.nombre, n: 0 }; g.n++; m.set(p.por.id, g); } return [...m.values()]; };
 function avisar(s) { aTodos(s, estado(s)); aTodos(s, { t: 'jug', lista: publico(s) }); }
-function ubicarEnSalida(s, j, i) { const a = (i % 6) * 0.12 - 0.3; j.x = s.mapa.inicio.x + (i % 3 - 1) * 0.18; j.y = s.mapa.inicio.y + Math.floor(i / 3 % 3 - 1) * 0.18; j.a = (s.mapa.inicio.a || 0) + a * 0.2; j.st = 0; j.llego = null; j.t = Date.now(); }
+function ubicarEnSalida(s, j, i) { const a = (i % 6) * 0.12 - 0.3; j.x = s.mapa.inicio.x + (i % 3 - 1) * 0.18; j.y = s.mapa.inicio.y + Math.floor(i / 3 % 3 - 1) * 0.18; j.a = Math.PI / 4 + a * 0.2; j.st = 0; j.llego = null; j.t = Date.now(); }
 function nuevaCarrera(s) {
   s.mapa = generar(s.cfg); s.mapa.caidos = []; s.npcs = crearNpcs(s.mapa); s.fase = 'lobby'; s.llegaron = []; s.inicio = null; s.cuentaFin = null; s.finEn = null; clearTimeout(s.tFin);
   [...s.jugadores.values()].forEach((j, i) => ubicarEnSalida(s, j, i));
@@ -241,7 +266,7 @@ function conectarJugador(ws, codigo) {
       });
     } else if (yo && m.t === 'llegue') {
       if (s.fase !== 'carrera' || yo.llego) return;
-      if (Math.hypot(yo.x - s.mapa.horno.x, yo.y - s.mapa.horno.y) > 2.7) return;
+      if (Math.hypot(yo.x - s.mapa.horno.x, yo.y - s.mapa.horno.y) > 1.2) return;
       yo.llego = Date.now();
       s.llegaron.push({ id: yo.id, nombre: yo.nombre, ms: yo.llego - s.inicio, puesto: s.llegaron.length + 1 });
       if (s.llegaron.length === 1) { s.finEn = Date.now() + 25000; s.tFin = setTimeout(() => terminar(s), 25000); }

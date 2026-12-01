@@ -1084,8 +1084,8 @@ body.tv .gh-arena, body.tv .gh-wrap .esc { max-height: calc(100vh - 110px); max-
 .lb-podio { display: flex; flex-direction: column; gap: 6px; }
 .lb-podio div { display: flex; gap: 8px; align-items: baseline; background: #241713; border-radius: 12px; padding: 8px 12px; }
 .lb-podio b { flex: 1; } .lb-podio em { color: #cdb8ad; font-style: normal; font-variant-numeric: tabular-nums; } .lb-podio p { color: #cdb8ad; margin: 0; }
-.lb-mapa { position: relative; width: 100%; max-width: 100%; min-width: 0; justify-self: center; }
-.lb-mapa canvas { width: 100%; height: auto; border-radius: 14px; display: block; }
+.lb-mapa { position: relative; width: 100%; max-width: min(100%, 78vh); aspect-ratio: 1; justify-self: center; }
+.lb-mapa canvas { width: 100%; height: 100%; border-radius: 14px; display: block; }
 .lb-over { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; border-radius: 14px; background: rgba(13, 9, 9, .82); overflow: hidden; padding: 20px; }
 .lb-over.on { display: flex; flex-direction: column; }
 .lb-over h2 { font: 2.6rem "Lilita One", Nunito, sans-serif; color: #f5c232; margin: 6px 0; }
