@@ -831,3 +831,8 @@ ALTER TABLE productos ADD COLUMN IF NOT EXISTS fudo_ing_id VARCHAR(20);
 ALTER TABLE productos ADD COLUMN IF NOT EXISTS fudo_bar_ing_id VARCHAR(20);
 CREATE INDEX IF NOT EXISTS productos_fudo_ing_idx ON productos (fudo_ing_id);
 CREATE INDEX IF NOT EXISTS productos_fudo_bar_ing_idx ON productos (fudo_bar_ing_id);
+
+-- Descripción de producto (se publica en Fudo, en el GALPON y en el BAR)
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS descripcion TEXT;
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS descripcion_pendiente BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS descripcion_error TEXT;

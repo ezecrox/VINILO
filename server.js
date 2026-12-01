@@ -513,7 +513,7 @@ route('PUT', '/api/almacenes/:id', async ({ user, body, params }) => {
 
 // ---------- Productos ----------
 const PRODUCTO_COLS = `id, codigo, nombre, categoria, unidad, alerta_vencimiento, fecha_vencimiento,
-  alerta_cuidado, alerta_frio, nota_alerta, activo, fudo_id, fudo_bar_id, tipo, costo, fudo_ing_id, fudo_bar_ing_id, gestion_stock, gestion_produccion, codigo_barras,
+  alerta_cuidado, alerta_frio, nota_alerta, activo, fudo_id, fudo_bar_id, tipo, costo, descripcion, descripcion_pendiente, descripcion_error, fudo_ing_id, fudo_bar_ing_id, gestion_stock, gestion_produccion, codigo_barras,
   (SELECT string_agg(ps.sucursal_id::text, ',') FROM producto_sucursales ps WHERE ps.producto_id = productos.id) AS sucursales_csv,
   CASE WHEN fecha_vencimiento IS NULL THEN NULL ELSE (fecha_vencimiento - CURRENT_DATE) END AS dias_venc`;
 
@@ -527,6 +527,7 @@ function normalizarProducto(r) {
     alerta_cuidado: isTrue(r.alerta_cuidado),
     alerta_frio: isTrue(r.alerta_frio),
     activo: isTrue(r.activo),
+    descripcion_pendiente: isTrue(r.descripcion_pendiente),
     gestion_stock: r.gestion_stock === undefined ? true : isTrue(r.gestion_stock),
     gestion_produccion: isTrue(r.gestion_produccion),
     fecha_vencimiento: r.fecha_vencimiento || null,
@@ -576,6 +577,7 @@ route('POST', '/api/productos', async ({ user, body }) => {
       `INSERT INTO productos (codigo, nombre, categoria, unidad, alerta_vencimiento, fecha_vencimiento, alerta_cuidado, alerta_frio, nota_alerta, activo, gestion_stock, gestion_produccion)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11::boolean, TRUE),coalesce($12::boolean, FALSE)) RETURNING id`, datosProducto(body));
     await guardarSucursalesProducto(Number(rows[0].id), body.sucursales);
+    if (str(body.descripcion, 2000)) await query('UPDATE productos SET descripcion = $2 WHERE id = $1', [Number(rows[0].id), str(body.descripcion, 2000)]);
     return { id: Number(rows[0].id) };
   } catch (e) {
     if (e.code === '23505' || /duplicate|unique/i.test(e.message)) fail(409, 'Ya existe un producto con ese código');
@@ -585,6 +587,8 @@ route('POST', '/api/productos', async ({ user, body }) => {
 
 route('PUT', '/api/productos/:id', async ({ user, body, params }) => {
   permitir(user, 'productos');
+  const pid = toInt(params.id);
+  const { rows: antes } = await query('SELECT descripcion FROM productos WHERE id = $1', [pid]);
   try {
     await query(
       `UPDATE productos SET codigo=$2, nombre=$3, categoria=$4, unidad=$5, alerta_vencimiento=$6, fecha_vencimiento=$7,
@@ -596,7 +600,21 @@ route('PUT', '/api/productos/:id', async ({ user, body, params }) => {
     throw e;
   }
   await guardarSucursalesProducto(toInt(params.id), body.sucursales);
+  // Descripción: si cambió, se guarda y se publica en Fudo (GALPON y BAR)
+  if (body.descripcion !== undefined) {
+    const desc = str(body.descripcion, 2000);
+    if ((antes[0] && antes[0].descripcion || null) !== desc) {
+      await query('UPDATE productos SET descripcion = $2, descripcion_pendiente = TRUE, descripcion_error = NULL WHERE id = $1', [pid, desc]);
+      const fudoRes = await require('./src/fudo').publicarDescripcion(pool, pid);
+      return { ok: true, fudo: fudoRes };
+    }
+  }
   return { ok: true };
+});
+// Reintentar publicar la descripción en Fudo
+route('POST', '/api/productos/:id/descripcion-fudo', async ({ user, params }) => {
+  permitir(user, 'productos');
+  return { ok: true, fudo: await require('./src/fudo').publicarDescripcion(pool, toInt(params.id)) };
 });
 // Sucursales de un producto (si no viene la lista, no se tocan)
 async function guardarSucursalesProducto(id, lista) {
@@ -1056,12 +1074,27 @@ async function pruebaPrecioFudo() {
   } catch (e) { console.error('Prueba precio Fudo · error:', e.message); }
 }
 
+// Diagnóstico de solo lectura (una vez): qué campos trae un producto de Fudo en cada cuenta (para la descripción)
+async function camposProductoFudo() {
+  try {
+    const { rows } = await pool.query("INSERT INTO app_config (clave, valor) VALUES ('diag_campos_producto_fudo', 'en curso') ON CONFLICT (clave) DO NOTHING RETURNING clave");
+    if (!rows.length) return;
+    const out = {};
+    for (const c of fudo.cuentasTablero()) {
+      const r = await c.get('/products', { 'page[size]': 5, 'page[number]': 1 }).catch((e) => ({ error: e.message }));
+      const d = (r.data || []);
+      out[c.id] = r.error ? { error: r.error } : { campos: [...new Set(d.flatMap((x) => Object.keys(x.attributes || {})))], ejemplo: d.map((x) => ({ id: x.id, description: x.attributes && x.attributes.description })).slice(0, 3) };
+    }
+    console.log('Campos de producto en Fudo:', JSON.stringify(out));
+    await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'diag_campos_producto_fudo'", [JSON.stringify(out).slice(0, 4000)]);
+  } catch (e) { console.error('Diagnóstico campos Fudo:', e.message); }
+}
 console.log(`Iniciando VINILO APP (Node ${process.version})…`);
 migrate()
   .then(() => server.listen(PORT, '0.0.0.0', () => {
     console.log(`Vinilo Almacén escuchando en puerto ${PORT}`);
     fudo.iniciarSincronizacionAutomatica(pool);
     crosschex.iniciarSincronizacionAutomatica(pool); push.iniciarProgramador();
-    setTimeout(pruebaPrecioFudo, 12000);
+    setTimeout(pruebaPrecioFudo, 12000); setTimeout(camposProductoFudo, 15000);
   }))
   .catch((err) => { console.error('Error al inicializar la base de datos:', err.message || err); process.exit(1); });

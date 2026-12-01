@@ -219,11 +219,13 @@ async function sincronizarProductos(pool, origen = 'MANUAL') {
         if (rows.length) {
           const p = rows[0];
           const nuevaCat = categoria || p.categoria; // si Fudo no informa categoría, se conserva
+          const pend = p.descripcion_pendiente === true || p.descripcion_pendiente === 't';
+          const nuevaDesc = 'description' in a && !pend ? (limpio(a.description, 2000) || null) : (p.descripcion || null);
           const cambia = p.fudo_id !== fid || p.nombre !== nombre || (p.categoria || null) !== (nuevaCat || null)
-            || (p.activo === true || p.activo === 't') !== activo;
+            || (p.activo === true || p.activo === 't') !== activo || (p.descripcion || null) !== nuevaDesc;
           if (cambia) {
-            await pool.query('UPDATE productos SET fudo_id=$2, nombre=$3, categoria=$4, activo=$5, fudo_sync_en=now(), actualizado_en=now() WHERE id=$1',
-              [p.id, fid, nombre, nuevaCat, activo]);
+            await pool.query('UPDATE productos SET fudo_id=$2, nombre=$3, categoria=$4, activo=$5, descripcion=$6, fudo_sync_en=now(), actualizado_en=now() WHERE id=$1',
+              [p.id, fid, nombre, nuevaCat, activo, nuevaDesc]);
             r.actualizados++;
           }
         } else {
@@ -232,8 +234,8 @@ async function sincronizarProductos(pool, origen = 'MANUAL') {
           const codigo = ocupado.length ? `F${fid}` : fid;
           try {
             await pool.query(
-              `INSERT INTO productos (codigo, nombre, categoria, unidad, activo, fudo_id, fudo_sync_en) VALUES ($1,$2,$3,'UN',$4,$5,now())`,
-              [codigo, nombre, categoria, activo, fid]);
+              `INSERT INTO productos (codigo, nombre, categoria, unidad, activo, fudo_id, descripcion, fudo_sync_en) VALUES ($1,$2,$3,'UN',$4,$5,$6,now())`,
+              [codigo, nombre, categoria, activo, fid, limpio(a.description, 2000) || null]);
             r.creados++;
           } catch (e) {
             if (e.code === '23505' || /duplicate|unique/i.test(e.message)) r.avisos.push(`"${nombre}" (Fudo ${fid}): código ${codigo} en uso`);
@@ -304,8 +306,10 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
           // Si el producto es solo del BAR (no viene del Galpón), el BAR manda en nombre, categoría y activo
           if (!p.fudo_id) {
             const nuevaCat = categoria || p.categoria;
-            if (p.nombre !== nombre || (p.categoria || null) !== (nuevaCat || null) || (p.activo === true || p.activo === 't') !== activo) {
-              await pool.query('UPDATE productos SET nombre=$2, categoria=$3, activo=$4, fudo_sync_en=now(), actualizado_en=now() WHERE id=$1', [p.id, nombre, nuevaCat, activo]);
+            const pend = p.descripcion_pendiente === true || p.descripcion_pendiente === 't';
+            const nuevaDesc = 'description' in a && !pend ? (limpio(a.description, 2000) || null) : (p.descripcion || null);
+            if (p.nombre !== nombre || (p.categoria || null) !== (nuevaCat || null) || (p.activo === true || p.activo === 't') !== activo || (p.descripcion || null) !== nuevaDesc) {
+              await pool.query('UPDATE productos SET nombre=$2, categoria=$3, activo=$4, descripcion=$5, fudo_sync_en=now(), actualizado_en=now() WHERE id=$1', [p.id, nombre, nuevaCat, activo, nuevaDesc]);
               r.actualizados++;
             }
           }
@@ -314,7 +318,7 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
           const { rows: ocupado } = await pool.query('SELECT 1 FROM productos WHERE codigo = $1', [`B${fid}`]);
           const codigo = ocupado.length ? `BAR${fid}` : `B${fid}`;
           try {
-            const { rows: n } = await pool.query(`INSERT INTO productos (codigo, nombre, categoria, unidad, activo, fudo_bar_id, fudo_sync_en) VALUES ($1,$2,$3,'UN',$4,$5,now()) RETURNING id`, [codigo, nombre, categoria, activo, fid]);
+            const { rows: n } = await pool.query(`INSERT INTO productos (codigo, nombre, categoria, unidad, activo, fudo_bar_id, descripcion, fudo_sync_en) VALUES ($1,$2,$3,'UN',$4,$5,$6,now()) RETURNING id`, [codigo, nombre, categoria, activo, fid, limpio(a.description, 2000) || null]);
             await pool.query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [n[0].id, suc]);
             r.creados++;
           } catch (e) {
@@ -455,6 +459,8 @@ async function sincronizarTodo(pool, origen = 'MANUAL') {
   const out = {};
   const tareas = [['proveedores', sincronizarProveedores], ['productos', sincronizarProductos], ['ingredientes', sincronizarIngredientes]];
   if (cuentasTablero().some((c) => c.id === 'bar')) tareas.push(['productos_bar', sincronizarProductosBar], ['ingredientes_bar', sincronizarIngredientesBar]);
+  // primero se publican en Fudo las descripciones que quedaron pendientes, para que la lectura no las pise
+  try { out.descripciones_pendientes = await publicarPendientes(pool); } catch (e) { out.descripciones_pendientes = { error: e.message }; }
   for (const [k, fn] of tareas) {
     try { out[k] = await fn(pool, origen); } catch (e) { out[k] = { error: e.message }; }
   }
@@ -500,6 +506,47 @@ async function cambiarPrecioFudo(fudoId, precio) {
   return { ok: false, intentos };
 }
 
+// Cambia la descripción de un producto en una cuenta de Fudo ('galpon' o 'bar'). No lanza error: devuelve { ok, error }.
+async function cambiarDescripcionFudo(cuenta, fudoId, descripcion) {
+  const id = String(fudoId), valor = descripcion || '';
+  let enviar = fudoEnviar;
+  if (cuenta === 'bar') { const c = cuentasTablero().find((x) => x.id === 'bar'); if (!c) return { ok: false, error: 'El Fudo del BAR no está configurado' }; enviar = c.get.enviar; }
+  else if (!configurado()) return { ok: false, error: 'Fudo no está configurado' };
+  let ultimo = null;
+  for (const tipo of ['application/json', 'application/vnd.api+json']) {
+    let r;
+    try { r = await enviar('PATCH', `/products/${id}`, { data: { type: 'Product', id, attributes: { description: valor } } }, tipo); }
+    catch (e) { return { ok: false, error: e.message }; }
+    if (r.ok) {
+      const a = (r.body && r.body.data && r.body.data.attributes) || {};
+      if ('description' in a && (a.description || '') !== valor) return { ok: false, error: 'Fudo aceptó el cambio pero devolvió otra descripción' };
+      return { ok: true };
+    }
+    const det = typeof r.body === 'string' ? r.body.slice(0, 200) : JSON.stringify((r.body && r.body.errors) || r.body).slice(0, 200);
+    ultimo = `HTTP ${r.status}${det ? ': ' + det : ''}`;
+    if ([401, 403, 404].includes(r.status)) break;
+  }
+  if (/403/.test(ultimo)) ultimo += ' (el usuario de Fudo de esta cuenta no tiene permiso para editar productos)';
+  return { ok: false, error: ultimo };
+}
+/** Publica la descripción del producto en las cuentas de Fudo donde está vinculado y guarda el resultado. */
+async function publicarDescripcion(pool, productoId) {
+  const { rows } = await pool.query('SELECT id, descripcion, fudo_id, fudo_bar_id FROM productos WHERE id = $1', [productoId]);
+  const p = rows[0]; if (!p) return null;
+  const res = {};
+  if (p.fudo_id) res.galpon = await cambiarDescripcionFudo('galpon', p.fudo_id, p.descripcion);
+  if (p.fudo_bar_id && cuentasTablero().some((c) => c.id === 'bar')) res.bar = await cambiarDescripcionFudo('bar', p.fudo_bar_id, p.descripcion);
+  const errores = Object.entries(res).filter(([, r]) => !r.ok).map(([k, r]) => `${k === 'bar' ? 'BAR' : 'GALPON'}: ${r.error}`);
+  await pool.query('UPDATE productos SET descripcion_pendiente = $2, descripcion_error = $3 WHERE id = $1', [p.id, errores.length > 0, errores.join(' · ') || null]);
+  return res;
+}
+// Reintenta las descripciones que no se pudieron publicar (se llama en cada sincronización)
+async function publicarPendientes(pool) {
+  const { rows } = await pool.query('SELECT id FROM productos WHERE descripcion_pendiente ORDER BY id LIMIT 50');
+  for (const r of rows) await publicarDescripcion(pool, r.id).catch(() => {});
+  return rows.length;
+}
+
 // Cliente de lectura para otra cuenta de Fudo (otra sucursal), con su propio token. Solo lo usa el tablero.
 function crearCliente(key, secret) {
   let tk = null;
@@ -511,13 +558,20 @@ function crearCliente(key, secret) {
     const data = await res.json(); if (!data.token) throw new Error('Fudo no devolvió un token');
     tk = { token: data.token, exp: Number(data.exp) || ahora + 23 * 3600 }; return tk.token;
   }
-  return async function get(path, params, reintento = true) {
+  async function get(path, params, reintento = true) {
     const qs = new URLSearchParams(params).toString();
     const res = await fetch(`${API_URL}${path}${qs ? '?' + qs : ''}`, { headers: { Authorization: `Bearer ${await token()}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
     if (res.status === 401 && reintento) { tk = null; return get(path, params, false); }
     if (!res.ok) { const txt = await res.text().catch(() => ''); throw new Error(`Fudo respondió HTTP ${res.status} en ${path}: ${txt.slice(0, 200)}`); }
     return res.json();
+  }
+  // escritura con la cuenta de esta sucursal
+  get.enviar = async (metodo, path, cuerpo, tipo = 'application/json') => {
+    const res = await fetch(`${API_URL}${path}`, { method: metodo, headers: { Authorization: `Bearer ${await token()}`, Accept: 'application/json', 'Content-Type': tipo }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(30000) });
+    const txt = await res.text().catch(() => ''); let body = txt; try { body = JSON.parse(txt); } catch (_) { /* texto */ }
+    return { status: res.status, ok: res.ok, body };
   };
+  return get;
 }
 // Cuentas de Fudo para el tablero: la principal (FUDO_API_KEY) y la del bar (FUDO_BAR_API_KEY), cada una con su nombre.
 let cuentasCache = null;
@@ -537,4 +591,4 @@ async function cuentasDeUsuario(pool, user) {
   for (const c of cs) { const s = await sucursalDeCuenta(pool, c.id); if (s === null || user.sucursales.includes(s)) out.push(c); }
   return out;
 }
-module.exports = { sincronizarIngredientes, sincronizarIngredientesBar, listarCon, cuentasDeUsuario, sincronizarProductosBar, sucursalDeCuenta, cambiarPrecioFudo, fudoEnviar, cuentasTablero, crearCliente, fudoGet, configurado, sincronizarProveedores, sincronizarProductos, sincronizarTodo, iniciarSincronizacionAutomatica, direccionLegible };
+module.exports = { publicarDescripcion, publicarPendientes, cambiarDescripcionFudo, sincronizarIngredientes, sincronizarIngredientesBar, listarCon, cuentasDeUsuario, sincronizarProductosBar, sucursalDeCuenta, cambiarPrecioFudo, fudoEnviar, cuentasTablero, crearCliente, fudoGet, configurado, sincronizarProveedores, sincronizarProductos, sincronizarTodo, iniciarSincronizacionAutomatica, direccionLegible };
