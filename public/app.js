@@ -217,6 +217,7 @@
     checklist: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 8 1.5 1.5L12 7M8 14l1.5 1.5L12 13"/><path d="M14 8h3M14 14h3"/>',
     notificaciones: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     conteo: '<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="m9 13 2 2 4-4"/>',
+    'stock-texto': '<path d="M4 5h16M4 10h10M4 15h7"/><circle cx="17" cy="16" r="3"/><path d="M19.2 18.2 21 20"/>',
     ajuste: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
     movimientos: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7.5V12l3 2"/>',
     productos: '<path d="M3 12.6V4.5A1.5 1.5 0 0 1 4.5 3h8.1a1.5 1.5 0 0 1 1 .4l7 7a1.5 1.5 0 0 1 0 2.1l-8.1 8.1a1.5 1.5 0 0 1-2.1 0l-7-7a1.5 1.5 0 0 1-.4-1Z"/><circle cx="8" cy="8" r="1.5"/>',
@@ -257,6 +258,7 @@
     { id: 'checklist', lbl: 'Checklist apertura / cierre', ok: () => puede('checklist') || puede('checklistConfig') },
     { id: 'conteo', lbl: 'Conteo de inventario', ok: () => puede('contar') || puede('ajustar') },
     { id: 'ajuste', lbl: 'Ajuste de inventario', ok: () => puede('ajustar') },
+    { id: 'stock-texto', lbl: 'Stock desde texto', ok: () => puede('ajustar') || puede('recibir') || puede('consumir') },
     { id: 'movimientos', lbl: 'Movimientos', ok: () => puede('verMovimientos') },
     { sec: 'Personal', ok: () => S.user.rol !== 'PROVEEDOR' },
     { id: 'mis-solicitudes', lbl: 'Mis solicitudes', ok: () => puede('solicitudes'), pillSol: true },
@@ -824,6 +826,99 @@
   VIEWS.transferencia = movimientoView('TRANSFERENCIA');
   VIEWS.consumo = movimientoView('CONSUMO');
   VIEWS.ajuste = movimientoView('AJUSTE');
+  // ---------- Stock desde texto: pegás una lista y la app propone producto/ingrediente y cantidad ----------
+  VIEWS['stock-texto'] = async (main) => {
+    const OPS = [['AJUSTE', 'Fijar stock', 'lo que conté', 'ajustar'], ['RECEPCION', 'Sumar', 'entró mercadería', 'recibir'], ['CONSUMO', 'Restar', 'se usó o se tiró', 'consumir']].filter((o) => puede(o[3]));
+    let op = OPS[0][0], L = [], todos = null;
+    const guardado = (() => { try { return JSON.parse(localStorage.getItem('vinilo_st_txt') || '{}'); } catch (_) { return {}; } })();
+    if (guardado.op && OPS.some((o) => o[0] === guardado.op)) op = guardado.op;
+    main.innerHTML = `<h1>Stock desde texto</h1><p class="sub">Pegá o escribí una lista con productos y cantidades: la app busca el producto o ingrediente más parecido de cada renglón y te propone cómo queda el stock. Nada se guarda hasta que confirmás.</p>
+      <div class="card">
+        <div class="row">
+          <div class="f"><label>Almacén *</label><select id="st-alm">${optAlmacenes(guardado.alm || (S.almacenes.length === 1 ? S.almacenes[0].id : ''), { vacio: 'Seleccionar…' })}</select></div>
+          <div class="f"><label>¿Qué querés hacer?</label><div class="st-ops" role="radiogroup">${OPS.map((o) => `<button type="button" role="radio" class="st-op ${o[0] === op ? 'on' : ''}" data-op="${o[0]}" aria-checked="${o[0] === op}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>
+        </div>
+        <div class="f mt"><label for="st-txt">Lista (un producto por renglón)</label>
+          <textarea id="st-txt" rows="8" placeholder="harina 25 kg&#10;muzza x 10&#10;3 kg de cebolla&#10;fernet branca 6&#10;tomate triturado: 8">${esc(guardado.txt || '')}</textarea>
+          <div class="stock-hint">Sirve cualquier formato: "harina 25 kg", "muzza x 10", "3 kg de cebolla", "500 g azúcar". Si escribís gramos o mililitros se pasan a la unidad del producto. También podés separar con comas.</div></div>
+        <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="st-go">🔎 Buscar productos</button></div>
+      </div>
+      <div id="st-res"></div>`;
+    $$('.st-op').forEach((b) => b.addEventListener('click', () => { op = b.dataset.op; $$('.st-op').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); if (L.length) pintar(); }));
+    const recordar = () => { try { localStorage.setItem('vinilo_st_txt', JSON.stringify({ op, alm: $('#st-alm').value, txt: $('#st-txt').value })); } catch (_) { /* sin storage */ } };
+    const CONF = { alta: ['Seguro', 'cf-alta'], media: ['Revisar', 'cf-media'], baja: ['Dudoso', 'cf-baja'], nada: ['Sin coincidencia', 'cf-nada'], manual: ['Elegido a mano', 'cf-alta'] };
+    const cand = (l) => l.candidatos.find((c) => c.id === l.producto_id);
+    const queda = (l) => { const c = cand(l); if (!c || c.stock == null || l.cantidad === '' || l.cantidad == null) return null; const n = Number(l.cantidad); return op === 'AJUSTE' ? n : op === 'RECEPCION' ? c.stock + n : c.stock - n; };
+    function pintar() {
+      const ok = L.filter((l) => l.incluir && l.producto_id && Number.isInteger(Number(l.cantidad)) && l.cantidad !== '' && (op === 'AJUSTE' ? Number(l.cantidad) >= 0 : Number(l.cantidad) > 0));
+      const faltan = L.filter((l) => l.incluir && (!l.producto_id || l.cantidad === '' || l.cantidad == null)).length;
+      const btn = { AJUSTE: 'Registrar ajuste', RECEPCION: 'Registrar ingreso', CONSUMO: 'Registrar consumo' }[op];
+      $('#st-res').innerHTML = `<div class="card"><h2>Propuesta</h2>
+        <div class="tbl-wrap"><table class="st-tbl"><thead><tr><th>Escribiste</th><th>Producto o ingrediente</th><th class="num">Cantidad</th><th class="num">Stock actual</th><th class="num">Queda</th><th></th></tr></thead><tbody>
+        ${L.map((l, i) => { const c = cand(l), q = queda(l), cf = CONF[l.manual ? 'manual' : l.confianza] || CONF.nada;
+          return `<tr class="${l.incluir ? '' : 'inactive'}">
+            <td><span class="code">${esc(l.original)}</span>${l.aviso ? `<div class="stock-hint st-av">⚠ ${esc(l.aviso)}</div>` : ''}</td>
+            <td><div class="st-prod"><span class="st-cf ${cf[1]}">${cf[0]}</span><select data-p="${i}" aria-label="Producto para ${esc(l.original)}">
+              ${l.producto_id ? '' : '<option value="">— Elegí un producto —</option>'}${l.candidatos.map((x) => `<option value="${x.id}" ${x.id === l.producto_id ? 'selected' : ''}>${x.tipo === 'INGREDIENTE' ? '🥫 ' : ''}${esc(x.nombre)} · ${esc(x.unidad)}${x.puntaje != null ? ` (${x.puntaje}%)` : ''}</option>`).join('')}
+              <option value="buscar">🔎 Buscar otro…</option></select></div>
+              ${l.buscando ? `<input class="st-busca" data-b="${i}" list="st-todos" placeholder="Escribí para buscar…" autocomplete="off">` : ''}</td>
+            <td class="num"><input class="st-cant" data-c="${i}" type="number" step="1" min="0" inputmode="numeric" value="${l.cantidad == null ? '' : esc(l.cantidad)}" aria-label="Cantidad"> <span class="muted">${c ? esc(c.unidad) : ''}</span></td>
+            <td class="num">${c && c.stock != null ? fmtN(c.stock) : '<span class="muted">—</span>'}</td>
+            <td class="num">${q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`}</td>
+            <td class="num"><label class="check" title="Incluir este renglón"><input type="checkbox" data-i="${i}" ${l.incluir ? 'checked' : ''}> Cargar</label></td></tr>`; }).join('')}
+        </tbody></table></div>
+        <datalist id="st-todos">${(todos || []).map((p) => `<option value="${esc(p.codigo)} — ${esc(p.nombre)}"></option>`).join('')}</datalist>
+        <div class="row mt" style="align-items:flex-end"><div class="f grow"><label>Observación</label><input id="st-obs" maxlength="200" value="Cargado desde texto"></div>
+          <div class="stock-hint" style="flex:1">${ok.length} de ${L.length} renglones listos${faltan ? ` · <b class="bad">${faltan} sin producto o sin cantidad</b> (elegilos o destildalos)` : ''}</div>
+          <button class="btn" id="st-ok" ${ok.length && !faltan ? '' : 'disabled'}>${btn} (${ok.length})</button></div></div>`;
+      $$('[data-p]').forEach((s) => s.addEventListener('change', async () => {
+        const l = L[s.dataset.p];
+        if (s.value === 'buscar') { l.buscando = true; if (!todos) todos = (await api('/api/productos').catch(() => [])).filter((p) => p.activo); pintar(); const inp = $(`[data-b="${s.dataset.p}"]`); if (inp) inp.focus(); return; }
+        l.producto_id = Number(s.value) || null; l.manual = true; pintar();
+      }));
+      $$('[data-b]').forEach((inp) => inp.addEventListener('change', () => {
+        const l = L[inp.dataset.b], cod = inp.value.split(' — ')[0].trim(), p = (todos || []).find((x) => x.codigo === cod);
+        if (!p) { toast('Elegí un producto de la lista', true); return; }
+        if (!l.candidatos.some((x) => x.id === p.id)) l.candidatos.unshift({ id: p.id, codigo: p.codigo, nombre: p.nombre, unidad: p.unidad, tipo: p.tipo, stock: null, puntaje: null });
+        l.producto_id = p.id; l.manual = true; l.buscando = false; pintar();
+      }));
+      $$('[data-c]').forEach((inp) => inp.addEventListener('change', () => { L[inp.dataset.c].cantidad = inp.value === '' ? '' : Number(inp.value); pintar(); }));
+      $$('[data-i]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.i].incluir = ch.checked; pintar(); }));
+      $('#st-ok').onclick = async () => {
+        // mismo producto en varios renglones: se suman
+        const porId = new Map();
+        for (const l of ok) porId.set(l.producto_id, (porId.get(l.producto_id) || 0) + Number(l.cantidad));
+        const alm = Number($('#st-alm').value);
+        const negativos = op === 'CONSUMO' ? ok.filter((l) => (queda(l) ?? 0) < 0).length : 0;
+        const verbo = { AJUSTE: 'Fijar el stock contado de', RECEPCION: 'Sumar stock a', CONSUMO: 'Restar stock a' }[op];
+        if (!confirm(`${verbo} ${porId.size} ${porId.size === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}?${porId.size < ok.length ? '\n\nLos renglones del mismo producto se suman.' : ''}${negativos ? `\n\n⚠ ${negativos} quedarían en negativo: el sistema no lo va a permitir.` : ''}`)) return;
+        const b = $('#st-ok'); b.disabled = true; b.textContent = 'Guardando…';
+        try {
+          const body = { tipo: op, items: [...porId].map(([producto_id, cantidad]) => ({ producto_id, cantidad })), observacion: $('#st-obs').value, referencia: 'Desde texto' };
+          if (op === 'RECEPCION') body.destino_id = alm; else body.origen_id = alm;
+          const r = await api('/api/movimientos', { method: 'POST', body });
+          toast(`Listo: movimiento #${r.id} registrado (${porId.size} productos)`);
+          L = []; $('#st-txt').value = ''; recordar();
+          $('#st-res').innerHTML = `<div class="card">✅ Se registró el movimiento <b>#${r.id}</b>. Lo podés ver en <a href="#/movimientos">Movimientos</a>.</div>`;
+        } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = `${{ AJUSTE: 'Registrar ajuste', RECEPCION: 'Registrar ingreso', CONSUMO: 'Registrar consumo' }[op]} (${ok.length})`; }
+      };
+    }
+    $('#st-go').onclick = async () => {
+      const alm = $('#st-alm').value, texto = $('#st-txt').value;
+      if (!alm) { toast('Elegí el almacén', true); return; }
+      if (!texto.trim()) { toast('Pegá o escribí la lista', true); return; }
+      recordar();
+      const b = $('#st-go'); b.disabled = true; b.textContent = 'Buscando…';
+      try {
+        const r = await api('/api/stock/interpretar', { method: 'POST', body: { texto, almacen_id: Number(alm) } });
+        L = r.lineas.map((l) => ({ ...l, incluir: true, manual: false }));
+        pintar(); $('#st-res').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) { toast(err.message, true); }
+      b.disabled = false; b.textContent = '🔎 Buscar productos';
+    };
+    $('#st-alm').addEventListener('change', () => { recordar(); if (L.length) $('#st-go').click(); });
+  };
+
 
 
   // ---------- Consumos desde ventas de Fudo ----------

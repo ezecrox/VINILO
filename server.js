@@ -919,6 +919,8 @@ route('POST', '/api/fudo/sincronizar', async ({ user, url }) => {
 require('./src/consumos')({ route, query, tx, fail, permitir, registrarMovimiento, almacenActivo, isTrue, toInt, str, pool, veAlmacen, exigirAlmacen });
 require('./src/conteos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, almacenActivo, isTrue, toInt, str, veAlmacen, exigirAlmacen, sqlAlm, sqlProdSuc });
 require('./src/eliminar')({ route, query, tx, fail, toInt });
+// Stock desde texto: propone producto/ingrediente y cantidad por renglón
+require('./src/texto_stock')({ route, query, fail, permitirAlguno, toInt, exigirAlmacen, sqlProdSuc });
 require('./src/fusion')({ route, query, tx, fail, toInt });
 require('./src/consumo_personal')({ route, query, fail, permitir, toInt, str, isTrue });
 

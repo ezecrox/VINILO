@@ -91,6 +91,24 @@ El importador de la pantalla acepta tanto ese mismo formato (ID, Categoría, Sub
 
 Si el código ya existe, el producto se actualiza (se puede reimportar sin duplicar). También se aceptan encabezados como `descripcion`, `rubro`, `sku`.
 
+## Stock desde texto
+
+En **Operaciones → Stock desde texto** se pega o escribe una lista libre con productos y cantidades. Sirven formatos como "harina 25 kg", "muzza x 10", "3 kg de cebolla", "500 g azúcar", uno por renglón o separados por comas.
+
+**Cómo propone (`src/texto_stock.js`):**
+- Para cada renglón propone el **producto o ingrediente más parecido** entre los que tienen gestión de stock y son visibles en el almacén elegido.
+- Entiende abreviaturas ("muzza" → Muzzarella, "albaca" → Albahaca), plurales y errores de tipeo.
+- Muestra hasta 6 alternativas con su porcentaje de parecido y una etiqueta de confianza: *Seguro*, *Revisar* o *Dudoso*.
+- Si dos candidatos son casi iguales (por ejemplo, el ingrediente y el producto de venta), lo marca para revisar.
+- Convierte gramos y mililitros a la unidad del producto. Como el stock se lleva en enteros, redondea y avisa.
+
+**La operación se elige:**
+- **Fijar stock** (lo que se contó): ajuste.
+- **Sumar** (entró mercadería): recepción.
+- **Restar** (se usó o se tiró): consumo.
+
+La tabla muestra el stock actual y cómo queda. Se puede cambiar el producto de cada renglón (o buscar otro), corregir la cantidad o destildarlo. Nada se guarda hasta confirmar. Al confirmar se registra un movimiento normal (aparece en Movimientos). Permisos: los mismos de ajuste, recepción y consumo.
+
 ## Integración con Fudo (proveedores, productos e ingredientes)
 
 La app trae los proveedores desde Fudo y mantiene sus cambios: crea los nuevos, actualiza nombre, email, teléfono, dirección, CUIT, comentario y estado, y deja **inactivos** los que se borran en Fudo. El campo *Contacto* es solo de esta app. La relación es por el **Id de Fudo** (los proveedores importados desde la planilla de Fudo ya quedan vinculados).
