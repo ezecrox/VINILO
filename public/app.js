@@ -832,15 +832,15 @@
     let op = OPS[0][0], L = [], todos = null;
     const guardado = (() => { try { return JSON.parse(localStorage.getItem('vinilo_st_txt') || '{}'); } catch (_) { return {}; } })();
     if (guardado.op && OPS.some((o) => o[0] === guardado.op)) op = guardado.op;
-    main.innerHTML = `<h1>Stock desde texto</h1><p class="sub">Pegá o escribí una lista con productos y cantidades: la app busca el producto o ingrediente más parecido de cada renglón y te propone cómo queda el stock. Nada se guarda hasta que confirmás.</p>
+    main.innerHTML = `<h1>Stock desde texto</h1><p class="sub">Pegá o escribí una lista con productos y cantidades (y, si querés, la descripción): la app busca el producto o ingrediente más parecido de cada renglón y te propone cómo queda el stock. Nada se guarda hasta que confirmás.</p>
       <div class="card">
         <div class="row">
           <div class="f"><label>Almacén *</label><select id="st-alm">${optAlmacenes(guardado.alm || (S.almacenes.length === 1 ? S.almacenes[0].id : ''), { vacio: 'Seleccionar…' })}</select></div>
           <div class="f"><label>¿Qué querés hacer?</label><div class="st-ops" role="radiogroup">${OPS.map((o) => `<button type="button" role="radio" class="st-op ${o[0] === op ? 'on' : ''}" data-op="${o[0]}" aria-checked="${o[0] === op}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>
         </div>
         <div class="f mt"><label for="st-txt">Lista (un producto por renglón)</label>
-          <textarea id="st-txt" rows="8" placeholder="harina 25 kg&#10;muzza x 10&#10;3 kg de cebolla&#10;fernet branca 6&#10;tomate triturado: 8">${esc(guardado.txt || '')}</textarea>
-          <div class="stock-hint">Sirve cualquier formato: "harina 25 kg", "muzza x 10", "3 kg de cebolla", "500 g azúcar". Si escribís gramos o mililitros se pasan a la unidad del producto. También podés separar con comas.</div></div>
+          <textarea id="st-txt" rows="8" placeholder="harina 25 kg&#10;muzza x 10&#10;3 kg de cebolla&#10;fernet branca 6 | Fernet Branca 750 ml&#10;margherita: tomate, muzzarella y albahaca fresca">${esc(guardado.txt || '')}</textarea>
+          <div class="stock-hint">Sirve cualquier formato: "harina 25 kg", "muzza x 10", "3 kg de cebolla", "500 g azúcar". Si escribís gramos o mililitros se pasan a la unidad del producto. También podés separar con comas.${puede('productos') ? '<br>📝 <b>Descripción:</b> agregala después de <span class="code">|</span>, <span class="code">:</span> o <span class="code">-</span> (por ejemplo, "margherita: tomate, muzzarella y albahaca"). Se actualiza en el producto y en Fudo (GALPON y BAR). Si el renglón no tiene cantidad, solo se cambia la descripción.' : ''}</div></div>
         <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="st-go">🔎 Buscar productos</button></div>
       </div>
       <div id="st-res"></div>`;
@@ -848,13 +848,19 @@
     const recordar = () => { try { localStorage.setItem('vinilo_st_txt', JSON.stringify({ op, alm: $('#st-alm').value, txt: $('#st-txt').value })); } catch (_) { /* sin storage */ } };
     const CONF = { alta: ['Seguro', 'cf-alta'], media: ['Revisar', 'cf-media'], baja: ['Dudoso', 'cf-baja'], nada: ['Sin coincidencia', 'cf-nada'], manual: ['Elegido a mano', 'cf-alta'] };
     const cand = (l) => l.candidatos.find((c) => c.id === l.producto_id);
-    const queda = (l) => { const c = cand(l); if (!c || c.stock == null || l.cantidad === '' || l.cantidad == null) return null; const n = Number(l.cantidad); return op === 'AJUSTE' ? n : op === 'RECEPCION' ? c.stock + n : c.stock - n; };
+    const queda = (l) => { const c = cand(l); if (!c || c.stock == null || c.gestion_stock === false || l.cantidad === '' || l.cantidad == null) return null; const n = Number(l.cantidad); return op === 'AJUSTE' ? n : op === 'RECEPCION' ? c.stock + n : c.stock - n; };
+    const conDesc = puede('productos');
+    const tieneCant = (l) => l.cantidad !== '' && l.cantidad != null;
+    const okStock = (l) => { const c = cand(l); return l.incluir && l.producto_id && c && c.gestion_stock !== false && tieneCant(l) && Number.isInteger(Number(l.cantidad)) && (op === 'AJUSTE' ? Number(l.cantidad) >= 0 && !(c.stock != null && Number(l.cantidad) === c.stock) : Number(l.cantidad) > 0); };
+    const okDesc = (l) => conDesc && l.incluir && l.producto_id && l.actDesc && (l.descripcion || '').trim() && ((cand(l) || {}).descripcion || '') !== l.descripcion.trim();
     function pintar() {
-      const ok = L.filter((l) => l.incluir && l.producto_id && Number.isInteger(Number(l.cantidad)) && l.cantidad !== '' && (op === 'AJUSTE' ? Number(l.cantidad) >= 0 : Number(l.cantidad) > 0));
-      const faltan = L.filter((l) => l.incluir && (!l.producto_id || l.cantidad === '' || l.cantidad == null)).length;
-      const btn = { AJUSTE: 'Registrar ajuste', RECEPCION: 'Registrar ingreso', CONSUMO: 'Registrar consumo' }[op];
+      const ok = L.filter(okStock), okD = L.filter(okDesc);
+      const igual = (l) => { const c = cand(l) || {}; const descOk = !l.descripcion || (c.descripcion || '') === l.descripcion.trim() || !l.actDesc; const stockOk = !tieneCant(l) || c.gestion_stock === false || (op === 'AJUSTE' && Number(l.cantidad) === c.stock); return descOk && stockOk; };
+      const faltan = L.filter((l) => l.incluir && (!l.producto_id || (!okStock(l) && !okDesc(l) && !igual(l)))).length;
+      const verDesc = conDesc && L.some((l) => l.descripcion);
+      const btn = [ok.length ? `${{ AJUSTE: 'Registrar ajuste', RECEPCION: 'Registrar ingreso', CONSUMO: 'Registrar consumo' }[op]} (${ok.length})` : '', okD.length ? `${ok.length ? 'y a' : 'A'}ctualizar ${okD.length} ${okD.length === 1 ? 'descripción' : 'descripciones'}` : ''].filter(Boolean).join(' ') || 'Registrar';
       $('#st-res').innerHTML = `<div class="card"><h2>Propuesta</h2>
-        <div class="tbl-wrap"><table class="st-tbl"><thead><tr><th>Escribiste</th><th>Producto o ingrediente</th><th class="num">Cantidad</th><th class="num">Stock actual</th><th class="num">Queda</th><th></th></tr></thead><tbody>
+        <div class="tbl-wrap"><table class="st-tbl"><thead><tr><th>Escribiste</th><th>Producto o ingrediente</th><th class="num">Cantidad</th><th class="num">Stock actual</th><th class="num">Queda</th>${verDesc ? '<th>Descripción</th>' : ''}<th></th></tr></thead><tbody>
         ${L.map((l, i) => { const c = cand(l), q = queda(l), cf = CONF[l.manual ? 'manual' : l.confianza] || CONF.nada;
           return `<tr class="${l.incluir ? '' : 'inactive'}">
             <td><span class="code">${esc(l.original)}</span>${l.aviso ? `<div class="stock-hint st-av">⚠ ${esc(l.aviso)}</div>` : ''}</td>
@@ -862,15 +868,18 @@
               ${l.producto_id ? '' : '<option value="">— Elegí un producto —</option>'}${l.candidatos.map((x) => `<option value="${x.id}" ${x.id === l.producto_id ? 'selected' : ''}>${x.tipo === 'INGREDIENTE' ? '🥫 ' : ''}${esc(x.nombre)} · ${esc(x.unidad)}${x.puntaje != null ? ` (${x.puntaje}%)` : ''}</option>`).join('')}
               <option value="buscar">🔎 Buscar otro…</option></select></div>
               ${l.buscando ? `<input class="st-busca" data-b="${i}" list="st-todos" placeholder="Escribí para buscar…" autocomplete="off">` : ''}</td>
-            <td class="num"><input class="st-cant" data-c="${i}" type="number" step="1" min="0" inputmode="numeric" value="${l.cantidad == null ? '' : esc(l.cantidad)}" aria-label="Cantidad"> <span class="muted">${c ? esc(c.unidad) : ''}</span></td>
+            <td class="num"><input class="st-cant" data-c="${i}" type="number" step="1" min="0" inputmode="numeric" value="${l.cantidad == null ? '' : esc(l.cantidad)}" aria-label="Cantidad" placeholder="${l.descripcion ? 'sin stock' : ''}"> <span class="muted">${c ? esc(c.unidad) : ''}</span></td>
             <td class="num">${c && c.stock != null ? fmtN(c.stock) : '<span class="muted">—</span>'}</td>
             <td class="num">${q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`}</td>
+            ${verDesc ? `<td class="st-desc">${l.descripcion != null ? `<textarea data-d="${i}" rows="2" maxlength="2000" aria-label="Descripción nueva">${esc(l.descripcion)}</textarea>
+              <label class="check"><input type="checkbox" data-ad="${i}" ${l.actDesc ? 'checked' : ''}> Actualizar${c && c.fudo ? ' (también en Fudo)' : ''}</label>
+              ${c ? `<div class="stock-hint">${c.descripcion ? `Actual: ${esc(c.descripcion.length > 90 ? c.descripcion.slice(0, 90) + '…' : c.descripcion)}` : 'Hoy no tiene descripción'}${c.descripcion && c.descripcion === (l.descripcion || '').trim() ? ' · <b>sin cambios</b>' : ''}</div>` : ''}` : '<span class="muted">—</span>'}</td>` : ''}
             <td class="num"><label class="check" title="Incluir este renglón"><input type="checkbox" data-i="${i}" ${l.incluir ? 'checked' : ''}> Cargar</label></td></tr>`; }).join('')}
         </tbody></table></div>
         <datalist id="st-todos">${(todos || []).map((p) => `<option value="${esc(p.codigo)} — ${esc(p.nombre)}"></option>`).join('')}</datalist>
         <div class="row mt" style="align-items:flex-end"><div class="f grow"><label>Observación</label><input id="st-obs" maxlength="200" value="Cargado desde texto"></div>
-          <div class="stock-hint" style="flex:1">${ok.length} de ${L.length} renglones listos${faltan ? ` · <b class="bad">${faltan} sin producto o sin cantidad</b> (elegilos o destildalos)` : ''}</div>
-          <button class="btn" id="st-ok" ${ok.length && !faltan ? '' : 'disabled'}>${btn} (${ok.length})</button></div></div>`;
+          <div class="stock-hint" style="flex:1">${ok.length} con stock${okD.length ? ` · ${okD.length} con descripción` : ''} · ${L.length} renglones${faltan ? ` · <b class="bad">${faltan} sin producto o sin cantidad</b> (elegilos o destildalos)` : ''}</div>
+          <button class="btn" id="st-ok" ${(ok.length || okD.length) && !faltan ? '' : 'disabled'}>${btn}</button></div></div>`;
       $$('[data-p]').forEach((s) => s.addEventListener('change', async () => {
         const l = L[s.dataset.p];
         if (s.value === 'buscar') { l.buscando = true; if (!todos) todos = (await api('/api/productos').catch(() => [])).filter((p) => p.activo); pintar(); const inp = $(`[data-b="${s.dataset.p}"]`); if (inp) inp.focus(); return; }
@@ -884,23 +893,43 @@
       }));
       $$('[data-c]').forEach((inp) => inp.addEventListener('change', () => { L[inp.dataset.c].cantidad = inp.value === '' ? '' : Number(inp.value); pintar(); }));
       $$('[data-i]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.i].incluir = ch.checked; pintar(); }));
+      $$('[data-ad]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.ad].actDesc = ch.checked; pintar(); }));
+      $$('[data-d]').forEach((t) => t.addEventListener('change', () => { L[t.dataset.d].descripcion = t.value; pintar(); }));
       $('#st-ok').onclick = async () => {
         // mismo producto en varios renglones: se suman
         const porId = new Map();
         for (const l of ok) porId.set(l.producto_id, (porId.get(l.producto_id) || 0) + Number(l.cantidad));
+        const descs = new Map(); for (const l of okD) descs.set(l.producto_id, l.descripcion.trim());
         const alm = Number($('#st-alm').value);
         const negativos = op === 'CONSUMO' ? ok.filter((l) => (queda(l) ?? 0) < 0).length : 0;
         const verbo = { AJUSTE: 'Fijar el stock contado de', RECEPCION: 'Sumar stock a', CONSUMO: 'Restar stock a' }[op];
-        if (!confirm(`${verbo} ${porId.size} ${porId.size === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}?${porId.size < ok.length ? '\n\nLos renglones del mismo producto se suman.' : ''}${negativos ? `\n\n⚠ ${negativos} quedarían en negativo: el sistema no lo va a permitir.` : ''}`)) return;
+        const partes = [porId.size ? `${verbo} ${porId.size} ${porId.size === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}` : '', descs.size ? `Actualizar ${descs.size} ${descs.size === 1 ? 'descripción' : 'descripciones'} (también en Fudo, GALPON y BAR)` : ''].filter(Boolean);
+        if (!confirm(`${partes.join('\n')}?${porId.size < ok.length ? '\n\nLos renglones del mismo producto se suman.' : ''}${negativos ? `\n\n⚠ ${negativos} quedarían en negativo: el sistema no lo va a permitir.` : ''}`)) return;
         const b = $('#st-ok'); b.disabled = true; b.textContent = 'Guardando…';
+        const hecho = [];
         try {
-          const body = { tipo: op, items: [...porId].map(([producto_id, cantidad]) => ({ producto_id, cantidad })), observacion: $('#st-obs').value, referencia: 'Desde texto' };
-          if (op === 'RECEPCION') body.destino_id = alm; else body.origen_id = alm;
-          const r = await api('/api/movimientos', { method: 'POST', body });
-          toast(`Listo: movimiento #${r.id} registrado (${porId.size} productos)`);
+          if (porId.size) {
+            const body = { tipo: op, items: [...porId].map(([producto_id, cantidad]) => ({ producto_id, cantidad })), observacion: $('#st-obs').value, referencia: 'Desde texto' };
+            if (op === 'RECEPCION') body.destino_id = alm; else body.origen_id = alm;
+            const r = await api('/api/movimientos', { method: 'POST', body });
+            hecho.push(`✅ Se registró el movimiento <b>#${r.id}</b> (${porId.size} ${porId.size === 1 ? 'producto' : 'productos'}). Lo podés ver en <a href="#/movimientos">Movimientos</a>.`);
+          }
+          if (descs.size) {
+            const r = await api('/api/productos/descripciones', { method: 'POST', body: { items: [...descs].map(([producto_id, descripcion]) => ({ producto_id, descripcion })) } });
+            const res = r.resultados || [];
+            const mal = res.filter((x) => x.error || (x.fudo && Object.values(x.fudo).some((f) => !f.ok)));
+            const enFudo = res.filter((x) => x.cambiada && x.fudo && Object.keys(x.fudo).length && Object.values(x.fudo).every((f) => f.ok)).length;
+            hecho.push(`📝 Se ${res.filter((x) => x.cambiada).length === 1 ? 'actualizó 1 descripción' : `actualizaron ${res.filter((x) => x.cambiada).length} descripciones`}${enFudo ? ` (${enFudo} publicadas en Fudo)` : ''}.`
+              + (mal.length ? `<br><b class="bad">⚠ ${mal.length} sin publicar en Fudo:</b> ${mal.map((x) => `${esc(x.nombre || '#' + x.id)} — ${esc(x.error || Object.entries(x.fudo).filter(([, f]) => !f.ok).map(([k, f]) => `${k === 'bar' ? 'BAR' : 'GALPON'}: ${f.error}`).join(' · '))}`).join('<br>')}<br><span class="muted">Se reintenta solo en cada sincronización.</span>` : ''));
+          }
+          toast('Listo');
           L = []; $('#st-txt').value = ''; recordar();
-          $('#st-res').innerHTML = `<div class="card">✅ Se registró el movimiento <b>#${r.id}</b>. Lo podés ver en <a href="#/movimientos">Movimientos</a>.</div>`;
-        } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = `${{ AJUSTE: 'Registrar ajuste', RECEPCION: 'Registrar ingreso', CONSUMO: 'Registrar consumo' }[op]} (${ok.length})`; }
+          $('#st-res').innerHTML = `<div class="card">${hecho.join('<br>')}</div>`;
+        } catch (err) {
+          toast(err.message, true);
+          if (hecho.length) $('#st-res').insertAdjacentHTML('afterbegin', `<div class="card">${hecho.join('<br>')}</div>`);
+          b.disabled = false; b.textContent = 'Reintentar';
+        }
       };
     }
     $('#st-go').onclick = async () => {
@@ -911,7 +940,7 @@
       const b = $('#st-go'); b.disabled = true; b.textContent = 'Buscando…';
       try {
         const r = await api('/api/stock/interpretar', { method: 'POST', body: { texto, almacen_id: Number(alm) } });
-        L = r.lineas.map((l) => ({ ...l, incluir: true, manual: false }));
+        L = r.lineas.map((l) => ({ ...l, incluir: true, manual: false, actDesc: !!l.descripcion }));
         pintar(); $('#st-res').scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) { toast(err.message, true); }
       b.disabled = false; b.textContent = '🔎 Buscar productos';

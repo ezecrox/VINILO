@@ -57,9 +57,26 @@ function partirRenglon(original) {
   return { nombre, cant, unidad, envase };
 }
 
+/** Separa la descripción de un renglón: "muzza 10 | Muzza, salsa y orégano", "muzza — ...", "muzza: Muzza, salsa..." o "desc: ...". */
+function separarDescripcion(linea) {
+  const l = String(linea);
+  const m = /\s*(?:descripci[oó]n|desc)\s*[:=]\s*/i.exec(l);
+  if (m && m.index > 0) return { resto: l.slice(0, m.index).trim(), descripcion: l.slice(m.index + m[0].length).trim() || null };
+  for (const sep of ['|', ' — ', ' – ', ' - ', ': ']) {
+    const i = l.indexOf(sep); if (i <= 0) continue;
+    const der = l.slice(i + sep.length).trim();
+    const palabras = der.split(/\s+/).filter((w) => /[a-záéíóúñ]{2,}/i.test(w));
+    // una descripción es texto: al menos 3 palabras (así "Coca - cola - lata" o "tomate: 8" no se confunden)
+    if (sep === '|' ? palabras.length >= 1 : palabras.length >= 3 && !/^\d+([.,]\d+)?\s*[a-z]{0,6}$/i.test(der)) return { resto: l.slice(0, i).trim(), descripcion: der };
+  }
+  return { resto: l, descripcion: null };
+}
+
 /** Divide el texto pegado en renglones (también separa "harina 25, azúcar 3"). */
 function renglones(texto) {
-  return String(texto || '').split(/\r?\n|;|•|·|(?:,\s+(?=[^\d\s]))/).map((l) => l.replace(/^\s*(?:[-*]|\d+[).]\s)\s*/, '').trim()).filter((l) => l && /[a-záéíóúñ]/i.test(l)).slice(0, 200);
+  // los renglones con descripción no se cortan por comas (la descripción suele tenerlas)
+  return String(texto || '').split(/\r?\n/).flatMap((l) => (separarDescripcion(l).descripcion ? [l] : l.split(/;|•|·|(?:,\s+(?=[^\d\s]))/)))
+    .map((l) => l.replace(/^\s*(?:[-*]|\d+[).]\s)\s*/, '').trim()).filter((l) => l && /[a-záéíóúñ]/i.test(l)).slice(0, 200);
 }
 
 // --- parecido entre textos ---
@@ -103,9 +120,12 @@ function puntaje(qTok, qTxt, p) {
 function interpretar(texto, productos) {
   for (const p of productos) { if (!p._tok) { p._txt = expandir(p.nombre).join(' '); p._tok = p._txt.split(' ').filter((t) => t.length > 1 || /\d/.test(t)); p._cod = norm(p.codigo); } }
   return renglones(texto).map((original) => {
-    const r = partirRenglon(original);
+    const { resto, descripcion } = separarDescripcion(original);
+    const r = partirRenglon(resto);
     const qTok = expandir(r.nombre), qTxt = qTok.join(' ');
-    const cand = qTok.length ? productos.map((p) => ({ p, s: puntaje(qTok, qTxt, p) })).filter((x) => x.s >= 0.35).sort((a, b) => b.s - a.s || (a.p.tipo === 'INGREDIENTE' ? -1 : 0) - (b.p.tipo === 'INGREDIENTE' ? -1 : 0) || a.p.nombre.length - b.p.nombre.length).slice(0, 6) : [];
+    // solo stock → productos con gestión de stock; solo descripción → productos de venta (no ingredientes); las dos cosas → todos
+    const base = descripcion && r.cant === null ? productos.filter((p) => p.tipo !== 'INGREDIENTE') : descripcion ? productos : productos.filter((p) => p.gestion_stock);
+    const cand = qTok.length ? base.map((p) => ({ p, s: puntaje(qTok, qTxt, p) })).filter((x) => x.s >= 0.35).sort((a, b) => b.s - a.s || (a.p.tipo === 'INGREDIENTE' ? -1 : 0) - (b.p.tipo === 'INGREDIENTE' ? -1 : 0) || a.p.nombre.length - b.p.nombre.length).slice(0, 6) : [];
     const elegido = cand[0] && cand[0].s >= 0.55 ? cand[0] : null;
     let cantidad = r.cant, aviso = null;
     if (elegido && r.unidad && cantidad !== null) {
@@ -123,14 +143,15 @@ function interpretar(texto, productos) {
       else if (base === 'UN' && uniBase !== 'UN') aviso = `El producto se cuenta en ${uni}: revisá la cantidad`;
     }
     if (cantidad !== null && !Number.isInteger(cantidad)) { const red = Math.round(cantidad); aviso = `${aviso ? aviso + '. ' : ''}El stock se lleva en números enteros: ${String(Math.round(cantidad * 1000) / 1000).replace('.', ',')} se redondeó a ${red}`; cantidad = red; }
+    if (elegido && cantidad !== null && !elegido.p.gestion_stock) aviso = `${aviso ? aviso + '. ' : ''}"${elegido.p.nombre}" no tiene gestión de stock: de este renglón solo se actualiza la descripción`;
     if (r.envase && !aviso) aviso = `Dice "${r.envase}": verificá si la cantidad va en ${elegido ? elegido.p.unidad : 'unidades'}`;
     let conf = !elegido ? 'nada' : elegido.s >= 0.85 ? 'alta' : elegido.s >= 0.68 ? 'media' : 'baja';
     // Dos candidatos casi iguales (p. ej. "Hielo Rolo" y "Hielo molido", o el ingrediente y el producto de venta): que lo confirme el usuario
     if (elegido && cand[1] && cand[0].s - cand[1].s < 0.04) { if (conf === 'alta') conf = 'media'; const otro = cand[1].p; aviso = `${aviso ? aviso + '. ' : ''}También puede ser "${otro.nombre}"${otro.tipo !== elegido.p.tipo ? ` (${otro.tipo === 'INGREDIENTE' ? 'ingrediente' : 'producto'})` : ''}`; }
     return {
-      original, nombre: r.nombre, cantidad, unidad_texto: r.unidad || r.envase || null, aviso, confianza: conf,
+      original, nombre: r.nombre, descripcion: descripcion ? descripcion.slice(0, 2000) : null, cantidad, unidad_texto: r.unidad || r.envase || null, aviso, confianza: conf,
       producto_id: elegido ? elegido.p.id : null,
-      candidatos: cand.map((c) => ({ id: c.p.id, codigo: c.p.codigo, nombre: c.p.nombre, unidad: c.p.unidad, tipo: c.p.tipo, categoria: c.p.categoria, stock: c.p.stock, puntaje: Math.round(c.s * 100) })),
+      candidatos: cand.map((c) => ({ id: c.p.id, codigo: c.p.codigo, nombre: c.p.nombre, unidad: c.p.unidad, tipo: c.p.tipo, descripcion: c.p.descripcion || null, fudo: !!(c.p.fudo_id || c.p.fudo_bar_id), gestion_stock: !!c.p.gestion_stock, categoria: c.p.categoria, stock: c.p.stock, puntaje: Math.round(c.s * 100) })),
     };
   });
 }
@@ -146,12 +167,12 @@ module.exports = function registrarTextoStock({ route, query, fail, permitirAlgu
     const { rows: a } = await query('SELECT id, sucursal_id FROM almacenes WHERE id = $1 AND activo', [alm]);
     if (!a[0]) fail(400, 'Almacén inexistente o inactivo');
     const suc = a[0].sucursal_id == null ? null : Number(a[0].sucursal_id);
-    const { rows } = await query(`SELECT p.id, p.codigo, p.nombre, p.unidad, p.categoria, p.tipo, COALESCE(s.cantidad, 0) AS stock
+    const { rows } = await query(`SELECT p.id, p.codigo, p.nombre, p.unidad, p.categoria, p.tipo, p.descripcion, p.fudo_id, p.fudo_bar_id, p.gestion_stock, COALESCE(s.cantidad, 0) AS stock
       FROM productos p LEFT JOIN stock s ON s.producto_id = p.id AND s.almacen_id = $1
-      WHERE p.activo AND p.gestion_stock ${sqlProdSuc(user, 'p.id')}
+      WHERE p.activo ${sqlProdSuc(user, 'p.id')}
         ${suc ? `AND (NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id AND ps.sucursal_id = ${suc}))` : ''}`, [alm]);
-    const productos = rows.map((r) => ({ ...r, id: Number(r.id), stock: Number(r.stock), tipo: r.tipo || 'PRODUCTO' }));
-    if (!productos.length) fail(400, 'Ese almacén no tiene productos con gestión de stock');
+    const productos = rows.map((r) => ({ ...r, id: Number(r.id), stock: Number(r.stock), tipo: r.tipo || 'PRODUCTO', gestion_stock: r.gestion_stock === true || r.gestion_stock === 't' }));
+    if (!productos.length) fail(400, 'Ese almacén no tiene productos');
     const lineas = interpretar(texto, productos);
     if (!lineas.length) fail(400, 'No encontré renglones con productos en el texto');
     return { lineas };
@@ -160,3 +181,4 @@ module.exports = function registrarTextoStock({ route, query, fail, permitirAlgu
 module.exports.interpretar = interpretar;
 module.exports.partirRenglon = partirRenglon;
 module.exports.renglones = renglones;
+module.exports.separarDescripcion = separarDescripcion;

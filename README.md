@@ -107,6 +107,8 @@ En **Operaciones → Stock desde texto** se pega o escribe una lista libre con p
 - **Sumar** (entró mercadería): recepción.
 - **Restar** (se usó o se tiró): consumo.
 
+**Descripción en el mismo texto** (con permiso de Productos): lo que va después de `|`, `:`, `-` o `descripción:` se toma como la descripción del producto, siempre que tenga al menos tres palabras, para no confundirlo con "tomate: 8" o "Coca - cola". Por ejemplo, "margherita: tomate, muzzarella y albahaca fresca" o "fernet branca 6 | Fernet Branca 750 ml". La tabla muestra la descripción actual y la nueva (editable), con la opción *Actualizar*. Al confirmar se guarda y se publica en Fudo, en el GALPON y el BAR, igual que desde la ficha del producto. Si el renglón no trae cantidad, o el producto no tiene gestión de stock (por ejemplo, una pizza de la carta), solo se actualiza la descripción. En ese caso la búsqueda prioriza los productos de venta por sobre los ingredientes.
+
 La tabla muestra el stock actual y cómo queda. Se puede cambiar el producto de cada renglón (o buscar otro), corregir la cantidad o destildarlo. Nada se guarda hasta confirmar. Al confirmar se registra un movimiento normal (aparece en Movimientos). Permisos: los mismos de ajuste, recepción y consumo.
 
 ## Integración con Fudo (proveedores, productos e ingredientes)

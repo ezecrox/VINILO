@@ -1124,3 +1124,4 @@ body.tv .lb-arena { min-height: calc(100vh - 120px); }
 .cf-alta { background: #e3f4e6; color: #1f6b30; } .cf-media { background: #fff2d6; color: #7a4a00; } .cf-baja, .cf-nada { background: #fde4e1; color: #a01d14; }
 .st-av { color: #7a4a00; }
 .st-tbl td { vertical-align: top; }
+.st-desc textarea { width: 100%; min-width: 220px; font: inherit; font-size: .9rem; } .st-desc .check { font-size: .85rem; }

@@ -611,6 +611,23 @@ route('PUT', '/api/productos/:id', async ({ user, body, params }) => {
   }
   return { ok: true };
 });
+// Descripciones en lote (Stock desde texto): guarda y publica en Fudo las que cambian
+route('POST', '/api/productos/descripciones', async ({ user, body }) => {
+  permitir(user, 'productos');
+  const items = (Array.isArray(body.items) ? body.items : []).slice(0, 200);
+  if (!items.length) fail(400, 'No hay descripciones para actualizar');
+  const fudoMod = require('./src/fudo'), out = [];
+  for (const it of items) {
+    const id = toInt(it.producto_id), desc = str(it.descripcion, 2000);
+    if (!Number.isInteger(id)) continue;
+    const { rows } = await query(`SELECT id, nombre, descripcion FROM productos WHERE id = $1 ${sqlProdSuc(user)}`, [id]);
+    if (!rows[0]) { out.push({ id, error: 'Producto inexistente o no visible' }); continue; }
+    if ((rows[0].descripcion || null) === desc) { out.push({ id, nombre: rows[0].nombre, cambiada: false }); continue; }
+    await query('UPDATE productos SET descripcion = $2, descripcion_pendiente = TRUE, descripcion_error = NULL, actualizado_en = now() WHERE id = $1', [id, desc]);
+    out.push({ id, nombre: rows[0].nombre, cambiada: true, fudo: await fudoMod.publicarDescripcion(pool, id) });
+  }
+  return { resultados: out };
+});
 // Reintentar publicar la descripción en Fudo
 route('POST', '/api/productos/:id/descripcion-fudo', async ({ user, params }) => {
   permitir(user, 'productos');
