@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#141010">
+<title>Gran Premio Delivery · Vinilo</title>
+<link rel="icon" href="/favicon.png?v=2" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0d0909;color:#fff;font:16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;touch-action:none}
+h1,h2{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;margin:0}
+#ingreso{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 20%,#3a1a14,#0d0909 70%);overflow:auto;touch-action:auto}
+.card{background:#fff;color:#20130f;border-radius:20px;padding:22px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:12px}
+.card p{margin:0;color:#7a6760}
+label{font-weight:800}
+input[type=text]{font:700 18px Nunito;padding:14px;border:2px solid #eadcd5;border-radius:14px;width:100%}
+.btn{font:800 18px Nunito;border:0;border-radius:16px;padding:16px;min-height:56px;background:#c8281e;color:#fff;box-shadow:0 5px 0 #8e1a13;width:100%;cursor:pointer}
+.btn:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #ff8a1f;outline-offset:2px}
+.err{color:#c8281e;font-weight:800;min-height:20px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:800}
+.chk input{width:22px;height:22px}
+#juego{position:fixed;inset:0;display:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.hud{position:absolute;pointer-events:none;text-shadow:0 2px 4px #000;font-weight:900}
+#h-pos{top:calc(8px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));font:44px/1 "Lilita One",sans-serif;color:#f5c232}
+#h-pos small{font:900 16px Nunito;color:#fff}
+#h-vuelta{top:calc(58px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));font-size:15px;background:rgba(0,0,0,.45);border-radius:99px;padding:3px 10px}
+#h-t{top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.45);border-radius:99px;padding:4px 12px;font-variant-numeric:tabular-nums}
+#mini{position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:110px;height:110px;background:rgba(0,0,0,.35);border-radius:14px;pointer-events:none}
+#h-vel{bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font:30px/1 "Lilita One",sans-serif;text-align:center}
+#h-vel small{display:block;font:900 11px Nunito;letter-spacing:.1em;color:#f5c232}
+#centro{inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+#centro .msg{background:rgba(13,9,9,.8);border-radius:22px;padding:16px 22px;max-width:90%}
+#centro h2{font-size:32px;color:#f5c232}
+.semaforo{display:flex;gap:12px;background:#141010;border-radius:18px;padding:14px 18px;box-shadow:0 8px 0 rgba(0,0,0,.4)}
+.semaforo i{width:46px;height:46px;border-radius:50%;background:#3a1010;display:block}
+.semaforo i.on{background:#ff2b1c;box-shadow:0 0 24px #ff2b1c}
+.semaforo.ya i{background:#2ee04b;box-shadow:0 0 24px #2ee04b}
+#aviso{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font:46px "Lilita One",sans-serif;color:#ffcf3f;text-shadow:0 5px 0 #8e1a13;display:none;pointer-events:none;text-align:center;white-space:nowrap}
+#aviso small{display:block;font:900 17px Nunito;color:#fff;text-shadow:0 2px 3px #000}
+.ctrl{position:absolute;border:0;border-radius:50%;color:#fff;font:900 30px Nunito;touch-action:none;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.4)}
+.ctrl.on{background:rgba(245,194,50,.55)}
+#izq{left:calc(14px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:84px;height:84px}
+#der{left:calc(110px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:84px;height:84px}
+#poder{right:calc(16px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom));width:100px;height:100px;background:#c8281e;border-color:#ffcf3f;font-size:40px;box-shadow:0 6px 0 #8e1a13}
+#poder.vacio{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.3);font-size:14px;box-shadow:none}
+#freno{right:calc(128px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:70px;height:70px;font-size:13px}
+#girar{position:absolute;left:0;right:0;top:45%;text-align:center;font-weight:900;color:#f5c232;text-shadow:0 2px 4px #000;display:none}
+@media (orientation:portrait){#girar{display:block}}
+#res{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,9,9,.88);text-align:center;padding:16px;overflow:auto}
+#res table{margin:8px auto;border-collapse:collapse;font-weight:800;text-align:left}#res td{padding:3px 8px}#res tr.yo{color:#f5c232}
+.premio{background:#f5c232;color:#20130f;border-radius:14px;padding:8px 14px;font-weight:900;display:inline-block;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="ingreso"><div class="card" id="card"></div></div>
+<div id="juego">
+  <canvas id="cv"></canvas>
+  <div class="hud" id="h-pos">–<small></small></div>
+  <div class="hud" id="h-vuelta">Vuelta 1/3</div>
+  <div class="hud" id="h-t">0:00.0</div>
+  <canvas id="mini" width="220" height="220"></canvas>
+  <div class="hud" id="h-vel">0<small>KM/H</small></div>
+  <div class="hud" id="centro"></div>
+  <div id="aviso"></div>
+  <div id="girar">↻ Girá el celular para manejar</div>
+  <button class="ctrl" id="izq" aria-label="Doblar a la izquierda">◀</button>
+  <button class="ctrl" id="der" aria-label="Doblar a la derecha">▶</button>
+  <button class="ctrl" id="freno" aria-label="Frenar">FRENO</button>
+  <button class="ctrl vacio" id="poder" aria-label="Usar poder">SIN<br>PODER</button>
+  <div id="res"></div>
+</div>
+<script src="/kart-pistas.js"></script>
+<script src="/kart-motor.js"></script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* nada */ } };
+const KP = window.KartPistas, MAXV = KP.MAX_VEL;
+const SALA = (new URLSearchParams(location.search).get('sala') || '').toUpperCase();
+let ID = leer('gp_id'); if (!ID) { ID = Math.random().toString(36).slice(2) + Date.now().toString(36); guardar('gp_id', ID); }
+let nombre = leer('pz_nombre'), inclinar = leer('gp_incl') === '1';
+const ICON = { turbo: '🔥', aceite: '🫒', bola: '🧀', escudo: '🛡️' };
+
+// ---------- estado ----------
+let ws = null, unido = false, liberado = false, color = '#c8281e', fase = 'lobby', est = {}, relojOff = 0, jug = new Map();
+let P = null, R = null, pistaId = 0, cajas = [], cajasOff = new Set(), cervezas = [], peligros = [], vueltas = 3, premioTxt = 'Cerveza gratis';
+let s = 0, x = 0, v = 0, lap = -1, giro = 0, item = null, spinHasta = 0, turboHasta = 0, escudoHasta = 0, llegue = null, pidiendoCaja = 0;
+const otros = new Map();
+
+// ---------- conexión ----------
+function conectar() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/karts?sala=${encodeURIComponent(SALA)}`);
+  ws.onopen = () => { if (unido) ws.send(JSON.stringify({ t: 'unir', id: ID, nombre })); };
+  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } recibir(m); };
+  ws.onclose = () => { if (!liberado) setTimeout(conectar, 1500); };
+}
+const enviar = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+function recibir(m) {
+  if (m.t === 'error') { const e = $('#err'); if (e && !unido) { e.textContent = m.msg; $('#go').disabled = false; } return; }
+  if (m.t === 'unido') { const primera = !unido; unido = true; color = m.color; if (primera) { s = m.s; x = m.x; lap = m.lap; } item = m.item || null; pintarPoder(); empezar(); return; }
+  if (m.t === 'pista') { if (m.id !== pistaId || !P) { pistaId = m.id; P = KP.construir(m.id); R = KartMotor.crear(P); armarMini(); } cajas = m.cajas; cervezas = m.cervezas; vueltas = m.vueltas; premioTxt = m.premio; return; }
+  if (m.t === 'grilla') { s = m.s; x = m.x; lap = m.lap; v = 0; llegue = null; item = null; spinHasta = turboHasta = escudoHasta = 0; pintarPoder(); return; }
+  if (m.t === 'cajas') { cajasOff = new Set(m.off); return; }
+  if (m.t === 'estado') { const antes = fase; est = m; fase = m.fase; relojOff = m.ahora - Date.now(); est._cuenta = Date.now() + (m.cuenta || 0);
+    if (antes !== fase) { if (fase === 'carrera') sonido('largada'); if (fase === 'fin') sonido('fin'); }
+    pintarHud(); return; }
+  if (m.t === 'jug') { jug = new Map(m.lista.map((j) => [j.id, j])); return; }
+  if (m.t === 'pos') { const ahora = performance.now();
+    for (const [id, ps, px, pv, pg, fl, pl] of m.a) {
+      if (id === ID) { lap = pl; escudoHasta = fl & 1 ? Math.max(escudoHasta, Date.now() + 200) : 0; continue; }
+      const o = otros.get(id) || { s1: ps, x1: px, t1: ahora };
+      otros.set(id, { s0: o.s1, x0: o.x1, t0: o.t1, s1: ps, x1: px, t1: ahora, v: pv, giro: pg, flags: fl, lap: pl, visto: ahora });
+    }
+    for (const [id, o] of otros) if (ahora - o.visto > 2500) otros.delete(id);
+    peligros = m.o; return; }
+  if (m.t === 'corr') { s = m.s; x = m.x; return; }
+  if (m.t === 'item') { item = m.item; pidiendoCaja = 0; pintarPoder(); mostrar(ICON[item], m.nombre); sonido('caja'); return; }
+  if (m.t === 'usado') { item = null; pintarPoder(); if (m.item === 'turbo') turboHasta = Date.now() + 2500; if (m.item === 'escudo') escudoHasta = Date.now() + 9000; return; }
+  if (m.t === 'golpe') { spinHasta = Date.now() + (m.tipo === 'bola' ? 1600 : 1200); turboHasta = 0; mostrar(m.tipo === 'bola' ? '¡PAF!' : '¡PATINÁS!', m.tipo === 'bola' ? `Te tiró una bola de muzza ${m.por}` : 'Pisaste aceite de oliva'); sonido('golpe'); try { navigator.vibrate && navigator.vibrate([80, 40, 140]); } catch (_) { /* nada */ } return; }
+  if (m.t === 'escudo') { escudoHasta = 0; mostrar('🛡️', '¡El escudo te salvó!'); sonido('escudo'); return; }
+  if (m.t === 'acerto') { mostrar(m.tipo === 'bola' ? '¡LE DISTE!' : '¡PATINÓ!', m.a); sonido('acierto'); return; }
+  if (m.t === 'vuelta') { mostrar(m.vuelta === vueltas ? '¡ÚLTIMA VUELTA!' : `VUELTA ${m.vuelta}`, ''); sonido('vuelta'); return; }
+  if (m.t === 'llegaste') { llegue = m; mostrar(m.puesto === 1 ? '¡GANASTE!' : `LLEGASTE ${m.puesto}.º`, fmt(m.ms)); sonido('fin'); return; }
+  if (m.t === 'cerveza') { if (cervezas[m.i]) cervezas[m.i][2] = 1; return; }
+  if (m.t === 'premioTuyo') { mostrar('🍺 ¡PREMIO!', `${m.premio} · reclamalo en la barra`); sonido('premio'); try { navigator.vibrate && navigator.vibrate([60, 40, 60, 40, 200]); } catch (_) { /* nada */ } return; }
+  if (m.t === 'liberado') { liberado = true; unido = false; $('#juego').style.display = 'none'; $('#ingreso').style.display = 'flex'; $('#card').innerHTML = '<h2 style="color:#20130f">¡Gracias por correr!</h2><p>La carrera terminó. Escaneá el QR de la pantalla para volver a jugar.</p>'; }
+}
+let avisoT = 0;
+function mostrar(a, b) { const el = $('#aviso'); el.innerHTML = `${esc(a)}${b ? `<small>${esc(b)}</small>` : ''}`; el.style.display = 'block'; clearTimeout(avisoT); avisoT = setTimeout(() => { el.style.display = 'none'; }, 1600); }
+const fmt = (ms) => { const t = Math.max(0, ms) / 1000; return `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`; };
+
+// ---------- ingreso ----------
+function pantallaIngreso() {
+  $('#card').innerHTML = `<h2 style="color:#20130f">Gran Premio Delivery 🏎️🍕</h2><p>Manejá tu auto de delivery y llevá la pizza primero a la meta. Agarrá cajas de pizza para tener poderes: turbo, aceite de oliva, bola de muzza y escudo.</p>
+    <label for="nom">Tu nombre</label><input type="text" id="nom" maxlength="14" placeholder="Ej.: Caro" value="${esc(nombre)}" autocomplete="given-name">
+    <label class="chk"><input type="checkbox" id="incl" ${inclinar ? 'checked' : ''}> Doblar inclinando el celular</label>
+    <div class="err" id="err"></div><button class="btn" id="go">Entrar a la grilla</button>
+    <p style="font-size:14px">Jugá con el celular acostado. El auto acelera solo: ◀ ▶ para doblar, FRENO para las curvas cerradas y el botón rojo para usar el poder.</p>`;
+  $('#go').onclick = async () => {
+    const n = $('#nom').value.trim(); if (n.length < 2) { $('#err').textContent = 'Poné tu nombre'; return; }
+    nombre = n; guardar('pz_nombre', n); inclinar = $('#incl').checked; guardar('gp_incl', inclinar ? '1' : '0'); $('#go').disabled = true; iniciarAudio();
+    if (inclinar && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { try { if ((await DeviceOrientationEvent.requestPermission()) !== 'granted') inclinar = false; } catch (_) { inclinar = false; } }
+    try { const d = document.documentElement; (d.requestFullscreen ? d.requestFullscreen() : Promise.resolve()).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (_) { /* nada */ }
+    enviar({ t: 'unir', id: ID, nombre });
+  };
+}
+function empezar() { $('#ingreso').style.display = 'none'; $('#juego').style.display = 'block'; redimensionar(); pintarHud(); }
+
+// ---------- dibujo ----------
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 480, H = 270;
+function redimensionar() { const r = innerWidth / innerHeight; W = r >= 1 ? 480 : 300; H = Math.round(W / r); cv.width = W; cv.height = H; }
+addEventListener('resize', redimensionar);
+let miniBase = null;
+function armarMini() {
+  miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = 220; const g = miniBase.getContext('2d');
+  const pts = P.plano.map(([a, b]) => [14 + a * 192, 14 + b * 192]);
+  g.lineJoin = 'round'; g.beginPath(); pts.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.closePath();
+  g.strokeStyle = '#141010'; g.lineWidth = 14; g.stroke(); g.strokeStyle = '#8a8d93'; g.lineWidth = 8; g.stroke();
+  g.fillStyle = '#fff'; g.fillRect(pts[0][0] - 6, pts[0][1] - 2, 12, 4);
+}
+const enPlano = (ps) => { const i = Math.floor(((ps % P.largo) + P.largo) % P.largo / KP.SEG) % P.n, p = P.plano[i]; return [14 + p[0] * 192, 14 + p[1] * 192]; };
+function dibujarMini() {
+  const g = $('#mini').getContext('2d'); g.clearRect(0, 0, 220, 220); if (!miniBase) return; g.drawImage(miniBase, 0, 0);
+  for (const [id, o] of otros) { const j = jug.get(id), [a, b] = enPlano(o.s1); g.fillStyle = j ? j.c : '#888'; g.beginPath(); g.arc(a, b, 7, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+  const [a, b] = enPlano(s); g.fillStyle = color; g.beginPath(); g.arc(a, b, 11, 0, 7); g.fill(); g.strokeStyle = '#ffcf3f'; g.lineWidth = 4; g.stroke();
+}
+
+// ---------- controles ----------
+let izq = false, der = false, frenar = false, tilt = 0;
+const boton = (el, set) => { const on = (e) => { e.preventDefault(); el.setPointerCapture && el.setPointerCapture(e.pointerId); set(true); el.classList.add('on'); }; const off = () => { set(false); el.classList.remove('on'); };
+  el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off); };
+boton($('#izq'), (b) => { izq = b; }); boton($('#der'), (b) => { der = b; }); boton($('#freno'), (b) => { frenar = b; });
+$('#poder').addEventListener('pointerdown', (e) => { e.preventDefault(); usarPoder(); });
+function usarPoder() { if (!item || fase !== 'carrera' || Date.now() < spinHasta || llegue) return; enviar({ t: 'usar' }); sonido('usar'); }
+function pintarPoder() { const b = $('#poder'); if (item) { b.classList.remove('vacio'); b.textContent = ICON[item]; } else { b.classList.add('vacio'); b.innerHTML = 'SIN<br>PODER'; } }
+const teclas = {};
+addEventListener('keydown', (e) => { if (!unido) return; teclas[e.key.toLowerCase()] = true; if (e.key === ' ') { e.preventDefault(); usarPoder(); } });
+addEventListener('keyup', (e) => { teclas[e.key.toLowerCase()] = false; });
+addEventListener('deviceorientation', (e) => {
+  if (!inclinar) return;
+  const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  const t = ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma;
+  tilt = Math.max(-1, Math.min(1, (t || 0) / 22));
+});
+
+// ---------- física ----------
+const delta = (a, b) => { const L = P.largo; let d = (b - a) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; };
+let tPrev = performance.now(), ultEnvio = 0;
+function fisica(dt) {
+  const ahora = Date.now(), L = P.largo;
+  const largando = fase !== 'carrera';
+  const turbo = ahora < turboHasta, spin = ahora < spinHasta;
+  let dir = 0; if (izq || teclas.arrowleft || teclas.a) dir -= 1; if (der || teclas.arrowright || teclas.d) dir += 1; if (inclinar && !dir) dir = Math.abs(tilt) > 0.08 ? tilt : 0;
+  giro = spin ? 0 : dir > 0.3 ? 1 : dir < -0.3 ? -1 : 0;
+  if (largando && !llegue) { v = 0; return; }
+  const max = MAXV * (turbo ? 1.45 : 1), pct = v / MAXV;
+  if (spin) v = Math.max(0, v - MAXV * 1.1 * dt);
+  else if (frenar || teclas.arrowdown || teclas.s) v = Math.max(0, v - MAXV * 1.0 * dt);
+  else v = Math.min(max, v + (turbo ? MAXV * 0.9 : MAXV / 4.2) * dt);
+  if (!turbo && v > MAXV) v = Math.max(MAXV, v - MAXV * 0.6 * dt);
+  const seg = P.segs[Math.floor(((s % L) + L) % L / KP.SEG) % P.n];
+  if (!spin) x += dir * dt * 2.1 * Math.min(1, pct + 0.15);
+  x -= dt * 2.1 * pct * pct * seg.curva * 0.28;                      // fuerza centrífuga
+  if (Math.abs(x) > 1.05 && v > MAXV / 4) v = Math.max(MAXV / 4, v - MAXV * 0.55 * dt);   // fuera de la pista
+  x = Math.max(-2.4, Math.min(2.4, x));
+  // choques con otros autos
+  for (const o of otros.values()) { const d = delta(s, o.s1); if (d > 0 && d < 320 && Math.abs(x - o.x1) < 0.3) { v = Math.min(v, (o.v || 0) * 0.92); x += x < o.x1 ? -0.04 : 0.04; } }
+  s = (s + v * dt) % L; if (s < 0) s += L;
+  // cajas de poderes
+  if (!item && !llegue && ahora - pidiendoCaja > 900) for (const [id, cs, cx] of cajas) { if (cajasOff.has(id)) continue; if (Math.abs(delta(s, cs)) < 300 && Math.abs(x - cx) < 0.25) { pidiendoCaja = ahora; enviar({ t: 'caja', id }); break; } }
+}
+
+// ---------- bucle ----------
+function bucle(ahora) {
+  const dt = Math.min(0.05, (ahora - tPrev) / 1000); tPrev = ahora;
+  if (unido && P) {
+    fisica(dt);
+    if (ahora - ultEnvio > 66) { ultEnvio = ahora; enviar({ t: 'pos', s: Math.round(s), x: Math.round(x * 100) / 100, v: Math.round(v), giro }); }
+    const t = performance.now() - 110, autos = [];
+    for (const [id, o] of otros) { const k = Math.max(0, Math.min(1.2, (t - o.t0) / Math.max(1, o.t1 - o.t0))), j = jug.get(id);
+      autos.push({ s: o.s0 + delta(o.s0, o.s1) * k, x: o.x0 + (o.x1 - o.x0) * k, color: j ? j.c : '#888', giro: o.giro, nombre: j ? j.nombre : '', flags: o.flags }); }
+    const objs = [];
+    for (const [id, cs, cx] of cajas) if (!cajasOff.has(id)) objs.push({ s: cs, x: cx, tipo: 'caja' });
+    for (const [cs, cx, tom] of cervezas) if (!tom) objs.push({ s: cs, x: cx, tipo: 'cerveza' });
+    for (const [tipo, ps, px] of peligros) objs.push({ s: ps, x: px, tipo });
+    const nowD = Date.now(), flags = (nowD < escudoHasta ? 1 : 0) | (nowD < spinHasta ? 2 : 0) | (nowD < turboHasta ? 4 : 0);
+    R.dibujar(ctx, W, H, { s, x, v, giro, color, flags }, autos, objs);
+    dibujarMini();
+    hud();
+    motor(v / MAXV);
+  }
+  requestAnimationFrame(bucle);
+}
+let ultHud = 0;
+function hud() {
+  const ahora = performance.now(); if (ahora - ultHud < 120) return; ultHud = ahora;
+  $('#h-vel').innerHTML = `${Math.round(v * KP.KMH)}<small>KM/H</small>`;
+  // puesto en vivo
+  const L = P.largo, prog = (l, ps, fl) => (fl & 8 ? 1e12 : l * L + ps);
+  let mio = llegue ? 1e12 - llegue.puesto : prog(lap, s, 0), adelante = 0;
+  for (const o of otros.values()) if (prog(o.lap, o.s1, o.flags) > mio) adelante++;
+  const total = otros.size + 1;
+  $('#h-pos').innerHTML = `${llegue ? llegue.puesto : adelante + 1}<small>/${total}</small>`;
+  $('#h-vuelta').textContent = `Vuelta ${Math.max(1, Math.min(vueltas, lap + 1))}/${vueltas}`;
+  if (fase === 'carrera' && est.inicio) $('#h-t').textContent = fmt((llegue ? llegue.ms : Date.now() + relojOff - est.inicio));
+  if (fase === 'cuenta') { const n = Math.ceil(Math.max(0, est._cuenta - Date.now()) / 1000), luces = 5 - n; $$('.semaforo i').forEach((el, i) => el.classList.toggle('on', i < luces)); }
+}
+const $$ = (q) => [...document.querySelectorAll(q)];
+function pintarHud() {
+  const c = $('#centro'), r = $('#res'); r.style.display = 'none';
+  if (fase === 'lobby') c.innerHTML = `<div class="msg"><h2>¡Estás en la grilla!</h2><p>Mirá la pantalla del bar: la carrera arranca cuando el admin larga. ${vueltas} ${vueltas === 1 ? 'vuelta' : 'vueltas'}${cervezas.length ? ` · hay ${cervezas.length} 🍺 en la pista` : ''}.</p></div>`;
+  else if (fase === 'cuenta') c.innerHTML = '<div class="semaforo"><i></i><i></i><i></i><i></i><i></i></div>';
+  else if (fase === 'carrera') { c.innerHTML = ''; }
+  else if (fase === 'fin') {
+    c.innerHTML = ''; r.style.display = 'flex'; const rk = est.ranking || [], g = rk[0], yo = rk.find((x2) => x2.id === ID);
+    r.innerHTML = `<div><h2 style="font-size:36px;color:#f5c232">${g && g.llego != null ? `🏆 ¡Ganó ${esc(g.nombre)}!` : 'Carrera terminada'}</h2>
+      ${yo && (yo.gana || yo.cervezas) ? `<div class="premio">🍺 Ganaste ${(yo.gana ? 1 : 0) + yo.cervezas} × ${esc(premioTxt)} · mostrá esta pantalla en la barra</div>` : ''}
+      <table>${rk.slice(0, 10).map((x2) => `<tr class="${x2.id === ID ? 'yo' : ''}"><td>${x2.puesto}.º</td><td>${esc(x2.nombre)}</td><td>${x2.llego != null ? fmt(x2.llego) : `vuelta ${x2.vuelta}`}</td><td>${x2.gana ? '🏆' : ''}${'🍺'.repeat(x2.cervezas)}</td></tr>`).join('')}</table>
+      <p>Esperá la revancha en la pantalla del bar.</p></div>`;
+  }
+}
+
+// ---------- sonido ----------
+let ac = null, osc = null, gan = null, filtro = null;
+function iniciarAudio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (_) { ac = null; } }
+function motor(p) {
+  if (!ac) return;
+  if (!osc) { osc = ac.createOscillator(); osc.type = 'sawtooth'; filtro = ac.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 900; gan = ac.createGain(); gan.gain.value = 0; osc.connect(filtro).connect(gan).connect(ac.destination); osc.start(); }
+  osc.frequency.setTargetAtTime(55 + p * 210 + (Date.now() < turboHasta ? 60 : 0), ac.currentTime, 0.05);
+  gan.gain.setTargetAtTime(fase === 'carrera' || p > 0.02 ? 0.035 + p * 0.03 : 0.012, ac.currentTime, 0.1);
+}
+function tono(f, d, tipo = 'square', vol = .08, f2 = null) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, ac.currentTime); if (f2) o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + d); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); }
+function sonido(k) {
+  if (k === 'largada') tono(880, .5, 'square', .1);
+  else if (k === 'caja') [523, 659, 784].forEach((f, i) => setTimeout(() => tono(f, .1), i * 70));
+  else if (k === 'usar') tono(300, .25, 'sawtooth', .07, 900);
+  else if (k === 'golpe') { tono(200, .4, 'square', .12, 50); }
+  else if (k === 'escudo') tono(1200, .3, 'sine', .1, 600);
+  else if (k === 'acierto') { tono(660, .1); setTimeout(() => tono(990, .15), 90); }
+  else if (k === 'vuelta') [660, 880].forEach((f, i) => setTimeout(() => tono(f, .15), i * 120));
+  else if (k === 'premio') [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => tono(f, .14, 'triangle', .1), i * 90));
+  else if (k === 'fin') [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tono(f, .2), i * 120));
+}
+setInterval(() => { if (fase === 'cuenta' && ac) tono(440, .15); }, 1000);
+
+if (!SALA) { $('#card').innerHTML = '<h2 style="color:#20130f">Gran Premio Delivery</h2><p>Escaneá el QR que aparece en la pantalla del bar para entrar a la carrera.</p>'; }
+else { pantallaIngreso(); conectar(); }
+if (location.hash === '#prueba') window.__gp = { estado: () => ({ s, x, v, lap, item, fase }), ver: (ns, nx) => { s = ns; x = nx; } };
+requestAnimationFrame(bucle);
+}
+</script>
+</body>
+</html>

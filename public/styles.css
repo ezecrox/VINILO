@@ -1132,3 +1132,42 @@ body.tv .lb-arena { min-height: calc(100vh - 120px); }
 .st-fudo-ctas { display: flex; gap: 12px; flex-wrap: wrap; font-size: .9rem; }
 .st-fudo-ctas .check { display: inline-flex; align-items: center; gap: 6px; width: auto; margin: 0; }
 .st-cat { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; font-weight: 700; color: #1d4f8f; } .st-cat select { width: 100%; }
+
+/* ---------- Gran Premio Delivery (TV) ---------- */
+.gp-arena { display: grid; grid-template-columns: minmax(220px, 270px) minmax(0, 1fr) minmax(300px, 400px); gap: 14px; background: #141010; border-radius: 22px; padding: 14px; color: #fff; margin-top: 14px; align-items: start; }
+.gp-torre { background: #0d0d10; border-radius: 14px; overflow: hidden; }
+.gp-torre-tit { background: #c8281e; font: 1.1rem "Lilita One", Nunito, sans-serif; letter-spacing: .06em; padding: 8px 12px; }
+.gp-fila { display: grid; grid-template-columns: 28px 6px 1fr auto; gap: 8px; align-items: center; padding: 6px 10px; border-top: 1px solid #23232a; font-weight: 800; }
+.gp-fila i { width: 6px; height: 22px; border-radius: 3px; display: block; }
+.gp-fila b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-fila em { font-style: normal; color: #cdb8ad; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.gp-fila .gp-ic { grid-column: 3 / 5; font-size: .8rem; min-height: 0; }
+.gp-fila .gp-ic:empty { display: none; }
+.gp-fila.p1 .gp-p { color: #f5c232; }
+.gp-p { font: 1.2rem "Lilita One", Nunito, sans-serif; text-align: center; }
+.gp-centro { min-width: 0; }
+.gp-mapa { position: relative; }
+.gp-mapa canvas { width: 100%; height: auto; display: block; border-radius: 14px; }
+.gp-lado { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.gp-vivo { position: relative; border-radius: 14px; overflow: hidden; border: 3px solid #ff2b1c; background: #000; }
+.gp-vivo canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+.gp-vivo-tag { position: absolute; top: 8px; left: 8px; background: #ff2b1c; color: #fff; font-weight: 900; font-size: .8rem; padding: 2px 8px; border-radius: 6px; animation: gpvivo 1.4s infinite; }
+@keyframes gpvivo { 50% { opacity: .55; } }
+.gp-cam-nom { position: absolute; bottom: 8px; left: 8px; background: rgba(13,9,9,.82); border-left: 4px solid #f5c232; padding: 3px 10px; font-weight: 900; font-size: .9rem; }
+.gp-cam-txt { position: absolute; top: 34px; left: 8px; right: 8px; background: rgba(200,40,30,.9); padding: 4px 10px; font-weight: 900; border-radius: 8px; display: none; }
+.gp-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gp-datos div { background: #241713; border-radius: 12px; padding: 8px 10px; }
+.gp-datos small { display: block; color: #cdb8ad; font-weight: 800; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; }
+.gp-datos b { font: 1.05rem "Lilita One", Nunito, sans-serif; color: #f5c232; }
+.gp-jug { background: #241713; border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: .9rem; min-height: 120px; }
+.gp-jug div:first-child { color: #f5c232; }
+.semaforo-tv { display: flex; gap: 22px; background: #141010; border-radius: 26px; padding: 26px 32px; box-shadow: 0 10px 0 rgba(0,0,0,.5); }
+.semaforo-tv i { width: 80px; height: 80px; border-radius: 50%; background: #3a1010; display: block; }
+.semaforo-tv i.on { background: #ff2b1c; box-shadow: 0 0 40px #ff2b1c; }
+body.tv .gp-arena { min-height: calc(100vh - 120px); }
+@media (max-width: 1100px) { .gp-arena { grid-template-columns: 1fr; } }
+#gp-over .lb-res { transform-origin: center; max-height: 100%; }
+#gp-over.on { justify-content: flex-start; overflow-y: auto; padding: 10px; }
+#gp-over .gh-trofeo { font-size: 2rem; }
+#gp-over .lb-res h2 { font-size: 1.8rem !important; margin: 2px 0; }
+#gp-over table td, #gp-over table th { padding: 2px 8px; }
