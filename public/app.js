@@ -2949,7 +2949,7 @@
   const cargarScript = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.dataset.src = src; sc.onload = ok; sc.onerror = () => mal(new Error('No se pudo cargar ' + src)); document.head.appendChild(sc); });
   VIEWS.karts = async (main) => {
     if (VIEWS.karts._fin) VIEWS.karts._fin();
-    await cargarScript('/kart-pistas.js?v=1'); await cargarScript('/kart-motor.js?v=1');
+    await cargarScript('/kart-pistas.js?v=2'); await cargarScript('/kart-motor.js?v=2');
     const KP = window.KartPistas, control = puede('juegosControl');
     main.innerHTML = `<div class="pz gp">
       <div class="pz-top"><div class="pz-marca"><img src="/gato.png" alt=""><div><h1>Gran Premio Delivery</h1><p id="gp-sub">Conectando…</p></div></div>
@@ -2958,6 +2958,8 @@
           <label class="pg-obj">🍺 en pista <select id="gp-np">${Array.from({ length: 11 }, (_, i) => `<option>${i}</option>`).join('')}</select></label>
           <label class="pg-obj">Premio <input id="gp-premio" maxlength="30" size="12"></label>
           <label class="pg-obj"><input type="checkbox" id="gp-gan"> También al ganador</label>
+          <label class="pg-obj" title="Premio a la vuelta más rápida"><input type="checkbox" id="gp-ms"> ⚡ Max Speed</label>
+          <label class="pg-obj" title="Premio al que estuvo más tiempo fuera de pista"><input type="checkbox" id="gp-fp"> 🌾 Fuera de Pista</label>
           <button class="bv-btn pz-ini" id="gp-ini">▶ Iniciar juego</button><button class="bv-btn pz-ini" id="gp-go" hidden>🚦 Largar carrera</button><button class="bv-btn" id="gp-fin" hidden>⏹ Terminar</button>` : ''}
           <button class="bv-btn" id="gp-lib">🔓 Liberar</button><button class="bv-btn" id="gp-tv">📺 Modo TV</button></div></div>
       <div id="gp-wrap"></div></div>`;
@@ -2965,12 +2967,12 @@
     let P = null, pistaId = 0, cajas = [], cajasOff = new Set(), cervezas = [], peligros = [], E = { fase: 'lobby', ranking: [] }, J = [], relojOff = 0, premioTxt = 'Cerveza gratis', vueltas = 3;
     const autos = new Map();   // id → interpolación
     const eventos = [];        // últimas jugadas
-    let camId = null, camDesde = 0, camTexto = '', camTextoHasta = 0, R = null;
-    let cfg = { pista: 1, vueltas: 3, premios: 3, premio: 'Cerveza gratis', ganador: true }; try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('gp_cfg') || '{}') }; } catch (_) { /* nada */ }
+    let camId = null, camDesde = 0, camTexto = '', camTipo = '', camTextoHasta = 0, R = null, flashEsp = null;
+    let cfg = { pista: 1, vueltas: 3, premios: 3, premio: 'Cerveza gratis', ganador: true, maxSpeed: true, fueraPista: true }; try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('gp_cfg') || '{}') }; } catch (_) { /* nada */ }
     const enviar = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
     const mandarCfg = () => { try { localStorage.setItem('gp_cfg', JSON.stringify(cfg)); } catch (_) { /* nada */ } enviar({ t: 'config', ...cfg }); };
     const verCfg = () => { if (!$('#gp-pista')) return; const f = (id, v) => { const el = $(id); if (el && document.activeElement !== el) { if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); } };
-      f('#gp-pista', cfg.pista); f('#gp-vueltas', cfg.vueltas); f('#gp-np', cfg.premios); f('#gp-premio', cfg.premio); f('#gp-gan', cfg.ganador); };
+      f('#gp-pista', cfg.pista); f('#gp-vueltas', cfg.vueltas); f('#gp-np', cfg.premios); f('#gp-premio', cfg.premio); f('#gp-gan', cfg.ganador); f('#gp-ms', cfg.maxSpeed !== false); f('#gp-fp', cfg.fueraPista !== false); };
     if ($('#gp-pista')) {
       verCfg();
       $('#gp-pista').onchange = (e) => { cfg.pista = Number(e.target.value); mandarCfg(); };
@@ -2978,6 +2980,8 @@
       $('#gp-np').onchange = (e) => { cfg.premios = Number(e.target.value); mandarCfg(); };
       $('#gp-premio').onchange = (e) => { cfg.premio = e.target.value.trim() || 'Cerveza gratis'; mandarCfg(); };
       $('#gp-gan').onchange = (e) => { cfg.ganador = e.target.checked; mandarCfg(); };
+      $('#gp-ms').onchange = (e) => { cfg.maxSpeed = e.target.checked; mandarCfg(); };
+      $('#gp-fp').onchange = (e) => { cfg.fueraPista = e.target.checked; mandarCfg(); };
     }
     const fmt = (ms) => { const t = Math.max(0, ms) / 1000; return `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`; };
     const delta = (a, b) => { const L = P.largo; let d = (b - a) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; };
@@ -3003,8 +3007,9 @@
         else if (m.t === 'evento') {
           eventos.unshift({ txt: m.txt, t: Date.now() }); eventos.length = Math.min(eventos.length, 6); jugadas();
           // la cámara EN VIVO salta a la jugada (si no acaba de cambiar)
-          if (m.id && autos.has(m.id) && (Date.now() - camDesde > 2200 || m.tipo === 'llegada' || m.tipo === 'final')) { camId = m.id; camDesde = Date.now(); }
-          if (m.id && camId === m.id) { camTexto = m.txt; camTextoHasta = Date.now() + 4000; }
+          if (m.id && autos.has(m.id) && (Date.now() - camDesde > 2200 || m.tipo === 'llegada' || m.tipo === 'final' || m.tipo === 'record')) { camId = m.id; camDesde = Date.now(); }
+          if (m.id && camId === m.id) { camTexto = m.txt; camTipo = m.tipo; camTextoHasta = Date.now() + 4000; }
+          if (m.tipo === 'record' || m.tipo === 'pasto') { flashEsp = { tipo: m.tipo === 'record' ? 'ms' : 'fp', hasta: Date.now() + 3500 }; especialesTv(); }
         }
       };
       ws.onclose = () => { if (vivo) { $('#gp-sub').textContent = 'Reconectando…'; setTimeout(conectar, 1500); } };
@@ -3019,19 +3024,29 @@
           <div class="gp-torre" id="gp-torre"></div>
           <div class="gp-centro"><div class="gp-mapa"><canvas id="gp-cv" width="1000" height="640" aria-label="Plano de la pista con los autos"></canvas><div class="lb-over" id="gp-over"></div></div></div>
           <div class="gp-lado">
-            <div class="gp-vivo"><div class="gp-vivo-tag">● EN VIVO</div><canvas id="gp-cam" width="480" height="270" aria-label="Cámara en vivo de un jugador"></canvas><div class="gp-cam-nom" id="gp-cam-nom"></div><div class="gp-cam-txt" id="gp-cam-txt"></div></div>
+            <div class="gp-vivo"><div class="gp-vivo-tag">● EN VIVO</div><canvas id="gp-cam" width="640" height="360" aria-label="Cámara en vivo de un jugador"></canvas><div class="gp-cam-nom" id="gp-cam-nom"></div><div class="gp-cam-txt" id="gp-cam-txt"></div></div>
             <div class="gp-datos"><div><small>Pista</small><b id="gp-pn">${esc(P ? P.nombre : '')}</b></div><div><small>Tiempo</small><b id="gp-reloj">0:00.0</b></div><div><small>🍺 en pista</small><b id="gp-cerv">0</b></div></div>
+            <div class="gp-esp" id="gp-esp"></div>
             <div class="gp-jug" id="gp-jug"></div>
           </div></div>`;
       torre(); over(); jugadas(); botones();
     };
     const torre = () => {
-      const el = $('#gp-torre'); if (!el) return; const rk = E.ranking || [];
+      const el = $('#gp-torre'); if (!el) return; const rk = E.ranking || [], esp = E.especiales || {};
       el.innerHTML = `<div class="gp-torre-tit">${E.fase === 'fin' ? 'RESULTADO' : `VUELTA ${Math.max(1, Math.min(vueltas, (rk[0] || {}).vuelta || 1))}/${vueltas}`}</div>` + (rk.length ? rk.map((r) => {
         const a = autos.get(r.id), fl = a ? a.flags : 0;
         return `<div class="gp-fila ${r.puesto === 1 ? 'p1' : ''}"><span class="gp-p">${r.puesto}</span><i style="background:${esc(r.c)}"></i><b>${esc(r.nombre)}</b>
-          <em>${r.llego != null ? fmt(r.llego) : r.puesto === 1 ? 'LÍDER' : r.dif != null ? `+${r.dif.toFixed(1)}s` : `V${r.vuelta}`}</em><span class="gp-ic">${fl & 4 ? '🔥' : ''}${fl & 1 ? '🛡️' : ''}${fl & 2 ? '💫' : ''}${r.llego != null ? '🏁' : ''}${'🍺'.repeat(r.cervezas || 0)}</span></div>`; }).join('') : '<p class="muted" style="padding:10px">Esperando pilotos…</p>');
+          <em>${r.llego != null ? fmt(r.llego) : r.puesto === 1 ? 'LÍDER' : r.dif != null ? `+${r.dif.toFixed(1)}s` : `V${r.vuelta}`}</em><span class="gp-ic">${esp.maxSpeed && esp.maxSpeed.id === r.id ? '<u class="gp-vr" title="Vuelta más rápida">⚡</u>' : ''}${esp.fueraPista && esp.fueraPista.id === r.id ? '<u title="Más tiempo fuera de pista">🌾</u>' : ''}${fl & 4 ? '🔥' : ''}${fl & 1 ? '🛡️' : ''}${fl & 2 ? '💫' : ''}${r.llego != null ? '🏁' : ''}${'🍺'.repeat(r.cervezas || 0)}</span></div>`; }).join('') : '<p class="muted" style="padding:10px">Esperando pilotos…</p>');
       const c = $('#gp-cerv'); if (c) c.textContent = E.cervezas ? `${E.cervezas.quedan} de ${E.cervezas.total}` : '0';
+      especialesTv();
+    };
+    // premios especiales en vivo: vuelta más rápida (Max Speed) y más tiempo fuera de pista
+    const especialesTv = () => {
+      const el = $('#gp-esp'); if (!el) return; const e = E.especiales || {}, c = E.cfg || cfg, fl = flashEsp && Date.now() < flashEsp.hasta ? flashEsp.tipo : '';
+      const tarjeta = (k, ico, tit, d, val, vacio) => `<div class="gp-esp-c ${k} ${fl === k ? 'flash' : ''}"><small>${ico} ${tit}${c[k === 'ms' ? 'maxSpeed' : 'fueraPista'] === false ? '' : ` · ${esc(premioTxt)}`}</small>${d ? `<b><i style="background:${esc(d.c)}"></i>${esc(d.nombre)}</b><em>${val}</em>` : `<span>${vacio}</span>`}</div>`;
+      el.innerHTML = tarjeta('ms', '⚡', 'MAX SPEED', e.maxSpeed, e.maxSpeed ? `${fmt(e.maxSpeed.ms)} · vuelta ${e.maxSpeed.vuelta}` : '', 'Nadie cerró una vuelta todavía')
+        + tarjeta('fp', '🌾', 'FUERA DE PISTA', e.fueraPista, e.fueraPista ? `${(e.fueraPista.ms / 1000).toFixed(1)} s en el pasto` : '', 'Todos en la pista… por ahora');
+      if (fl) setTimeout(() => { if (flashEsp && Date.now() >= flashEsp.hasta) { flashEsp = null; especialesTv(); } }, 3600);
     };
     const jugadas = () => { const el = $('#gp-jug'); if (el) el.innerHTML = eventos.map((e) => `<div>${esc(e.txt)}</div>`).join('') || '<div class="muted">Acá aparecen las jugadas de la carrera.</div>'; };
     const over = () => {
@@ -3042,8 +3057,9 @@
       else if (E.fase === 'cuenta') h = '<div class="semaforo-tv"><i></i><i></i><i></i><i></i><i></i></div>';
       else if (E.fase === 'fin') { const rk = E.ranking || [], g = rk[0];
         h = `<div class="lb-res"><div class="gh-trofeo">🏆</div><h2>${g && g.llego != null ? `¡Ganó ${esc(g.nombre)}!` : 'Carrera terminada'}</h2>
+          ${(() => { const ms = rk.find((x) => x.ms), fp = rk.find((x) => x.fp); return ms || fp ? `<div class="gp-esp-fin">${ms ? `<span class="ms">⚡ Max Speed: <b>${esc(ms.nombre)}</b> ${fmt(ms.mejor)} → ${esc(premioTxt)}</span>` : ''}${fp ? `<span class="fp">🌾 Fuera de Pista: <b>${esc(fp.nombre)}</b> ${(fp.fuera / 1000).toFixed(1)} s → ${esc(premioTxt)}</span>` : ''}</div>` : ''; })()}
           <div class="lb-top">${rk.slice(0, 3).map((x, i) => `<div class="p${i + 1}"><span>${['🥇', '🥈', '🥉'][i]}</span><b>${esc(x.nombre)}</b><em>${x.llego != null ? fmt(x.llego) : `vuelta ${x.vuelta}`}</em></div>`).join('')}</div>
-          <div class="lb-tabla"><table><thead><tr><th>Puesto</th><th>Piloto</th><th>Tiempo</th><th>${esc(premioTxt)}</th></tr></thead><tbody>${rk.map((x) => `<tr><td>${x.puesto}.º</td><td>${esc(x.nombre)}</td><td>${x.llego != null ? fmt(x.llego) : `no llegó (vuelta ${x.vuelta})`}</td><td>${x.gana ? '🏆 ' : ''}${'🍺'.repeat(x.cervezas || 0)}${!x.gana && !x.cervezas ? '—' : ''}</td></tr>`).join('')}</tbody></table></div>
+          <div class="lb-tabla"><table><thead><tr><th>Puesto</th><th>Piloto</th><th>Tiempo</th><th>Mejor vuelta</th><th>Fuera de pista</th><th>${esc(premioTxt)}</th></tr></thead><tbody>${rk.map((x) => `<tr><td>${x.puesto}.º</td><td>${esc(x.nombre)}</td><td>${x.llego != null ? fmt(x.llego) : `no llegó (vuelta ${x.vuelta})`}</td><td class="${x.ms ? 'gp-mor' : ''}">${x.mejor ? fmt(x.mejor) : '—'}</td><td>${x.fuera >= 100 ? (x.fuera / 1000).toFixed(1) + ' s' : '—'}</td><td>${x.gana ? '🏆 ' : ''}${x.ms ? '⚡ ' : ''}${x.fp ? '🌾 ' : ''}${'🍺'.repeat(x.cervezas || 0)}${!x.gana && !x.cervezas && !x.ms && !x.fp ? '—' : ''}</td></tr>`).join('')}</tbody></table></div>
           ${control ? '<div class="pg-fin-acc"><button class="bv-btn" id="gp-rev">🔁 Revancha</button><button class="bv-btn" id="gp-otros">👥 Que corran otros</button></div>' : ''}</div>`; }
       o.innerHTML = h; o.className = 'lb-over' + (h ? ' on' : '');
       if ($('#gp-rev')) $('#gp-rev').onclick = () => enviar({ t: 'largar' });
@@ -3090,9 +3106,11 @@
         for (const [id, cs, cx] of cajas) if (!cajasOff.has(id)) { const [a, b] = enPlano(cs, cx); g.fillStyle = '#f5c232'; g.fillRect(a - 3, b - 3, 6, 6); }
         for (const [cs, cx, tom] of cervezas) if (!tom) { const [a, b] = enPlano(cs, cx); g.fillText('🍺', a, b); }
         for (const [tipo, ps, px] of peligros) { const [a, b] = enPlano(ps, px); g.fillText(tipo === 'bola' ? '🧀' : '🫒', a, b); }
-        const orden = (E.ranking || []).map((r) => r.id).reverse();
+        const orden = (E.ranking || []).map((r) => r.id).reverse(), esp2 = E.especiales || {};
         for (const id of [...autos.keys()].sort((a, b) => orden.indexOf(a) - orden.indexOf(b))) {
           const p = posAuto(id, t); if (!p) continue; const [a, b] = enPlano(p.s, p.x), lider = (E.ranking || [])[0] && E.ranking[0].id === id;
+          if (Math.abs(p.x) > 1.08 && E.fase === 'carrera') { g.beginPath(); g.arc(a, b, 15 + Math.sin(performance.now() / 120) * 3, 0, 7); g.fillStyle = 'rgba(255,170,60,.45)'; g.fill(); }
+          if (esp2.maxSpeed && esp2.maxSpeed.id === id) { g.beginPath(); g.arc(a, b, 14, 0, 7); g.strokeStyle = '#b06cff'; g.lineWidth = 3; g.stroke(); }
           g.beginPath(); g.arc(a, b, id === camId ? 11 : 9, 0, 7); g.fillStyle = colorDe(id); g.fill(); g.lineWidth = id === camId ? 4 : 2; g.strokeStyle = id === camId ? '#ff2b1c' : '#fff'; g.stroke();
           const nom = (lider ? '👑 ' : '') + nombreDe(id); g.font = '800 15px Nunito, sans-serif'; const tw = g.measureText(nom).width;
           g.fillStyle = 'rgba(13,9,9,.78)'; g.fillRect(a - tw / 2 - 5, b - 30, tw + 10, 18); g.fillStyle = '#fff'; g.fillText(nom, a, b - 21); g.font = '15px sans-serif';
@@ -3110,11 +3128,11 @@
           for (const [id, cs, cx] of cajas) if (!cajasOff.has(id)) objs.push({ s: cs, x: cx, tipo: 'caja' });
           for (const [cs, cx, tom] of cervezas) if (!tom) objs.push({ s: cs, x: cx, tipo: 'cerveza' });
           for (const [tipo, ps, px] of peligros) objs.push({ s: ps, x: px, tipo });
-          R.dibujar(g, 480, 270, { ...yo, color: colorDe(camId) }, otros, objs);
+          R.dibujar(g, 640, 360, { ...yo, color: colorDe(camId), fx: { fuera: Math.abs(yo.x) > 1.08 && E.fase === 'carrera' } }, otros, objs);
           const r = (E.ranking || []).find((x) => x.id === camId);
           const nm = $('#gp-cam-nom'); const txt = `${r ? r.puesto + '.º · ' : ''}${nombreDe(camId)} · ${Math.round((yo.v || 0) * KP.KMH)} km/h`; if (nm.textContent !== txt) nm.textContent = txt;
-          const ct = $('#gp-cam-txt'), mostrarTxt = Date.now() < camTextoHasta ? camTexto : ''; if (ct.textContent !== mostrarTxt) { ct.textContent = mostrarTxt; ct.style.display = mostrarTxt ? 'block' : 'none'; }
-        } else { g.fillStyle = '#141010'; g.fillRect(0, 0, 480, 270); g.fillStyle = '#f5c232'; g.font = '20px sans-serif'; g.textAlign = 'center'; g.fillText('Esperando pilotos…', 240, 140); }
+          const ct = $('#gp-cam-txt'), mostrarTxt = Date.now() < camTextoHasta ? camTexto : ''; if (ct.textContent !== mostrarTxt) { ct.textContent = mostrarTxt; ct.style.display = mostrarTxt ? 'block' : 'none'; ct.classList.toggle('rec', camTipo === 'record'); }
+        } else { g.fillStyle = '#141010'; g.fillRect(0, 0, 640, 360); g.fillStyle = '#f5c232'; g.font = '26px sans-serif'; g.textAlign = 'center'; g.fillText('Esperando pilotos…', 320, 186); }
       }
       const rel = $('#gp-reloj'); if (rel) rel.textContent = E.fase === 'carrera' && E.inicio ? fmt(Date.now() + relojOff - E.inicio) + (E.fin != null ? ` · cierra en ${Math.ceil(Math.max(0, E.fin - (Date.now() - (E._recibido || Date.now()))) / 1000)} s` : '') : '0:00.0';
       if (E.fase === 'cuenta') { const n = Math.ceil(Math.max(0, E._cuenta - Date.now()) / 1000), luces = 5 - n; document.querySelectorAll('.semaforo-tv i').forEach((el, i) => el.classList.toggle('on', i < luces)); }

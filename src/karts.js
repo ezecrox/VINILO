@@ -11,13 +11,17 @@ const salas = new Map();
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const COLORES = ['#c8281e', '#3d86e0', '#2f8f3c', '#f5c232', '#8e44ad', '#ff8a1f', '#16a5a5', '#e8579b', '#6b4f2a', '#4a4a4a', '#1d1d1d', '#9fb6cf'];
 const PODERES = { turbo: '🔥 Turbo', aceite: '🫒 Aceite de oliva', bola: '🧀 Bola de muzza', escudo: '🛡️ Escudo de pala' };
-const CFG_INICIAL = { pista: 1, vueltas: 3, premios: 3, premio: 'Cerveza gratis', ganador: true };
+const CFG_INICIAL = { pista: 1, vueltas: 3, premios: 3, premio: 'Cerveza gratis', ganador: true, maxSpeed: true, fueraPista: true };
+const siNo = (v, base) => (v === undefined ? base : v === true || v === 'true' || v === 1);
+const FUERA = 1.08;   // |x| más allá del pianito = fuera de pista
 const limpiarCfg = (c = {}, base = CFG_INICIAL) => ({
   pista: KP.PISTAS[c.pista] ? Number(c.pista) : base.pista,
   vueltas: Number.isFinite(Number(c.vueltas)) ? Math.max(1, Math.min(6, Math.round(Number(c.vueltas)))) : base.vueltas,
   premios: Number.isFinite(Number(c.premios)) ? Math.max(0, Math.min(10, Math.round(Number(c.premios)))) : base.premios,
   premio: String(c.premio == null ? base.premio : c.premio).replace(/[<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) || base.premio,
-  ganador: c.ganador === undefined ? base.ganador : c.ganador === true || c.ganador === 'true' || c.ganador === 1,
+  ganador: siNo(c.ganador, base.ganador),
+  maxSpeed: siNo(c.maxSpeed, base.maxSpeed !== false),
+  fueraPista: siNo(c.fueraPista, base.fueraPista !== false),
 });
 const nuevoCodigo = () => { let c; do { c = Array.from({ length: 4 }, () => LETRAS[crypto.randomInt(LETRAS.length)]).join(''); } while (salas.has(c)); return c; };
 const limpiarNombre = (n) => String(n || '').replace(/[<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
@@ -26,6 +30,7 @@ const r2 = (n) => Math.round(n * 100) / 100;
 
 // distancia con vuelta: cuánto está b delante de a sobre la pista (entre -L/2 y L/2)
 const delta = (a, b, L) => { let d = (b - a) % L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; };
+const fmtMs = (ms) => { const t = ms / 1000; return `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`; };
 const progreso = (j, L) => (j.llego ? 1e15 - j.llego : j.lap * L + j.s);
 
 function prepararPista(s) {
@@ -51,12 +56,24 @@ function ranking(s) {
   return [...s.jugadores.values()].sort((a, b) => progreso(b, L) - progreso(a, L));
 }
 const cervezasDe = (s, id) => s.cervezas.filter((c) => c.por && c.por.id === id).length;
+// premios especiales: vuelta más rápida (Max Speed) y más tiempo fuera de pista
+function especiales(s) {
+  let ms = null, fp = null;
+  for (const j of s.jugadores.values()) {
+    if (j.mejor && (!ms || j.mejor < ms.mejor)) ms = j;
+    if (j.fuera >= 1000 && (!fp || j.fuera > fp.fuera)) fp = j;
+  }
+  return { maxSpeed: ms ? { id: ms.id, nombre: ms.nombre, c: ms.color, ms: ms.mejor, vuelta: ms.mejorN } : null,
+    fueraPista: fp ? { id: fp.id, nombre: fp.nombre, c: fp.color, ms: Math.round(fp.fuera) } : null };
+}
 function estado(s) {
-  const L = s.P.largo, rk = ranking(s), lider = rk[0];
+  const L = s.P.largo, rk = ranking(s), lider = rk[0], esp = especiales(s), fin = s.fase === 'fin';
   return { t: 'estado', fase: s.fase, cuenta: s.cuentaFin ? s.cuentaFin - Date.now() : 0, inicio: s.inicio, ahora: Date.now(), fin: s.finEn ? s.finEn - Date.now() : null,
     cfg: s.cfg, pistas: KP.listar(),
     ranking: rk.map((j, i) => ({ id: j.id, nombre: j.nombre, c: j.color, puesto: i + 1, vuelta: Math.max(1, Math.min(s.cfg.vueltas, j.lap + 1)), llego: j.llego ? j.llego - s.inicio : null,
-      dif: lider && !lider.llego && i > 0 && !j.llego ? Math.round(Math.max(0, progreso(lider, L) - progreso(j, L)) / KP.MAX_VEL * 10) / 10 : null, cervezas: cervezasDe(s, j.id), gana: !!(s.cfg.ganador && s.fase === 'fin' && i === 0 && j.llego) })),
+      dif: lider && !lider.llego && i > 0 && !j.llego ? Math.round(Math.max(0, progreso(lider, L) - progreso(j, L)) / KP.MAX_VEL * 10) / 10 : null, cervezas: cervezasDe(s, j.id), gana: !!(s.cfg.ganador && s.fase === 'fin' && i === 0 && j.llego),
+      mejor: j.mejor || null, fuera: Math.round(j.fuera || 0), ms: !!(fin && s.cfg.maxSpeed && esp.maxSpeed && esp.maxSpeed.id === j.id), fp: !!(fin && s.cfg.fueraPista && esp.fueraPista && esp.fueraPista.id === j.id) })),
+    especiales: esp,
     cervezas: { total: s.cervezas.length, quedan: s.cervezas.filter((c) => !c.por).length } };
 }
 function avisar(s) { aTodos(s, estado(s)); aTodos(s, { t: 'jug', lista: publico(s) }); }
@@ -64,6 +81,7 @@ function ubicarEnGrilla(s, j, i) {
   const L = s.P.largo, fila = Math.floor(i / 2);
   j.s = ((L - 500 - fila * 650) % L + L) % L; j.x = i % 2 ? 0.38 : -0.38; j.v = 0; j.lap = -1; j.giro = 0;
   j.llego = null; j.item = null; j.escudo = 0; j.spin = 0; j.turbo = 0; j.t = Date.now(); j.pasadaT = 0;
+  j.lapIni = 0; j.mejor = 0; j.mejorN = 0; j.ultima = 0; j.fuera = 0; j.fueraDesde = 0; j.pastoT = 0;
 }
 function nuevaCarrera(s) {
   clearTimeout(s.tFin); clearTimeout(s.tLargada);
@@ -197,12 +215,31 @@ function conectarJugador(ws, codigo) {
       yo.giro = Math.max(-1, Math.min(1, Math.round(Number(m.giro) || 0)));
       const dt = Math.min(1.5, (ahora - yo.t) / 1000); yo.t = ahora;
       if (s.fase !== 'carrera' || yo.llego) { if (Math.abs(delta(yo.s, ns, L)) > 60 && !yo.llego) ws.enviar({ t: 'corr', s: yo.s, x: yo.x }); yo.v = yo.llego ? nv : 0; if (yo.llego) { yo.s = ((ns % L) + L) % L; yo.x = nx; } return; }
-      const d = delta(yo.s, ns, L), tope = KP.MAX_VEL * (yo.turbo > ahora ? 1.5 : 1.08);
+      const d = delta(yo.s, ns, L), tope = KP.MAX_VEL * (yo.turbo > ahora ? 1.55 : 1.32);
       if (d > tope * Math.max(dt, 0.1) * 1.4 + 900 || d < -1500 || Math.abs(nx) > 3.2) { ws.enviar({ t: 'corr', s: yo.s, x: yo.x }); return; }
       const antes = yo.s; yo.s = ((ns % L) + L) % L; yo.x = nx; yo.v = Math.max(0, Math.min(tope, nv));
+      // tiempo fuera de pista (lo mide el servidor)
+      if (Math.abs(nx) > FUERA && yo.v > 300) {
+        yo.fuera = (yo.fuera || 0) + dt * 1000;
+        if (!yo.fueraDesde) yo.fueraDesde = ahora;
+        else if (ahora - yo.fueraDesde > 1200 && ahora - yo.pastoT > 9000) {
+          yo.pastoT = ahora; const e = especiales(s).fueraPista;
+          aTv(s, { t: 'evento', tipo: 'pasto', id: yo.id, txt: e && e.id === yo.id && s.cfg.fueraPista ? `🌾 ¡${yo.nombre} otra vez al pasto! Lidera "Fuera de Pista" con ${(e.ms / 1000).toFixed(1)} s` : `🌾 ${yo.nombre} se fue a pasear por el pasto…` });
+        }
+      } else yo.fueraDesde = 0;
       // vueltas: cruzar la línea hacia adelante suma, hacia atrás resta
       if (antes > L * 0.8 && yo.s < L * 0.2) {
         yo.lap++;
+        // tiempo de vuelta: la primera vez que cruza la línea (desde la grilla) empieza a contar
+        if (yo.lap === 0) yo.lapIni = ahora;
+        else if (yo.lapIni) {
+          const t = ahora - yo.lapIni; yo.lapIni = ahora; yo.ultima = t;
+          const previo = especiales(s).maxSpeed, mejora = !yo.mejor || t < yo.mejor;
+          if (mejora) { yo.mejor = t; yo.mejorN = yo.lap; }
+          const record = mejora && (!previo || t < previo.ms);
+          ws.enviar({ t: 'tiempo', ms: t, mejor: yo.mejor, record });
+          if (record) aTv(s, { t: 'evento', tipo: 'record', id: yo.id, ms: t, txt: `⚡ ¡VUELTA MÁS RÁPIDA! ${yo.nombre} · ${fmtMs(t)}${s.cfg.maxSpeed ? ' · va por el premio Max Speed' : ''}` });
+        }
         if (yo.lap >= s.cfg.vueltas) {
           yo.llego = ahora;
           const puesto = [...s.jugadores.values()].filter((j) => j.llego).length;

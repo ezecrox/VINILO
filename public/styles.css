@@ -1171,3 +1171,23 @@ body.tv .gp-arena { min-height: calc(100vh - 120px); }
 #gp-over .gh-trofeo { font-size: 2rem; }
 #gp-over .lb-res h2 { font-size: 1.8rem !important; margin: 2px 0; }
 #gp-over table td, #gp-over table th { padding: 2px 8px; }
+/* Gran Premio Delivery: premios especiales en vivo */
+.gp-esp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gp-esp-c { border-radius: 12px; padding: 8px 10px; background: #1d1414; border: 2px solid transparent; display: flex; flex-direction: column; gap: 2px; min-width: 0; transition: transform .2s; }
+.gp-esp-c small { font-weight: 900; font-size: .72rem; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-esp-c.ms { border-color: #7b3fd0; } .gp-esp-c.ms small { color: #c79bff; }
+.gp-esp-c.fp { border-color: #c77a1e; } .gp-esp-c.fp small { color: #ffb347; }
+.gp-esp-c b { display: flex; align-items: center; gap: 6px; font-size: 1.05rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-esp-c b i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.gp-esp-c em { font-style: normal; font-weight: 800; color: #efe3dc; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.gp-esp-c span { color: #a8968f; font-size: .85rem; }
+.gp-esp-c.flash { animation: gpFlash .5s ease-in-out 6 alternate; }
+.gp-esp-c.ms.flash { background: #4b1d7a; } .gp-esp-c.fp.flash { background: #6b3e0c; }
+@keyframes gpFlash { from { transform: scale(1); } to { transform: scale(1.06); } }
+.gp-vr { text-decoration: none; background: #7b3fd0; border-radius: 6px; padding: 0 3px; }
+.gp-ic u { text-decoration: none; }
+.gp-cam-txt.rec { background: #5a23a0 !important; }
+#gp-over td.gp-mor { color: #c79bff; font-weight: 900; }
+.gp-esp-fin { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 4px 0; }
+.gp-esp-fin span { border-radius: 10px; padding: 4px 10px; font-weight: 800; font-size: .9rem; }
+.gp-esp-fin .ms { background: #5a23a0; color: #fff; } .gp-esp-fin .fp { background: #8a4f0e; color: #fff; }

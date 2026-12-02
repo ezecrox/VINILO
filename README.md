@@ -297,6 +297,8 @@ El administrador ve cuántos lo leyeron y quiénes sí/no, puede editarlo (y vol
 - Cada uno juega en su celular escaneando el QR (`/karts?sala=CODIGO`, `public/karts.html`): vista 3D de su autito de delivery, acelera solo; ◀ ▶ (o inclinando el celular), FRENO y PODER. Semáforo de largada F1, minimapa, km/h, puesto y vuelta.
 - **3 pistas** (`public/kart-pistas.js`): Circuito del Galpón (fácil), Autódromo Vinilo (media) y Gran Premio de Junín (difícil). Configurable: vueltas (1–6), cantidad de 🍺 en pista (0–10), texto del premio y premio también al ganador.
 - **Poderes** de las cajas "?" (sorteados según el puesto, los de atrás reciben mejores): 🔥 turbo, 🫒 mancha de aceite, 🧀 bola de muzza teledirigida al de adelante, 🛡️ escudo.
+- **Manejo**: dirección suave; **derrape** (mantener FRENO doblando a buena velocidad, chispas azules y después naranjas) que al soltar da un **mini-turbo**; **rebufo** pegado atrás de otro auto (+9 %); ayuda leve a los de atrás (hasta +6 %); el pasto frena, levanta polvo y hace vibrar el celular; el paredón rebota.
+- **Premios especiales** (se activan en la configuración, dan el mismo premio): **⚡ Max Speed** a la vuelta más rápida y **🌾 Fuera de Pista** al que estuvo más tiempo afuera (lo mide el servidor). En vivo: tarjetas en la pantalla que se encienden con cada récord o salida al pasto, ⚡ violeta en la torre, anillo en el plano y la cámara EN VIVO salta al récord. En el celular se ve la última y la mejor vuelta. La tabla final muestra la mejor vuelta y el tiempo fuera de pista de cada uno.
 - El servidor (`src/karts.js`, WebSocket `/ws/karts`) valida posiciones, cuenta vueltas, arma el ranking y la tabla final con tiempos y premios.
 
 ### Inicio de los juegos (Pizzaiolo y Pong)
