@@ -171,3 +171,71 @@ tbody tr:last-child td { border-bottom: 0; }
 .rs-g input { margin-top: 4px; }
 .rs-g small { display: block; color: var(--muted); margin-top: 2px; }
 .pr-acc { flex-wrap: nowrap; align-items: center; gap: 8px; } .pr-acc #pr-del { color: var(--danger); } @media (max-width: 700px) { .pr-acc { flex-wrap: wrap; } }
+
+/* =====================================================================
+   SIN MENÚ LATERAL: barra superior fina + panel de inicio con módulos
+   ===================================================================== */
+.hd { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 10px 28px; padding-top: calc(10px + env(safe-area-inset-top));
+  background: rgba(253,246,236,.86); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
+.hd-brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--side); flex: none; }
+.hd-brand b { font-size: .95rem; letter-spacing: .14em; font-weight: 700; }
+.hd-brand .logo-tile.sm img, .hd-brand .logo-gato.sm img { height: 30px; }
+.hd-brand .logo-gato.sm img { width: 30px; border-radius: 50%; }
+.hd-mod { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: .92rem; padding-left: 14px; border-left: 1px solid var(--line); }
+.hd-mod:empty { display: none; }
+.hd-mod a { color: var(--muted); text-decoration: none; }
+.hd-mod a:hover { color: var(--side); }
+.hd-mod b { display: inline-flex; align-items: center; gap: 6px; color: var(--side); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd-mod b .ico { width: 18px; height: 18px; color: var(--brand-blue); flex: none; }
+.hd-esp { flex: 1; }
+.hd-home { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--side); font-weight: 500; font-size: .92rem; padding: 7px 12px; border-radius: 10px; transition: background var(--suave); }
+.hd-home .ico { width: 18px; height: 18px; }
+.hd-home:hover { background: rgba(15,53,87,.06); }
+body.en-inicio .hd-home { display: none; }
+.hd-user { display: flex; align-items: center; gap: 10px; border: 0; background: none; cursor: pointer; font: inherit; color: var(--ink); padding: 4px 6px 4px 4px; border-radius: 99px; transition: background var(--suave); }
+.hd-user:hover { background: rgba(15,53,87,.06); }
+.hd-user i { font-style: normal; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--side); color: #fff; font-weight: 600; font-size: .85rem; letter-spacing: .02em; }
+.hd-user span { display: flex; flex-direction: column; text-align: left; line-height: 1.2; }
+.hd-user b { font-size: .88rem; font-weight: 600; }
+.hd-user small { font-size: .74rem; color: var(--muted); }
+#app > main { margin: 0 auto; max-width: 1320px; }
+.layout, .side, .topbar { display: none !important; }
+
+/* Panel de inicio */
+.ini { max-width: 1180px; margin: 0 auto; }
+.ini-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin: 8px 0 28px; }
+.ini-cab h1 { font-size: 2rem; margin: 0; }
+.ini-cab .sub { margin: 4px 0 0; }
+.ini-busca { flex: 0 1 320px; }
+.ini-busca input { border-radius: 99px; padding-left: 18px; background: #fff; }
+.ini-sec { margin-bottom: 30px; }
+.ini-sec h2 { font-size: .74rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 600; margin: 0 0 12px 4px; }
+.ini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ini-mod { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: #fff; border: 1px solid var(--line); border-radius: 16px; text-decoration: none; color: var(--ink);
+  box-shadow: 0 1px 2px rgba(15,53,87,.03); transition: transform var(--suave), box-shadow var(--suave), border-color var(--suave); }
+.ini-mod:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(15,53,87,.08); border-color: #e3d4bd; }
+.ini-mod:focus-visible { outline: 2px solid rgba(22,95,150,.5); outline-offset: 2px; }
+.ini-mod[hidden], .ini-sec[hidden] { display: none; }
+.ini-ico { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: rgba(22,95,150,.08); color: var(--brand-blue); }
+.ini-ico .ico { width: 22px; height: 22px; }
+.ini-txt { display: flex; flex-direction: column; min-width: 0; }
+.ini-txt b { font-weight: 600; font-size: .98rem; color: var(--side); }
+.ini-txt small { color: var(--muted); font-size: .8rem; line-height: 1.35; margin-top: 2px; }
+.ini-mod .pill { position: absolute; top: 10px; right: 10px; background: var(--accent); color: #fff; font-size: .72rem; font-weight: 600; border-radius: 99px; padding: 1px 8px; }
+.ini-mod .pill[hidden] { display: none; }
+.ini-vacio { text-align: center; padding: 40px 0; }
+/* Colores suaves por sección (misma paleta) */
+.ini-sec:nth-of-type(2) .ini-ico { background: rgba(192,34,31,.07); color: var(--accent); }
+.ini-sec:nth-of-type(4) .ini-ico, .ini-sec:nth-of-type(6) .ini-ico { background: rgba(15,53,87,.07); color: var(--side); }
+@media (max-width: 700px) {
+  .hd { padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top)); gap: 8px; }
+  .hd-brand b, .hd-user span, .hd-home span { display: none; }
+  .hd-mod { padding-left: 8px; font-size: .86rem; } .hd-mod a, .hd-mod > span { display: none; }
+  .ini-cab h1 { font-size: 1.55rem; } .ini-busca { flex: 1 1 100%; }
+  .ini-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ini-mod { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
+  .ini-txt small { display: none; }
+}
+/* La pantalla de cocina ya no necesita compensar el menú */
+.ps-kds { margin-top: -36px; }
+.ct-top { top: 62px; } .pr-der { top: 76px; } @media (max-width: 700px) { .ct-top { top: 54px; } }

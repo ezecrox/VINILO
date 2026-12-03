@@ -108,7 +108,7 @@
       localStorage.setItem('vinilo_token_admin', S.token);
       localStorage.setItem('vinilo_token', r.token);
       try { sessionStorage.removeItem('vinilito_hist'); } catch (_) { /* sin storage */ }
-      location.hash = '#/panel'; location.reload();
+      location.hash = '#/inicio'; location.reload();
     } catch (err) { toast(err.message, true); }
   }
   function volverDeVerComo() {
@@ -311,41 +311,50 @@
     { id: 'manuales', lbl: 'Manuales', ok: () => true },
   ];
 
+  // Descripción corta de cada módulo para el panel de inicio
+  const DESC = {
+    tablero: 'Ventas, mesas y comensales del día en vivo', avisos: 'Mensajes para el equipo en el panel', panel: 'Tus tareas y pendientes del día', stock: 'Cuánto hay de cada producto en cada almacén',
+    salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
+    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes',
+    presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
+    proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
+    produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
+    movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local',
+    'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
+    productos: 'Maestro de productos e ingredientes', almacenes: 'Depósitos y barras', sucursales: 'Los locales', notificaciones: 'Avisos programados al celular', usuarios: 'Accesos y permisos',
+    reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
+    hornos: 'Juego para la pantalla', laberinto: 'Juego para la pantalla', karts: 'Carreras con el celular', manuales: 'Cómo se usa cada parte',
+  };
+  const pillHtml = (n) => `${n.pill ? '<span class="pill" id="pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill" id="pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill" id="pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill" id="pill-solg" hidden></span>' : ''}`;
+  function navVisible() { return NAV.filter((n) => !n.ok || n.ok()).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)); }
+  const salir = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (_) { /* igual salimos */ } logout(); };
   function renderShell() {
-    const links = NAV.filter((n) => !n.ok || n.ok()).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)).map((n) => n.sec
-      ? `<div class="sec">${n.sec}</div>`
-      : `<a class="nav" href="#/${n.id}" data-nav="${n.id}">${icono(n.id)}<span class="lbl">${n.lbl}</span>${n.pill ? '<span class="pill" id="pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill" id="pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill" id="pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill" id="pill-solg" hidden></span>' : ''}</a>`).join('');
+    const iniciales = String(S.user.nombre || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
     $('#app').innerHTML = `
-      <div class="topbar"><button id="menu-btn" aria-label="Menú">☰</button><span class="logo-tile sm"><img src="/logo.png" alt=""></span><span class="logo-gato sm"><img src="/gato.png" alt=""></span><b>VINILO APP</b><button id="user-btn" class="top-user" aria-label="Mi cuenta">${icono('clave')}</button></div>
-      <div class="layout">
-        <nav class="side" id="side">
-          <div class="brand"><div class="brand-logos"><span class="logo-tile"><img src="/logo.png" alt="Vinilo"></span><span class="logo-gato"><img src="/gato.png" alt="Vinilo Bar"></span></div><b>VINILO APP</b></div>
-          ${links}
-          <div class="who"><b>${esc(S.user.nombre)}</b>${esc(S.user.rol_nombre || ROL_LBL[S.user.rol] || S.user.rol)}${S.user.proveedor ? ' · ' + esc(S.user.proveedor) : ''}${S.user.permiso_compras && S.user.rol !== 'ADMIN' ? ' · Compras' : ''}
-            <div class="links"><button id="pwd-btn">${icono('clave')}Contraseña</button><button id="wa-btn" title="Mi celular para avisos por WhatsApp">📱 WhatsApp</button><button id="push-btn" title="Notificaciones en este dispositivo">🔔 Avisos</button><button id="out-btn">${icono('salir')}Salir</button></div></div>
-        </nav>
-        <main id="main"></main>
-      </div>`;
-    $('#out-btn').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (_) { /* igual salimos */ } logout(); };
-    $('#pwd-btn').onclick = cambiarPassword;
-    $('#wa-btn').onclick = miWhatsapp;
-    $('#push-btn').onclick = misNotificaciones;
+      <header class="hd">
+        <a class="hd-brand" href="#/inicio" title="Inicio"><span class="logo-tile sm"><img src="/logo.png" alt="Vinilo"></span><span class="logo-gato sm"><img src="/gato.png" alt=""></span><b>VINILO</b></a>
+        <nav class="hd-mod" id="hd-mod" aria-live="polite"></nav>
+        <span class="hd-esp"></span>
+        <a class="hd-home" id="hd-home" href="#/inicio">${icono('panel')}<span>Inicio</span></a>
+        <button class="hd-user" id="user-btn" aria-label="Mi cuenta"><i>${esc(iniciales)}</i><span><b>${esc(S.user.nombre)}</b><small>${esc(S.user.rol_nombre || ROL_LBL[S.user.rol] || S.user.rol)}${S.user.proveedor ? ' · ' + esc(S.user.proveedor) : ''}</small></span></button>
+      </header>
+      <main id="main"></main>`;
     $('#user-btn').onclick = () => {
       const m = modal(`<h2>${esc(S.user.nombre)}</h2><p class="sub" style="margin-top:-6px">${esc(S.user.rol_nombre || S.user.rol)} · usuario <b>${esc(S.user.username)}</b></p>
         <div class="form-actions" style="justify-content:stretch;flex-direction:column;gap:10px">
           <button class="btn" id="um-pwd" style="width:100%">Cambiar contraseña</button>
-          <button class="btn sec" id="um-push" style="width:100%">🔔 Notificaciones en este celular</button>
+          <button class="btn sec" id="um-push" style="width:100%">🔔 Notificaciones en este dispositivo</button>
           <button class="btn sec" id="um-wa" style="width:100%">📱 Mi WhatsApp para avisos</button>
           <button class="btn sec" id="um-out" style="width:100%">Salir</button>
           <button class="btn ghost" data-close style="width:100%">Cerrar</button></div>`);
       $('#um-pwd', m).onclick = () => { closeModal(); cambiarPassword(); };
       $('#um-wa', m).onclick = () => { closeModal(); miWhatsapp(); };
       $('#um-push', m).onclick = () => { closeModal(); misNotificaciones(); };
-      $('#um-out', m).onclick = () => $('#out-btn').click();
+      $('#um-out', m).onclick = salir;
     };
-    $('#menu-btn').onclick = () => $('#side').classList.toggle('open');
-    $$('#side a.nav').forEach((a) => a.addEventListener('click', () => $('#side').classList.remove('open')));
   }
+  // ---------- Panel de inicio: todos los módulos como tarjetas ----------
+
 
   async function actualizarPill() {
     try {
@@ -377,14 +386,37 @@
   }
 
   const VIEWS = {};
-  async function router() {
+  VIEWS.inicio = async (main) => {
+    const items = navVisible();
+    const hora = new Date().getHours(), saludo = hora < 13 ? 'Buen día' : hora < 20 ? 'Buenas tardes' : 'Buenas noches';
+    const hoy = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const grupos = []; let g = null;
+    for (const n of items) { if (n.sec) { g = { sec: n.sec, mods: [] }; grupos.push(g); } else { if (!g) { g = { sec: '', mods: [] }; grupos.push(g); } g.mods.push(n); } }
+    main.innerHTML = `<div class="ini">
+      <div class="ini-cab"><div><h1>${saludo}, ${esc(String(S.user.nombre || '').split(' ')[0])}</h1><p class="sub">${hoy.charAt(0).toUpperCase() + hoy.slice(1)} · ¿Qué querés hacer?</p></div>
+        <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
+      ${grupos.map((x) => `<section class="ini-sec" data-sec><h2>${esc(x.sec)}</h2><div class="ini-grid">${x.mods.map((n) => `<a class="ini-mod" href="#/${n.id}" data-t="${esc((n.lbl + ' ' + (DESC[n.id] || '') + ' ' + x.sec).toLowerCase())}"><span class="ini-ico">${icono(n.id)}</span><span class="ini-txt"><b>${esc(n.lbl)}</b>${DESC[n.id] ? `<small>${esc(DESC[n.id])}</small>` : ''}</span>${pillHtml(n)}</a>`).join('')}</div></section>`).join('')}
+      <p class="muted ini-vacio" id="ini-vacio" hidden>No hay módulos con ese nombre.</p></div>`;
+    const q = $('#ini-q');
+    q.oninput = () => {
+      const t = q.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      let vis = 0;
+      $$('.ini-sec').forEach((s) => { let k = 0; $$('.ini-mod', s).forEach((a) => { const ok = !t || a.dataset.t.normalize('NFD').replace(/[̀-ͯ]/g, '').includes(t); a.hidden = !ok; if (ok) k++; }); s.hidden = !k; vis += k; });
+      $('#ini-vacio').hidden = !!vis;
+    };
+    q.onkeydown = (e) => { if (e.key === 'Enter') { const a = $$('.ini-mod').find((x) => !x.hidden); if (a) location.hash = a.getAttribute('href'); } };
+    if (window.matchMedia('(min-width: 900px)').matches) setTimeout(() => q.focus({ preventScroll: true }), 50);
+  };  async function router() {
     if (!S.user) return;
     closeModal();
-    const id = (location.hash.replace(/^#\/?/, '') || 'panel').split('?')[0];
+    const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('?')[0];
     const nav = NAV.find((n) => n.id === id && (!n.ok || n.ok()));
-    const view = nav ? id : 'panel';
+    const view = nav ? id : 'inicio';
     document.body.classList.toggle('contando', (view === 'conteo' && /[?&]id=/.test(location.hash)) || (view === 'checklist' && /[?&]r=/.test(location.hash)));
-    $$('#side a.nav').forEach((a) => a.classList.toggle('on', a.dataset.nav === view));
+    const hm = $('#hd-mod');
+    if (hm) hm.innerHTML = view === 'inicio' ? '' : `<a href="#/inicio">Inicio</a><span>›</span>${nav && nav.sec0 ? '' : ''}<b>${icono(view)}${esc(nav ? nav.lbl : '')}</b>`;
+    document.body.classList.toggle('en-inicio', view === 'inicio');
+    window.scrollTo(0, 0);
     const main = $('#main');
     main.innerHTML = '<p class="muted">Cargando…</p>';
     try { await VIEWS[view](main); }
