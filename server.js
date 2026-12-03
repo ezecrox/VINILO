@@ -69,6 +69,7 @@ function serveStatic(req, res, pathname) {
   if (pathname === '/hornos' || pathname === '/hornos/') file = path.join(PUBLIC_DIR, 'hornos.html'); // control de Guerra de Hornos
   if (pathname === '/laberinto' || pathname === '/laberinto/') file = path.join(PUBLIC_DIR, 'laberinto.html'); // juego del Laberinto del Pizzaiolo
   if (pathname === '/karts' || pathname === '/karts/') file = path.join(PUBLIC_DIR, 'karts.html'); // Gran Premio Delivery
+  if (pathname === '/presupuesto' || pathname === '/presupuesto/') file = path.join(PUBLIC_DIR, 'presupuesto.html'); // presupuesto de evento para el cliente
   if (pathname === '/pedir' || pathname === '/pedir/') file = path.join(PUBLIC_DIR, 'pedir.html'); // pedido online de clientes
   if (pathname === '/coins' || pathname === '/coins/') file = path.join(PUBLIC_DIR, 'coins.html'); // portal de clientes de Vinilo Coins
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC_DIR, 'index.html');
@@ -1130,6 +1131,8 @@ require('./src/hornos')({ route, fail, permitir, server, currentUser });
 require('./src/laberinto')({ route, fail, permitir, server, currentUser });
 require('./src/karts')({ route, fail, permitir, server, currentUser });
 require('./src/coins')({ route, query, tx, fail, permitir, toInt, str });
+require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });
+require('./src/reseteo')({ route, query, tx, fail, verifyPassword });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });
 
 

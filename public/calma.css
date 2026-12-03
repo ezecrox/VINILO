@@ -127,3 +127,47 @@ tbody tr:last-child td { border-bottom: 0; }
 .ps-on.nuevo { border-width: 1.5px !important; box-shadow: 0 8px 24px rgba(192,34,31,.10) !important; }
 .ps-estado, .ps-aviso, .ps-prod-sw, .on-combo, .on-nota { border-radius: 12px; }
 .ps-suc-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: rgba(22,95,150,.06); border: 1px solid rgba(22,95,150,.12); border-radius: 12px; padding: 10px 14px; margin: -4px 0 14px; color: var(--side); }
+
+/* ---------- Presupuestos de eventos ---------- */
+.pr-ed { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 22px; align-items: start; }
+.pr-der { position: sticky; top: 16px; }
+.pr-prev-tit { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 6px 0 8px; }
+.pr-der iframe { width: 100%; height: calc(100vh - 70px); border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--sombra); }
+@media (max-width: 1200px) { .pr-ed { grid-template-columns: 1fr; } .pr-der { position: static; } .pr-der iframe { height: 760px; } }
+.pr-sec { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 12px; background: #fffdf9; }
+.pr-sec-h { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.pr-sec-t { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.pr-lin { display: grid; grid-template-columns: 86px minmax(0, 1fr) 90px auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px dashed var(--line); }
+.pr-tipo { font-size: .72rem; font-weight: 600; border-radius: 99px; padding: 3px 8px; text-align: center; margin-top: 8px; }
+.t-producto { background: #e8f1f9; color: var(--brand-blue); } .t-eleccion { background: #efe6fb; color: #5b3a96; } .t-texto { background: #f3ece1; color: #7a6a52; }
+.pr-lin-c { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pr-lin-c .pr-texto { flex: 1 1 100%; min-height: 38px; font-size: .92rem; }
+.pr-pick { font: inherit; font-weight: 600; border: 1px dashed #c9d6e3; background: #fff; color: var(--side); border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+.pr-pick.sm { padding: 3px 10px; font-size: .85rem; }
+.pr-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1 1 100%; }
+.pr-chip { background: #f3eefb; border-radius: 99px; padding: 3px 4px 3px 10px; font-size: .86rem; display: inline-flex; align-items: center; gap: 4px; }
+.pr-chip b { cursor: pointer; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; color: #7a6a52; font-weight: 400; }
+.pr-chip b:hover { background: #fff; }
+.pr-cant, .pr-modo { width: auto; min-height: 36px; padding: 4px 8px; font-size: .88rem; }
+.pr-txt-p { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+.pr-num { width: 110px; min-height: 36px; }
+.pr-dest { font-size: .8rem; color: var(--muted); }
+.pr-costo { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; margin-top: 8px; color: var(--side); }
+.pr-costo small { color: var(--muted); font-weight: 400; margin-left: 2px; }
+.pr-lin-b { display: flex; margin-top: 2px; }
+.pr-add { display: flex; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.pr-kpis { grid-template-columns: 1fr 1fr 1.3fr; }
+.pr-kpis span { display: block; font-size: .8rem; }
+.pr-final { background: var(--side) !important; color: #fff; border-color: var(--side) !important; }
+.pr-final small, .pr-final span { color: #cfe0f0 !important; }
+.pr-final b { font-size: 1.6rem !important; }
+.pr-acc { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--bg) 30%); padding: 14px 0 10px; }
+.pr-sel { border-color: var(--brand-blue) !important; background: #f2f7fc !important; }
+@media (max-width: 700px) { .pr-lin { grid-template-columns: 1fr; } .pr-costo { text-align: left; } .pr-kpis { grid-template-columns: 1fr; } }
+/* Reseteo */
+.rs-g { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; cursor: pointer; border: 1px solid transparent; transition: background var(--suave), border-color var(--suave); }
+.rs-g:hover { background: #fffbf5; }
+.rs-g.on { background: #fff4f3; border-color: #f2c9c5; }
+.rs-g input { margin-top: 4px; }
+.rs-g small { display: block; color: var(--muted); margin-top: 2px; }
+.pr-acc { flex-wrap: nowrap; align-items: center; gap: 8px; } .pr-acc #pr-del { color: var(--danger); } @media (max-width: 700px) { .pr-acc { flex-wrap: wrap; } }

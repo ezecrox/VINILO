@@ -1206,3 +1206,30 @@ CREATE TABLE IF NOT EXISTS pos_medios_suc (
   activo      BOOLEAN NOT NULL,
   PRIMARY KEY (medio_id, sucursal_id)
 );
+
+-- ===== Presupuestos de eventos (menú por persona con precios del maestro de productos) =====
+CREATE TABLE IF NOT EXISTS presupuestos (
+  id             SERIAL PRIMARY KEY,
+  numero         INT NOT NULL,
+  token          VARCHAR(40) NOT NULL UNIQUE,
+  sucursal_id    INT REFERENCES sucursales(id),
+  cliente        VARCHAR(120) NOT NULL,
+  contacto       VARCHAR(120),
+  ocasion        VARCHAR(120),
+  fecha_evento   DATE,
+  hora           VARCHAR(10),
+  personas       INT NOT NULL DEFAULT 20,
+  secciones      JSONB NOT NULL DEFAULT '[]',
+  ajuste_pct     NUMERIC(6,2) NOT NULL DEFAULT 0,      -- margen (+) o descuento (−) sobre el costo calculado
+  redondeo       INT NOT NULL DEFAULT 500,
+  precio_manual  NUMERIC(14,2),                        -- si se fija a mano el precio por persona
+  precio_calc    NUMERIC(14,2),                        -- precio calculado al guardar (con ajuste y redondeo)
+  precio_final   NUMERIC(14,2),                        -- el que ve el cliente
+  mostrar_total  BOOLEAN NOT NULL DEFAULT TRUE,
+  nota_pie       TEXT,
+  validez_dias   INT NOT NULL DEFAULT 15,
+  estado         VARCHAR(10) NOT NULL DEFAULT 'BORRADOR' CHECK (estado IN ('BORRADOR','ENVIADO','ACEPTADO','RECHAZADO')),
+  creado_por     INT REFERENCES usuarios(id),
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);

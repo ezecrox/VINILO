@@ -771,6 +771,177 @@
     $('#qr-imp', md).onclick = () => imprimirHTML(`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial;text-align:center;padding:20mm}svg{width:90mm;height:90mm}h1{font-size:30px}</style></head><body><h1>${esc(titulo)}</h1>${svg}<p>Escaneá con la cámara del celular</p></body></html>`);
   }
   // =====================================================================
+  // PRESUPUESTOS DE EVENTOS
+  // =====================================================================
+  const PRES_EST = { BORRADOR: ['Borrador', ''], ENVIADO: ['Enviado', 'ps-b-cuenta'], ACEPTADO: ['Aceptado', 'ps-b-ok'], RECHAZADO: ['Rechazado', 'ps-b-anul'] };
+  const SECCIONES_BASE = ['RECEPCIÓN', 'ENTRADA', 'PRINCIPAL', 'BEBIDAS', 'POSTRE'];
+  const PIE_BASE = '* Si los asistentes desean llevar torta, dulces u otros productos para el momento del postre, se cobrará adicionalmente el valor de un café por persona.';
+  const CANTS = [[1, '1 por persona'], [0.5, '1 cada dos'], [1 / 3, '1 cada tres'], [0.25, '1 cada cuatro'], [2, '2 por persona'], [3, '3 por persona']];
+  const urlPres = (t, prev) => `${location.origin}/presupuesto?t=${t}${prev ? '&prev=1&r=' + Date.now() : ''}`;
+  async function vistaPresupuestos(main) {
+    const pid = param('p');
+    if (pid) return editorPresupuesto(main, pid === 'nuevo' ? null : Number(pid));
+    main.innerHTML = `<div class="ps-head"><h1>Presupuestos de eventos</h1><span class="spacer"></span><button class="btn" id="pr-n">+ Nuevo presupuesto</button></div>
+      <p class="sub">Armá el menú por persona con los productos del maestro: el precio se calcula solo con los precios de venta y le mandás al cliente un link con el presupuesto.</p><div id="pr-l"></div>`;
+    $('#pr-n').onclick = () => irA('presupuestos', 'p=nuevo');
+    const l = await C.api('/api/presupuestos');
+    $('#pr-l').innerHTML = l.length ? `<div class="tbl-wrap"><table><thead><tr><th>N°</th><th>Cliente</th><th>Ocasión</th><th>Fecha</th><th class="num">Personas</th><th class="num">Por persona</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead><tbody>${l.map((p) => `<tr class="ps-click" data-p="${p.id}"><td>${p.numero}</td><td><b>${esc(p.cliente)}</b></td><td>${esc(p.ocasion || '')}</td><td>${p.fecha_evento ? esc(p.fecha_evento.split('-').reverse().join('/')) : ''}</td><td class="num">${p.personas}</td><td class="num">${p.precio_final == null ? '—' : pesos(p.precio_final)}</td><td class="num">${p.precio_final == null ? '' : pesos(p.precio_final * p.personas)}</td><td><span class="badge ${PRES_EST[p.estado][1]}">${PRES_EST[p.estado][0]}</span></td><td><a class="btn ghost sm" href="${esc(urlPres(p.token))}" target="_blank" rel="noopener" data-x>Ver</a></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="card ps-on-vacio">Todavía no hay presupuestos. Tocá <b>+ Nuevo presupuesto</b>.</div>';
+    $$('#pr-l [data-p]').forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest('[data-x]')) irA('presupuestos', `p=${tr.dataset.p}`); }));
+  }
+  async function editorPresupuesto(main, id) {
+    const sucs = await C.api('/api/presupuestos/sucursales');
+    let p = id ? await C.api(`/api/presupuestos/${id}`) : { cliente: '', contacto: '', ocasion: '', fecha_evento: '', hora: '', personas: 20, sucursal_id: Number(localStorage.getItem('pos_suc')) || (sucs[0] || {}).id, estado: 'BORRADOR', validez_dias: 15,
+      ajuste_pct: 0, redondeo: 500, precio_manual: null, mostrar_total: true, nota_pie: PIE_BASE, secciones: SECCIONES_BASE.map((t) => ({ titulo: t, lineas: [] })), calculo: null };
+    let prods = [], prodsSuc = null, timer = null, guardando = false, pendiente = false;
+    const cargarProds = async () => { if (prodsSuc !== p.sucursal_id) { prods = await C.api(`/api/presupuestos/productos?suc=${p.sucursal_id || 0}`); prodsSuc = p.sucursal_id; } };
+    await cargarProds();
+    const estado = (t) => { const e = document.getElementById('pr-est'); if (e) e.textContent = t; };
+    const nomProd = (i) => (prods.find((x) => x.id === i) || {}).nombre || `#${i}`;
+    main.innerHTML = `<div class="pr-ed"><div class="pr-izq">
+      <div class="ps-head"><button class="btn ghost" id="pr-v">← Presupuestos</button><h1 id="pr-tit"></h1><span class="spacer"></span><span id="pr-est" class="muted"></span></div>
+      <div class="card"><h2>Evento</h2>
+        <div class="row"><div class="f w"><label>Cliente / nombre del presupuesto</label><input id="f-cliente" placeholder="Ej.: Charlie"></div><div class="f"><label>Contacto</label><input id="f-contacto" placeholder="Teléfono o email"></div></div>
+        <div class="row" style="margin-top:10px"><div class="f"><label>Ocasión</label><input id="f-ocasion" placeholder="Ej.: Cumpleaños de 30"></div><div class="f"><label>Fecha</label><input id="f-fecha_evento" type="date"></div><div class="f s"><label>Hora</label><input id="f-hora" placeholder="21:00"></div><div class="f s"><label>Personas</label><input id="f-personas" type="number" min="1"></div></div>
+        <div class="row" style="margin-top:10px"><div class="f"><label>Precios de</label><select id="f-sucursal_id">${sucs.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></div><div class="f"><label>Estado</label><select id="f-estado">${Object.entries(PRES_EST).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></div><div class="f s"><label>Validez (días)</label><input id="f-validez_dias" type="number" min="1"></div></div></div>
+      <div class="card"><h2>Menú por persona</h2><p class="muted" style="margin-top:-6px">Cada línea puede ser un producto del maestro, una elección entre varios productos o un texto libre. La cantidad es <b>por persona</b>.</p><div id="pr-secs"></div>
+        <div class="form-actions" style="justify-content:flex-start"><button class="btn sec" id="pr-addsec">+ Sección</button></div></div>
+      <div class="card"><h2>Precio</h2><div id="pr-precio"></div>
+        <div class="row" style="margin-top:12px"><div class="f s"><label>Ajuste %</label><input id="f-ajuste_pct" type="number" step="1" title="Margen (+) o descuento (−) sobre el costo calculado"></div><div class="f s"><label>Redondear a</label><select id="f-redondeo">${[1, 100, 500, 1000, 5000].map((r) => `<option value="${r}">${r === 1 ? 'Sin redondeo' : pesos(r)}</option>`).join('')}</select></div>
+          <div class="f"><label>Precio por persona a mano (opcional)</label><input id="f-precio_manual" type="number" placeholder="Vacío = el calculado"></div></div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="f-mostrar_total"> Mostrar también el total para todas las personas</label>
+        <label style="margin-top:12px">Nota al pie</label><textarea id="f-nota_pie" rows="3"></textarea></div>
+      <div class="form-actions pr-acc"><button class="btn ghost sm" id="pr-del">Eliminar</button><button class="btn ghost sm" id="pr-dup">Duplicar</button><span style="flex:1"></span><button class="btn sec sm" id="pr-wa">WhatsApp</button><button class="btn sec sm" id="pr-cop">Copiar link</button><button class="btn sec sm" id="pr-ver">Ver / imprimir</button><button class="btn" id="pr-ok">Guardar</button></div>
+      </div><div class="pr-der"><div class="pr-prev-tit">Así lo ve el cliente</div><iframe id="pr-if" title="Vista previa"></iframe></div></div>`;
+    const campos = ['cliente', 'contacto', 'ocasion', 'fecha_evento', 'hora', 'personas', 'sucursal_id', 'estado', 'validez_dias', 'ajuste_pct', 'redondeo', 'precio_manual', 'nota_pie'];
+    for (const k of campos) { const el = $(`#f-${k}`); el.value = p[k] ?? ''; el.oninput = el.onchange = async () => { p[k] = el.type === 'number' || k === 'sucursal_id' || k === 'redondeo' ? (el.value === '' ? (k === 'precio_manual' ? null : '') : Number(el.value)) : el.value; if (k === 'sucursal_id') { await cargarProds(); pintarSecs(); } programar(); }; }
+    $('#f-mostrar_total').checked = p.mostrar_total; $('#f-mostrar_total').onchange = (e) => { p.mostrar_total = e.target.checked; programar(); };
+    $('#pr-v').onclick = () => irA('presupuestos');
+    const titulo = () => { $('#pr-tit').textContent = p.id ? `Presupuesto N° ${p.numero}` : 'Nuevo presupuesto'; };
+    titulo();
+    function pintarSecs() {
+      const cl = p.calculo ? p.calculo.secciones : null;
+      $('#pr-secs').innerHTML = p.secciones.map((s, si) => `<div class="pr-sec" data-s="${si}"><div class="pr-sec-h"><input class="pr-sec-t" value="${esc(s.titulo)}" list="pr-tits" placeholder="Título (ej.: ENTRADA)"><button class="btn ghost sm" data-ms="-1" title="Subir">↑</button><button class="btn ghost sm" data-ms="1" title="Bajar">↓</button><button class="btn ghost sm" data-xs title="Quitar sección">✕</button></div>
+        ${s.lineas.map((l, li) => {
+          const costo = p.calculo && p.calculo._lineas ? p.calculo._lineas[`${si}-${li}`] : null;
+          let cuerpo = '';
+          if (l.tipo === 'PRODUCTO') cuerpo = `<button class="pr-pick" data-pick>${l.productos[0] ? esc(nomProd(l.productos[0])) : 'Elegir producto…'}</button>${cantSel(l)}`;
+          if (l.tipo === 'ELECCION') cuerpo = `<span class="pr-chips">${l.productos.map((i) => `<span class="pr-chip">${esc(nomProd(i))}<b data-qp="${i}">×</b></span>`).join('')}<button class="pr-pick sm" data-pick>+ opción</button></span>${cantSel(l)}<select class="pr-modo" title="Cómo se calcula el precio"><option value="PROMEDIO" ${l.modo !== 'MAXIMO' ? 'selected' : ''}>precio promedio</option><option value="MAXIMO" ${l.modo === 'MAXIMO' ? 'selected' : ''}>precio más alto</option></select>`;
+          if (l.tipo === 'TEXTO') cuerpo = `<span class="pr-txt-p">$ por persona <input class="pr-num" data-k="precio" type="number" value="${l.precio || ''}" placeholder="0"></span><span class="pr-txt-p">$ fijo del evento <input class="pr-num" data-k="fijo" type="number" value="${l.fijo || ''}" placeholder="0"></span>`;
+          return `<div class="pr-lin" data-l="${li}"><span class="pr-tipo t-${l.tipo.toLowerCase()}">${{ PRODUCTO: 'Producto', ELECCION: 'A elección', TEXTO: 'Texto' }[l.tipo]}</span><div class="pr-lin-c">${cuerpo}
+            <input class="pr-texto" value="${esc(l.texto || '')}" placeholder="${l.tipo === 'TEXTO' ? 'Texto (ej.: Consultar por otras opciones)' : l.tipo === 'ELECCION' ? 'Encabezado (ej.: Trago a elección)' : 'Texto para el cliente (vacío = automático)'}">
+            <label class="check pr-dest"><input type="checkbox" ${l.destacado ? 'checked' : ''}> cursiva</label></div>
+            <span class="pr-costo">${costo != null ? pesos(costo) + '<small>/pers.</small>' : ''}</span><span class="pr-lin-b"><button class="btn ghost sm" data-ml="-1">↑</button><button class="btn ghost sm" data-ml="1">↓</button><button class="btn ghost sm" data-xl>✕</button></span></div>`;
+        }).join('')}
+        <div class="pr-add"><button class="btn ghost sm" data-add="PRODUCTO">+ Producto</button><button class="btn ghost sm" data-add="ELECCION">+ A elección</button><button class="btn ghost sm" data-add="TEXTO">+ Texto</button></div></div>`).join('') + `<datalist id="pr-tits">${SECCIONES_BASE.concat(['BEBIDAS SIN ALCOHOL', 'BRINDIS', 'MESA DULCE', 'FIN DE FIESTA', 'MÚSICA', 'SERVICIO']).map((t) => `<option value="${t}">`).join('')}</datalist>`;
+      $$('#pr-secs .pr-sec').forEach((sd) => {
+        const si = Number(sd.dataset.s), s = p.secciones[si];
+        $('.pr-sec-t', sd).oninput = (e) => { s.titulo = e.target.value; programar(); };
+        $$('[data-ms]', sd).forEach((b) => (b.onclick = () => { const j = si + Number(b.dataset.ms); if (j < 0 || j >= p.secciones.length) return; [p.secciones[si], p.secciones[j]] = [p.secciones[j], p.secciones[si]]; pintarSecs(); programar(); }));
+        $('[data-xs]', sd).onclick = () => { if (s.lineas.length && !confirm(`¿Quitar la sección ${s.titulo || ''}?`)) return; p.secciones.splice(si, 1); pintarSecs(); programar(); };
+        $$('[data-add]', sd).forEach((b) => (b.onclick = () => { const l = { tipo: b.dataset.add, productos: [], cantidad: 1, texto: '', modo: 'PROMEDIO' }; s.lineas.push(l); pintarSecs(); programar(); if (l.tipo !== 'TEXTO') elegirProductos(l, l.tipo === 'ELECCION'); }));
+        $$('.pr-lin', sd).forEach((ld) => {
+          const li = Number(ld.dataset.l), l = s.lineas[li];
+          const pick = $('[data-pick]', ld); if (pick) pick.onclick = () => elegirProductos(l, l.tipo === 'ELECCION');
+          $$('[data-qp]', ld).forEach((x) => (x.onclick = () => { l.productos = l.productos.filter((i) => i !== Number(x.dataset.qp)); pintarSecs(); programar(); }));
+          const cs = $('.pr-cant', ld); if (cs) cs.onchange = async () => { if (cs.value === 'otra') { const v = await pedir('Cantidad por persona', { tipo: 'number', valor: l.cantidad, label: 'Ej.: 0.5 = uno cada dos personas; 2 = dos por persona' }); if (v) l.cantidad = Number(v); } else l.cantidad = Number(cs.value); pintarSecs(); programar(); };
+          const md = $('.pr-modo', ld); if (md) md.onchange = () => { l.modo = md.value; programar(); };
+          $$('.pr-num', ld).forEach((i) => (i.oninput = () => { l[i.dataset.k] = Number(i.value) || 0; programar(); }));
+          $('.pr-texto', ld).oninput = (e) => { l.texto = e.target.value; programar(); };
+          $('.pr-dest input', ld).onchange = (e) => { l.destacado = e.target.checked; programar(); };
+          $$('[data-ml]', ld).forEach((b) => (b.onclick = () => { const j = li + Number(b.dataset.ml); if (j < 0 || j >= s.lineas.length) return; [s.lineas[li], s.lineas[j]] = [s.lineas[j], s.lineas[li]]; pintarSecs(); programar(); }));
+          $('[data-xl]', ld).onclick = () => { s.lineas.splice(li, 1); pintarSecs(); programar(); };
+        });
+      });
+    }
+    function cantSel(l) { const conocida = CANTS.some(([v]) => Math.abs(v - l.cantidad) < 1e-6); return `<select class="pr-cant">${CANTS.map(([v, t]) => `<option value="${v}" ${Math.abs(v - l.cantidad) < 1e-6 ? 'selected' : ''}>${t}</option>`).join('')}${conocida ? '' : `<option value="${l.cantidad}" selected>${cant(l.cantidad)} por persona</option>`}<option value="otra">Otra…</option></select>`; }
+    function elegirProductos(l, multi) {
+      const md = C.modal(`<h2>${multi ? 'Opciones a elección' : 'Elegí el producto'}</h2><input id="ep-q" placeholder="Buscar en el maestro de productos…" autocomplete="off"><div id="ep-l" class="ps-cli-l" style="max-height:420px"></div>
+        <div class="form-actions"><button class="btn ghost" data-close>Cerrar</button>${multi ? '<button class="btn" id="ep-ok">Listo</button>' : ''}</div>`, { wide: true });
+      const sel = new Set(l.productos);
+      const pintar = () => {
+        const q = $('#ep-q', md).value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        const lista = prods.filter((x) => !q || (x.nombre + ' ' + x.categoria).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)).slice(0, 120);
+        $('#ep-l', md).innerHTML = lista.map((x) => `<button class="ps-cli ${sel.has(x.id) ? 'pr-sel' : ''}" data-i="${x.id}"><b>${multi ? (sel.has(x.id) ? '☑ ' : '☐ ') : ''}${esc(x.nombre)}</b><span>${esc(x.categoria)} · ${x.precio == null ? '<span style="color:var(--danger)">sin precio</span>' : pesos(x.precio) + (x.de_otra ? ' (precio de otra sucursal)' : '')}</span></button>`).join('') || '<p class="muted">Sin resultados.</p>';
+        $$('[data-i]', md).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.i); if (multi) { if (sel.has(i)) sel.delete(i); else sel.add(i); pintar(); } else { l.productos = [i]; C.closeModal(); pintarSecs(); programar(); } }));
+      };
+      $('#ep-q', md).oninput = pintar; pintar(); setTimeout(() => $('#ep-q', md).focus(), 30);
+      if (multi) $('#ep-ok', md).onclick = () => { l.productos = [...sel]; C.closeModal(); pintarSecs(); programar(); };
+    }
+    function pintarPrecio() {
+      const c = p.calculo;
+      $('#pr-precio').innerHTML = c ? `<div class="ps-kpis pr-kpis"><div><small>Costo según maestro</small><b>${pesos(c.costo)}</b><span class="muted">por persona</span></div><div><small>Con ajuste ${p.ajuste_pct || 0}% y redondeo</small><b>${pesos(c.calculado)}</b><span class="muted">por persona</span></div>
+        <div class="pr-final"><small>Precio final por persona</small><b>${pesos(c.final)}</b><span>Total ${c.personas} personas: ${pesos(c.total)}</span></div></div>${c.avisos.length ? `<p class="ps-aviso">⚠️ ${c.avisos.map(esc).join('<br>⚠️ ')}</p>` : ''}` : '<p class="muted">Agregá productos al menú para calcular el precio.</p>';
+    }
+    async function calcular() {
+      const c = await C.api('/api/presupuestos/calcular', { method: 'POST', body: p });
+      c._lineas = {}; (c.por_linea || []).forEach((ls, si) => ls.forEach((v, li) => { const l = p.secciones[si] && p.secciones[si].lineas[li]; if (l && (l.productos.length || (l.tipo === 'TEXTO' && (v || 0) > 0))) c._lineas[`${si}-${li}`] = v; }));
+      p.calculo = c; pintarPrecio(); pintarCostos();
+    }
+    function pintarCostos() { $$('#pr-secs .pr-sec').forEach((sd) => { const si = Number(sd.dataset.s); $$('.pr-lin', sd).forEach((ld) => { const v = p.calculo && p.calculo._lineas[`${si}-${ld.dataset.l}`]; $('.pr-costo', ld).innerHTML = v != null ? pesos(v) + '<small>/pers.</small>' : ''; }); }); }
+    function programar() { pendiente = true; estado('Cambios sin guardar…'); clearTimeout(timer); timer = setTimeout(async () => { if (!document.getElementById('pr-secs')) return; try { await calcular(); } catch (_) { /* nada */ } if (p.cliente.trim()) guardar(); }, 900); }
+    async function guardar() {
+      if (guardando) { pendiente = true; return; }
+      if (!p.cliente.trim()) { C.toast('Poné el nombre del cliente', true); $('#f-cliente').focus(); return; }
+      guardando = true; pendiente = false; estado('Guardando…');
+      try {
+        const r = await C.api(p.id ? `/api/presupuestos/${p.id}` : '/api/presupuestos', { method: p.id ? 'PUT' : 'POST', body: p });
+        const nuevo = !p.id; Object.assign(p, { id: r.id, numero: r.numero, token: r.token });
+        if (nuevo) history.replaceState(null, '', `#/presupuestos?p=${r.id}`);
+        if ($('#pr-tit')) titulo(); estado(`Guardado ${new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`);
+        const f = $('#pr-if'); if (f) { f.removeAttribute('srcdoc'); f.src = urlPres(p.token, true); }
+      } catch (e) { estado(''); C.toast(e.message, true); }
+      finally { guardando = false; if (pendiente) programar(); }
+    }
+    $('#pr-ok').onclick = () => { clearTimeout(timer); calcular().catch(() => {}); guardar(); };
+    $('#pr-addsec').onclick = () => { p.secciones.push({ titulo: '', lineas: [] }); pintarSecs(); programar(); };
+    const necesitaToken = async () => { if (!p.token) await guardar(); return p.token; };
+    $('#pr-ver').onclick = async () => { if (await necesitaToken()) window.open(urlPres(p.token), '_blank'); };
+    $('#pr-cop').onclick = async () => { if (await necesitaToken()) { navigator.clipboard && navigator.clipboard.writeText(urlPres(p.token)); C.toast('Link copiado'); } };
+    $('#pr-wa').onclick = async () => { if (!(await necesitaToken())) return; const txt = `¡Hola! Te paso el presupuesto${p.ocasion ? ' para ' + p.ocasion : ''}: ${urlPres(p.token)}`; const tel = String(p.contacto || '').replace(/\D/g, ''); window.open(`https://wa.me/${tel.length >= 8 ? tel.replace(/^0/, '').replace(/^(?!54)/, '549') : ''}?text=${encodeURIComponent(txt)}`, '_blank'); if (p.estado === 'BORRADOR') { p.estado = 'ENVIADO'; $('#f-estado').value = 'ENVIADO'; guardar(); } };
+    $('#pr-dup').onclick = async () => { if (!p.id) return C.toast('Primero guardalo', true); const r = await C.api(`/api/presupuestos/${p.id}/duplicar`, { method: 'POST' }); irA('presupuestos', `p=${r.id}`); };
+    $('#pr-del').onclick = async () => { if (!p.id) return irA('presupuestos'); if (!confirm('¿Eliminar este presupuesto? El link que tenga el cliente deja de funcionar.')) return; await C.api(`/api/presupuestos/${p.id}`, { method: 'DELETE' }); irA('presupuestos'); };
+    pintarSecs(); pintarPrecio();
+    if (p.id) { $('#pr-if').src = urlPres(p.token, true); estado('Guardado'); await calcular().catch(() => {}); }
+    else { $('#pr-if').srcdoc = '<p style="font-family:sans-serif;color:#777;text-align:center;padding:40px">Poné el nombre del cliente y agregá el menú: la vista previa aparece cuando se guarda.</p>'; $('#f-cliente').focus(); }
+  }
+
+  // =====================================================================
+  // RESETEO DE DATOS (solo administrador)
+  // =====================================================================
+  async function vistaReseteo(main) {
+    const d = await C.api('/api/admin/reseteo');
+    main.innerHTML = `<div class="ps-head"><h1>Reseteo de datos</h1></div>
+      <div class="ps-aviso" style="margin-bottom:16px">⚠️ Esto <b>borra datos de forma definitiva</b>. Antes de borrar se descarga una copia de respaldo. Nunca se tocan los usuarios, roles, sucursales, almacenes, la configuración ni los comprobantes fiscales de ARCA.</div>
+      ${d.ultimo ? `<p class="muted">Último reseteo: ${C.fmtFecha(d.ultimo.fecha)} por ${esc(d.ultimo.por)} · ${esc(d.ultimo.grupos.join(', '))} (${d.ultimo.registros} registros).</p>` : ''}
+      ${['Transacciones', 'Maestros'].map((tipo) => `<div class="card"><h2>${tipo}</h2>${d.grupos.filter((g) => g.tipo === tipo).map((g) => `<label class="rs-g"><input type="checkbox" value="${g.clave}"><span><b>${esc(g.nombre)}</b> <span class="badge">${g.total.toLocaleString('es-AR')} registros</span>${g.requiere.length ? ` <small class="muted">· también borra: ${g.requiere.map((r) => esc(d.grupos.find((x) => x.clave === r).nombre)).join(', ')}</small>` : ''}<small>${esc(g.desc)}</small></span></label>`).join('')}</div>`).join('')}
+      <div class="card"><h2>Confirmar</h2><div id="rs-res" class="muted">Elegí qué querés resetear.</div>
+        <div class="row" style="margin-top:12px"><div class="f"><label>Tu contraseña</label><input id="rs-pw" type="password" autocomplete="current-password"></div><div class="f"><label>Escribí BORRAR para confirmar</label><input id="rs-cf" autocomplete="off"></div></div>
+        <div class="form-actions"><button class="btn sec" id="rs-bk">1 · Descargar copia de respaldo</button><button class="btn danger" id="rs-ok" disabled>2 · Resetear</button></div></div>`;
+    let respaldo = false;
+    const elegidos = () => { const s = new Set($$('.rs-g input:checked').map((i) => i.value)); for (const k of [...s]) for (const r of d.grupos.find((g) => g.clave === k).requiere) s.add(r); return d.grupos.filter((g) => s.has(g.clave)); };
+    const pintar = () => {
+      const e = elegidos();
+      $$('.rs-g input').forEach((i) => { const forzado = !i.checked && e.some((g) => g.clave === i.value); i.indeterminate = forzado; i.closest('.rs-g').classList.toggle('on', i.checked || forzado); });
+      $('#rs-res').innerHTML = e.length ? `Se van a borrar <b>${e.reduce((a, g) => a + g.total, 0).toLocaleString('es-AR')} registros</b> de: ${e.map((g) => esc(g.nombre)).join(', ')}.` : 'Elegí qué querés resetear.';
+      $('#rs-ok').disabled = !(e.length && respaldo && $('#rs-cf').value.trim().toUpperCase() === 'BORRAR' && $('#rs-pw').value);
+    };
+    $$('.rs-g input').forEach((i) => (i.onchange = () => { respaldo = false; $('#rs-bk').textContent = '1 · Descargar copia de respaldo'; pintar(); }));
+    $('#rs-cf').oninput = pintar; $('#rs-pw').oninput = pintar;
+    $('#rs-bk').onclick = () => conCarga($('#rs-bk'), async () => {
+      const g = elegidos().map((x) => x.clave); if (!g.length) return C.toast('Elegí qué querés resetear', true);
+      const r = await C.api('/api/admin/reseteo/respaldo', { method: 'POST', body: { grupos: g } });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: 'application/json' })); a.download = `respaldo-vinilo-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`; a.click();
+      respaldo = true; setTimeout(() => { $('#rs-bk').textContent = '✓ Copia descargada'; pintar(); });
+    });
+    $('#rs-ok').onclick = () => conCarga($('#rs-ok'), async () => {
+      const e = elegidos(); if (!confirm(`Última confirmación: se borran definitivamente ${e.map((g) => g.nombre).join(', ')}. ¿Seguir?`)) return;
+      const r = await C.api('/api/admin/reseteo', { method: 'POST', body: { grupos: e.map((g) => g.clave), password: $('#rs-pw').value, confirmacion: $('#rs-cf').value, respaldo_descargado: respaldo } });
+      C.toast(`Listo: se borraron ${Object.values(r.borrados).reduce((a, b) => a + (b || 0), 0).toLocaleString('es-AR')} registros`);
+      vistaReseteo(main);
+    });
+  }
+  // =====================================================================
   // CUENTAS CORRIENTES
   // =====================================================================
   async function vistaCuentas(main) {
@@ -1010,6 +1181,6 @@
 
   window.POS = {
     init(ctx) { C = ctx; },
-    vistas: { salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
+    vistas: { presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
   };
 })();

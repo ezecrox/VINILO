@@ -12,6 +12,7 @@ const CATALOGO = [
   { grupo: 'Ventas (POS)', clave: 'posCocina', menu: 'Cocina / Barra', desc: 'Ver las comandas en la pantalla de cocina o barra y marcarlas como listas' },
   { grupo: 'Ventas (POS)', clave: 'posCuentas', menu: 'Cuentas corrientes', desc: 'Clientes, cuentas corrientes y cobro de saldos' },
   { grupo: 'Ventas (POS)', clave: 'posReportes', menu: 'Ventas y reportes', desc: 'Historial de ventas, comprobantes, cierres de caja y reportes' },
+  { grupo: 'Ventas (POS)', clave: 'presupuestos', menu: 'Presupuestos de eventos', desc: 'Armar presupuestos de eventos con los precios del maestro de productos y compartirlos con el cliente' },
   { grupo: 'Ventas (POS)', clave: 'posConfig', menu: 'Configuración del POS', desc: 'Mesas, cajas, medios de pago, precios, impresoras, categorías y datos de facturación ARCA' },
   { grupo: 'Clientes', clave: 'coins', menu: 'Vinilo Coins', desc: 'Caja de Vinilo Coins: escanear el QR del cliente, sumar coins por consumo y validar cupones' },
   { grupo: 'Clientes', clave: 'coinsConfig', menu: 'Vinilo Coins', desc: 'Definir reglas, niveles, bonos y premios; ajustar o anular coins y cupones', requiere: 'coins' },

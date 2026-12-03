@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f3557">
+<title>Presupuesto · Vinilo</title>
+<link rel="icon" href="/logo.png">
+<style>
+:root { --azul: #0f3557; --azul2: #165f96; --rojo: #c0221f; --tinta: #1d2430; --gris: #5d6573; --crema: #fdf6ec; --linea: #ecdfcc; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--crema); color: var(--tinta); font: 17px/1.6 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+.hoja { max-width: 800px; margin: 28px auto; background: #fff; border-radius: 22px; box-shadow: 0 1px 2px rgba(15,53,87,.05), 0 18px 50px rgba(15,53,87,.08); padding: 48px 64px 40px; }
+.logo { display: block; margin: 0 auto 18px; height: 96px; width: auto; border-radius: 18px; }
+.cab { text-align: center; }
+.cab h1 { margin: 0; font-size: 2.3rem; letter-spacing: .02em; font-weight: 800; color: var(--tinta); }
+.cab h2 { margin: 2px 0 0; font-size: 1.45rem; font-weight: 700; color: var(--azul); }
+.cab .fecha { margin-top: 2px; font-size: 1rem; color: var(--gris); }
+.cab .det { margin-top: 10px; display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: .92rem; color: var(--gris); }
+.cab .det span { background: var(--crema); border-radius: 99px; padding: 3px 12px; }
+.sep { width: 60px; height: 3px; background: var(--rojo); border-radius: 3px; margin: 26px auto 8px; }
+.sec { margin-top: 22px; break-inside: avoid; }
+.sec h3 { margin: 0 0 4px; font-size: 1.02rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta); }
+.sec p { margin: 2px 0 2px 24px; }
+.sec p.dest { font-style: italic; color: var(--gris); }
+.precio { margin: 34px 0 6px; text-align: center; break-inside: avoid; }
+.precio b { display: block; font-size: 1.75rem; font-weight: 800; letter-spacing: .01em; }
+.precio small { display: block; margin-top: 4px; color: var(--gris); font-size: .95rem; }
+.pie { margin-top: 16px; font-style: italic; font-size: .92rem; color: var(--gris); white-space: pre-line; }
+.legal { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--linea); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .8rem; color: #8a93a1; }
+.acciones { max-width: 800px; margin: 0 auto 40px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 0 16px; }
+.acciones button, .acciones a { font: inherit; font-size: .95rem; font-weight: 600; border: 1px solid #d9cdb9; background: #fff; color: var(--azul); border-radius: 12px; padding: 11px 18px; cursor: pointer; text-decoration: none; }
+.acciones .pri { background: var(--azul); color: #fff; border-color: var(--azul); }
+.vacio { text-align: center; padding: 80px 20px; color: var(--gris); }
+body.prev { background: #fff; } body.prev .hoja { margin: 0 auto; box-shadow: none; border-radius: 0; } body.prev .acciones { display: none; }
+@media (max-width: 640px) { body { font-size: 16px; } .hoja { margin: 0; border-radius: 0; padding: 30px 22px; } .cab h1 { font-size: 1.9rem; } .sec p { margin-left: 14px; } .precio b { font-size: 1.4rem; } }
+@media print {
+  @page { size: A4; margin: 14mm 16mm; }
+  body { background: #fff; font-size: 13pt; } .hoja { box-shadow: none; margin: 0; padding: 0; max-width: none; border-radius: 0; } .acciones { display: none; }
+  .cab .det span { background: none; padding: 0; }
+}
+</style>
+</head>
+<body>
+<div id="doc"><p class="vacio">Cargando presupuesto…</p></div>
+<script>
+(async () => {
+  const qs = new URLSearchParams(location.search), t = qs.get('t');
+  if (qs.get('prev')) document.body.classList.add('prev');
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pesos = (v) => '$ ' + Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+  const el = document.getElementById('doc');
+  let d;
+  try { const r = await fetch(`/api/presupuesto-publico/${encodeURIComponent(t || '')}`); d = await r.json(); if (!r.ok) throw new Error(d.error || 'No encontramos el presupuesto'); }
+  catch (e) { el.innerHTML = `<p class="vacio">${esc(e.message)}</p>`; return; }
+  const fechaLarga = (iso) => { if (!iso) return ''; const f = new Date(iso + 'T12:00:00'); const s = f.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1).replace(',', ''); };
+  document.title = `Presupuesto · ${d.cliente}`;
+  const det = [d.ocasion, d.hora ? `${d.hora} h` : '', d.personas ? `${d.personas} personas` : '', d.local].filter(Boolean);
+  const emitido = new Date(d.emitido);
+  el.innerHTML = `<div class="hoja">
+    <img class="logo" src="/logo.png" alt="Vinilo">
+    <div class="cab"><h1>PRESUPUESTO</h1><h2>${esc(d.cliente)}</h2>${d.fecha_evento ? `<div class="fecha">${esc(fechaLarga(d.fecha_evento))}</div>` : ''}
+      ${det.length ? `<div class="det">${det.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>
+    <div class="sep"></div>
+    ${d.secciones.map((s) => `<div class="sec">${s.titulo ? `<h3>${esc(s.titulo)}</h3>` : ''}${s.lineas.map((l) => `<p class="${l.destacado ? 'dest' : ''}">${esc(l.texto)}</p>`).join('')}</div>`).join('')}
+    <div class="precio"><b>PRECIO FINAL POR PERSONA: ${pesos(d.precio_persona)}</b>${d.total ? `<small>Total para ${d.personas} personas: ${pesos(d.total)}</small>` : ''}</div>
+    ${d.nota_pie ? `<div class="pie">${esc(d.nota_pie)}</div>` : ''}
+    <div class="legal"><span>Presupuesto N° ${d.numero} · ${emitido.toLocaleDateString('es-AR')}</span><span>Válido por ${d.validez_dias} días${d.local_dir ? ` · ${esc(d.local)} · ${esc(d.local_dir)}` : ''}</span></div>
+  </div>
+  <div class="acciones"><button class="pri" id="imp">Imprimir o guardar PDF</button><button id="comp">Compartir</button></div>`;
+  document.getElementById('imp').onclick = () => window.print();
+  document.getElementById('comp').onclick = async () => {
+    const txt = `Presupuesto ${d.cliente} · ${pesos(d.precio_persona)} por persona`;
+    if (navigator.share) { try { await navigator.share({ title: 'Presupuesto Vinilo', text: txt, url: location.href }); } catch (_) { /* cancelado */ } }
+    else window.open(`https://wa.me/?text=${encodeURIComponent(`${txt}\n${location.href}`)}`, '_blank');
+  };
+})();
+</script>
+</body>
+</html>
