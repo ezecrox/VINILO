@@ -392,7 +392,7 @@
     { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Productos, almacenes, stock, transferencias y notas de pedido', mods: ['stock', 'productos', 'almacenes', 'pedidos', 'transferencia', 'recepcion', 'consumo', 'consumos-fudo', 'produccion', 'conteo', 'ajuste', 'stock-texto', 'movimientos'] },
     { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Pedidos a proveedores y sus datos', mods: ['compras', 'proveedores'] },
     { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Turnos, horas, solicitudes y checklists', mods: ['mis-solicitudes', 'mis-horas', 'mis-consumos', 'checklist', 'programacion', 'horas', 'solicitudes', 'consumos-personal'] },
-    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo, pendientes del día y avisos', mods: ['tablero', 'panel', 'avisos'] },
+    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo y avisos para el equipo', mods: ['tablero', 'avisos'] },
     { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', mods: ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts'] },
     { id: 'config', lbl: 'Configuración', ico: 'usuarios', desc: 'Sucursales, usuarios, notificaciones y ayuda', mods: ['sucursales', 'usuarios', 'notificaciones', 'reseteo', 'manuales'] },
   ];
@@ -421,13 +421,15 @@
         <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
       <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : `#/inicio?a=${x.id}`}">
         <span class="ini-ico">${icono(x.ico)}</span><span class="ini-txt"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></span>
-        <span class="ini-cant">${x.items.length > 1 ? `${x.items.length} módulos` : ''}</span>${x.items.map(pillHtml).join('')}</a>`).join('')}</div>
+        ${x.items.map(pillHtml).join('')}</a>`).join('')}</div>
       <div class="ini-grid" id="ini-res" hidden>${todos.map(({ n, x }) => tarjetaMod(n, x)).join('')}</div>
-      <p class="muted ini-vacio" id="ini-vacio" hidden>No hay módulos con ese nombre.</p></div>`;
+      <p class="muted ini-vacio" id="ini-vacio" hidden>No hay módulos con ese nombre.</p>
+      <div class="ini-panel" id="ini-panel"><p class="muted">Cargando pendientes…</p></div></div>`;
+    VIEWS.panel($('#ini-panel'), true).catch((e) => { const el = $('#ini-panel'); if (el) el.innerHTML = `<p class="muted">No se pudieron cargar los pendientes: ${esc(e.message)}</p>`; });
     const q = $('#ini-q');
     q.oninput = () => {
       const t = sinAcento(q.value.trim());
-      $('#ini-areas').hidden = !!t; $('#ini-res').hidden = !t;
+      $('#ini-areas').hidden = !!t; $('#ini-res').hidden = !t; $('#ini-panel').hidden = !!t;
       let vis = 0;
       $$('#ini-res .ini-mod').forEach((a) => { const ok = !!t && a.dataset.t.includes(t); a.hidden = !ok; if (ok) vis++; });
       $('#ini-vacio').hidden = !t || !!vis;
@@ -648,12 +650,12 @@
         <div class="form-actions"><button class="btn" data-close>Cerrar</button></div>`); }));
   };
 
-  VIEWS.panel = async (main) => {
+  VIEWS.panel = async (main, emb = false) => {
     const d = await api('/api/dashboard');
     const tareas = d.tareas || [];
     const total = tareas.filter((t) => t.prioridad !== 'baja').length;
     const PRI = { alta: 'Urgente', media: 'Pendiente', baja: 'Sugerencia' };
-    let html = `<h1>Hola, ${esc(S.user.nombre.split(' ')[0])}</h1>
+    let html = `${emb ? '<h2 class="ini-h2">Tus pendientes</h2>' : `<h1>Hola, ${esc(S.user.nombre.split(' ')[0])}</h1>`}
       <p class="sub">${esc(S.user.rol_nombre || ROL_LBL[S.user.rol] || S.user.rol)}${S.user.proveedor ? ' · ' + esc(S.user.proveedor) : ''} · ${new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
       · ${total ? `<b>${total} ${total === 1 ? 'tarea pendiente' : 'tareas pendientes'}</b>` : 'sin tareas pendientes'}</p>`;
     html += `<div id="panel-avisos"></div><div id="panel-push"></div><div id="panel-clima"></div>`;
@@ -685,6 +687,7 @@
     if (S.user.rol === 'REQUIRENTE') {
       html += `<div class="form-actions" style="justify-content:flex-start"><a class="btn" href="#/pedidos?nuevo=1" style="text-decoration:none">+ Nueva nota de pedido</a></div>`;
     }
+    if (emb && !main.isConnected) return;
     main.innerHTML = html;
     avisosPanel($('#panel-avisos'));
     climaNoche($('#panel-clima'));

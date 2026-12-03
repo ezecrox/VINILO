@@ -227,17 +227,17 @@ body.en-inicio .hd-home { display: none; }
 /* Áreas del inicio */
 .ini-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
 .ini-areas[hidden], .ini-grid[hidden] { display: none; }
-.ini-area { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 24px 24px 20px; min-height: 172px; background: #fff; border: 1px solid var(--line); border-radius: 20px; text-decoration: none; color: var(--ink);
+.ini-area { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: #fff; border: 1px solid var(--line); border-radius: 18px; text-decoration: none; color: var(--ink);
   transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
 .ini-area:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(15,53,87,.08); border-color: #e3d4bd; }
 .ini-area:focus-visible { outline: 2px solid rgba(22,95,150,.5); outline-offset: 2px; }
-.ini-area .ini-ico { width: 52px; height: 52px; border-radius: 15px; }
-.ini-area .ini-ico .ico { width: 25px; height: 25px; }
-.ini-area .ini-txt b { font-size: 1.15rem; }
-.ini-area .ini-txt small { font-size: .86rem; margin-top: 4px; }
+.ini-area .ini-ico { width: 46px; height: 46px; border-radius: 14px; }
+.ini-area .ini-ico .ico { width: 23px; height: 23px; }
+.ini-area .ini-txt b { font-size: 1.05rem; }
+.ini-area .ini-txt small { font-size: .8rem; margin-top: 2px; }
 .ini-cant { margin-top: auto; font-size: .76rem; color: var(--muted); letter-spacing: .02em; }
-.ini-area .pill { position: absolute; top: 18px; right: 18px; background: var(--accent); color: #fff; font-size: .74rem; font-weight: 600; border-radius: 99px; padding: 2px 9px; }
-.ini-area .pill ~ .pill:not([hidden]) { right: 56px; }
+.ini-area .pill { position: absolute; top: 10px; right: 10px; background: var(--accent); color: #fff; font-size: .74rem; font-weight: 600; border-radius: 99px; padding: 2px 9px; }
+.ini-area .pill ~ .pill:not([hidden]) { right: 48px; }
 .ini-area .pill[hidden] { display: none; }
 .ini-area[data-area=ventas] .ini-ico, .ini-grid[data-area=ventas] .ini-ico { background: rgba(192,34,31,.07); color: var(--accent); }
 .ini-area[data-area=personal] .ini-ico, .ini-area[data-area=config] .ini-ico, .ini-grid[data-area=personal] .ini-ico, .ini-grid[data-area=config] .ini-ico { background: rgba(15,53,87,.07); color: var(--side); }
@@ -252,7 +252,10 @@ body.en-inicio .hd-home { display: none; }
   .ini-mod { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
   .ini-txt small { display: none; }
   .ini-areas { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .ini-area { min-height: 0; padding: 16px; gap: 10px; border-radius: 16px; }
+  .ini-area { padding: 12px; gap: 10px; border-radius: 14px; }
+  .ini-area .ini-ico { width: 36px; height: 36px; border-radius: 11px; } .ini-area .ini-ico .ico { width: 19px; height: 19px; }
+  .ini-area .ini-txt b { font-size: .92rem; } .ini-area .pill { top: -6px; right: -4px; }
+  .ini-panel { margin-top: 26px; }
   .ini-area .ini-txt b { font-size: 1rem; }
   .ini-area .pill { top: 12px; right: 12px; }
 }
@@ -260,3 +263,9 @@ body.en-inicio .hd-home { display: none; }
 .ps-kds { margin-top: -36px; }
 .ct-top { top: 62px; } .pr-der { top: 76px; } @media (max-width: 700px) { .ct-top { top: 54px; } }
 .ps-suc-logo { width: 34px; height: 34px; border-radius: 10px; object-fit: contain; background: #fdf6ec; border: 1px solid var(--line); padding: 2px; vertical-align: middle; flex: none; }
+
+/* Pendientes (Panel) en el inicio */
+.ini-panel { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+.ini-panel[hidden] { display: none; }
+.ini-h2 { font-size: 1.35rem; margin: 0; }
+.ini-panel > .sub { margin-top: 4px; }
