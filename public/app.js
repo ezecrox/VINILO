@@ -386,27 +386,56 @@
   }
 
   const VIEWS = {};
+  // Áreas del inicio: agrupan los módulos para no mostrar todo junto
+  const AREAS = [
+    { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Salón, mostrador, delivery, caja y facturación', mods: ['salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'presupuestos', 'pos-config'] },
+    { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Productos, almacenes, stock, transferencias y notas de pedido', mods: ['stock', 'productos', 'almacenes', 'pedidos', 'transferencia', 'recepcion', 'consumo', 'consumos-fudo', 'produccion', 'conteo', 'ajuste', 'stock-texto', 'movimientos'] },
+    { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Pedidos a proveedores y sus datos', mods: ['compras', 'proveedores'] },
+    { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Turnos, horas, solicitudes y checklists', mods: ['mis-solicitudes', 'mis-horas', 'mis-consumos', 'checklist', 'programacion', 'horas', 'solicitudes', 'consumos-personal'] },
+    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo, pendientes del día y avisos', mods: ['tablero', 'panel', 'avisos'] },
+    { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', mods: ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts'] },
+    { id: 'config', lbl: 'Configuración', ico: 'usuarios', desc: 'Sucursales, usuarios, notificaciones y ayuda', mods: ['sucursales', 'usuarios', 'notificaciones', 'reseteo', 'manuales'] },
+  ];
+  const areaDe = (id) => AREAS.find((x) => x.mods.includes(id));
+  function areasVisibles() {
+    const vis = NAV.filter((n) => n.id && (!n.ok || n.ok()));
+    return AREAS.map((x) => ({ ...x, items: x.mods.map((m) => vis.find((n) => n.id === m)).filter(Boolean) })).filter((x) => x.items.length);
+  }
+  const sinAcento = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const tarjetaMod = (n, area) => `<a class="ini-mod" href="#/${n.id}" data-t="${esc(sinAcento(n.lbl + ' ' + (DESC[n.id] || '') + ' ' + (area ? area.lbl : '')))}"><span class="ini-ico">${icono(n.id)}</span><span class="ini-txt"><b>${esc(n.lbl)}</b>${DESC[n.id] ? `<small>${esc(DESC[n.id])}</small>` : ''}</span>${pillHtml(n)}</a>`;
   VIEWS.inicio = async (main) => {
-    const items = navVisible();
+    const areas = areasVisibles();
+    const aid = (location.hash.match(/[?&]a=([\w-]+)/) || [])[1];
+    const area = areas.find((x) => x.id === aid);
+    if (area) {
+      main.innerHTML = `<div class="ini"><div class="ini-cab"><div><a class="ini-volver" href="#/inicio">← Inicio</a><h1>${esc(area.lbl)}</h1><p class="sub">${esc(area.desc)}</p></div></div>
+        <div class="ini-grid" data-area="${area.id}">${area.items.map((n) => tarjetaMod(n, area)).join('')}</div></div>`;
+      return;
+    }
+    // Un área con un solo módulo abre el módulo directo
     const hora = new Date().getHours(), saludo = hora < 13 ? 'Buen día' : hora < 20 ? 'Buenas tardes' : 'Buenas noches';
     const hoy = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
-    const grupos = []; let g = null;
-    for (const n of items) { if (n.sec) { g = { sec: n.sec, mods: [] }; grupos.push(g); } else { if (!g) { g = { sec: '', mods: [] }; grupos.push(g); } g.mods.push(n); } }
+    const todos = areas.flatMap((x) => x.items.map((n) => ({ n, x })));
     main.innerHTML = `<div class="ini">
       <div class="ini-cab"><div><h1>${saludo}, ${esc(String(S.user.nombre || '').split(' ')[0])}</h1><p class="sub">${hoy.charAt(0).toUpperCase() + hoy.slice(1)} · ¿Qué querés hacer?</p></div>
         <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
-      ${grupos.map((x) => `<section class="ini-sec" data-sec><h2>${esc(x.sec)}</h2><div class="ini-grid">${x.mods.map((n) => `<a class="ini-mod" href="#/${n.id}" data-t="${esc((n.lbl + ' ' + (DESC[n.id] || '') + ' ' + x.sec).toLowerCase())}"><span class="ini-ico">${icono(n.id)}</span><span class="ini-txt"><b>${esc(n.lbl)}</b>${DESC[n.id] ? `<small>${esc(DESC[n.id])}</small>` : ''}</span>${pillHtml(n)}</a>`).join('')}</div></section>`).join('')}
+      <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : `#/inicio?a=${x.id}`}">
+        <span class="ini-ico">${icono(x.ico)}</span><span class="ini-txt"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></span>
+        <span class="ini-cant">${x.items.length > 1 ? `${x.items.length} módulos` : ''}</span>${x.items.map(pillHtml).join('')}</a>`).join('')}</div>
+      <div class="ini-grid" id="ini-res" hidden>${todos.map(({ n, x }) => tarjetaMod(n, x)).join('')}</div>
       <p class="muted ini-vacio" id="ini-vacio" hidden>No hay módulos con ese nombre.</p></div>`;
     const q = $('#ini-q');
     q.oninput = () => {
-      const t = q.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      const t = sinAcento(q.value.trim());
+      $('#ini-areas').hidden = !!t; $('#ini-res').hidden = !t;
       let vis = 0;
-      $$('.ini-sec').forEach((s) => { let k = 0; $$('.ini-mod', s).forEach((a) => { const ok = !t || a.dataset.t.normalize('NFD').replace(/[̀-ͯ]/g, '').includes(t); a.hidden = !ok; if (ok) k++; }); s.hidden = !k; vis += k; });
-      $('#ini-vacio').hidden = !!vis;
+      $$('#ini-res .ini-mod').forEach((a) => { const ok = !!t && a.dataset.t.includes(t); a.hidden = !ok; if (ok) vis++; });
+      $('#ini-vacio').hidden = !t || !!vis;
     };
-    q.onkeydown = (e) => { if (e.key === 'Enter') { const a = $$('.ini-mod').find((x) => !x.hidden); if (a) location.hash = a.getAttribute('href'); } };
+    q.onkeydown = (e) => { if (e.key === 'Enter') { const a = $$('#ini-res .ini-mod').find((x) => !x.hidden); if (a) location.hash = a.getAttribute('href'); } };
     if (window.matchMedia('(min-width: 900px)').matches) setTimeout(() => q.focus({ preventScroll: true }), 50);
-  };  async function router() {
+  };
+ async function router() {
     if (!S.user) return;
     closeModal();
     const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('?')[0];
@@ -414,8 +443,14 @@
     const view = nav ? id : 'inicio';
     document.body.classList.toggle('contando', (view === 'conteo' && /[?&]id=/.test(location.hash)) || (view === 'checklist' && /[?&]r=/.test(location.hash)));
     const hm = $('#hd-mod');
-    if (hm) hm.innerHTML = view === 'inicio' ? '' : `<a href="#/inicio">Inicio</a><span>›</span>${nav && nav.sec0 ? '' : ''}<b>${icono(view)}${esc(nav ? nav.lbl : '')}</b>`;
-    document.body.classList.toggle('en-inicio', view === 'inicio');
+    if (hm) {
+      const ar = view === 'inicio' ? AREAS.find((x) => x.id === (location.hash.match(/[?&]a=([\w-]+)/) || [])[1]) : areaDe(view);
+      const multi = ar && areasVisibles().some((x) => x.id === ar.id && x.items.length > 1);
+      hm.innerHTML = view === 'inicio'
+        ? (ar ? `<a href="#/inicio">Inicio</a><span>›</span><b>${icono(ar.ico)}${esc(ar.lbl)}</b>` : '')
+        : `<a href="#/inicio">Inicio</a><span>›</span>${multi ? `<a href="#/inicio?a=${ar.id}">${esc(ar.lbl)}</a><span>›</span>` : ''}<b>${icono(view)}${esc(nav ? nav.lbl : '')}</b>`;
+    }
+    document.body.classList.toggle('en-inicio', view === 'inicio' && !/[?&]a=/.test(location.hash));
     window.scrollTo(0, 0);
     const main = $('#main');
     main.innerHTML = '<p class="muted">Cargando…</p>';
