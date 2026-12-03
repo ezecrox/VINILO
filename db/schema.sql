@@ -1106,3 +1106,29 @@ INSERT INTO roles (codigo, nombre, descripcion, permisos, sistema) VALUES
   ('CAJERO', 'Cajero', 'Vende en mostrador, cobra, factura, maneja la caja y las cuentas corrientes', 'posVender,posCobrar,posCaja,posCuentas,posReportes', FALSE),
   ('COCINA', 'Cocina / Barra', 'Ve las comandas en la pantalla de cocina o barra y las marca como listas', 'posCocina', FALSE)
 ON CONFLICT (codigo) DO NOTHING;
+
+-- ===== Plano del salón: tamaños, banquetas de barra, elementos (paredes, rejas, barras…) y varios salones =====
+ALTER TABLE pos_mesas ADD COLUMN IF NOT EXISTS w NUMERIC(6,2);   -- ancho y alto en % del ancho del plano (NULL = según la forma)
+ALTER TABLE pos_mesas ADD COLUMN IF NOT EXISTS h NUMERIC(6,2);
+ALTER TABLE pos_mesas DROP CONSTRAINT IF EXISTS pos_mesas_forma_check;
+ALTER TABLE pos_mesas ADD CONSTRAINT pos_mesas_forma_check CHECK (forma IN ('CUAD','RED','RECT','BANQ'));
+CREATE TABLE IF NOT EXISTS pos_salones (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  nombre      VARCHAR(40) NOT NULL,
+  orden       INT NOT NULL DEFAULT 100,
+  alto        INT NOT NULL DEFAULT 56,        -- alto del plano en % del ancho (56 ≈ 16:9)
+  UNIQUE (sucursal_id, nombre)
+);
+CREATE TABLE IF NOT EXISTS pos_plano (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  sector      VARCHAR(40) NOT NULL,
+  tipo        VARCHAR(8) NOT NULL CHECK (tipo IN ('PARED','REJA','BARRA','COLUMNA','PUERTA','PLANTA','TEXTO')),
+  x           NUMERIC(6,2) NOT NULL DEFAULT 10,
+  y           NUMERIC(6,2) NOT NULL DEFAULT 10,
+  w           NUMERIC(6,2) NOT NULL DEFAULT 20,
+  h           NUMERIC(6,2) NOT NULL DEFAULT 1,
+  texto       VARCHAR(60)
+);
+CREATE INDEX IF NOT EXISTS idx_pos_plano_suc ON pos_plano (sucursal_id, sector);

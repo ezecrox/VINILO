@@ -199,13 +199,23 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const { rows } = await query('SELECT * FROM pos_mesas WHERE sucursal_id = $1 AND activa ORDER BY sector, nombre', [suc]);
     return rows;
   });
+  const FORMAS = ['CUAD', 'RED', 'RECT', 'BANQ'];
+  const TAM = { CUAD: [8, 8], RED: [8, 8], RECT: [15, 8], BANQ: [4, 4] };
+  const clamp = (v, a, b, d) => { const x = Number(v); return Number.isFinite(x) ? Math.max(a, Math.min(b, Math.round(x * 100) / 100)) : d; };
+  const datosMesa = (x) => {
+    const forma = FORMAS.includes(x.forma) ? x.forma : 'CUAD';
+    return [str(x.sector, 40) || 'Salón', str(x.nombre, 20), clamp(x.x, 0, 98, 10), clamp(x.y, 0, 98, 10), forma,
+      Math.max(1, Math.min(40, toInt(x.capacidad) || (forma === 'BANQ' ? 1 : 4))), x.w == null || x.w === '' ? null : clamp(x.w, 2, 60, TAM[forma][0]), x.h == null || x.h === '' ? null : clamp(x.h, 2, 60, TAM[forma][1])];
+  };
+  async function asegurarSalon(db, suc, nombre) {
+    await db.query('INSERT INTO pos_salones (sucursal_id, nombre, orden) VALUES ($1,$2,(SELECT COALESCE(MAX(orden),0)+1 FROM pos_salones WHERE sucursal_id = $1)) ON CONFLICT (sucursal_id, nombre) DO NOTHING', [suc, nombre]);
+  }
   route('POST', '/api/pos/mesas', async ({ user, body }) => {
     permitir(user, 'posConfig');
     const suc = exigirSuc(user, body.sucursal_id);
-    const nombre = str(body.nombre, 20); if (!nombre) fail(400, 'Poné el número o nombre de la mesa');
-    const { rows } = await query(`INSERT INTO pos_mesas (sucursal_id, sector, nombre, x, y, forma, capacidad) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [suc, str(body.sector, 40) || 'Salón', nombre, Math.max(0, Math.min(95, n(body.x) || 10)), Math.max(0, Math.min(92, n(body.y) || 10)),
-        ['CUAD', 'RED', 'RECT'].includes(body.forma) ? body.forma : 'CUAD', Math.max(1, Math.min(40, toInt(body.capacidad) || 4))]);
+    const d = datosMesa(body); if (!d[1]) fail(400, 'Poné el número o nombre de la mesa');
+    await asegurarSalon({ query }, suc, d[0]);
+    const { rows } = await query(`INSERT INTO pos_mesas (sucursal_id, sector, nombre, x, y, forma, capacidad, w, h) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`, [suc, ...d]);
     bump(suc); return rows[0];
   });
   route('PUT', '/api/pos/mesas/:id', async ({ user, params, body }) => {
@@ -213,10 +223,101 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const { rows: m } = await query('SELECT * FROM pos_mesas WHERE id = $1', [toInt(params.id)]); if (!m[0]) fail(404, 'Mesa inexistente');
     exigirSuc(user, m[0].sucursal_id);
     const x = { ...m[0], ...body };
-    await query('UPDATE pos_mesas SET sector=$2, nombre=$3, x=$4, y=$5, forma=$6, capacidad=$7, activa=$8 WHERE id=$1',
-      [m[0].id, str(x.sector, 40) || 'Salón', str(x.nombre, 20) || m[0].nombre, Math.max(0, Math.min(95, n(x.x))), Math.max(0, Math.min(92, n(x.y))),
-        ['CUAD', 'RED', 'RECT'].includes(x.forma) ? x.forma : 'CUAD', Math.max(1, Math.min(40, toInt(x.capacidad) || 4)), isTrue(x.activa)]);
+    if (body.activa !== undefined && !isTrue(body.activa)) {
+      const { rows: oc } = await query("SELECT numero FROM pos_ventas WHERE mesa_id = $1 AND estado IN ('ABIERTA','CUENTA')", [m[0].id]);
+      if (oc[0]) fail(409, `La mesa tiene la venta #${oc[0].numero} abierta: cobrala o pasala a otra mesa antes de quitarla`);
+    }
+    const d = datosMesa(x); d[1] = d[1] || m[0].nombre;
+    await asegurarSalon({ query }, m[0].sucursal_id, d[0]);
+    await query('UPDATE pos_mesas SET sector=$2, nombre=$3, x=$4, y=$5, forma=$6, capacidad=$7, w=$8, h=$9, activa=$10 WHERE id=$1', [m[0].id, ...d, x.activa === true || x.activa === 't' || x.activa === 'true']);
     bump(m[0].sucursal_id); return { ok: true };
+  });
+
+  // ---- Salones de cada sucursal ----
+  route('POST', '/api/pos/salones', async ({ user, body }) => {
+    permitir(user, 'posConfig');
+    const suc = exigirSuc(user, body.sucursal_id);
+    const nombre = str(body.nombre, 40); if (!nombre) fail(400, 'Poné el nombre del salón');
+    const { rows: ya } = await query('SELECT 1 FROM pos_salones WHERE sucursal_id = $1 AND lower(nombre) = lower($2)', [suc, nombre]); if (ya[0]) fail(409, 'Ya hay un salón con ese nombre');
+    await asegurarSalon({ query }, suc, nombre);
+    bump(suc); return { ok: true, nombre };
+  });
+  route('PUT', '/api/pos/salones', async ({ user, body }) => {
+    permitir(user, 'posConfig');
+    const suc = exigirSuc(user, body.sucursal_id);
+    const viejo = str(body.nombre, 40), nuevo = str(body.nuevo, 40) || viejo; if (!viejo) fail(400, 'Falta el salón');
+    return tx(async (db) => {
+      await asegurarSalon(db, suc, viejo);
+      if (nuevo !== viejo) {
+        const { rows: ya } = await db.query('SELECT 1 FROM pos_salones WHERE sucursal_id = $1 AND nombre = $2', [suc, nuevo]); if (ya[0]) fail(409, 'Ya hay un salón con ese nombre');
+        await db.query('UPDATE pos_salones SET nombre = $3 WHERE sucursal_id = $1 AND nombre = $2', [suc, viejo, nuevo]);
+        await db.query('UPDATE pos_mesas SET sector = $3 WHERE sucursal_id = $1 AND sector = $2', [suc, viejo, nuevo]);
+        await db.query('UPDATE pos_plano SET sector = $3 WHERE sucursal_id = $1 AND sector = $2', [suc, viejo, nuevo]);
+      }
+      if (body.alto !== undefined) await db.query('UPDATE pos_salones SET alto = $3 WHERE sucursal_id = $1 AND nombre = $2', [suc, nuevo, Math.max(30, Math.min(150, toInt(body.alto) || 56))]);
+      if (body.orden !== undefined) await db.query('UPDATE pos_salones SET orden = $3 WHERE sucursal_id = $1 AND nombre = $2', [suc, nuevo, toInt(body.orden) || 100]);
+      bump(suc); return { ok: true, nombre: nuevo };
+    });
+  });
+  route('DELETE', '/api/pos/salones', async ({ user, url }) => {
+    permitir(user, 'posConfig');
+    const suc = exigirSuc(user, url.searchParams.get('suc')), nombre = str(url.searchParams.get('nombre'), 40);
+    return tx(async (db) => {
+      const { rows: oc } = await db.query("SELECT COUNT(*) AS c FROM pos_ventas v JOIN pos_mesas m ON m.id = v.mesa_id WHERE m.sucursal_id = $1 AND m.sector = $2 AND v.estado IN ('ABIERTA','CUENTA')", [suc, nombre]);
+      if (Number(oc[0].c)) fail(409, 'Hay mesas abiertas en ese salón: cerralas antes de borrarlo');
+      await db.query('UPDATE pos_mesas SET activa = FALSE WHERE sucursal_id = $1 AND sector = $2', [suc, nombre]);
+      await db.query('DELETE FROM pos_plano WHERE sucursal_id = $1 AND sector = $2', [suc, nombre]);
+      await db.query('DELETE FROM pos_salones WHERE sucursal_id = $1 AND nombre = $2', [suc, nombre]);
+      bump(suc); return { ok: true };
+    });
+  });
+
+  // ---- Elementos del plano (paredes, rejas, barras, columnas, puertas, plantas, carteles) ----
+  const TIPOS_PLANO = ['PARED', 'REJA', 'BARRA', 'COLUMNA', 'PUERTA', 'PLANTA', 'TEXTO'];
+  const datosPlano = (b) => [str(b.sector, 40) || 'Salón', TIPOS_PLANO.includes(b.tipo) ? b.tipo : fail(400, 'Elemento inválido'),
+    clamp(b.x, 0, 99, 10), clamp(b.y, 0, 99, 10), clamp(b.w, 0.5, 100, 20), clamp(b.h, 0.5, 100, 1), str(b.texto, 60)];
+  route('POST', '/api/pos/plano', async ({ user, body }) => {
+    permitir(user, 'posConfig');
+    const suc = exigirSuc(user, body.sucursal_id);
+    const d = datosPlano(body); await asegurarSalon({ query }, suc, d[0]);
+    const { rows } = await query('INSERT INTO pos_plano (sucursal_id, sector, tipo, x, y, w, h, texto) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *', [suc, ...d]);
+    bump(suc); return rows[0];
+  });
+  route('PUT', '/api/pos/plano/:id', async ({ user, params, body }) => {
+    permitir(user, 'posConfig');
+    const { rows } = await query('SELECT * FROM pos_plano WHERE id = $1', [toInt(params.id)]); if (!rows[0]) fail(404, 'Elemento inexistente');
+    exigirSuc(user, rows[0].sucursal_id);
+    await query('UPDATE pos_plano SET sector=$2, tipo=$3, x=$4, y=$5, w=$6, h=$7, texto=$8 WHERE id=$1', [rows[0].id, ...datosPlano({ ...rows[0], ...body })]);
+    bump(rows[0].sucursal_id); return { ok: true };
+  });
+  route('DELETE', '/api/pos/plano/:id', async ({ user, params }) => {
+    permitir(user, 'posConfig');
+    const { rows } = await query('DELETE FROM pos_plano WHERE id = $1 RETURNING sucursal_id', [toInt(params.id)]);
+    if (rows[0]) { exigirSuc(user, rows[0].sucursal_id); bump(rows[0].sucursal_id); }
+    return { ok: true };
+  });
+  // Barra con banquetas: cada banqueta es una mesa (B1, B2, …) alineada debajo de la barra
+  route('POST', '/api/pos/barra', async ({ user, body }) => {
+    permitir(user, 'posConfig');
+    const suc = exigirSuc(user, body.sucursal_id);
+    const sector = str(body.sector, 40) || 'Salón', n = Math.max(1, Math.min(30, toInt(body.asientos) || 6));
+    const pref = str(body.prefijo, 6) || 'B', x = clamp(body.x, 0, 90, 10), y = clamp(body.y, 0, 90, 10), alto = Math.max(30, Math.min(150, toInt(body.alto) || 56));
+    const paso = 5, ancho = Math.min(98 - x, n * paso + 1);
+    return tx(async (db) => {
+      await asegurarSalon(db, suc, sector);
+      await db.query("INSERT INTO pos_plano (sucursal_id, sector, tipo, x, y, w, h, texto) VALUES ($1,$2,'BARRA',$3,$4,$5,4,$6)", [suc, sector, x, y, ancho, str(body.texto, 60) || 'Barra']);
+      const { rows: usados } = await db.query('SELECT nombre FROM pos_mesas WHERE sucursal_id = $1 AND activa', [suc]);
+      const ocupado = new Set(usados.map((r) => r.nombre));
+      let k = 1;
+      // y de las banquetas: justo debajo de la barra (la barra mide 4 % del ancho → en % del alto del plano)
+      const yb = Math.min(96, y + (4 / alto) * 100 + 1);
+      for (let i = 0; i < n; i++) {
+        while (ocupado.has(`${pref}${k}`)) k++;
+        ocupado.add(`${pref}${k}`);
+        await db.query("INSERT INTO pos_mesas (sucursal_id, sector, nombre, x, y, forma, capacidad, w, h) VALUES ($1,$2,$3,$4,$5,'BANQ',1,4,4)", [suc, sector, `${pref}${k}`, Math.min(96, x + 0.5 + i * paso), yb]);
+      }
+      bump(suc); return { ok: true };
+    });
   });
 
   // ---- Cajas ----
@@ -365,8 +466,9 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   route('GET', '/api/pos/salon', async ({ user, url }) => {
     algunoPos(user);
     const suc = exigirSuc(user, url.searchParams.get('suc'));
+    const [{ rows: plano }, { rows: salones }] = await Promise.all([query('SELECT * FROM pos_plano WHERE sucursal_id = $1 ORDER BY id', [suc]), query('SELECT * FROM pos_salones WHERE sucursal_id = $1', [suc])]);
     const [{ rows: mesas }, { rows: ventas }] = await Promise.all([
-      query('SELECT id, sector, nombre, x, y, forma, capacidad FROM pos_mesas WHERE sucursal_id = $1 AND activa ORDER BY sector, nombre', [suc]),
+      query('SELECT id, sector, nombre, x, y, forma, capacidad, w, h FROM pos_mesas WHERE sucursal_id = $1 AND activa ORDER BY sector, nombre', [suc]),
       query(`SELECT v.id, v.numero, v.tipo, v.estado, v.mesa_id, v.mozo_id, u.nombre AS mozo, v.comensales, v.total, v.abierta_en, v.cuenta_en, v.cliente_nombre, v.telefono, v.direccion,
           v.delivery_estado, v.repartidor, v.envio,
           COUNT(i.id) FILTER (WHERE i.estado = 'PENDIENTE') AS pendientes, COUNT(i.id) FILTER (WHERE i.estado = 'ENVIADO') AS en_cocina,
@@ -376,7 +478,9 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
         GROUP BY v.id, u.nombre ORDER BY v.abierta_en`, [suc])]);
     return {
       v: version.get(suc) || 0,
-      mesas: mesas.map((m) => ({ ...m, id: Number(m.id), x: n(m.x), y: n(m.y), capacidad: Number(m.capacidad) })),
+      mesas: mesas.map((m) => ({ ...m, id: Number(m.id), x: n(m.x), y: n(m.y), capacidad: Number(m.capacidad), w: m.w == null ? TAM[m.forma][0] : n(m.w), h: m.h == null ? TAM[m.forma][1] : n(m.h) })),
+      plano: plano.map((e) => ({ ...e, id: Number(e.id), x: n(e.x), y: n(e.y), w: n(e.w), h: n(e.h) })),
+      salones: (() => { const l = salones.map((x) => ({ nombre: x.nombre, orden: Number(x.orden), alto: Number(x.alto) })); for (const m of mesas) if (!l.some((x) => x.nombre === m.sector)) l.push({ nombre: m.sector, orden: 999, alto: 56 }); return l.sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre)); })(),
       ventas: ventas.map((v) => ({ ...v, id: Number(v.id), mesa_id: v.mesa_id && Number(v.mesa_id), mozo_id: v.mozo_id && Number(v.mozo_id), total: n(v.total), envio: n(v.envio),
         pendientes: Number(v.pendientes), en_cocina: Number(v.en_cocina), listos: Number(v.listos), items: Number(v.items) })),
     };

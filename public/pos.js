@@ -71,57 +71,115 @@
     main.innerHTML = `<div class="ps-head"><h1>Salón</h1>${selSuc(() => cargar())}<div class="ps-tabs" id="ps-sec"></div><span class="spacer"></span>
       ${puede('posConfig') ? '<button class="btn sec sm" id="ps-edit">✏️ Editar plano</button>' : ''}
       <button class="btn sec sm" id="ps-mos">+ Mostrador</button><button class="btn sec sm" id="ps-del">+ Delivery</button></div>
-      <div class="ps-leyenda"><span class="l-libre">Libre</span><span class="l-ocup">Ocupada</span><span class="l-cuenta">Pidió la cuenta</span><span class="l-listo">🔔 Listo en cocina</span><span class="l-pend">⏳ Sin enviar</span></div>
+      <div class="ps-pal" id="ps-pal" hidden></div>
+      <div class="ps-leyenda" id="ps-ley"><span class="l-libre">Libre</span><span class="l-ocup">Ocupada</span><span class="l-cuenta">Pidió la cuenta</span><span class="l-listo">🔔 Listo en cocina</span><span class="l-pend">⏳ Sin enviar</span></div>
       <div class="ps-plano" id="ps-plano"></div><div id="ps-otras"></div>`;
     $('#ps-mos').onclick = () => nuevaMostrador('salon');
     $('#ps-del').onclick = () => nuevoDelivery('salon');
-    if ($('#ps-edit')) $('#ps-edit').onclick = () => { editar = !editar; $('#ps-edit').textContent = editar ? '✅ Listo' : '✏️ Editar plano'; pintar(); };
+    if ($('#ps-edit')) $('#ps-edit').onclick = () => { editar = !editar; $('#ps-edit').textContent = editar ? '✅ Terminar' : '✏️ Editar plano'; pintar(); };
     async function cargar() { datos = await C.api(`/api/pos/salon?suc=${P.suc}`); pintar(); }
+    const salonAct = () => datos.salones.find((s) => s.nombre === sector) || { nombre: sector, alto: 56 };
+    const ICON = { PARED: 'Pared', REJA: 'Reja', BARRA: 'Barra', COLUMNA: 'Columna', PUERTA: 'Puerta', PLANTA: 'Planta', TEXTO: 'Cartel' };
+    const TAM_EL = { PARED: [30, 1], REJA: [30, 1.2], BARRA: [30, 4], COLUMNA: [2.5, 2.5], PUERTA: [7, 1.4], PLANTA: [3.5, 3.5], TEXTO: [14, 3] };
     function pintar() {
-      const sectores = [...new Set(datos.mesas.map((m) => m.sector))];
-      if (!sectores.includes(sector)) sector = sectores[0] || 'Salón';
-      $('#ps-sec').innerHTML = sectores.length > 1 ? sectores.map((s) => `<button class="${s === sector ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('') : '';
+      const salones = datos.salones.length ? datos.salones : [{ nombre: 'Salón', alto: 56 }];
+      if (!salones.some((s) => s.nombre === sector)) sector = salones[0].nombre;
+      $('#ps-sec').innerHTML = salones.length > 1 || editar ? salones.map((s) => `<button class="${s.nombre === sector ? 'on' : ''}" data-s="${esc(s.nombre)}">${esc(s.nombre)}</button>`).join('') : '';
       $$('#ps-sec button').forEach((b) => (b.onclick = () => { sector = b.dataset.s; localStorage.setItem('pos_sector', sector); pintar(); }));
+      $('#ps-ley').hidden = editar;
+      const pal = $('#ps-pal'); pal.hidden = !editar;
+      if (editar) {
+        pal.innerHTML = `<div class="pp-g"><small>Mesas</small><button data-m="CUAD"><i class="ic-cuad"></i>Cuadrada</button><button data-m="RED"><i class="ic-red"></i>Redonda</button><button data-m="RECT"><i class="ic-rect"></i>Rectangular</button><button data-barra="1"><i class="ic-barra"></i>Barra con banquetas</button></div>
+          <div class="pp-g"><small>Elementos</small>${Object.keys(TAM_EL).map((t) => `<button data-e="${t}"><i class="ic-${t.toLowerCase()}"></i>${ICON[t]}</button>`).join('')}</div>
+          <div class="pp-g"><small>Salón «${esc(sector)}»</small><button data-s="nuevo">+ Nuevo salón</button><button data-s="ren">Renombrar</button><select data-s="alto" title="Largo del plano">${[[40, 'Plano ancho'], [56, 'Plano normal'], [75, 'Plano alto'], [100, 'Plano cuadrado'], [140, 'Plano muy alto']].map(([v, t]) => `<option value="${v}" ${v === salonAct().alto ? 'selected' : ''}>${t}</option>`).join('')}</select><button data-s="borrar" class="pp-del">Borrar salón</button></div>
+          <p class="muted pp-ayuda">Arrastrá para mover · tirá de la esquina ◢ para cambiar el tamaño · tocá un elemento para editarlo, girarlo o borrarlo.</p>`;
+        $$('[data-m]', pal).forEach((b) => (b.onclick = () => conCarga(b, async () => { const f = b.dataset.m; await C.api('/api/pos/mesas', { method: 'POST', body: { sucursal_id: P.suc, sector, forma: f, nombre: proximoNombre(), x: 44, y: 40, capacidad: f === 'RECT' ? 6 : f === 'RED' ? 4 : 4 } }); await cargar(); })));
+        $$('[data-e]', pal).forEach((b) => (b.onclick = () => conCarga(b, async () => { const t = b.dataset.e, [w, h] = TAM_EL[t]; await C.api('/api/pos/plano', { method: 'POST', body: { sucursal_id: P.suc, sector, tipo: t, x: 35, y: 45, w, h, texto: t === 'TEXTO' ? 'Cocina' : t === 'BARRA' ? 'Barra' : null } }); await cargar(); })));
+        $('[data-barra]', pal).onclick = () => nuevaBarra();
+        $('[data-s="nuevo"]', pal).onclick = async () => { const n = await pedir('Nuevo salón', { label: 'Nombre (ej.: Patio, Terraza, Planta alta)' }); if (n) conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'POST', body: { sucursal_id: P.suc, nombre: n } }); sector = n; localStorage.setItem('pos_sector', n); await cargar(); }); };
+        $('[data-s="ren"]', pal).onclick = async () => { const n = await pedir('Renombrar salón', { valor: sector }); if (n && n !== sector) conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'PUT', body: { sucursal_id: P.suc, nombre: sector, nuevo: n } }); sector = n; localStorage.setItem('pos_sector', n); await cargar(); }); };
+        $('[data-s="alto"]', pal).onchange = (e) => conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'PUT', body: { sucursal_id: P.suc, nombre: sector, alto: Number(e.target.value) } }); await cargar(); });
+        $('[data-s="borrar"]', pal).onclick = () => { if (!confirm(`¿Borrar el salón «${sector}» con todas sus mesas y elementos?`)) return; conCarga(null, async () => { await C.api(`/api/pos/salones?suc=${P.suc}&nombre=${encodeURIComponent(sector)}`, { method: 'DELETE' }); sector = ''; await cargar(); }); };
+      }
       const plano = $('#ps-plano'); plano.classList.toggle('editando', editar);
+      plano.style.setProperty('--alto', salonAct().alto);
       const ventaDe = new Map(datos.ventas.filter((v) => v.mesa_id).map((v) => [v.mesa_id, v]));
       const mesas = datos.mesas.filter((m) => m.sector === sector).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
-      plano.innerHTML = mesas.map((m) => {
-        const v = ventaDe.get(m.id), est = !v ? 'libre' : v.estado === 'CUENTA' ? 'cuenta' : 'ocup';
-        return `<button class="ps-mesa ${est} f-${m.forma.toLowerCase()}" data-id="${m.id}" style="left:${m.x}%;top:${m.y}%">
-          <b>${esc(m.nombre)}</b>${v ? `<span class="m-tot">${pesos(v.total)}</span><span class="m-info">${durTxt(minutos(v.abierta_en))} · ${v.comensales || '-'}👤</span><span class="m-mozo">${esc((v.mozo || '').split(' ')[0])}</span>
-          ${v.listos ? `<i class="m-listo">🔔${v.listos}</i>` : ''}${v.pendientes ? `<i class="m-pend">⏳${v.pendientes}</i>` : ''}` : `<span class="m-cap">${m.capacidad}👤</span>`}</button>`;
-      }).join('') + (editar ? '<button class="btn sm ps-mas" id="ps-mas">+ Mesa</button>' : '') + (!mesas.length && !editar ? `<p class="muted ps-vacio">Todavía no hay mesas cargadas en ${esc(sector)}.${puede('posConfig') ? ' Tocá <b>✏️ Editar plano</b> para armarlo.' : ''}</p>` : '');
+      const elems = datos.plano.filter((e) => e.sector === sector);
+      const caja = (o) => `left:${o.x}%;top:${o.y}%;--w:${o.w};--h:${o.h};--m:${Math.min(o.w, o.h)}`;
+      plano.innerHTML = elems.map((e) => `<div class="ps-el el-${e.tipo.toLowerCase()} ${e.h > e.w ? 'vert' : ''}" data-e="${e.id}" style="${caja(e)}">${e.texto && ['TEXTO', 'BARRA'].includes(e.tipo) ? `<span>${esc(e.texto)}</span>` : ''}${editar ? '<b class="ps-rs"></b>' : ''}</div>`).join('')
+        + mesas.map((m) => {
+          const v = ventaDe.get(m.id), est = !v ? 'libre' : v.estado === 'CUENTA' ? 'cuenta' : 'ocup', chica = m.forma === 'BANQ' || Math.min(m.w, m.h) < 6;
+          return `<button class="ps-mesa ${est} f-${m.forma.toLowerCase()} ${chica ? 'chica' : ''}" data-id="${m.id}" style="${caja(m)}">
+            <b>${esc(m.nombre)}</b>${v ? `<span class="m-tot">${pesos(v.total)}</span>${chica ? '' : `<span class="m-info">${durTxt(minutos(v.abierta_en))} · ${v.comensales || '-'}👤</span><span class="m-mozo">${esc((v.mozo || '').split(' ')[0])}</span>`}
+            ${v.listos ? `<i class="m-listo">🔔${chica ? '' : v.listos}</i>` : ''}${v.pendientes ? `<i class="m-pend">⏳</i>` : ''}` : chica ? '' : `<span class="m-cap">${m.capacidad}👤</span>`}${editar ? '<b class="ps-rs"></b>' : ''}</button>`;
+        }).join('')
+        + (!mesas.length && !elems.length ? `<p class="muted ps-vacio">Todavía no hay nada en «${esc(sector)}».${puede('posConfig') ? (editar ? ' Agregá mesas y elementos con los botones de arriba.' : ' Tocá <b>✏️ Editar plano</b> para armarlo.') : ''}</p>` : '');
       $$('.ps-mesa', plano).forEach((b) => {
         const m = datos.mesas.find((x) => x.id === Number(b.dataset.id));
-        if (editar) arrastrable(b, m, plano); else b.onclick = () => abrirMesa(m, ventaDe.get(m.id));
+        if (editar) arrastrable(b, m, plano, `/api/pos/mesas/${m.id}`, () => editarMesa(m)); else b.onclick = () => abrirMesa(m, ventaDe.get(m.id));
       });
-      if ($('#ps-mas')) $('#ps-mas').onclick = () => editarMesa({ sector, nombre: String(datos.mesas.length + 1), x: 5 + (datos.mesas.length % 8) * 11, y: 8 + Math.floor(datos.mesas.length / 8) * 18, forma: 'CUAD', capacidad: 4 });
+      if (editar) $$('.ps-el', plano).forEach((d) => { const e = datos.plano.find((x) => x.id === Number(d.dataset.e)); arrastrable(d, e, plano, `/api/pos/plano/${e.id}`, () => editarElemento(e)); });
       const otras = datos.ventas.filter((v) => !v.mesa_id);
       $('#ps-otras').innerHTML = otras.length ? `<h2 style="margin-top:18px">Mostrador y delivery abiertos</h2><div class="ps-chips">${otras.map((v) => `<button class="ps-chip ${v.estado === 'CUENTA' ? 'cuenta' : ''}" data-v="${v.id}">${v.tipo === 'DELIVERY' ? '🛵' : '🧾'} ${esc(lugar(v))} · <b>${pesos(v.total)}</b>${v.listos ? ' 🔔' : ''}</button>`).join('')}</div>` : '';
-      $$('#ps-otras [data-v]').forEach((b) => (b.onclick = () => irA(Number(b.dataset.v) && datos.ventas.find((x) => x.id === Number(b.dataset.v)).tipo === 'DELIVERY' ? 'delivery' : 'mostrador', `v=${b.dataset.v}`)));
+      $$('#ps-otras [data-v]').forEach((b) => (b.onclick = () => irA(datos.ventas.find((x) => x.id === Number(b.dataset.v)).tipo === 'DELIVERY' ? 'delivery' : 'mostrador', `v=${b.dataset.v}`)));
     }
-    function arrastrable(b, m, plano) {
-      let ini = null, movio = false;
-      b.onpointerdown = (e) => { ini = { x: e.clientX, y: e.clientY, mx: m.x, my: m.y }; movio = false; b.setPointerCapture(e.pointerId); };
-      b.onpointermove = (e) => { if (!ini) return; const r = plano.getBoundingClientRect(); const dx = (e.clientX - ini.x) / r.width * 100, dy = (e.clientY - ini.y) / r.height * 100; if (Math.abs(dx) + Math.abs(dy) > 0.6) movio = true; m.x = Math.max(0, Math.min(94, ini.mx + dx)); m.y = Math.max(0, Math.min(90, ini.my + dy)); b.style.left = m.x + '%'; b.style.top = m.y + '%'; };
-      b.onpointerup = async () => { if (!ini) return; ini = null; if (movio) { try { await C.api(`/api/pos/mesas/${m.id}`, { method: 'PUT', body: { x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 } }); } catch (e) { C.toast(e.message, true); } } else editarMesa(m); };
+    function proximoNombre() { const nums = datos.mesas.map((m) => Number(m.nombre)).filter(Number.isFinite); return String((nums.length ? Math.max(...nums) : 0) + 1); }
+    // Arrastrar (mover) y tirar de la esquina (tamaño). Las medidas: x/y en % del plano, w/h en % del ancho del plano.
+    function arrastrable(el, o, plano, url, alTocar) {
+      let ini = null, modo = null, movio = false;
+      el.onpointerdown = (e) => { e.preventDefault(); modo = e.target.classList.contains('ps-rs') ? 'tam' : 'mover'; ini = { x: e.clientX, y: e.clientY, ox: o.x, oy: o.y, ow: o.w, oh: o.h }; movio = false; el.setPointerCapture(e.pointerId); el.classList.add('arrastrando'); };
+      el.onpointermove = (e) => {
+        if (!ini) return; const r = plano.getBoundingClientRect();
+        const dx = (e.clientX - ini.x) / r.width * 100, dy = (e.clientY - ini.y) / r.height * 100, dwx = (e.clientX - ini.x) / r.width * 100, dwy = (e.clientY - ini.y) / r.width * 100;
+        if (Math.abs(e.clientX - ini.x) + Math.abs(e.clientY - ini.y) > 4) movio = true;
+        const pas = (v) => Math.round(v * 2) / 2; // grilla de medio punto
+        if (modo === 'mover') { o.x = Math.max(0, Math.min(98, pas(ini.ox + dx))); o.y = Math.max(0, Math.min(98, pas(ini.oy + dy))); el.style.left = o.x + '%'; el.style.top = o.y + '%'; }
+        else { o.w = Math.max(0.5, Math.min(100, pas(ini.ow + dwx))); o.h = Math.max(0.5, Math.min(100, pas(ini.oh + dwy))); if (el.classList.contains('f-red') || el.classList.contains('f-banq') || el.classList.contains('f-cuad')) { const l = Math.max(o.w, o.h); o.w = l; o.h = l; } el.style.setProperty('--w', o.w); el.style.setProperty('--h', o.h); el.style.setProperty('--m', Math.min(o.w, o.h)); }
+      };
+      el.onpointerup = async () => {
+        if (!ini) return; ini = null; el.classList.remove('arrastrando');
+        if (!movio) return alTocar();
+        try { await C.api(url, { method: 'PUT', body: { x: o.x, y: o.y, w: o.w, h: o.h } }); } catch (err) { C.toast(err.message, true); cargar(); }
+      };
     }
     function editarMesa(m) {
       const md = C.modal(`<h2>${m.id ? 'Mesa ' + esc(m.nombre) : 'Nueva mesa'}</h2>
-        <div class="row"><div class="f"><label>Número / nombre</label><input id="em-n" value="${esc(m.nombre)}" maxlength="20"></div><div class="f"><label>Sector</label><input id="em-s" value="${esc(m.sector)}" list="em-sl" maxlength="40"><datalist id="em-sl">${[...new Set(datos.mesas.map((x) => x.sector))].map((s) => `<option value="${esc(s)}">`).join('')}</datalist></div></div>
-        <div class="row" style="margin-top:10px"><div class="f"><label>Forma</label><select id="em-f"><option value="CUAD">Cuadrada</option><option value="RED">Redonda</option><option value="RECT">Rectangular (larga)</option></select></div><div class="f"><label>Lugares</label><input id="em-c" type="number" min="1" max="40" value="${m.capacidad}"></div></div>
-        <div class="form-actions">${m.id ? '<button class="btn danger" id="em-del">Quitar mesa</button><span style="flex:1"></span>' : ''}<button class="btn ghost" data-close>Cancelar</button><button class="btn" id="em-ok">Guardar</button></div>`);
+        <div class="row"><div class="f"><label>Número / nombre</label><input id="em-n" value="${esc(m.nombre)}" maxlength="20"></div><div class="f"><label>Salón</label><select id="em-s">${datos.salones.map((s) => `<option ${s.nombre === m.sector ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div></div>
+        <div class="row" style="margin-top:10px"><div class="f"><label>Forma</label><select id="em-f"><option value="CUAD">Cuadrada</option><option value="RED">Redonda</option><option value="RECT">Rectangular</option><option value="BANQ">Banqueta de barra</option></select></div><div class="f s"><label>Lugares</label><input id="em-c" type="number" min="1" max="40" value="${m.capacidad}"></div></div>
+        <div class="row" style="margin-top:10px"><div class="f s"><label>Ancho</label><input id="em-w" type="number" step="0.5" min="2" max="60" value="${m.w}"></div><div class="f s"><label>Alto</label><input id="em-h" type="number" step="0.5" min="2" max="60" value="${m.h}"></div><div class="f"><label>&nbsp;</label><button class="btn sec" id="em-gir" type="button">↻ Girar 90°</button></div></div>
+        <div class="form-actions"><button class="btn danger" id="em-del">Quitar mesa</button><button class="btn ghost" id="em-dup">Duplicar</button><span style="flex:1"></span><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="em-ok">Guardar</button></div>`);
       $('#em-f', md).value = m.forma;
+      $('#em-gir', md).onclick = () => { const w = $('#em-w', md).value; $('#em-w', md).value = $('#em-h', md).value; $('#em-h', md).value = w; };
+      $('#em-f', md).onchange = (e) => { const t = { CUAD: [8, 8], RED: [8, 8], RECT: [15, 8], BANQ: [4, 4] }[e.target.value]; $('#em-w', md).value = t[0]; $('#em-h', md).value = t[1]; if (e.target.value === 'BANQ') $('#em-c', md).value = 1; };
       $('#em-ok', md).onclick = () => conCarga($('#em-ok', md), async () => {
-        const b = { sucursal_id: P.suc, nombre: $('#em-n', md).value, sector: $('#em-s', md).value, forma: $('#em-f', md).value, capacidad: $('#em-c', md).value, x: m.x, y: m.y, activa: true };
-        await C.api(m.id ? `/api/pos/mesas/${m.id}` : '/api/pos/mesas', { method: m.id ? 'PUT' : 'POST', body: b });
-        sector = b.sector || sector; C.closeModal(); cargar();
+        const b = { nombre: $('#em-n', md).value, sector: $('#em-s', md).value, forma: $('#em-f', md).value, capacidad: $('#em-c', md).value, w: $('#em-w', md).value, h: $('#em-h', md).value };
+        await C.api(`/api/pos/mesas/${m.id}`, { method: 'PUT', body: b }); C.closeModal(); cargar();
       });
-      if ($('#em-del', md)) $('#em-del', md).onclick = () => conCarga($('#em-del', md), async () => { await C.api(`/api/pos/mesas/${m.id}`, { method: 'PUT', body: { activa: false } }); C.closeModal(); cargar(); });
+      $('#em-dup', md).onclick = () => conCarga($('#em-dup', md), async () => { await C.api('/api/pos/mesas', { method: 'POST', body: { ...m, sucursal_id: P.suc, nombre: proximoNombre(), x: Math.min(95, m.x + 4), y: Math.min(92, m.y + 4) } }); C.closeModal(); cargar(); });
+      $('#em-del', md).onclick = () => conCarga($('#em-del', md), async () => { await C.api(`/api/pos/mesas/${m.id}`, { method: 'PUT', body: { activa: false } }); C.closeModal(); cargar(); });
+    }
+    function editarElemento(e) {
+      const md = C.modal(`<h2>${ICON[e.tipo]}</h2>
+        ${['TEXTO', 'BARRA'].includes(e.tipo) ? `<label>Texto</label><input id="ee-t" value="${esc(e.texto || '')}" maxlength="60">` : ''}
+        <div class="row" style="margin-top:10px"><div class="f"><label>Tipo</label><select id="ee-ti">${Object.keys(ICON).map((t) => `<option value="${t}" ${t === e.tipo ? 'selected' : ''}>${ICON[t]}</option>`).join('')}</select></div><div class="f s"><label>Largo</label><input id="ee-w" type="number" step="0.5" value="${e.w}"></div><div class="f s"><label>Grosor</label><input id="ee-h" type="number" step="0.5" value="${e.h}"></div></div>
+        <div class="form-actions"><button class="btn danger" id="ee-del">Borrar</button><button class="btn ghost" id="ee-dup">Duplicar</button><button class="btn sec" id="ee-gir">↻ Girar 90°</button><span style="flex:1"></span><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="ee-ok">Guardar</button></div>`);
+      const guardar = (extra = {}) => C.api(`/api/pos/plano/${e.id}`, { method: 'PUT', body: { tipo: $('#ee-ti', md).value, texto: $('#ee-t', md) ? $('#ee-t', md).value : e.texto, w: $('#ee-w', md).value, h: $('#ee-h', md).value, ...extra } });
+      $('#ee-ok', md).onclick = () => conCarga($('#ee-ok', md), async () => { await guardar(); C.closeModal(); cargar(); });
+      $('#ee-gir', md).onclick = () => conCarga($('#ee-gir', md), async () => { await guardar({ w: $('#ee-h', md).value, h: $('#ee-w', md).value }); C.closeModal(); cargar(); });
+      $('#ee-dup', md).onclick = () => conCarga($('#ee-dup', md), async () => { await C.api('/api/pos/plano', { method: 'POST', body: { ...e, sucursal_id: P.suc, x: Math.min(95, e.x + 3), y: Math.min(95, e.y + 5) } }); C.closeModal(); cargar(); });
+      $('#ee-del', md).onclick = () => conCarga($('#ee-del', md), async () => { await C.api(`/api/pos/plano/${e.id}`, { method: 'DELETE' }); C.closeModal(); cargar(); });
+    }
+    function nuevaBarra() {
+      const md = C.modal(`<h2>Barra con banquetas</h2><p class="muted">Cada banqueta funciona como una mesa (se le carga el pedido y se cobra aparte).</p>
+        <div class="row"><div class="f s"><label>Banquetas</label><input id="nb-n" type="number" min="1" max="30" value="8"></div><div class="f s"><label>Prefijo</label><input id="nb-p" value="B" maxlength="6"></div><div class="f"><label>Texto de la barra</label><input id="nb-t" value="Barra"></div></div>
+        <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="nb-ok">Crear</button></div>`);
+      $('#nb-ok', md).onclick = () => conCarga($('#nb-ok', md), async () => { await C.api('/api/pos/barra', { method: 'POST', body: { sucursal_id: P.suc, sector, asientos: $('#nb-n', md).value, prefijo: $('#nb-p', md).value, texto: $('#nb-t', md).value, x: 10, y: 8, alto: salonAct().alto } }); C.closeModal(); cargar(); });
     }
     async function abrirMesa(m, v) {
       if (v) return irA('salon', `v=${v.id}`);
       if (!puede('posVender')) return C.toast('No tenés permiso para abrir mesas', true);
+      if (m.forma === 'BANQ') return conCarga(null, async () => { const r = await C.api('/api/pos/ventas', { method: 'POST', body: { sucursal_id: P.suc, tipo: 'SALON', mesa_id: m.id, comensales: 1 } }); irA('salon', `v=${r.id}`); });
       const md = C.modal(`<h2>Abrir mesa ${esc(m.nombre)}</h2><p class="muted">¿Cuántas personas?</p><div class="ps-num">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<button class="btn sec" data-n="${k}">${k}</button>`).join('')}</div>
         <div class="row" style="margin-top:12px"><div class="f"><label>Otra cantidad</label><input id="am-n" type="number" min="1" max="99" inputmode="numeric"></div></div>
         <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="am-ok">Abrir</button></div>`);
@@ -130,7 +188,7 @@
       $('#am-ok', md).onclick = () => abrir(Number($('#am-n', md).value) || m.capacidad);
     }
     await cargar();
-    vivo(main.firstElementChild, cargar);
+    vivo(main.firstElementChild, async () => { if (!editar) await cargar(); });
   }
   async function nuevaMostrador(volver) {
     if (!puede('posVender')) return C.toast('No tenés permiso para vender', true);
@@ -284,7 +342,7 @@
     }
     async function elegirMesa() {
       const s = await C.api(`/api/pos/salon?suc=${P.suc}`); const ocup = new Set(s.ventas.map((x) => x.mesa_id));
-      const md = C.modal(`<h2>Pasar a otra mesa</h2><div class="ps-num">${s.mesas.filter((m) => !ocup.has(m.id)).map((m) => `<button class="btn sec" data-m="${m.id}">${esc(m.nombre)}</button>`).join('') || '<p class="muted">No hay mesas libres.</p>'}</div><div class="form-actions"><button class="btn ghost" data-close>Cancelar</button></div>`);
+      const md = C.modal(`<h2>Pasar a otra mesa</h2>${[...new Set(s.mesas.map((m) => m.sector))].map((sec) => { const l = s.mesas.filter((m) => m.sector === sec && !ocup.has(m.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true })); return l.length ? `${new Set(s.mesas.map((m) => m.sector)).size > 1 ? `<h3>${esc(sec)}</h3>` : ''}<div class="ps-num">${l.map((m) => `<button class="btn sec" data-m="${m.id}">${esc(m.nombre)}</button>`).join('')}</div>` : ''; }).join('') || '<p class="muted">No hay mesas libres.</p>'}<div class="form-actions"><button class="btn ghost" data-close>Cancelar</button></div>`);
       $$('[data-m]', md).forEach((b) => (b.onclick = () => conCarga(b, async () => { v = await C.api(`/api/pos/ventas/${id}`, { method: 'PUT', body: { mesa_id: Number(b.dataset.m) } }); C.closeModal(); pintarPedido(); })));
     }
     async function elegirMozo() {
