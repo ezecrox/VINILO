@@ -306,6 +306,7 @@ El sistema reemplaza a Fudo como punto de venta. **Transición**: se usan los do
 - **Caja** (`posCaja`): apertura con fondo, ingresos / egresos / retiros, resumen por medio de pago, arqueo al cierre con diferencia e impresión del cierre.
 - **Cuentas corrientes** (`posCuentas`): clientes (CUIT/DNI, condición de IVA), límite, saldo, movimientos, pagos (entran en la caja abierta), ajustes y resumen imprimible.
 - **Ventas y reportes** (`posReportes`): historial con filtros (día comercial de 6 a 6), detalle, reimpresión, reportes por medio de pago, tipo, mozo, hora, productos y comprobantes; exportación CSV (incluye libro de comprobantes).
+- **Todo por sucursal**: precios, IVA, estación y visibilidad de cada producto (`producto_pos`), categorías de la carta (`pos_categorias_suc`), medios de pago habilitados (`pos_medios_suc`), mesas y salones, cajas, impresoras, ARCA y pedido online. En Configuración del POS se elige la sucursal arriba y hay un botón para copiar la configuración de la carta y los medios de pago de un local al otro.
 - **Configuración del POS** (`posConfig`): cajas, factura al cobrar, propina sugerida, pie del ticket, descuento de stock, datos fiscales y prueba de conexión con ARCA, precios / IVA / estación por producto, categorías (estación, orden, color), medios de pago e impresoras.
 - Roles nuevos: **Mozo**, **Cajero** y **Cocina / Barra** (editables en Usuarios y roles).
 

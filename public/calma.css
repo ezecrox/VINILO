@@ -126,3 +126,4 @@ tbody tr:last-child td { border-bottom: 0; }
 .ps-com-card { border-radius: 16px; border-top-width: 6px; }
 .ps-on.nuevo { border-width: 1.5px !important; box-shadow: 0 8px 24px rgba(192,34,31,.10) !important; }
 .ps-estado, .ps-aviso, .ps-prod-sw, .on-combo, .on-nota { border-radius: 12px; }
+.ps-suc-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: rgba(22,95,150,.06); border: 1px solid rgba(22,95,150,.12); border-radius: 12px; padding: 10px 14px; margin: -4px 0 14px; color: var(--side); }

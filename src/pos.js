@@ -35,6 +35,11 @@ const cant = (v) => { const x = n(v); return Number.isInteger(x) ? String(x) : x
 
 module.exports = function registrarPos({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool }) {
   arca.usarPool(pool);
+  // Ajustes por sucursal: producto_pos (IVA, estación, visible) y pos_categorias_suc (estación, orden, color, visible)
+  const JOIN_SUC = (k) => `LEFT JOIN producto_pos ppos ON ppos.producto_id = p.id AND ppos.sucursal_id = $${k} LEFT JOIN pos_categorias_suc pcs ON pcs.sucursal_id = $${k} AND pcs.categoria = p.categoria`;
+  const EST_SQL = `COALESCE(ppos.estacion, NULLIF(p.pos_estacion, ''), pcs.estacion, CASE WHEN p.categoria ~* '(bebid|trago|cervez|vino|gin|c[oó]ctel|coctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)' THEN 'BARRA' ELSE 'COCINA' END)`;
+  const IVA_SQL = 'COALESCE(ppos.iva, p.iva)';
+  const VIS_SQL = 'COALESCE(ppos.visible, p.pos_visible)';
   // ---------- Versión por sucursal: las pantallas consultan cada 2 s y recargan cuando cambia ----------
   const version = new Map(), puente = new Map();
   const bump = (suc) => version.set(Number(suc), (version.get(Number(suc)) || 0) + 1);
@@ -80,6 +85,10 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       pagos: pagos.map((p) => ({ ...p, id: Number(p.id), medio_id: Number(p.medio_id), monto: n(p.monto), vuelto: n(p.vuelto), anulado: si(p.anulado) })),
       comprobantes: cbtes.map(cbteOut),
     };
+  }
+  async function mediosActivos(db, suc) {
+    const { rows } = await db.query('SELECT m.* FROM pos_medios m LEFT JOIN pos_medios_suc ms ON ms.medio_id = m.id AND ms.sucursal_id = $1 WHERE COALESCE(ms.activo, m.activo)', [suc]);
+    return new Map(rows.map((m) => [Number(m.id), m]));
   }
   const cbteOut = (c0) => { const c = { ...c0, tipo_cbte: Number(c0.tipo_cbte), pto_vta: Number(c0.pto_vta), doc_tipo: Number(c0.doc_tipo), cond_iva_receptor: c0.cond_iva_receptor == null ? null : Number(c0.cond_iva_receptor), produccion: si(c0.produccion), asociado_id: c0.asociado_id == null ? null : Number(c0.asociado_id), detalle_iva: typeof c0.detalle_iva === 'string' ? JSON.parse(c0.detalle_iva) : c0.detalle_iva };
     return { ...c, id: Number(c.id), numero: c.numero && Number(c.numero), total: n(c.total), neto: n(c.neto), iva: n(c.iva), tipo_nombre: arca.TIPOS[c.tipo_cbte], letra: arca.LETRA[c.tipo_cbte],
@@ -129,11 +138,13 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     algunoPos(user);
     const sucs = await sucursalesDe(user);
     const { rows: medios } = await query('SELECT id, nombre, tipo, activo, orden FROM pos_medios ORDER BY orden, id');
+    const { rows: mss } = await query('SELECT medio_id, sucursal_id, activo FROM pos_medios_suc');
+    const activoEn = (m, sid) => { const r = mss.find((x) => Number(x.medio_id) === Number(m.id) && Number(x.sucursal_id) === sid); return r ? si(r.activo) : si(m.activo); };
     const cfgs = {};
     const { rows: cajaImp } = await query("SELECT DISTINCT sucursal_id FROM pos_impresoras WHERE estacion = 'CAJA' AND activa");
     const conCaja = new Set(cajaImp.map((r) => Number(r.sucursal_id)));
     for (const s of sucs) cfgs[s.id] = { ...cfgPublica(await config({ query }, s.id)), tiene_caja: conCaja.has(s.id) };
-    return { sucursales: sucs, medios: medios.map((m) => ({ ...m, id: Number(m.id), activo: si(m.activo) })), config: cfgs, permisos: PERMS_POS.filter((p) => user.permisos.includes(p)), yo: { id: user.id, nombre: user.nombre } };
+    return { sucursales: sucs, medios: medios.map((m) => ({ ...m, id: Number(m.id), activo: si(m.activo), activo_suc: Object.fromEntries(sucs.map((x) => [x.id, activoEn(m, x.id)])) })), config: cfgs, permisos: PERMS_POS.filter((p) => user.permisos.includes(p)), yo: { id: user.id, nombre: user.nombre } };
   });
   route('GET', '/api/pos/version', async ({ user, url }) => {
     algunoPos(user);
@@ -172,6 +183,24 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       Math.max(0, Math.min(50, toInt(body.propina_sugerida) || 0)), str(body.ticket_pie, 500)]);
     bump(suc);
     return { ok: true };
+  });
+  // Copiar la configuración de la carta y los medios de pago de otra sucursal
+  route('POST', '/api/pos/config/:suc/copiar', async ({ user, params, body }) => {
+    permitir(user, 'posConfig');
+    const suc = exigirSuc(user, params.suc), desde = exigirSuc(user, body.desde);
+    if (suc === desde) fail(400, 'Elegí otra sucursal');
+    const que = new Set(Array.isArray(body.que) ? body.que : []);
+    return tx(async (db) => {
+      if (que.has('categorias')) await db.query(`INSERT INTO pos_categorias_suc (sucursal_id, categoria, estacion, orden, color, visible) SELECT $1, categoria, estacion, orden, color, visible FROM pos_categorias_suc WHERE sucursal_id = $2
+        ON CONFLICT (sucursal_id, categoria) DO UPDATE SET estacion = EXCLUDED.estacion, orden = EXCLUDED.orden, color = EXCLUDED.color, visible = EXCLUDED.visible`, [suc, desde]);
+      if (que.has('productos')) await db.query(`INSERT INTO producto_pos (producto_id, sucursal_id, iva, estacion, visible) SELECT producto_id, $1, iva, estacion, visible FROM producto_pos WHERE sucursal_id = $2
+        ON CONFLICT (producto_id, sucursal_id) DO UPDATE SET iva = EXCLUDED.iva, estacion = EXCLUDED.estacion, visible = EXCLUDED.visible`, [suc, desde]);
+      if (que.has('precios')) await db.query(`INSERT INTO producto_precios (producto_id, sucursal_id, precio) SELECT producto_id, $1, precio FROM producto_precios WHERE sucursal_id = $2
+        ON CONFLICT (producto_id, sucursal_id) DO NOTHING`, [suc, desde]);
+      if (que.has('medios')) await db.query(`INSERT INTO pos_medios_suc (medio_id, sucursal_id, activo) SELECT m.id, $1, COALESCE(ms.activo, m.activo) FROM pos_medios m LEFT JOIN pos_medios_suc ms ON ms.medio_id = m.id AND ms.sucursal_id = $2
+        ON CONFLICT (medio_id, sucursal_id) DO UPDATE SET activo = EXCLUDED.activo`, [suc, desde]);
+      bump(suc); return { ok: true };
+    });
   });
   route('POST', '/api/pos/config/:suc/token', async ({ user, params }) => {
     permitir(user, 'posConfig');
@@ -341,12 +370,18 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     permitir(user, 'posConfig');
     const nombre = str(body.nombre, 40); if (!nombre) fail(400, 'Poné el nombre');
     const tipo = ['EFECTIVO', 'DEBITO', 'CREDITO', 'QR', 'TRANSFERENCIA', 'CUENTA_CORRIENTE', 'OTRO'].includes(body.tipo) ? body.tipo : 'OTRO';
+    const suc = exigirSuc(user, body.sucursal_id);
     const { rows } = await query('INSERT INTO pos_medios (nombre, tipo, orden) VALUES ($1,$2,(SELECT COALESCE(MAX(orden),0)+1 FROM pos_medios)) RETURNING *', [nombre, tipo]).catch((e) => { if (e.code === '23505') fail(409, 'Ya existe un medio con ese nombre'); throw e; });
+    // El medio nuevo queda habilitado solo en la sucursal donde se creó
+    await query('INSERT INTO pos_medios_suc (medio_id, sucursal_id, activo) SELECT $1, s.id, s.id = $2 FROM sucursales s ON CONFLICT (medio_id, sucursal_id) DO UPDATE SET activo = EXCLUDED.activo', [rows[0].id, suc]);
     return rows[0];
   });
   route('PUT', '/api/pos/medios/:id', async ({ user, params, body }) => {
     permitir(user, 'posConfig');
-    await query('UPDATE pos_medios SET nombre = COALESCE($2, nombre), activo = $3 WHERE id = $1', [toInt(params.id), str(body.nombre, 40), isTrue(body.activo)]);
+    const suc = exigirSuc(user, body.sucursal_id);
+    if (body.nombre) await query('UPDATE pos_medios SET nombre = $2 WHERE id = $1', [toInt(params.id), str(body.nombre, 40)]);
+    if (body.activo !== undefined) await query('INSERT INTO pos_medios_suc (medio_id, sucursal_id, activo) VALUES ($1,$2,$3) ON CONFLICT (medio_id, sucursal_id) DO UPDATE SET activo = EXCLUDED.activo', [toInt(params.id), suc, isTrue(body.activo)]);
+    bump(suc);
     return { ok: true };
   });
 
@@ -412,11 +447,11 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   route('GET', '/api/pos/precios', async ({ user, url }) => {
     permitir(user, 'posConfig');
     const suc = exigirSuc(user, url.searchParams.get('suc'));
-    const { rows } = await query(`SELECT p.id, p.codigo, p.nombre, p.categoria, p.iva, p.pos_estacion, p.pos_visible, pp.precio, pp.actualizado_en
-      FROM productos p LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1
+    const { rows } = await query(`SELECT p.id, p.codigo, p.nombre, p.categoria, ${IVA_SQL} AS iva, ppos.estacion AS pos_estacion, ${VIS_SQL} AS pos_visible, pp.precio, pp.actualizado_en
+      FROM productos p LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1 ${JOIN_SUC(1)}
       WHERE p.activo AND p.tipo <> 'INGREDIENTE' AND (NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id AND ps.sucursal_id = $1))
       ORDER BY p.categoria NULLS LAST, p.nombre`, [suc]);
-    const { rows: cats } = await query('SELECT * FROM pos_categorias');
+    const { rows: cats } = await query('SELECT categoria, estacion, orden, color, visible FROM pos_categorias_suc WHERE sucursal_id = $1', [suc]);
     return { productos: rows.map((p) => ({ ...p, id: Number(p.id), iva: n(p.iva), precio: p.precio == null ? null : n(p.precio), pos_visible: si(p.pos_visible) })), categorias: cats };
   });
   route('PUT', '/api/pos/precios/:id', async ({ user, params, body }) => {
@@ -426,20 +461,22 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       if (body.precio === null || body.precio === '') await query('DELETE FROM producto_precios WHERE producto_id = $1 AND sucursal_id = $2', [pid, suc]);
       else { const p = n(body.precio); if (!(p >= 0) || p > 1e9) fail(400, 'Precio inválido'); await query('INSERT INTO producto_precios (producto_id, sucursal_id, precio) VALUES ($1,$2,$3) ON CONFLICT (producto_id, sucursal_id) DO UPDATE SET precio = EXCLUDED.precio, actualizado_en = now()', [pid, suc, r2(p)]); }
     }
-    if (body.iva !== undefined) { if (![0, 2.5, 5, 10.5, 21, 27].includes(n(body.iva))) fail(400, 'Alícuota de IVA inválida'); await query('UPDATE productos SET iva = $2 WHERE id = $1', [pid, n(body.iva)]); }
-    if (body.pos_estacion !== undefined) await query('UPDATE productos SET pos_estacion = $2 WHERE id = $1', [pid, ESTACIONES.includes(body.pos_estacion) ? body.pos_estacion : null]);
-    if (body.pos_visible !== undefined) await query('UPDATE productos SET pos_visible = $2 WHERE id = $1', [pid, isTrue(body.pos_visible)]);
+    const ajuste = async (col, val) => query(`INSERT INTO producto_pos (producto_id, sucursal_id, ${col}) VALUES ($1,$2,$3) ON CONFLICT (producto_id, sucursal_id) DO UPDATE SET ${col} = EXCLUDED.${col}`, [pid, suc, val]);
+    if (body.iva !== undefined) { if (![0, 2.5, 5, 10.5, 21, 27].includes(n(body.iva))) fail(400, 'Alícuota de IVA inválida'); await ajuste('iva', n(body.iva)); }
+    if (body.pos_estacion !== undefined) await ajuste('estacion', ESTACIONES.includes(body.pos_estacion) ? body.pos_estacion : null);
+    if (body.pos_visible !== undefined) await ajuste('visible', isTrue(body.pos_visible));
     bump(suc); return { ok: true };
   });
   route('PUT', '/api/pos/categorias', async ({ user, body }) => {
     permitir(user, 'posConfig');
+    const suc = exigirSuc(user, body.sucursal_id);
     for (const c of Array.isArray(body.categorias) ? body.categorias : []) {
       const cat = str(c.categoria, 80); if (!cat) continue;
-      await query(`INSERT INTO pos_categorias (categoria, estacion, orden, color, visible) VALUES ($1,$2,$3,$4,$5)
-        ON CONFLICT (categoria) DO UPDATE SET estacion = EXCLUDED.estacion, orden = EXCLUDED.orden, color = EXCLUDED.color, visible = EXCLUDED.visible`,
-      [cat, ESTACIONES.includes(c.estacion) ? c.estacion : 'COCINA', toInt(c.orden) || 100, /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : null, c.visible === undefined ? true : isTrue(c.visible)]);
+      await query(`INSERT INTO pos_categorias_suc (sucursal_id, categoria, estacion, orden, color, visible) VALUES ($1,$2,$3,$4,$5,$6)
+        ON CONFLICT (sucursal_id, categoria) DO UPDATE SET estacion = EXCLUDED.estacion, orden = EXCLUDED.orden, color = EXCLUDED.color, visible = EXCLUDED.visible`,
+      [suc, cat, ESTACIONES.includes(c.estacion) ? c.estacion : 'COCINA', toInt(c.orden) || 100, /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : null, c.visible === undefined ? true : isTrue(c.visible)]);
     }
-    for (const s of version.keys()) bump(s);
+    bump(suc);
     return { ok: true };
   });
 
@@ -447,12 +484,10 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   // Catálogo para vender
   // =====================================================================
   async function leerCatalogo(suc) {
-    const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, p.iva, pp.precio,
-        COALESCE(NULLIF(p.pos_estacion, ''), pc.estacion, CASE WHEN p.categoria ~* '(bebid|trago|cervez|vino|gin|c[oó]ctel|coctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)' THEN 'BARRA' ELSE 'COCINA' END) AS estacion, pc.orden, pc.color
-      FROM productos p JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1
-      LEFT JOIN pos_categorias pc ON pc.categoria = p.categoria
-      WHERE p.activo AND p.pos_visible AND p.tipo <> 'INGREDIENTE' AND COALESCE(pc.visible, TRUE)
-      ORDER BY COALESCE(pc.orden, 100), p.categoria NULLS LAST, p.nombre`, [suc]);
+    const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, ${IVA_SQL} AS iva, pp.precio, ${EST_SQL} AS estacion, pcs.orden, pcs.color
+      FROM productos p JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1 ${JOIN_SUC(1)}
+      WHERE p.activo AND ${VIS_SQL} AND p.tipo <> 'INGREDIENTE' AND COALESCE(pcs.visible, TRUE)
+      ORDER BY COALESCE(pcs.orden, 100), p.categoria NULLS LAST, p.nombre`, [suc]);
     const cats = []; const vistos = new Set();
     for (const r of rows) { const c = r.categoria || 'Varios'; if (!vistos.has(c)) { vistos.add(c); cats.push({ nombre: c, color: r.color || null }); } }
     return { categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: r.categoria || 'Varios', descripcion: r.descripcion, codigo_barras: r.codigo_barras, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
@@ -535,8 +570,8 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       for (const it of lista) {
         const cantidad = r2(n(it.cantidad) || 1); if (!(cantidad > 0 && cantidad <= 999)) fail(400, 'Cantidad inválida');
         if (it.producto_id) {
-          const { rows } = await db.query(`SELECT p.id, p.nombre, p.iva, pp.precio, COALESCE(NULLIF(p.pos_estacion, ''), pc.estacion, CASE WHEN p.categoria ~* '(bebid|trago|cervez|vino|gin|c[oó]ctel|coctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)' THEN 'BARRA' ELSE 'COCINA' END) AS estacion
-            FROM productos p LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $2 LEFT JOIN pos_categorias pc ON pc.categoria = p.categoria WHERE p.id = $1`, [toInt(it.producto_id), v.sucursal_id]);
+          const { rows } = await db.query(`SELECT p.id, p.nombre, ${IVA_SQL} AS iva, pp.precio, ${EST_SQL} AS estacion
+            FROM productos p LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $2 ${JOIN_SUC(2)} WHERE p.id = $1`, [toInt(it.producto_id), v.sucursal_id]);
           const p = rows[0]; if (!p) fail(400, 'Producto inexistente'); if (p.precio == null) fail(400, `"${p.nombre}" no tiene precio en ${v.sucursal}`);
           // Si ya hay el mismo producto sin enviar y sin nota, se suma a esa línea
           const nota = str(it.nota, 200);
@@ -784,10 +819,9 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   route('POST', '/api/pos/ventas/:id/cobrar', async ({ user, params, body }) => {
     permitir(user, 'posCobrar');
     const id = toInt(params.id);
-    const { rows: medios } = await query('SELECT * FROM pos_medios WHERE activo');
-    const medioDe = new Map(medios.map((m) => [Number(m.id), m]));
     const cerrada = await tx(async (db) => {
       let v = await leerVenta(db, id, { lock: true }); exigirVentaSuc(user, v); exigirAbierta(v);
+      const medioDe = await mediosActivos(db, v.sucursal_id);
       if (body.descuento_pct !== undefined) { const d = n(body.descuento_pct); if (!(d >= 0 && d <= 100)) fail(400, 'Descuento inválido'); await db.query('UPDATE pos_ventas SET descuento_pct = $2 WHERE id = $1', [id, d]); }
       if (body.cliente_id !== undefined) await db.query('UPDATE pos_ventas SET cliente_id = $2 WHERE id = $1', [id, body.cliente_id ? toInt(body.cliente_id) : null]);
       await enviarPendientes(db, v);
@@ -796,7 +830,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       const turno = await turnoAbierto(db, v.sucursal_id, body.turno_id ? toInt(body.turno_id) : null);
       const propina = Math.max(0, r2(n(body.propina)));
       const pagos = (Array.isArray(body.pagos) ? body.pagos : []).map((p) => ({ medio: medioDe.get(toInt(p.medio_id)), monto: r2(n(p.monto)), referencia: str(p.referencia, 80) })).filter((p) => p.monto > 0);
-      if (pagos.some((p) => !p.medio)) fail(400, 'Medio de pago inválido');
+      if (pagos.some((p) => !p.medio)) fail(400, `Medio de pago no habilitado en ${v.sucursal}`);
       const aCobrar = r2(tot.total + propina);
       const pagado = r2(pagos.reduce((a, p) => a + p.monto, 0));
       if (aCobrar > 0 && !pagos.length) fail(400, 'Cargá al menos un pago');
@@ -1091,7 +1125,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const suc = exigirSuc(user, body.sucursal_id);
     return tx(async (db) => {
       const { rows: c } = await db.query('SELECT * FROM pos_clientes WHERE id = $1 FOR UPDATE', [id]); if (!c[0]) fail(404, 'Cliente inexistente');
-      const { rows: m } = await db.query('SELECT * FROM pos_medios WHERE id = $1 AND activo', [toInt(body.medio_id)]); if (!m[0] || m[0].tipo === 'CUENTA_CORRIENTE') fail(400, 'Elegí con qué paga');
+      const md = (await mediosActivos(db, suc)).get(toInt(body.medio_id)); const m = md ? [md] : []; if (!m[0] || m[0].tipo === 'CUENTA_CORRIENTE') fail(400, 'Elegí con qué paga');
       const turno = await turnoAbierto(db, suc, body.turno_id ? toInt(body.turno_id) : null);
       const { rows: p } = await db.query("INSERT INTO pos_pagos (sucursal_id, tipo, cliente_id, turno_id, medio_id, monto, referencia, creado_por) VALUES ($1,'COBRO_CC',$2,$3,$4,$5,$6,$7) RETURNING id",
         [suc, id, turno.id, m[0].id, monto, str(body.referencia, 80), user.id]);
@@ -1342,8 +1376,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
         ventaId = Number(nv[0].id);
       } else if (p.nota) await db.query("UPDATE pos_ventas SET nota = CONCAT_WS(' · ', NULLIF(nota, ''), $2::text) WHERE id = $1", [ventaId, `Online: ${p.nota}`]);
       for (const it of items) {
-        const { rows: pr } = await db.query(`SELECT p.iva, COALESCE(NULLIF(p.pos_estacion, ''), pc.estacion, CASE WHEN p.categoria ~* '(bebid|trago|cervez|vino|gin|c[oó]ctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)' THEN 'BARRA' ELSE 'COCINA' END) AS estacion
-          FROM productos p LEFT JOIN pos_categorias pc ON pc.categoria = p.categoria WHERE p.id = $1`, [it.producto_id]);
+        const { rows: pr } = await db.query(`SELECT ${IVA_SQL} AS iva, ${EST_SQL} AS estacion FROM productos p ${JOIN_SUC(2)} WHERE p.id = $1`, [it.producto_id, suc]);
         await db.query('INSERT INTO pos_venta_items (venta_id, producto_id, nombre, cantidad, precio, iva, nota, estacion, cargado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
           [ventaId, it.producto_id, it.nombre, it.cantidad, it.precio, pr[0] ? n(pr[0].iva) : 21, it.nota ? `${it.nota} (online)` : (p.tipo === 'MESA' ? 'pedido desde la mesa' : null), pr[0] ? pr[0].estacion : 'COCINA', uid]);
       }

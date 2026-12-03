@@ -25,7 +25,7 @@
     return P.ini;
   }
   const cfg = () => (P.ini.config || {})[P.suc] || {};
-  const medios = () => P.ini.medios.filter((m) => m.activo);
+  const medios = () => P.ini.medios.filter((m) => (m.activo_suc ? m.activo_suc[P.suc] : m.activo));
   async function catalogo(forzar = false) {
     if (forzar || !P.cat || P.catSuc !== P.suc || Date.now() - P.catEn > 120000) { P.cat = await C.api(`/api/pos/catalogo?suc=${P.suc}`); P.catSuc = P.suc; P.catEn = Date.now(); }
     return P.cat;
@@ -872,9 +872,20 @@
     await inicio();
     const tab = param('tab') || 'general';
     main.innerHTML = `<div class="ps-head"><h1>Configuración del POS</h1>${selSuc(() => cargar())}</div>
+      <div class="ps-suc-banner" id="pc-suc"></div>
       <div class="tabs">${[['general', 'General y cajas'], ['online', 'Pedido online'], ['arca', 'Facturación ARCA'], ['precios', 'Precios y carta'], ['impresoras', 'Impresoras'], ['medios', 'Medios de pago']].map(([k, t]) => `<a href="#/pos-config?tab=${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}</div><div id="pc-c"></div>`;
     async function cargar() {
       const d = await C.api(`/api/pos/config/${P.suc}`), c = d.config, el = $('#pc-c');
+      const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
+      const otras = P.ini.sucursales.filter((s) => s.id !== P.suc);
+      $('#pc-suc').innerHTML = `<span>Estás configurando <b>${esc(nomSuc)}</b>. Todo lo de esta pantalla vale solo para este local.</span>${otras.length && ['precios', 'medios'].includes(tab) ? `<button class="btn ghost sm" id="pc-copiar">Copiar de ${esc(otras[0].nombre)}…</button>` : ''}`;
+      if ($('#pc-copiar')) $('#pc-copiar').onclick = () => {
+        const md = C.modal(`<h2>Copiar a ${esc(nomSuc)}</h2><div class="row"><div class="f"><label>Desde</label><select id="cp-d">${otras.map((o) => `<option value="${o.id}">${esc(o.nombre)}</option>`).join('')}</select></div></div>
+          <div style="margin-top:12px;display:grid;gap:6px"><label class="check"><input type="checkbox" value="categorias" checked> Categorías (estación, orden, color, visible)</label><label class="check"><input type="checkbox" value="productos" checked> Ajustes de productos (IVA, estación, visible)</label>
+          <label class="check"><input type="checkbox" value="precios"> Precios que falten en ${esc(nomSuc)} (no pisa los que ya tiene)</label><label class="check"><input type="checkbox" value="medios" checked> Medios de pago habilitados</label></div>
+          <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="cp-ok">Copiar</button></div>`);
+        $('#cp-ok', md).onclick = () => conCarga($('#cp-ok', md), async () => { await C.api(`/api/pos/config/${P.suc}/copiar`, { method: 'POST', body: { desde: Number($('#cp-d', md).value), que: $$('input[type=checkbox]:checked', md).map((i) => i.value) } }); C.closeModal(); P.cat = null; await inicio(true); C.toast('Configuración copiada'); cargar(); });
+      };
       const guardar = async (btn, extra) => conCarga(btn, async () => { await C.api(`/api/pos/config/${P.suc}`, { method: 'PUT', body: { ...c, ...extra } }); await inicio(true); C.toast('Guardado'); cargar(); });
       if (tab === 'general') {
         el.innerHTML = `<div class="card"><h2>Ventas</h2>
@@ -958,26 +969,26 @@
         $$('[data-re]').forEach((b) => (b.onclick = () => conCarga(b, async () => { await C.api(`/api/pos/impresiones/${b.dataset.re}/reintentar`, { method: 'POST' }); cargar(); })));
       }
       if (tab === 'medios') {
-        el.innerHTML = `<div class="card"><h2>Medios de pago</h2><p class="muted">Son los mismos para los dos locales.</p>${P.ini.medios.map((m) => `<div class="ps-fila"><label class="check"><input type="checkbox" data-md="${m.id}" ${m.activo ? 'checked' : ''}> ${esc(m.nombre)}</label><span class="muted">${{ EFECTIVO: 'Efectivo (da vuelto)', DEBITO: 'Tarjeta de débito', CREDITO: 'Tarjeta de crédito', QR: 'QR / billetera', TRANSFERENCIA: 'Transferencia', CUENTA_CORRIENTE: 'Cuenta corriente del cliente', OTRO: 'Otro' }[m.tipo]}</span></div>`).join('')}
+        el.innerHTML = `<div class="card"><h2>Medios de pago de ${esc(nomSuc)}</h2><p class="muted">Marcá los que se aceptan en este local.</p>${P.ini.medios.map((m) => `<div class="ps-fila"><label class="check"><input type="checkbox" data-md="${m.id}" ${(m.activo_suc ? m.activo_suc[P.suc] : m.activo) ? 'checked' : ''}> ${esc(m.nombre)}</label><span class="muted">${{ EFECTIVO: 'Efectivo (da vuelto)', DEBITO: 'Tarjeta de débito', CREDITO: 'Tarjeta de crédito', QR: 'QR / billetera', TRANSFERENCIA: 'Transferencia', CUENTA_CORRIENTE: 'Cuenta corriente del cliente', OTRO: 'Otro' }[m.tipo]}</span></div>`).join('')}
           <div class="form-actions" style="justify-content:flex-start"><button class="btn sec" id="m-nuevo">+ Nuevo medio</button></div></div>`;
-        $$('[data-md]').forEach((i) => (i.onchange = () => conCarga(null, async () => { await C.api(`/api/pos/medios/${i.dataset.md}`, { method: 'PUT', body: { activo: i.checked } }); await inicio(true); })));
+        $$('[data-md]').forEach((i) => (i.onchange = () => conCarga(null, async () => { await C.api(`/api/pos/medios/${i.dataset.md}`, { method: 'PUT', body: { activo: i.checked, sucursal_id: P.suc } }); await inicio(true); })));
         $('#m-nuevo').onclick = () => {
           const md = C.modal(`<h2>Nuevo medio de pago</h2><div class="row"><div class="f"><label>Nombre</label><input id="mn-n" placeholder="Ej.: Cuenta DNI, Naranja X"></div><div class="f"><label>Tipo</label><select id="mn-t"><option value="QR">QR / billetera</option><option value="DEBITO">Débito</option><option value="CREDITO">Crédito</option><option value="TRANSFERENCIA">Transferencia</option><option value="OTRO">Otro</option></select></div></div><div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="mn-ok">Crear</button></div>`);
-          $('#mn-ok', md).onclick = () => conCarga($('#mn-ok', md), async () => { await C.api('/api/pos/medios', { method: 'POST', body: { nombre: $('#mn-n', md).value, tipo: $('#mn-t', md).value } }); C.closeModal(); await inicio(true); cargar(); });
+          $('#mn-ok', md).onclick = () => conCarga($('#mn-ok', md), async () => { await C.api('/api/pos/medios', { method: 'POST', body: { nombre: $('#mn-n', md).value, tipo: $('#mn-t', md).value, sucursal_id: P.suc } }); C.closeModal(); await inicio(true); cargar(); });
         };
       }
       if (tab === 'precios') {
         const pr = await C.api(`/api/pos/precios?suc=${P.suc}`);
         const catCfg = new Map(pr.categorias.map((x) => [x.categoria, x]));
         const cats = [...new Set(pr.productos.map((p) => p.categoria || 'Varios'))];
-        el.innerHTML = `<div class="card"><h2>Categorías de la carta</h2><p class="muted">A qué pantalla/comandera va cada categoría, en qué orden aparece y con qué color. Se aplica a los dos locales.</p>
+        el.innerHTML = `<div class="card"><h2>Categorías de la carta de ${esc(nomSuc)}</h2><p class="muted">A qué pantalla/comandera va cada categoría, en qué orden aparece, con qué color y si se muestra en este local.</p>
           <div class="tbl-wrap"><table><thead><tr><th>Categoría</th><th>Va a</th><th class="num">Orden</th><th>Color</th><th>En la carta</th></tr></thead><tbody>${cats.map((k) => { const x = catCfg.get(k) || {}; return `<tr data-cat="${esc(k)}"><td>${esc(k)}</td><td><select class="c-e"><option value="COCINA">🍳 Cocina</option><option value="BARRA">🍸 Barra</option><option value="NINGUNA">— Ninguna</option></select></td><td class="num"><input class="c-o" type="number" value="${x.orden ?? 100}" style="width:80px"></td><td><input class="c-c" type="color" value="${x.color || '#c0221f'}" style="width:52px;padding:2px"></td><td><input class="c-v" type="checkbox" ${x.visible === false || x.visible === 'f' ? '' : 'checked'}></td></tr>`; }).join('')}</tbody></table></div>
           <div class="form-actions"><button class="btn" id="p-cats">Guardar categorías</button></div></div>
-          <div class="card"><h2>Precios en ${esc((P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre)}</h2><p class="muted">Se traen de Fudo en cada sincronización (mientras Fudo siga activo, cambialos allá). Solo se venden los productos con precio.</p>
+          <div class="card"><h2>Productos en ${esc(nomSuc)}</h2><p class="muted">Precio, IVA, a dónde va la comanda y si aparece en la carta, solo para este local. Los precios se traen de Fudo en cada sincronización (mientras Fudo siga activo, cambialos allá). Solo se venden los productos con precio.</p>
           <div class="toolbar"><div class="grow"><input id="p-q" placeholder="Buscar…"></div><label class="check"><input type="checkbox" id="p-sin"> Solo sin precio</label></div>
           <div class="tbl-wrap" style="max-height:560px;overflow:auto"><table><thead><tr><th>Producto</th><th>Categoría</th><th class="num">Precio $</th><th>IVA</th><th>Va a</th><th>Visible</th></tr></thead><tbody id="p-tb"></tbody></table></div></div>`;
         $$('[data-cat]').forEach((tr) => { const x = catCfg.get(tr.dataset.cat) || {}; $('.c-e', tr).value = x.estacion || (/(bebid|trago|cervez|vino|gin|c[oó]ctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)/i.test(tr.dataset.cat) ? 'BARRA' : 'COCINA'); });
-        $('#p-cats').onclick = () => conCarga($('#p-cats'), async () => { await C.api('/api/pos/categorias', { method: 'PUT', body: { categorias: $$('[data-cat]').map((tr) => ({ categoria: tr.dataset.cat, estacion: $('.c-e', tr).value, orden: $('.c-o', tr).value, color: $('.c-c', tr).value, visible: $('.c-v', tr).checked })) } }); P.cat = null; C.toast('Categorías guardadas'); });
+        $('#p-cats').onclick = () => conCarga($('#p-cats'), async () => { await C.api('/api/pos/categorias', { method: 'PUT', body: { sucursal_id: P.suc, categorias: $$('[data-cat]').map((tr) => ({ categoria: tr.dataset.cat, estacion: $('.c-e', tr).value, orden: $('.c-o', tr).value, color: $('.c-c', tr).value, visible: $('.c-v', tr).checked })) } }); P.cat = null; C.toast('Categorías guardadas'); });
         const pintarP = () => {
           const q = $('#p-q').value.trim().toLowerCase(), sin = $('#p-sin').checked;
           $('#p-tb').innerHTML = pr.productos.filter((p) => (!q || p.nombre.toLowerCase().includes(q) || (p.categoria || '').toLowerCase().includes(q)) && (!sin || p.precio == null)).slice(0, 400).map((p) => `<tr data-p="${p.id}"><td>${esc(p.nombre)}</td><td>${esc(p.categoria || '')}</td><td class="num"><input class="p-pr" type="number" inputmode="decimal" value="${p.precio ?? ''}" style="width:110px;text-align:right"></td>

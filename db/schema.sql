@@ -1174,3 +1174,35 @@ CREATE INDEX IF NOT EXISTS idx_pos_online_suc ON pos_pedidos_online (sucursal_id
 -- Pedido online combinado (el cliente le pide a los dos locales a la vez: un pedido por local, unidos por "grupo")
 ALTER TABLE pos_pedidos_online ADD COLUMN IF NOT EXISTS grupo VARCHAR(40);
 CREATE INDEX IF NOT EXISTS idx_pos_online_grupo ON pos_pedidos_online (grupo) WHERE grupo IS NOT NULL;
+
+-- ===== Configuración del POS por sucursal: categorías, ajustes de producto y medios de pago =====
+CREATE TABLE IF NOT EXISTS pos_categorias_suc (
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  categoria   VARCHAR(80) NOT NULL,
+  estacion    VARCHAR(10) NOT NULL DEFAULT 'COCINA' CHECK (estacion IN ('COCINA','BARRA','NINGUNA')),
+  orden       INT NOT NULL DEFAULT 100,
+  color       VARCHAR(9),
+  visible     BOOLEAN NOT NULL DEFAULT TRUE,
+  PRIMARY KEY (sucursal_id, categoria)
+);
+-- Lo que estaba configurado para todos pasa a cada sucursal (una sola vez: solo si la tabla nueva está vacía)
+INSERT INTO pos_categorias_suc (sucursal_id, categoria, estacion, orden, color, visible)
+  SELECT s.id, c.categoria, c.estacion, c.orden, c.color, c.visible FROM pos_categorias c CROSS JOIN sucursales s
+  WHERE NOT EXISTS (SELECT 1 FROM pos_categorias_suc)
+ON CONFLICT DO NOTHING;
+-- Ajustes de cada producto en cada sucursal (NULL = usa el valor general del producto)
+CREATE TABLE IF NOT EXISTS producto_pos (
+  producto_id INT NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  iva         NUMERIC(5,2),
+  estacion    VARCHAR(10) CHECK (estacion IN ('COCINA','BARRA','NINGUNA')),
+  visible     BOOLEAN,
+  PRIMARY KEY (producto_id, sucursal_id)
+);
+-- Medios de pago habilitados en cada sucursal (sin fila = usa el valor general)
+CREATE TABLE IF NOT EXISTS pos_medios_suc (
+  medio_id    INT NOT NULL REFERENCES pos_medios(id) ON DELETE CASCADE,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  activo      BOOLEAN NOT NULL,
+  PRIMARY KEY (medio_id, sucursal_id)
+);
