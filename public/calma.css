@@ -1,0 +1,128 @@
+/* =====================================================================
+   CAPA "CALMA" — estilo minimalista y tranquilo para toda la app.
+   No cambia la paleta (crema, azul y rojo del logo) ni ninguna función:
+   solo aire, bordes y sombras más suaves, tipografía más liviana y
+   movimientos más lentos. Se carga después de styles.css.
+   ===================================================================== */
+:root {
+  --line: #efe5d6;                      /* mismo tono crema, más suave */
+  --line-2: #e6dac6;
+  --sombra: 0 1px 2px rgba(15,53,87,.04), 0 4px 16px rgba(15,53,87,.04);
+  --sombra-alta: 0 20px 60px rgba(11,42,69,.18);
+  --radius: 14px;
+  --suave: .22s cubic-bezier(.2,.7,.3,1);
+}
+body { line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+::selection { background: rgba(22,95,150,.16); }
+
+/* Tipografía: más liviana y con más aire */
+h1 { font-weight: 600; letter-spacing: -.015em; margin-bottom: 6px; }
+h2 { font-weight: 600; letter-spacing: -.005em; }
+h3 { font-weight: 600; }
+.sub, .muted { color: var(--muted); }
+b, strong { font-weight: 600; }
+label { font-weight: 500; letter-spacing: .01em; }
+th, .kpi .lbl, .resumen a span, .side .sec, .ps-kpis small, .ps-pal small, .perm-grid legend {
+  letter-spacing: .04em !important; font-weight: 500 !important; }
+
+/* Contenido: más respiración */
+main { padding: 36px 44px 72px; }
+@media (max-width: 860px) { main { padding: 20px 16px 64px; } }
+
+/* Menú lateral: plano, sereno, el ítem activo marcado con sutileza */
+.side { background: var(--side); padding: 22px 14px; }
+.side .sec { padding: 18px 12px 6px; opacity: .8; font-size: .66rem; }
+.side a.nav { padding: 9px 12px; border-radius: 10px; font-weight: 400; transition: background var(--suave), color var(--suave); }
+.side a.nav:hover { background: rgba(255,255,255,.06); }
+.side a.nav.on { background: rgba(255,255,255,.10); color: #fff; box-shadow: inset 3px 0 0 var(--accent); font-weight: 500; }
+.side a.nav.on .ico { color: #fff; }
+.side .pill { background: rgba(255,255,255,.16); color: #fff; font-weight: 600; }
+.side a.nav.on .pill { background: var(--accent); color: #fff; }
+.side .who { border-top-color: rgba(255,255,255,.08); }
+
+/* Tarjetas: sin bordes duros, sombra muy leve */
+.card, .kpi, .tarea, .pedido, .resumen a, .tbl-wrap, .ps-kpis div, .ps-vcard, .ps-dcard, .ps-pal, .ps-pedido {
+  border: 1px solid var(--line) !important; border-radius: var(--radius); box-shadow: var(--sombra); }
+.card { padding: 24px; margin-bottom: 22px; }
+.kpi { padding: 18px 20px; }
+.kpi .val { font-weight: 600; }
+.kpi.acc { box-shadow: inset 3px 0 0 var(--accent), var(--sombra); border-left-width: 1px !important; }
+.tarea { border-left-width: 1px !important; }
+
+/* Botones planos, sin el escalón 3D */
+.btn { box-shadow: none !important; font-weight: 500; border-radius: 10px; transition: background var(--suave), border-color var(--suave), filter var(--suave), transform .08s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: scale(.985); }
+.btn.sec { border: 1px solid var(--line-2); color: var(--side); }
+.btn.sec:hover { background: #fbf8f3; border-color: #cfd9e4; }
+.btn.ghost:hover { background: rgba(22,95,150,.06); }
+.btn.ok, .btn.danger { box-shadow: none !important; }
+.btn:disabled { opacity: .5; }
+
+/* Campos: borde fino y foco con un halo suave */
+input, select, textarea { border: 1px solid var(--line-2); border-radius: 10px; background: #fffdfa; transition: border-color var(--suave), box-shadow var(--suave), background var(--suave); }
+input:hover, select:hover, textarea:hover { border-color: #d8c9b1; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand-blue); background: #fff; box-shadow: 0 0 0 4px rgba(22,95,150,.12); }
+.btn:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid rgba(22,95,150,.5); outline-offset: 2px; }
+input[type=checkbox], input[type=radio] { box-shadow: none !important; }
+
+/* Tablas aireadas y livianas */
+th, td { padding: 12px 14px; border-bottom-color: #f4ede2; }
+th { background: transparent; color: #7a8796; font-size: .72rem; border-bottom: 1px solid var(--line); }
+tbody tr { transition: background var(--suave); }
+tbody tr:hover { background: #fffbf5; }
+tbody tr:last-child td { border-bottom: 0; }
+
+/* Pestañas */
+.tabs { border-bottom-color: var(--line); gap: 6px; }
+.tabs a { font-weight: 500; border-bottom-width: 2px; transition: color var(--suave), border-color var(--suave); }
+.tabs a:hover { color: var(--side); }
+
+/* Etiquetas y chips más suaves */
+.badge { font-weight: 500; padding: 2px 9px; }
+
+/* Ventanas y avisos */
+.modal-bg { background: rgba(11,42,69,.32); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: calmaFondo .2s ease-out; }
+.modal { border-radius: 20px; padding: 28px; box-shadow: var(--sombra-alta); animation: calmaEntrar .24s cubic-bezier(.2,.7,.3,1); }
+.toast { border-radius: 14px; box-shadow: 0 10px 30px rgba(11,42,69,.22); font-weight: 400; padding: 12px 20px; }
+@keyframes calmaFondo { from { opacity: 0; } }
+@keyframes calmaEntrar { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+
+/* Login sereno */
+.login { background: var(--side); }
+.login form { border-top: 0; border-radius: 20px; box-shadow: var(--sombra-alta); padding: 34px; }
+
+/* Vinilito */
+.vn-fab { box-shadow: 0 8px 22px rgba(11,42,69,.20); }
+.vn-panel { border-radius: 20px; box-shadow: var(--sombra-alta); }
+.vn-panel header { background: var(--side); }
+
+/* Movimientos: más lentos y suaves (los avisos importantes siguen llamando la atención, sin ansiedad) */
+.ps-mesa .m-listo, .ps-onl, .ps-com-card.n-r { animation-duration: 2.4s !important; animation-timing-function: ease-in-out !important; }
+@keyframes psLate { to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- POS ---------- */
+.ps-head { gap: 14px; margin-bottom: 18px; }
+.ps-tabs button, .ps-cats button, .ps-chip, .ps-pal button, .ps-pal select { font-weight: 500 !important; transition: background var(--suave), color var(--suave), border-color var(--suave); }
+.ps-tabs button { border-color: var(--line-2); }
+.ps-cats button { border-width: 1px !important; }
+.ps-plano { border-color: var(--line); border-radius: 18px; background: #fffdf9; background-image: radial-gradient(circle, rgba(15,53,87,.07) 1px, transparent 1.2px); background-size: 22px 22px; box-shadow: var(--sombra); }
+.ps-mesa { border-width: 1.5px; box-shadow: 0 1px 2px rgba(15,53,87,.06); transition: transform var(--suave), box-shadow var(--suave); }
+.ps-mesa:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15,53,87,.10); }
+.ps-mesa b { font-weight: 600; }
+.ps-prod { border-left-width: 3px; box-shadow: 0 1px 2px rgba(15,53,87,.04); transition: transform var(--suave), box-shadow var(--suave); }
+.ps-prod:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15,53,87,.08); }
+.ps-prod span { font-weight: 500; }
+.ps-prod b, .ps-linea .l-p, .ps-linea .l-c { font-weight: 600; }
+.ps-linea { padding: 10px 16px; }
+.ps-linea .l-n { font-weight: 500; }
+.ps-tot .t { font-weight: 600; }
+.ps-cob-tot { border-radius: 16px; }
+.ps-cob-tot b { font-weight: 600; }
+.ps-kpis b { font-weight: 600; }
+.ps-col { background: #f6efe3; border-radius: 16px; }
+.ps-dcard { border-left-width: 3px !important; }
+.ps-com-card { border-radius: 16px; border-top-width: 6px; }
+.ps-on.nuevo { border-width: 1.5px !important; box-shadow: 0 8px 24px rgba(192,34,31,.10) !important; }
+.ps-estado, .ps-aviso, .ps-prod-sw, .on-combo, .on-nota { border-radius: 12px; }

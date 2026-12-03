@@ -86,6 +86,28 @@ label { display: block; font-size: .82rem; font-weight: 700; color: var(--gris);
 .tipos button:disabled { opacity: .45; cursor: default; }
 .nota-multi { margin-top: 8px; font-size: .85rem; color: var(--azul) !important; }
 .seg-loc { font-weight: 800; color: var(--rojo); text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; }
+/* Capa calma: minimalista y tranquila, misma paleta */
+body { line-height: 1.55; -webkit-font-smoothing: antialiased; }
+h1, h2 { font-weight: 600; letter-spacing: -.01em; }
+.prod b, .linea .f1 b, .locs b { font-weight: 600; }
+.prod { border-color: #efe7da; box-shadow: 0 1px 2px rgba(27,26,24,.03); padding: 14px 16px; transition: box-shadow .2s; }
+.prod .precio { font-weight: 600; }
+.cats button { border-width: 1px; font-weight: 500; border-color: #d9d1c4; transition: background .2s, color .2s; }
+.cats button.on { border-color: var(--tinta); }
+.mas { border-radius: 50%; font-weight: 400; width: 40px; height: 40px; transition: transform .15s; }
+.mas:active { transform: scale(.94); }
+.paso button { font-weight: 400; border-color: #e6ddcf; border-radius: 50%; }
+.barra button { font-weight: 600; box-shadow: 0 8px 24px rgba(192,34,31,.22); border-radius: 18px; }
+.btn { font-weight: 600; border-radius: 16px; }
+.campo { border-color: #e2d9cb; transition: border-color .2s, box-shadow .2s; }
+.campo:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 4px rgba(22,95,150,.12); }
+.tipos button, .locs button { border-width: 1px; font-weight: 600; transition: border-color .2s, background .2s; }
+.tipos button.on, .locs button.on { box-shadow: inset 0 0 0 1px var(--rojo); }
+.aviso { border-color: #f1e3c4; border-radius: 14px; }
+.seg, .tot, .linea { border-color: #efe7da; box-shadow: 0 1px 2px rgba(27,26,24,.03); }
+.pasos .ac i { animation-duration: 2.4s; }
+@keyframes late { to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>

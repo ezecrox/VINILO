@@ -292,6 +292,9 @@ El administrador ve cuántos lo leyeron y quiénes sí/no, puede editarlo (y vol
 - Cuenta regresiva al estar los dos, puntos con cartel, vibración en el celular al pegarle y al recibir un punto, partido a 3, 5, 7 o 10 puntos, festejo del ganador y revancha (los dos tocan 🔁 en el celular o el botón de la pantalla). **Liberar cancha** / **Que jueguen otros** desconecta a los jugadores para que entren otros. Si alguien se desconecta, el partido queda en pausa y al volver recupera su pala.
 - Tiempo real por WebSocket propio sin dependencias (`src/ws.js`); salas en memoria (`src/pong.js`). La física corre en la pantalla; el servidor solo reenvía los movimientos (~25 por segundo por jugador). Teclado para probar sin celulares: W/S y ↑/↓.
 
+## Estilo
+`public/calma.css` es una capa que se carga después de `styles.css` y le da a toda la app un estilo minimalista y tranquilo (más aire, bordes y sombras suaves, tipografía más liviana, movimientos lentos y `prefers-reduced-motion`) sin cambiar la paleta del logo. Para volver al estilo anterior alcanza con sacar ese `<link>` de `index.html`.
+
 ## Ventas (POS propio de los dos locales)
 El sistema reemplaza a Fudo como punto de venta. **Transición**: se usan los dos en paralelo unas semanas; los precios se siguen trayendo de Fudo en cada sincronización y el stock lo sigue descontando *Consumos desde Fudo* hasta que se active "Descontar stock al cobrar" en Configuración del POS.
 
