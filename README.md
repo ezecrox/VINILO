@@ -85,6 +85,19 @@ Módulo **Costos** (Logística, permiso «Costos»):
 - **Productos:** **por ficha** (ingredientes u otros productos con su cantidad, lo que rinde y otros costos por unidad como packaging) o **costo fijo** (lo que se compra hecho). Si no tiene ficha pero sí receta de producción, se usa la receta. Se detectan los ciclos y se avisa qué insumos no tienen costo.
 - **Costo %** = costo ÷ precio de venta sin IVA del local elegido, con margen y **precio sugerido** para llegar al costo objetivo. El objetivo es general (30 % por defecto) y se puede fijar por categoría o subcategoría en el gestor de categorías. Semáforo: verde hasta el objetivo, amarillo hasta 15 % arriba, rojo más arriba.
 
+## Canillas de cerveza
+
+Módulo **Canillas** (Ventas; permisos «Canillas» para operar y «Canillas: configuración» para armar las canillas):
+
+- **Canillas por local**, cada una con el barril conectado: cerveza, cervecería, estilo, ABV, IBU y color.
+- **Barriles:** se ingresan al depósito (varios a la vez, con litros y costo) y se conectan a una canilla. Al cambiar, el que sale **se terminó** (queda en el historial) o **vuelve al depósito** a medias, y se guarda lo que ya salió.
+- **Litros que quedan, calculados con las ventas del POS:** en «Canillas y productos» se elige qué productos salen de cada canilla y cuántos ml lleva cada uno (pinta 473, media 330, jarra 1000…). Cada venta no anulada descuenta del barril conectado. Lo que no pasa por el POS se carga como merma, cortesía, prueba o venta fuera del POS. Con una **medición** («quedan X litros») se corrige la diferencia.
+- Muestra vasos que quedan, litros por día y en cuántos días se termina. En el Panel aparecen **barriles con 15 % o menos** y **canillas sin barril**.
+- **Rendimiento** de cada barril terminado (litros vendidos ÷ litros del barril), litros perdidos y **costo real por litro vendido**.
+- **Costos:** los productos vinculados a una canilla toman el costo del barril conectado (costo ÷ litros × ml), salvo que tengan ficha o costo fijo.
+- **Pizarra para la TV:** `/canillas-tv?s=<id de sucursal>` muestra qué sale de cada canilla con precios de pinta, media y jarra. Se actualiza cada minuto y marca «Últimos litros».
+- Hoy los litros se descuentan solo con las ventas del POS propio. Lo que se venda por Fudo se carga como «Fuera del POS» o se corrige con una medición.
+
 ## Cargar el maestro de productos
 
 El archivo `db/productos_iniciales.csv` (exportado del sistema de ventas) se carga automáticamente al arrancar **si la tabla de productos está vacía**. El código de cada producto es el **ID** del maestro y la categoría queda como `Categoría / Subcategoría`.

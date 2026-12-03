@@ -1293,3 +1293,53 @@ CREATE TABLE IF NOT EXISTS costo_historial (
 );
 CREATE INDEX IF NOT EXISTS costo_historial_prod_idx ON costo_historial (producto_id, creado_en DESC);
 INSERT INTO app_config (clave, valor) VALUES ('costo_objetivo', '30') ON CONFLICT (clave) DO NOTHING;
+
+-- ===== Canillas de cerveza =====
+CREATE TABLE IF NOT EXISTS canillas (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  numero      INT NOT NULL CHECK (numero > 0),
+  nombre      VARCHAR(40),
+  activa      BOOLEAN NOT NULL DEFAULT TRUE,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (sucursal_id, numero)
+);
+CREATE TABLE IF NOT EXISTS barriles (
+  id             SERIAL PRIMARY KEY,
+  sucursal_id    INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  cerveza        VARCHAR(80) NOT NULL,
+  cerveceria     VARCHAR(80),
+  estilo         VARCHAR(60),
+  abv            NUMERIC(4,1),
+  ibu            INT,
+  color          VARCHAR(9),
+  litros         NUMERIC(7,2) NOT NULL CHECK (litros > 0),
+  costo          NUMERIC(14,2),                   -- lo que se pagó por el barril (sin IVA)
+  proveedor_id   INT REFERENCES proveedores(id) ON DELETE SET NULL,
+  estado         VARCHAR(10) NOT NULL DEFAULT 'STOCK' CHECK (estado IN ('STOCK','CONECTADO','TERMINADO','DEVUELTO')),
+  canilla_id     INT REFERENCES canillas(id) ON DELETE SET NULL,
+  conectado_en   TIMESTAMPTZ,
+  terminado_en   TIMESTAMPTZ,
+  consumido_previo NUMERIC(7,2) NOT NULL DEFAULT 0, -- litros que salieron en conexiones anteriores (si se desconectó a medias)
+  vence          DATE,
+  nota           TEXT,
+  creado_por     INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS barriles_conectado_uk ON barriles (canilla_id) WHERE estado = 'CONECTADO';
+CREATE INDEX IF NOT EXISTS barriles_suc_estado_idx ON barriles (sucursal_id, estado);
+CREATE TABLE IF NOT EXISTS barril_ajustes (
+  id         SERIAL PRIMARY KEY,
+  barril_id  INT NOT NULL REFERENCES barriles(id) ON DELETE CASCADE,
+  tipo       VARCHAR(10) NOT NULL CHECK (tipo IN ('MERMA','CORTESIA','PRUEBA','MEDICION','FUERA_POS')),
+  litros     NUMERIC(7,2) NOT NULL,              -- litros que salieron fuera de las ventas (o diferencia de la medición)
+  nota       VARCHAR(200),
+  usuario_id INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Qué productos del POS salen de cada canilla y cuántos ml lleva cada uno (pinta 473, media 330, jarra 1000…)
+CREATE TABLE IF NOT EXISTS canilla_productos (
+  producto_id INT PRIMARY KEY REFERENCES productos(id) ON DELETE CASCADE,
+  canilla_id  INT NOT NULL REFERENCES canillas(id) ON DELETE CASCADE,
+  ml          INT NOT NULL CHECK (ml > 0)
+);

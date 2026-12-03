@@ -222,6 +222,7 @@
     ajuste: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
     movimientos: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7.5V12l3 2"/>',
     productos: '<path d="M3 12.6V4.5A1.5 1.5 0 0 1 4.5 3h8.1a1.5 1.5 0 0 1 1 .4l7 7a1.5 1.5 0 0 1 0 2.1l-8.1 8.1a1.5 1.5 0 0 1-2.1 0l-7-7a1.5 1.5 0 0 1-.4-1Z"/><circle cx="8" cy="8" r="1.5"/>',
+    canillas: '<path d="M9 3h6"/><path d="M12 3v4"/><path d="M7 7h10v3a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2Z"/><path d="M12 12v2"/><path d="M8 16h8l-1 5H9Z"/>',
     costos: '<line x1="12" y1="2" x2="12" y2="22"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
     almacenes: '<path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-8h10v8"/><path d="M7 17h10"/>',
     usuarios: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/>',
@@ -266,6 +267,7 @@
     { id: 'caja', lbl: 'Caja', ok: () => puede('posCaja') },
     { id: 'cuentas', lbl: 'Cuentas corrientes', ok: () => puede('posCuentas') },
     { id: 'ventas', lbl: 'Ventas y reportes', ok: () => puede('posReportes') },
+    { id: 'canillas', lbl: 'Canillas', ok: () => puede('canillas') },
     { id: 'presupuestos', lbl: 'Presupuestos de eventos', ok: () => puede('presupuestos') },
     { id: 'pos-config', lbl: 'Configuración del POS', ok: () => puede('posConfig') },
     { id: 'pedidos', lbl: 'Notas de pedido', ok: () => puede('verPedidos'), pill: true },
@@ -318,7 +320,7 @@
     tablero: 'Ventas, mesas y comensales del día en vivo', avisos: 'Mensajes para el equipo en el panel', panel: 'Tus tareas y pendientes del día', stock: 'Cuánto hay de cada producto en cada almacén',
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
     cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes',
-    presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
+    canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local',
@@ -390,7 +392,7 @@
   const VIEWS = {};
   // Áreas del inicio: agrupan los módulos para no mostrar todo junto
   const AREAS = [
-    { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Salón, mostrador, delivery, caja y facturación', mods: ['salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'presupuestos', 'pos-config'] },
+    { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Salón, mostrador, delivery, caja y facturación', mods: ['salon', 'mostrador', 'delivery', 'online', 'cocina', 'canillas', 'caja', 'cuentas', 'ventas', 'presupuestos', 'pos-config'] },
     { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Productos, almacenes, stock, transferencias y notas de pedido', mods: ['stock', 'productos', 'costos', 'almacenes', 'pedidos', 'transferencia', 'recepcion', 'consumo', 'consumos-fudo', 'produccion', 'conteo', 'ajuste', 'stock-texto', 'movimientos'] },
     { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Pedidos a proveedores y sus datos', mods: ['compras', 'proveedores'] },
     { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Turnos, horas, solicitudes y checklists', mods: ['mis-solicitudes', 'mis-horas', 'mis-consumos', 'checklist', 'programacion', 'horas', 'solicitudes', 'consumos-personal'] },
@@ -3043,9 +3045,9 @@
   // ---------- Juegos: Gran Premio Delivery (carrera F1 de delivery; cada uno maneja en su celu, la TV muestra pista, tiempos y cámara EN VIVO) ----------
   const cargarScript = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.dataset.src = src; sc.onload = ok; sc.onerror = () => mal(new Error('No se pudo cargar ' + src)); document.head.appendChild(sc); });
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
-  for (const v of ['presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
+  for (const v of ['canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=8');
+      await cargarScript('/pos.js?v=9');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };
@@ -4525,7 +4527,7 @@
   const pesosC = (v) => (v == null ? '—' : '$ ' + Number(v).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }));
   const pctCo = (v) => (v == null ? '—' : `${Number(v).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %`);
   const semaforo = (pct, obj) => (pct == null ? '' : pct <= obj ? 'ok' : pct <= obj * 1.15 ? 'med' : 'mal');
-  const ORIGEN_LBL = { FICHA: 'Ficha', RECETA: 'Receta', FIJO: 'Fijo', INGREDIENTE: '' };
+  const ORIGEN_LBL = { FICHA: 'Ficha', RECETA: 'Receta', FIJO: 'Fijo', CANILLA: 'Barril', INGREDIENTE: '' };
   VIEWS.costos = async (main) => {
     const sucs = await sucursalesLista();
     const sucsVis = S.user.sucursales ? sucs.filter((x) => S.user.sucursales.includes(x.id)) : sucs;

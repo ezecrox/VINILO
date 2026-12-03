@@ -1182,8 +1182,232 @@
     await cargar();
   }
 
+  // ======================= Canillas de cerveza =======================
+  const litrosTxt = (v) => `${Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 1 })} L`;
+  const AJ_LBL = { MEDICION: 'Medición', MERMA: 'Merma', CORTESIA: 'Cortesía', PRUEBA: 'Prueba', FUERA_POS: 'Fuera del POS' };
+  async function vistaCanillas(main) {
+    let suc = Number(localStorage.getItem('pos_suc')) || null, d = null;
+    const cfgOk = puede('canillasConfig');
+    async function cargar() {
+      d = await C.api(`/api/canillas${suc ? `?suc=${suc}` : ''}`);
+      suc = d.sucursal; if (suc) localStorage.setItem('pos_suc', suc);
+      pintar();
+    }
+    const nombreSuc = () => (d.sucursales.find((s) => s.id === suc) || {}).nombre || '';
+    const vasoRef = (c) => (c.productos.find((x) => x.ml >= 400 && x.ml <= 600) || c.productos[0] || { ml: 473 }).ml;
+    function tarjeta(c) {
+      const b = c.barril;
+      if (!c.activa) return '';
+      if (!b) return `<div class="cn-card vacia"><div class="cn-num">${c.numero}</div><div class="cn-cuerpo"><b>${c.nombre ? esc(c.nombre) : 'Sin barril'}</b><p class="muted">${c.nombre ? 'Sin barril conectado' : 'Conectá un barril del depósito'}</p>
+        <button class="btn sm" data-conectar-c="${c.id}">Conectar barril</button></div></div>`;
+      const col = b.color || '#d99a2b', bajo = b.pct <= 15, ml = vasoRef(c);
+      return `<div class="cn-card ${bajo ? 'bajo' : ''}" style="--cerv:${col}">
+        <div class="cn-num">${c.numero}</div>
+        <div class="cn-barril" title="Quedan ${litrosTxt(b.quedan)} de ${litrosTxt(b.litros)}"><i style="height:${Math.max(2, b.pct)}%"></i><span>${Math.round(b.pct)}%</span></div>
+        <div class="cn-cuerpo">
+          <b class="cn-cerv">${esc(b.cerveza)}</b>
+          <small>${[b.cerveceria, b.estilo, b.abv != null ? `${String(b.abv).replace('.', ',')} % ABV` : '', b.ibu != null ? `${b.ibu} IBU` : ''].filter(Boolean).map(esc).join(' · ')}</small>
+          <div class="cn-datos"><span><b>${litrosTxt(b.quedan)}</b> de ${litrosTxt(b.litros)}</span><span>≈ ${Math.floor((b.quedan * 1000) / ml)} vasos de ${ml} ml</span>
+            ${b.dias_restantes != null ? `<span>${litrosTxt(b.por_dia)}/día · ${b.dias_restantes < 1 ? 'se termina hoy' : `~${String(b.dias_restantes).replace('.', ',')} días`}</span>` : '<span class="muted">Sin ventas todavía</span>'}</div>
+          ${c.productos.length ? `<div class="cn-vasos">${c.productos.map((x) => `<span>${esc(x.nombre)} <i>${x.ml} ml${x.precio ? ` · ${pesos(x.precio)}` : ''}${x.costo != null ? ` · costo ${pesos(x.costo)}` : ''}</i></span>`).join('')}</div>`
+            : `<p class="cn-aviso">⚠ Ningún producto del POS sale de esta canilla: ${cfgOk ? '<a href="#" data-cfg>vinculá la pinta y la media</a>' : 'pedile a un encargado que vincule los productos'} para descontar los litros.</p>`}
+          <div class="cn-acc"><button class="btn sm" data-cambiar="${c.id}">Cambiar barril</button><button class="btn ghost sm" data-ajuste="${b.id}">Merma / medición</button>
+            <button class="btn ghost sm" data-mas="${b.id}" aria-label="Más opciones">⋯</button></div>
+        </div></div>`;
+    }
+    function pintar() {
+      const activas = d.canillas.filter((c) => c.activa);
+      const enStock = d.stock;
+      const grupos = new Map();
+      enStock.forEach((b) => { const k = `${b.cerveza}|${b.cerveceria || ''}|${b.litros}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(b); });
+      const term = d.terminados;
+      const rendProm = term.length ? Math.round(term.reduce((a, b) => a + b.rendimiento, 0) / term.length) : null;
+      main.innerHTML = `<div class="ps-cab"><h1>Canillas</h1>${d.sucursales.length > 1 ? `${logoSuc(nombreSuc())}<select id="cn-suc" class="ps-suc">${d.sucursales.map((s) => `<option value="${s.id}" ${s.id === suc ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>` : `${logoSuc(nombreSuc())}<span class="ps-suc1">${esc(nombreSuc())}</span>`}
+        <span class="spacer"></span><a class="btn ghost sm" href="/canillas-tv?s=${suc}" target="_blank" rel="noopener">📺 Pizarra para la TV</a>${cfgOk ? '<button class="btn ghost sm" id="cn-cfg">⚙ Canillas y productos</button>' : ''}<button class="btn sm" id="cn-nuevo">+ Ingresar barriles</button></div>
+        ${activas.length ? `<div class="cn-grid">${activas.map(tarjeta).join('')}</div>` : `<div class="card empty">Este local todavía no tiene canillas. ${cfgOk ? '<button class="btn sm" id="cn-crear">Crear canillas</button>' : ''}</div>`}
+        <h2 class="cn-h2">En depósito <span class="muted">${enStock.length} ${enStock.length === 1 ? 'barril' : 'barriles'} · ${litrosTxt(enStock.reduce((a, b) => a + b.quedan, 0))}</span></h2>
+        ${enStock.length ? `<div class="cn-stock">${[...grupos.values()].map((g) => { const b = g[0]; return `<div class="cn-st" style="--cerv:${b.color || '#d99a2b'}"><span class="cn-dot"></span>
+          <div class="cn-st-t"><b>${esc(b.cerveza)}</b><small>${[b.cerveceria, b.estilo, litrosTxt(b.litros)].filter(Boolean).map(esc).join(' · ')}${b.vendidos > 0 ? ` · empezado (quedan ${litrosTxt(b.quedan)})` : ''}${b.vence ? ` · vence ${new Date(b.vence + 'T12:00').toLocaleDateString('es-AR')}` : ''}</small></div>
+          <span class="cn-x">× ${g.length}</span><button class="btn sm" data-conectar-b="${b.id}">Conectar</button><button class="btn ghost sm" data-mas-st="${b.id}" aria-label="Más opciones">⋯</button></div>`; }).join('')}</div>`
+          : '<p class="muted">No hay barriles en el depósito.</p>'}
+        <h2 class="cn-h2">Terminados <span class="muted">últimos 60 días${rendProm != null ? ` · rendimiento promedio ${rendProm} %` : ''}</span></h2>
+        ${term.length ? `<div class="tbl-wrap"><table><thead><tr><th>Cerveza</th><th>Canilla</th><th>Duró</th><th class="num">Vendido</th><th>Rendimiento</th><th class="num">Perdido</th><th class="num">Costo por litro vendido</th></tr></thead><tbody>
+          ${term.map((b) => { const dias = b.conectado_en ? Math.max(0.1, (new Date(b.terminado_en) - new Date(b.conectado_en)) / 864e5) : null; const sem = b.rendimiento >= 90 ? 'ok' : b.rendimiento >= 80 ? 'med' : 'mal';
+            return `<tr><td><b>${esc(b.cerveza)}</b><small class="co-cat">${esc(b.cerveceria || '')} · ${litrosTxt(b.litros)} · terminó ${C.fmtFecha(b.terminado_en)}</small></td><td>${b.canilla_numero || '—'}</td>
+            <td>${dias == null ? '—' : dias < 1 ? `${Math.round(dias * 24)} h` : `${dias.toLocaleString('es-AR', { maximumFractionDigits: 1 })} días`}</td><td class="num">${litrosTxt(b.vendidos)}</td>
+            <td><span class="co-pct ${sem}"><i style="width:${Math.min(100, b.rendimiento)}%"></i><b>${Math.round(b.rendimiento)} %</b></span></td><td class="num">${litrosTxt(b.perdida)}</td>
+            <td class="num">${b.costo_litro_vendido != null ? `${pesos(b.costo_litro_vendido)}<small class="co-cat">pagado ${pesos(b.costo_litro)}/L</small>` : '—'}</td></tr>`; }).join('')}
+          </tbody></table></div><p class="stock-hint">Rendimiento = litros vendidos por el POS ÷ litros del barril. Lo que falta es espuma, purga, cortesías o ventas que no pasaron por el POS.</p>` : '<p class="muted">Todavía no se terminó ningún barril.</p>'}`;
+      const s = $('#cn-suc'); if (s) s.onchange = () => { suc = Number(s.value); cargar(); };
+      $('#cn-nuevo').onclick = () => nuevoBarril();
+      if ($('#cn-cfg')) $('#cn-cfg').onclick = () => configCanillas();
+      if ($('#cn-crear')) $('#cn-crear').onclick = () => configCanillas(true);
+      $$('[data-cfg]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); configCanillas(); }));
+      $$('[data-conectar-c]').forEach((b) => (b.onclick = () => elegirBarril(Number(b.dataset.conectarC))));
+      $$('[data-cambiar]').forEach((b) => (b.onclick = () => elegirBarril(Number(b.dataset.cambiar), true)));
+      $$('[data-conectar-b]').forEach((b) => (b.onclick = () => elegirCanilla(Number(b.dataset.conectarB))));
+      $$('[data-ajuste]').forEach((b) => (b.onclick = () => ajuste(Number(b.dataset.ajuste))));
+      $$('[data-mas]').forEach((b) => (b.onclick = () => masConectado(Number(b.dataset.mas))));
+      $$('[data-mas-st]').forEach((b) => (b.onclick = () => masStock(Number(b.dataset.masSt))));
+    }
+    const todosBarriles = () => [...d.canillas.map((c) => c.barril).filter(Boolean), ...d.stock, ...d.terminados];
+    const buscarB = (id) => todosBarriles().find((b) => b.id === id);
+    // Formulario de barril (nuevo o editar)
+    function nuevoBarril(edit = null, conectarA = null) {
+      const previos = [...new Map(todosBarriles().map((b) => [b.cerveza, b])).values()];
+      const b = edit || { cerveza: '', litros: 50, color: '#d99a2b' };
+      const libres = d.canillas.filter((c) => c.activa);
+      const m = C.modal(`<h2>${edit ? 'Editar barril' : 'Ingresar barriles'}</h2>
+        <form id="cn-fb"><div class="row"><div class="f w"><label>Cerveza *</label><input name="cerveza" list="cn-prev" value="${esc(b.cerveza)}" required maxlength="80" placeholder="Ej.: IPA Patagonia"><datalist id="cn-prev">${previos.map((x) => `<option value="${esc(x.cerveza)}">`).join('')}</datalist></div>
+          <div class="f"><label>Cervecería</label><input name="cerveceria" value="${esc(b.cerveceria || '')}" maxlength="80"></div></div>
+        <div class="row mt"><div class="f"><label>Estilo</label><input name="estilo" value="${esc(b.estilo || '')}" maxlength="60" placeholder="IPA, Stout, Honey…"></div>
+          <div class="f s"><label>ABV %</label><input name="abv" type="number" step="0.1" min="0" max="25" value="${b.abv ?? ''}"></div>
+          <div class="f s"><label>IBU</label><input name="ibu" type="number" min="0" max="200" value="${b.ibu ?? ''}"></div>
+          <div class="f s"><label>Color</label><input name="color" type="color" value="${esc(b.color || '#d99a2b')}"></div></div>
+        <div class="row mt"><div class="f s"><label>Litros *</label><input name="litros" type="number" step="0.5" min="1" value="${b.litros}" required></div>
+          <div class="f"><label>&nbsp;</label><div class="cn-chips">${[20, 30, 50].map((l) => `<button type="button" data-l="${l}">${l} L</button>`).join('')}</div></div>
+          <div class="f"><label>Costo del barril ($, sin IVA)</label><input name="costo" type="number" min="0" step="0.01" value="${b.costo ?? ''}"></div></div>
+        <div class="row mt">${edit ? '' : '<div class="f s"><label>Cantidad</label><input name="cantidad" type="number" min="1" max="50" value="1"></div>'}
+          <div class="f"><label>Vence</label><input name="vence" type="date" value="${esc(b.vence ? String(b.vence).slice(0, 10) : '')}"></div>
+          ${edit ? '' : `<div class="f"><label>Conectar ya a</label><select name="conectar_a"><option value="">No, queda en el depósito</option>${libres.map((c) => `<option value="${c.id}" ${conectarA === c.id ? 'selected' : ''}>Canilla ${c.numero}${c.barril ? ` (reemplaza ${esc(c.barril.cerveza)})` : ' (libre)'}</option>`).join('')}</select></div>`}</div>
+        <div class="f mt"><label>Nota</label><input name="nota" value="${esc(b.nota || '')}" maxlength="500"></div>
+        <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">${edit ? 'Guardar' : 'Ingresar'}</button></div></form>`);
+      const f = $('#cn-fb', m);
+      $$('[data-l]', m).forEach((x) => (x.onclick = () => { f.litros.value = x.dataset.l; }));
+      f.cerveza.onchange = () => { const p = previos.find((x) => x.cerveza === f.cerveza.value); if (!p || edit) return; ['cerveceria', 'estilo', 'abv', 'ibu', 'litros', 'costo'].forEach((k) => { if (p[k] != null && !f[k].value) f[k].value = p[k]; }); if (p.color) f.color.value = p.color; };
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(f).entries()); body.sucursal_id = suc;
+        try {
+          if (edit) await C.api(`/api/barriles/${edit.id}`, { method: 'PUT', body });
+          else { const r = await C.api('/api/barriles', { method: 'POST', body }); C.toast(`${r.ids.length === 1 ? 'Barril ingresado' : `${r.ids.length} barriles ingresados`}${body.conectar_a ? ' y conectado' : ''}`); }
+          C.closeModal(); if (edit) C.toast('Barril guardado'); cargar();
+        } catch (err) { C.toast(err.message, true); }
+      };
+    }
+    // Conectar a una canilla: elegir barril del depósito
+    function elegirBarril(canillaId, cambio = false) {
+      const c = d.canillas.find((x) => x.id === canillaId);
+      if (!d.stock.length) return nuevoBarril(null, canillaId);
+      const m = C.modal(`<h2>${cambio ? 'Cambiar barril' : 'Conectar barril'} · canilla ${c.numero}</h2>
+        ${c.barril ? `<p>Sale <b>${esc(c.barril.cerveza)}</b> (quedan ${litrosTxt(c.barril.quedan)}). ¿Qué pasa con ese barril?</p>
+          <div class="co-modo"><label><input type="radio" name="ant" value="TERMINADO" checked> <b>Se terminó</b><small>Queda en el historial con su rendimiento</small></label>
+          <label><input type="radio" name="ant" value="STOCK"> <b>Vuelve al depósito</b><small>Se desconecta a medias y se guarda lo que salió</small></label></div>` : ''}
+        <p class="mt"><b>¿Qué barril entra?</b></p>
+        <div class="cn-elige">${d.stock.map((b) => `<button class="cn-op" data-b="${b.id}" style="--cerv:${b.color || '#d99a2b'}"><span class="cn-dot"></span><span><b>${esc(b.cerveza)}</b><small>${[b.cerveceria, litrosTxt(b.quedan)].filter(Boolean).map(esc).join(' · ')}</small></span></button>`).join('')}</div>
+        <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn ghost" id="cn-otro">+ Ingresar uno nuevo</button></div>`);
+      $('#cn-otro', m).onclick = () => nuevoBarril(null, canillaId);
+      $$('[data-b]', m).forEach((x) => (x.onclick = async () => {
+        const ant = $('[name=ant]:checked', m);
+        try { await C.api(`/api/barriles/${x.dataset.b}/conectar`, { method: 'POST', body: { canilla_id: canillaId, anterior: ant ? ant.value : undefined } }); C.closeModal(); C.toast(`Canilla ${c.numero}: ${buscarB(Number(x.dataset.b)).cerveza}`); cargar(); } catch (err) { C.toast(err.message, true); }
+      }));
+    }
+    // Conectar un barril del depósito: elegir canilla
+    function elegirCanilla(barrilId) {
+      const b = buscarB(barrilId), cs = d.canillas.filter((c) => c.activa);
+      if (!cs.length) return C.toast('Primero creá las canillas', true);
+      const m = C.modal(`<h2>Conectar ${esc(b.cerveza)}</h2><p>¿En qué canilla?</p>
+        <div class="cn-elige">${cs.map((c) => `<button class="cn-op" data-c="${c.id}"><span class="cn-num sm">${c.numero}</span><span><b>${c.barril ? esc(c.barril.cerveza) : 'Libre'}</b><small>${c.barril ? `quedan ${litrosTxt(c.barril.quedan)} · se reemplaza` : 'sin barril'}</small></span></button>`).join('')}</div>
+        <div class="co-modo mt" id="cn-ant" hidden><label><input type="radio" name="ant" value="TERMINADO" checked> <b>El que sale se terminó</b></label><label><input type="radio" name="ant" value="STOCK"> <b>El que sale vuelve al depósito</b></label></div>
+        <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="cn-ok" disabled>Conectar</button></div>`);
+      let elegida = null;
+      $$('[data-c]', m).forEach((x) => (x.onclick = () => { elegida = Number(x.dataset.c); $$('[data-c]', m).forEach((y) => y.classList.toggle('on', y === x)); $('#cn-ant', m).hidden = !cs.find((c) => c.id === elegida).barril; $('#cn-ok', m).disabled = false; }));
+      $('#cn-ok', m).onclick = async () => {
+        try { await C.api(`/api/barriles/${barrilId}/conectar`, { method: 'POST', body: { canilla_id: elegida, anterior: ($('[name=ant]:checked', m) || {}).value } }); C.closeModal(); C.toast('Barril conectado'); cargar(); } catch (err) { C.toast(err.message, true); }
+      };
+    }
+    function ajuste(barrilId) {
+      const b = buscarB(barrilId), c = d.canillas.find((x) => x.barril && x.barril.id === barrilId);
+      const m = C.modal(`<h2>Canilla ${c.numero} · ${esc(b.cerveza)}</h2><p class="sub" style="margin-top:-6px">Según las ventas quedan <b>${litrosTxt(b.quedan)}</b> de ${litrosTxt(b.litros)}.</p>
+        <div class="cn-tipos">${Object.entries(AJ_LBL).map(([k, v], i) => `<label><input type="radio" name="tipo" value="${k}" ${i === 0 ? 'checked' : ''}> ${v}</label>`).join('')}</div>
+        <div class="f mt" id="aj-q"><label>¿Cuántos litros quedan? (pesando o midiendo el barril)</label><input id="aj-quedan" type="number" step="0.1" min="0" max="${b.litros}" value="${b.quedan}"></div>
+        <div class="f mt" id="aj-l" hidden><label>Litros que salieron</label><input id="aj-litros" type="number" step="0.1" min="0.1" placeholder="Ej.: 1,5"></div>
+        <div class="f mt"><label>Nota</label><input id="aj-nota" maxlength="200" placeholder="Opcional"></div>
+        ${b.ajustes_lista && b.ajustes_lista.length ? `<p class="stock-hint mt">Últimos: ${b.ajustes_lista.slice(0, 5).map((a) => `${AJ_LBL[a.tipo]} ${litrosTxt(a.litros)} (${C.fmtFecha(a.fecha)}${a.usuario ? ', ' + esc(a.usuario) : ''})`).join(' · ')}</p>` : ''}
+        <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="aj-ok">Guardar</button></div>`);
+      const tipo = () => $('[name=tipo]:checked', m).value;
+      $$('[name=tipo]', m).forEach((r) => (r.onchange = () => { $('#aj-q', m).hidden = tipo() !== 'MEDICION'; $('#aj-l', m).hidden = tipo() === 'MEDICION'; }));
+      $('#aj-ok', m).onclick = async () => {
+        const body = { tipo: tipo(), nota: $('#aj-nota', m).value };
+        if (body.tipo === 'MEDICION') body.quedan = $('#aj-quedan', m).value; else body.litros = $('#aj-litros', m).value;
+        try { const r = await C.api(`/api/barriles/${barrilId}/ajuste`, { method: 'POST', body }); C.closeModal(); C.toast(r.sin_cambio ? 'Coincide con lo calculado' : 'Ajuste guardado'); cargar(); } catch (err) { C.toast(err.message, true); }
+      };
+    }
+    function masConectado(barrilId) {
+      const b = buscarB(barrilId);
+      const m = C.modal(`<h2>${esc(b.cerveza)}</h2><p class="sub" style="margin-top:-6px">Conectado ${C.fmtFecha(b.conectado_en)} · salieron ${litrosTxt(b.vendidos)} por ventas (${C.esc(String(b.vasos))} vasos) y ${litrosTxt(b.ajustes)} por ajustes</p>
+        <div class="cn-menu"><button class="btn sec" id="mm-term">✓ Se terminó</button><button class="btn sec" id="mm-desc">↩ Volver al depósito</button><button class="btn sec" id="mm-ed">✎ Editar datos del barril</button></div>
+        <div class="form-actions"><button class="btn ghost" data-close>Cerrar</button></div>`);
+      const hacer = async (url, txt) => { try { await C.api(url, { method: 'POST' }); C.closeModal(); C.toast(txt); cargar(); } catch (err) { C.toast(err.message, true); } };
+      $('#mm-term', m).onclick = () => { if (confirm(`¿Se terminó ${b.cerveza}? Queda en el historial con su rendimiento.`)) hacer(`/api/barriles/${b.id}/terminar`, 'Barril terminado'); };
+      $('#mm-desc', m).onclick = () => hacer(`/api/barriles/${b.id}/desconectar`, 'Volvió al depósito');
+      $('#mm-ed', m).onclick = () => nuevoBarril(b);
+    }
+    function masStock(barrilId) {
+      const b = buscarB(barrilId);
+      const m = C.modal(`<h2>${esc(b.cerveza)}</h2><p class="sub" style="margin-top:-6px">En depósito desde ${C.fmtFecha(b.creado_en)}${b.costo != null ? ` · costo ${pesos(b.costo)} (${pesos(b.costo_litro)}/L)` : ''}</p>
+        <div class="cn-menu"><button class="btn sec" id="ms-ed">✎ Editar</button><button class="btn sec" id="ms-dev">↩ Devolver al proveedor</button>${b.vendidos > 0 ? '' : '<button class="btn sec" id="ms-del">🗑 Borrar (cargado por error)</button>'}</div>
+        <div class="form-actions"><button class="btn ghost" data-close>Cerrar</button></div>`);
+      $('#ms-ed', m).onclick = () => nuevoBarril(b);
+      $('#ms-dev', m).onclick = async () => { try { await C.api(`/api/barriles/${b.id}/devolver`, { method: 'POST' }); C.closeModal(); C.toast('Barril devuelto'); cargar(); } catch (err) { C.toast(err.message, true); } };
+      if ($('#ms-del', m)) $('#ms-del', m).onclick = async () => { if (!confirm('¿Borrar este barril?')) return; try { await C.api(`/api/barriles/${b.id}`, { method: 'DELETE' }); C.closeModal(); C.toast('Barril borrado'); cargar(); } catch (err) { C.toast(err.message, true); } };
+    }
+    // Configuración: canillas y productos del POS que salen de cada una
+    async function configCanillas(crear = false) {
+      const prods = await C.api(`/api/canillas/productos?suc=${suc}`);
+      const m = C.modal('<p class="muted">Cargando…</p>', { wide: true });
+      const pintarCfg = () => {
+        m.innerHTML = `<h2>Canillas de ${esc(nombreSuc())}</h2>
+          <p class="sub" style="margin-top:-4px">Elegí qué productos del POS salen de cada canilla y cuántos ml lleva cada uno: con cada venta se descuentan del barril conectado.</p>
+          <form class="gc-nueva" id="cc-nueva"><label class="gc-o">Agregar <input name="cantidad" type="number" min="1" max="30" value="${crear && !d.canillas.length ? 6 : 1}"> canillas</label><button class="btn sm">+ Agregar</button></form>
+          <div class="gc-lista">${d.canillas.map((c) => `<div class="gc-grupo ${c.activa ? '' : 'inactiva'}" data-cc="${c.id}">
+            <div class="gc-fila"><span class="cn-num sm">${c.numero}</span><input class="cc-nom" value="${esc(c.nombre || '')}" placeholder="Nombre (opcional)" maxlength="40" aria-label="Nombre de la canilla ${c.numero}">
+              <label class="check"><input type="checkbox" class="cc-act" ${c.activa ? 'checked' : ''}> Activa</label><span class="spacer"></span><button class="btn ghost sm" data-del-c="${c.id}" title="Borrar">🗑</button></div>
+            <div class="gc-fila sub cc-prods">${c.productos.map((x) => `<span class="cc-p" data-p="${x.producto_id}">${esc(x.nombre)} <input type="number" min="1" max="20000" value="${x.ml}" aria-label="ml de ${esc(x.nombre)}"> ml <button type="button" class="cc-q" title="Quitar">✕</button></span>`).join('') || '<span class="muted">Sin productos vinculados</span>'}
+              <span class="cc-add"><select><option value="">+ Producto…</option>${prods.filter((p) => !c.productos.some((x) => x.producto_id === p.id)).map((p) => `<option value="${p.id}">${esc(p.nombre)}${p.canilla_numero && p.canilla_id !== c.id ? ` (hoy canilla ${p.canilla_numero})` : ''}${p.precio ? ` · ${pesos(p.precio)}` : ''}</option>`).join('')}</select>
+                <span class="cn-chips">${[330, 473, 500, 1000].map((ml) => `<button type="button" data-ml="${ml}">${ml}</button>`).join('')}</span></span></div></div>`).join('')}</div>
+          <div class="form-actions"><button class="btn ghost" data-close>Cerrar</button><button class="btn" id="cc-guardar">Guardar cambios</button></div>`;
+        $$('[data-close]', m).forEach((b) => (b.onclick = C.closeModal));
+        $('#cc-nueva', m).onsubmit = async (e) => { e.preventDefault(); try { await C.api('/api/canillas', { method: 'POST', body: { sucursal_id: suc, cantidad: e.target.cantidad.value } }); d = await C.api(`/api/canillas?suc=${suc}`); pintarCfg(); C.toast('Canillas agregadas'); } catch (err) { C.toast(err.message, true); } };
+        $$('.cc-q', m).forEach((b) => (b.onclick = () => b.closest('.cc-p').remove()));
+        $$('.cc-add', m).forEach((w) => {
+          const sel = $('select', w);
+          const agregar = (ml) => {
+            if (!sel.value) return C.toast('Elegí el producto', true);
+            const p = prods.find((x) => x.id === Number(sel.value));
+            const span = document.createElement('span'); span.className = 'cc-p'; span.dataset.p = p.id;
+            span.innerHTML = `${esc(p.nombre)} <input type="number" min="1" max="20000" value="${ml}"> ml <button type="button" class="cc-q" title="Quitar">✕</button>`;
+            $('.cc-q', span).onclick = () => span.remove();
+            w.before(span); sel.querySelector(`option[value="${p.id}"]`).remove(); sel.value = '';
+            const vacio = w.parentElement.querySelector(':scope > .muted'); if (vacio) vacio.remove();
+          };
+          sel.onchange = () => { const p = prods.find((x) => x.id === Number(sel.value)); if (!p) return; const g = /media|chica|330/i.test(p.nombre) ? 330 : /jarra|litro|1000/i.test(p.nombre) ? 1000 : /pinta|473/i.test(p.nombre) ? 473 : 0; if (g) agregar(g); };
+          $$('[data-ml]', w).forEach((b) => (b.onclick = () => agregar(Number(b.dataset.ml))));
+        });
+        $$('[data-del-c]', m).forEach((b) => (b.onclick = async () => { if (!confirm('¿Borrar esta canilla? Si tuvo barriles queda desactivada.')) return; try { const r = await C.api(`/api/canillas/${b.dataset.delC}`, { method: 'DELETE' }); C.toast(r.desactivada ? 'Canilla desactivada (tiene historial)' : 'Canilla borrada'); d = await C.api(`/api/canillas?suc=${suc}`); pintarCfg(); } catch (err) { C.toast(err.message, true); } }));
+        $('#cc-guardar', m).onclick = async () => {
+          try {
+            for (const g of $$('[data-cc]', m)) {
+              const id = Number(g.dataset.cc), c = d.canillas.find((x) => x.id === id);
+              const nom = $('.cc-nom', g).value.trim(), act = $('.cc-act', g).checked;
+              if (nom !== (c.nombre || '') || act !== c.activa) await C.api(`/api/canillas/${id}`, { method: 'PUT', body: { nombre: nom, activa: act } });
+              const items = $$('.cc-p', g).map((x) => ({ producto_id: Number(x.dataset.p), ml: Number($('input', x).value) }));
+              const antes = c.productos.map((x) => `${x.producto_id}:${x.ml}`).sort().join(','), ahora = items.map((x) => `${x.producto_id}:${x.ml}`).sort().join(',');
+              if (antes !== ahora) await C.api(`/api/canillas/${id}/productos`, { method: 'PUT', body: { items } });
+            }
+            C.closeModal(); C.toast('Canillas guardadas'); cargar();
+          } catch (err) { C.toast(err.message, true); }
+        };
+      };
+      pintarCfg();
+    }
+    await cargar();
+    // Los litros bajan con las ventas: se actualiza solo cada 30 s
+    const t = setInterval(() => { if (!document.body.contains(main) || !$('.cn-grid')) return clearInterval(t); if (!document.querySelector('.modal-bg') && !document.hidden) cargar().catch(() => {}); }, 30000);
+  }
+
   window.POS = {
     init(ctx) { C = ctx; },
-    vistas: { presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
+    vistas: { canillas: vistaCanillas, presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
   };
 })();

@@ -242,6 +242,19 @@ async function calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc = () => ''
         detalle: 'Cargá FUDO_API_KEY y FUDO_API_SECRET en Render para sincronizar proveedores, productos y ventas.', items: [] });
     }
   }
+  // ---- Canillas de cerveza ----
+  if (p('canillas')) {
+    try {
+      const { bajos, vacias } = await require('./canillas').alertas(query, user.sucursales ? user.sucursales.map(Number) : null);
+      add({ id: 'canillas-bajos', prioridad: bajos.some((b) => b.pct <= 5) ? 'alta' : 'media', titulo: 'Barriles por terminarse', cantidad: bajos.length, link: '#/canillas', accion: 'Ver canillas',
+        detalle: 'Barriles conectados con 15 % o menos: tené el próximo listo para cambiar.',
+        items: bajos.slice(0, 6).map((b) => ({ texto: `Canilla ${b.canilla_numero} · ${b.cerveza}`, sub: `${b.sucursal} · quedan ${String(b.quedan).replace('.', ',')} L (${String(b.pct).replace('.', ',')} %)`, alerta: b.pct <= 5, link: '#/canillas' })) });
+      add({ id: 'canillas-vacias', prioridad: 'media', titulo: 'Canillas sin barril', cantidad: vacias.length, link: '#/canillas', accion: 'Conectar barril',
+        detalle: 'Canillas activas que no tienen ningún barril conectado.',
+        items: vacias.slice(0, 6).map((c) => ({ texto: `Canilla ${c.numero}`, sub: c.sucursal, link: '#/canillas' })) });
+    } catch (_) { /* tablas nuevas todavía sin crear */ }
+  }
+
   return ordenar(t);
 }
 

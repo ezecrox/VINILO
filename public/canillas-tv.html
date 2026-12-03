@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canillas · Vinilo</title>
+<link rel="icon" href="/gato.png">
+<style>
+:root { --fondo: #14110e; --tinta: #f6ede3; --gris: #a89f92; --linea: rgba(246,237,227,.12); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--tinta); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { display: flex; flex-direction: column; padding: 3.2vh 3.4vw; }
+header { display: flex; align-items: center; gap: 1.4vw; margin-bottom: 2.6vh; }
+header img { height: 7vh; width: 7vh; border-radius: 1.6vh; background: var(--tinta); padding: .4vh; object-fit: contain; }
+header h1 { margin: 0; font-size: 5.2vh; letter-spacing: .02em; font-weight: 800; }
+header small { display: block; color: var(--gris); font-size: 2.2vh; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+header .hora { margin-left: auto; color: var(--gris); font-size: 3vh; font-variant-numeric: tabular-nums; }
+main { flex: 1; display: grid; gap: 1.6vh 2vw; grid-auto-rows: 1fr; }
+.c { display: flex; align-items: center; gap: 1.6vw; padding: 1.4vh 1.6vw; border-bottom: 1px solid var(--linea); min-height: 0; }
+.num { flex: none; width: 7.4vh; height: 7.4vh; border-radius: 50%; display: grid; place-items: center; font-size: 3.4vh; font-weight: 800; color: #1a1410; background: var(--cerv, #d99a2b); box-shadow: 0 0 0 .5vh rgba(255,255,255,.06), 0 0 3vh color-mix(in srgb, var(--cerv, #d99a2b) 45%, transparent); }
+.t { flex: 1; min-width: 0; }
+.t b { display: block; font-size: 3.6vh; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t span { display: block; color: var(--gris); font-size: 2.2vh; margin-top: .3vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t em { font-style: normal; color: #f0b44c; font-weight: 700; font-size: 1.9vh; letter-spacing: .08em; text-transform: uppercase; margin-left: .8vw; }
+.p { display: flex; gap: 1.6vw; flex: none; }
+.p div { text-align: right; }
+.p small { display: block; color: var(--gris); font-size: 1.8vh; text-transform: uppercase; letter-spacing: .08em; }
+.p b { font-size: 3.4vh; font-variant-numeric: tabular-nums; font-weight: 700; }
+.c.vacia { opacity: .4; }
+.c.vacia .num { background: #3a332c; color: var(--gris); box-shadow: none; }
+.vacio { margin: auto; color: var(--gris); font-size: 3vh; }
+</style>
+</head>
+<body>
+<header><img id="logo" src="/gato.png" alt=""><div><small>De la canilla</small><h1 id="local">Vinilo</h1></div><span class="hora" id="hora"></span></header>
+<main id="lista"><p class="vacio">Cargando…</p></main>
+<script>
+(() => {
+  const s = new URLSearchParams(location.search).get('s');
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pesos = (v) => '$' + Math.round(v).toLocaleString('es-AR');
+  const lista = document.getElementById('lista');
+  const reloj = () => { document.getElementById('hora').textContent = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); };
+  async function cargar() {
+    try {
+      const r = await fetch(`/api/canillas/pizarra/${encodeURIComponent(s || '')}`);
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'No se pudo cargar');
+      document.getElementById('local').textContent = d.local;
+      document.getElementById('logo').src = /galp/i.test(d.local) ? '/logo.png' : '/gato.png';
+      document.title = `Canillas · ${d.local}`;
+      const cs = d.canillas;
+      if (!cs.length) { lista.innerHTML = '<p class="vacio">Todavía no hay canillas cargadas.</p>'; return; }
+      const cols = cs.length > 8 ? 2 : 1;
+      lista.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      lista.innerHTML = cs.map((c) => (c.cerveza ? `<div class="c" style="--cerv:${esc(c.color || '#d99a2b')}"><div class="num">${c.numero}</div>
+        <div class="t"><b>${esc(c.cerveza)}${c.ultimos ? '<em>Últimos litros</em>' : ''}</b><span>${[c.cerveceria, c.estilo, c.abv != null ? `${String(c.abv).replace('.', ',')}% ABV` : '', c.ibu != null ? `${c.ibu} IBU` : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
+        <div class="p">${c.vasos.slice(0, 3).map((v) => `<div><small>${v.ml >= 1000 ? 'Jarra' : v.ml >= 400 ? 'Pinta' : 'Media'}</small><b>${pesos(v.precio)}</b></div>`).join('')}</div></div>`
+        : `<div class="c vacia"><div class="num">${c.numero}</div><div class="t"><b>Próximamente</b></div></div>`)).join('');
+    } catch (e) { lista.innerHTML = `<p class="vacio">${esc(e.message)}</p>`; }
+  }
+  reloj(); setInterval(reloj, 15000);
+  cargar(); setInterval(cargar, 60000);
+})();
+</script>
+</body>
+</html>

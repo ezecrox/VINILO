@@ -21,11 +21,12 @@ async function cargarModelo(db) {
   fi.forEach((x) => { const f = F.get(Number(x.producto_id)); if (f) f.items.push({ insumo_id: Number(x.insumo_id), cantidad: n(x.cantidad) }); });
   const R = new Map();
   rec.forEach((x) => { const k = Number(x.producto_id); if (!R.has(k)) R.set(k, { rinde: n(x.rendimiento) || 1, items: [] }); R.get(k).items.push({ insumo_id: Number(x.insumo_id), cantidad: n(x.cantidad) }); });
-  return { P, F, R };
+  const C = await require('./canillas').costosCanilla(db);
+  return { P, F, R, C };
 }
 
 // Costo por unidad de cada producto/ingrediente. Devuelve { costo, origen, faltan[] }
-function costeador({ P, F, R }) {
+function costeador({ P, F, R, C = new Map() }) {
   const memo = new Map();
   const sumar = (items, rinde, extra, pila) => {
     let total = 0; const faltan = [];
@@ -51,6 +52,7 @@ function costeador({ P, F, R }) {
     } else {
       const f = F.get(id), r = R.get(id), modo = p.costo_modo || 'AUTO';
       if (modo !== 'FIJO' && f && f.items.length) out = { ...sumar(f.items, f.rinde, f.extra, pila2), origen: 'FICHA' };
+      else if (modo !== 'FIJO' && C.has(id)) out = { costo: C.get(id), origen: 'CANILLA', faltan: [] };
       else if (modo === 'AUTO' && r && r.items.length) out = { ...sumar(r.items, r.rinde, 0, pila2), origen: 'RECETA' };
       else out = { costo: p.costo, origen: p.costo == null ? null : 'FIJO', faltan: [] };
     }
