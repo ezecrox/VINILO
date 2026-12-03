@@ -836,3 +836,273 @@ CREATE INDEX IF NOT EXISTS productos_fudo_bar_ing_idx ON productos (fudo_bar_ing
 ALTER TABLE productos ADD COLUMN IF NOT EXISTS descripcion TEXT;
 ALTER TABLE productos ADD COLUMN IF NOT EXISTS descripcion_pendiente BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE productos ADD COLUMN IF NOT EXISTS descripcion_error TEXT;
+
+-- =====================================================================
+-- ===== POS propio (ventas, mozos, cocina, cajas, cuentas corrientes, factura ARCA) =====
+-- =====================================================================
+-- Precio de venta de cada producto en cada sucursal (se trae de Fudo y se puede editar)
+CREATE TABLE IF NOT EXISTS producto_precios (
+  producto_id    INT NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+  sucursal_id    INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  precio         NUMERIC(14,2) NOT NULL CHECK (precio >= 0),
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (producto_id, sucursal_id)
+);
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS iva NUMERIC(5,2) NOT NULL DEFAULT 21;
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS pos_estacion VARCHAR(10);          -- COCINA / BARRA / NINGUNA; NULL = según la categoría
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS pos_visible BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- Categorías en el POS: orden, color y a qué estación va la comanda
+CREATE TABLE IF NOT EXISTS pos_categorias (
+  categoria VARCHAR(80) PRIMARY KEY,
+  estacion  VARCHAR(10) NOT NULL DEFAULT 'COCINA' CHECK (estacion IN ('COCINA','BARRA','NINGUNA')),
+  orden     INT NOT NULL DEFAULT 100,
+  color     VARCHAR(9),
+  visible   BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- Configuración del POS por sucursal
+CREATE TABLE IF NOT EXISTS pos_config (
+  sucursal_id        INT PRIMARY KEY REFERENCES sucursales(id) ON DELETE CASCADE,
+  almacen_id         INT REFERENCES almacenes(id),
+  descuenta_stock    BOOLEAN NOT NULL DEFAULT FALSE,     -- en la transición con Fudo queda apagado (el stock lo descuenta la importación de Fudo)
+  arca_cuit          VARCHAR(11),
+  arca_pv            INT,
+  arca_condicion     VARCHAR(10) NOT NULL DEFAULT 'RI' CHECK (arca_condicion IN ('RI','MONO','EXENTO')),
+  arca_razon_social  VARCHAR(120),
+  arca_domicilio     VARCHAR(200),
+  arca_iibb          VARCHAR(40),
+  arca_inicio_act    DATE,
+  arca_produccion    BOOLEAN NOT NULL DEFAULT FALSE,     -- FALSE = homologación (pruebas)
+  facturar           VARCHAR(10) NOT NULL DEFAULT 'PREGUNTAR' CHECK (facturar IN ('NO','PREGUNTAR','SIEMPRE')),
+  propina_sugerida   INT NOT NULL DEFAULT 10,
+  ticket_pie         TEXT,
+  impresion_token    VARCHAR(64),
+  actualizado_en     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS pos_mesas (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  sector      VARCHAR(40) NOT NULL DEFAULT 'Salón',
+  nombre      VARCHAR(20) NOT NULL,
+  x           NUMERIC(6,2) NOT NULL DEFAULT 10,     -- posición en % del plano
+  y           NUMERIC(6,2) NOT NULL DEFAULT 10,
+  forma       VARCHAR(6) NOT NULL DEFAULT 'CUAD' CHECK (forma IN ('CUAD','RED','RECT')),
+  capacidad   INT NOT NULL DEFAULT 4,
+  activa      BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE INDEX IF NOT EXISTS idx_pos_mesas_suc ON pos_mesas (sucursal_id);
+
+CREATE TABLE IF NOT EXISTS pos_cajas (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  nombre      VARCHAR(40) NOT NULL,
+  activa      BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE TABLE IF NOT EXISTS pos_turnos (
+  id           SERIAL PRIMARY KEY,
+  caja_id      INT NOT NULL REFERENCES pos_cajas(id),
+  sucursal_id  INT NOT NULL REFERENCES sucursales(id),
+  estado       VARCHAR(8) NOT NULL DEFAULT 'ABIERTO' CHECK (estado IN ('ABIERTO','CERRADO')),
+  fondo        NUMERIC(14,2) NOT NULL DEFAULT 0,
+  abierto_por  INT NOT NULL REFERENCES usuarios(id),
+  abierto_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cerrado_por  INT REFERENCES usuarios(id),
+  cerrado_en   TIMESTAMPTZ,
+  esperado     JSONB,
+  declarado    JSONB,
+  diferencia   NUMERIC(14,2),
+  notas        TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_turno_abierto ON pos_turnos (caja_id) WHERE estado = 'ABIERTO';
+
+CREATE TABLE IF NOT EXISTS pos_medios (
+  id      SERIAL PRIMARY KEY,
+  nombre  VARCHAR(40) NOT NULL UNIQUE,
+  tipo    VARCHAR(16) NOT NULL CHECK (tipo IN ('EFECTIVO','DEBITO','CREDITO','QR','TRANSFERENCIA','CUENTA_CORRIENTE','OTRO')),
+  activo  BOOLEAN NOT NULL DEFAULT TRUE,
+  orden   INT NOT NULL DEFAULT 10
+);
+INSERT INTO pos_medios (nombre, tipo, orden) VALUES ('Efectivo','EFECTIVO',1), ('Débito','DEBITO',2), ('Crédito','CREDITO',3),
+  ('Mercado Pago QR','QR',4), ('Transferencia','TRANSFERENCIA',5), ('Cuenta corriente','CUENTA_CORRIENTE',6)
+ON CONFLICT (nombre) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS pos_clientes (
+  id            SERIAL PRIMARY KEY,
+  nombre        VARCHAR(120) NOT NULL,
+  doc_tipo      INT NOT NULL DEFAULT 99,                 -- 80 CUIT · 96 DNI · 99 sin identificar
+  doc_nro       VARCHAR(11),
+  condicion_iva VARCHAR(6) NOT NULL DEFAULT 'CF' CHECK (condicion_iva IN ('CF','RI','MONO','EXENTO')),
+  telefono      VARCHAR(40),
+  email         VARCHAR(120),
+  direccion     VARCHAR(200),
+  cc_habilitada BOOLEAN NOT NULL DEFAULT FALSE,
+  limite        NUMERIC(14,2),
+  notas         TEXT,
+  activo        BOOLEAN NOT NULL DEFAULT TRUE,
+  creado_en     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pos_cli_tel ON pos_clientes (telefono);
+
+CREATE TABLE IF NOT EXISTS pos_ventas (
+  id             SERIAL PRIMARY KEY,
+  sucursal_id    INT NOT NULL REFERENCES sucursales(id),
+  numero         INT NOT NULL,
+  tipo           VARCHAR(10) NOT NULL CHECK (tipo IN ('SALON','MOSTRADOR','DELIVERY')),
+  estado         VARCHAR(8) NOT NULL DEFAULT 'ABIERTA' CHECK (estado IN ('ABIERTA','CUENTA','CERRADA','ANULADA')),
+  mesa_id        INT REFERENCES pos_mesas(id),
+  mozo_id        INT REFERENCES usuarios(id),
+  comensales     INT,
+  cliente_id     INT REFERENCES pos_clientes(id),
+  cliente_nombre VARCHAR(120),
+  telefono       VARCHAR(40),
+  direccion      VARCHAR(200),
+  delivery_estado VARCHAR(10) CHECK (delivery_estado IN ('PENDIENTE','PREPARANDO','EN_CAMINO','ENTREGADO')),
+  repartidor     VARCHAR(60),
+  nota           TEXT,
+  descuento_pct  NUMERIC(5,2) NOT NULL DEFAULT 0,
+  descuento      NUMERIC(14,2) NOT NULL DEFAULT 0,
+  envio          NUMERIC(14,2) NOT NULL DEFAULT 0,
+  propina        NUMERIC(14,2) NOT NULL DEFAULT 0,
+  subtotal       NUMERIC(14,2) NOT NULL DEFAULT 0,
+  total          NUMERIC(14,2) NOT NULL DEFAULT 0,
+  turno_id       INT REFERENCES pos_turnos(id),
+  abierta_por    INT REFERENCES usuarios(id),
+  abierta_en     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cuenta_en      TIMESTAMPTZ,
+  cerrada_por    INT REFERENCES usuarios(id),
+  cerrada_en     TIMESTAMPTZ,
+  anulada_por    INT REFERENCES usuarios(id),
+  motivo_anulacion TEXT,
+  movimiento_id  INT,
+  UNIQUE (sucursal_id, numero)
+);
+CREATE INDEX IF NOT EXISTS idx_pos_ventas_estado ON pos_ventas (sucursal_id, estado);
+CREATE INDEX IF NOT EXISTS idx_pos_ventas_fecha ON pos_ventas (sucursal_id, abierta_en);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_mesa_abierta ON pos_ventas (mesa_id) WHERE estado IN ('ABIERTA','CUENTA') AND mesa_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS pos_venta_items (
+  id          SERIAL PRIMARY KEY,
+  venta_id    INT NOT NULL REFERENCES pos_ventas(id) ON DELETE CASCADE,
+  producto_id INT REFERENCES productos(id),
+  nombre      VARCHAR(200) NOT NULL,
+  cantidad    NUMERIC(10,2) NOT NULL CHECK (cantidad > 0),
+  precio      NUMERIC(14,2) NOT NULL CHECK (precio >= 0),
+  iva         NUMERIC(5,2) NOT NULL DEFAULT 21,
+  nota        VARCHAR(200),
+  estacion    VARCHAR(10) NOT NULL DEFAULT 'COCINA',
+  estado      VARCHAR(9) NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','ENVIADO','LISTO','ENTREGADO','ANULADO')),
+  comanda     INT,
+  cortesia    BOOLEAN NOT NULL DEFAULT FALSE,
+  cargado_por INT REFERENCES usuarios(id),
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  enviado_en  TIMESTAMPTZ,
+  listo_en    TIMESTAMPTZ,
+  anulado_por INT REFERENCES usuarios(id),
+  anulado_motivo VARCHAR(200)
+);
+CREATE INDEX IF NOT EXISTS idx_pos_items_venta ON pos_venta_items (venta_id);
+CREATE INDEX IF NOT EXISTS idx_pos_items_kds ON pos_venta_items (estado, estacion) WHERE estado IN ('ENVIADO','LISTO');
+
+CREATE TABLE IF NOT EXISTS pos_pagos (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id),
+  tipo        VARCHAR(8) NOT NULL DEFAULT 'VENTA' CHECK (tipo IN ('VENTA','COBRO_CC')),
+  venta_id    INT REFERENCES pos_ventas(id),
+  cliente_id  INT REFERENCES pos_clientes(id),
+  turno_id    INT REFERENCES pos_turnos(id),
+  medio_id    INT NOT NULL REFERENCES pos_medios(id),
+  monto       NUMERIC(14,2) NOT NULL,
+  vuelto      NUMERIC(14,2) NOT NULL DEFAULT 0,
+  referencia  VARCHAR(80),
+  anulado     BOOLEAN NOT NULL DEFAULT FALSE,
+  creado_por  INT REFERENCES usuarios(id),
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pos_pagos_turno ON pos_pagos (turno_id);
+CREATE INDEX IF NOT EXISTS idx_pos_pagos_venta ON pos_pagos (venta_id);
+
+CREATE TABLE IF NOT EXISTS pos_caja_movs (
+  id          SERIAL PRIMARY KEY,
+  turno_id    INT NOT NULL REFERENCES pos_turnos(id),
+  tipo        VARCHAR(8) NOT NULL CHECK (tipo IN ('INGRESO','EGRESO','RETIRO')),
+  medio_id    INT NOT NULL REFERENCES pos_medios(id),
+  monto       NUMERIC(14,2) NOT NULL CHECK (monto > 0),
+  motivo      VARCHAR(200) NOT NULL,
+  creado_por  INT REFERENCES usuarios(id),
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS pos_cc_movs (
+  id          SERIAL PRIMARY KEY,
+  cliente_id  INT NOT NULL REFERENCES pos_clientes(id),
+  sucursal_id INT REFERENCES sucursales(id),
+  tipo        VARCHAR(7) NOT NULL CHECK (tipo IN ('CARGO','PAGO','AJUSTE')),
+  monto       NUMERIC(14,2) NOT NULL,                      -- + aumenta la deuda, - la baja
+  venta_id    INT REFERENCES pos_ventas(id),
+  pago_id     INT REFERENCES pos_pagos(id),
+  nota        VARCHAR(200),
+  creado_por  INT REFERENCES usuarios(id),
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pos_cc_cli ON pos_cc_movs (cliente_id);
+
+CREATE TABLE IF NOT EXISTS pos_comprobantes (
+  id            SERIAL PRIMARY KEY,
+  sucursal_id   INT NOT NULL REFERENCES sucursales(id),
+  venta_id      INT REFERENCES pos_ventas(id),
+  tipo_cbte     INT NOT NULL,                  -- 1 FA · 6 FB · 11 FC · 3 NCA · 8 NCB · 13 NCC
+  pto_vta       INT NOT NULL,
+  numero        BIGINT,
+  fecha         DATE NOT NULL,
+  cuit_emisor   VARCHAR(11) NOT NULL,
+  doc_tipo      INT NOT NULL DEFAULT 99,
+  doc_nro       VARCHAR(11) NOT NULL DEFAULT '0',
+  receptor      VARCHAR(120),
+  cond_iva_receptor INT,
+  neto          NUMERIC(14,2) NOT NULL DEFAULT 0,
+  iva           NUMERIC(14,2) NOT NULL DEFAULT 0,
+  total         NUMERIC(14,2) NOT NULL,
+  detalle_iva   JSONB,
+  cae           VARCHAR(20),
+  cae_vto       DATE,
+  estado        VARCHAR(10) NOT NULL CHECK (estado IN ('AUTORIZADO','RECHAZADO','ERROR')),
+  mensaje       TEXT,
+  asociado_id   INT REFERENCES pos_comprobantes(id),
+  produccion    BOOLEAN NOT NULL DEFAULT FALSE,
+  creado_por    INT REFERENCES usuarios(id),
+  creado_en     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pos_cbte_venta ON pos_comprobantes (venta_id);
+
+CREATE TABLE IF NOT EXISTS pos_impresoras (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  nombre      VARCHAR(40) NOT NULL,
+  estacion    VARCHAR(10) NOT NULL CHECK (estacion IN ('COCINA','BARRA','CAJA')),
+  ip          VARCHAR(60) NOT NULL,
+  puerto      INT NOT NULL DEFAULT 9100,
+  ancho       INT NOT NULL DEFAULT 42,          -- caracteres por línea (80 mm = 42-48, 58 mm = 32)
+  activa      BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE TABLE IF NOT EXISTS pos_impresiones (
+  id           SERIAL PRIMARY KEY,
+  sucursal_id  INT NOT NULL REFERENCES sucursales(id),
+  impresora_id INT NOT NULL REFERENCES pos_impresoras(id) ON DELETE CASCADE,
+  titulo       VARCHAR(120),
+  datos        TEXT NOT NULL,                    -- bytes ESC/POS en base64
+  estado       VARCHAR(9) NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','IMPRESO','ERROR')),
+  intentos     INT NOT NULL DEFAULT 0,
+  error        TEXT,
+  creado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  impreso_en   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_pos_impr_pend ON pos_impresiones (sucursal_id, estado);
+
+-- Roles del POS
+INSERT INTO roles (codigo, nombre, descripcion, permisos, sistema) VALUES
+  ('MOZO', 'Mozo', 'Abre mesas, toma pedidos desde el celular, envía comandas y pide la cuenta', 'posVender', FALSE),
+  ('CAJERO', 'Cajero', 'Vende en mostrador, cobra, factura, maneja la caja y las cuentas corrientes', 'posVender,posCobrar,posCaja,posCuentas,posReportes', FALSE),
+  ('COCINA', 'Cocina / Barra', 'Ve las comandas en la pantalla de cocina o barra y las marca como listas', 'posCocina', FALSE)
+ON CONFLICT (codigo) DO NOTHING;

@@ -236,6 +236,14 @@
     horas: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6M12 2v3"/>',
     salir: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>',
     clave: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9"/><path d="m17 6 3 3"/>',
+    salon: '<circle cx="12" cy="11" r="4"/><path d="M12 15v6M8 21h8"/><path d="M4 8v13M20 8v13M4 13h3M17 13h3"/>',
+    mostrador: '<path d="M3 10h18v4H3z"/><path d="M5 14v7M19 14v7"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',
+    delivery: '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
+    cocina: '<path d="M6 13.9A4 4 0 0 1 7 6.1a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V21H6z"/><path d="M6 17h12"/>',
+    caja: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M7 9V5h10v4"/><path d="M3 15h18"/><circle cx="12" cy="18" r="1"/>',
+    cuentas: '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/><circle cx="17" cy="17" r="3" fill="currentColor" stroke="none" opacity=".25"/>',
+    ventas: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    'pos-config': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
   };
   const icono = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k] || ''}</svg>`;
 
@@ -245,6 +253,15 @@
     { id: 'avisos', lbl: 'Avisos en el panel', ok: () => puede('avisos') },
     { id: 'panel', lbl: 'Panel', ok: () => true },
     { id: 'stock', lbl: 'Stock por almacén', ok: () => puede('verStock') },
+    { sec: 'Ventas (POS)', ok: () => ['posVender', 'posCobrar', 'posCaja', 'posCocina', 'posCuentas', 'posReportes', 'posConfig'].some(puede) },
+    { id: 'salon', lbl: 'Salón', ok: () => puede('posVender') || puede('posCobrar') },
+    { id: 'mostrador', lbl: 'Mostrador', ok: () => puede('posVender') },
+    { id: 'delivery', lbl: 'Delivery', ok: () => puede('posVender') },
+    { id: 'cocina', lbl: 'Cocina / Barra', ok: () => puede('posCocina') },
+    { id: 'caja', lbl: 'Caja', ok: () => puede('posCaja') },
+    { id: 'cuentas', lbl: 'Cuentas corrientes', ok: () => puede('posCuentas') },
+    { id: 'ventas', lbl: 'Ventas y reportes', ok: () => puede('posReportes') },
+    { id: 'pos-config', lbl: 'Configuración del POS', ok: () => puede('posConfig') },
     { id: 'pedidos', lbl: 'Notas de pedido', ok: () => puede('verPedidos'), pill: true },
     { id: 'compras', lbl: 'Mis pedidos', ok: () => puede('portalProveedor'), pillOc: true },
     { sec: 'Compras', ok: () => puede('compras') || puede('verCompras') || puede('proveedores') },
@@ -2947,6 +2964,14 @@
 
   // ---------- Juegos: Gran Premio Delivery (carrera F1 de delivery; cada uno maneja en su celu, la TV muestra pista, tiempos y cámara EN VIVO) ----------
   const cargarScript = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.dataset.src = src; sc.onload = ok; sc.onerror = () => mal(new Error('No se pudo cargar ' + src)); document.head.appendChild(sc); });
+  // ---------- POS propio (public/pos.js se carga al entrar) ----------
+  for (const v of ['salon', 'mostrador', 'delivery', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
+    VIEWS[v] = async (main) => {
+      await cargarScript('/pos.js?v=1');
+      window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
+      return window.POS.vistas[v](main);
+    };
+  }
   VIEWS.karts = async (main) => {
     if (VIEWS.karts._fin) VIEWS.karts._fin();
     await cargarScript('/kart-pistas.js?v=2'); await cargarScript('/kart-motor.js?v=2');

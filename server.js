@@ -1129,6 +1129,7 @@ require('./src/hornos')({ route, fail, permitir, server, currentUser });
 require('./src/laberinto')({ route, fail, permitir, server, currentUser });
 require('./src/karts')({ route, fail, permitir, server, currentUser });
 require('./src/coins')({ route, query, tx, fail, permitir, toInt, str });
+require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });
 
 
 // Prueba única (pedida por el dueño): cambiar en Fudo el precio de "Franco de Aji Picante" (ID 157) a 88888

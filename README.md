@@ -292,6 +292,24 @@ El administrador ve cuántos lo leyeron y quiénes sí/no, puede editarlo (y vol
 - Cuenta regresiva al estar los dos, puntos con cartel, vibración en el celular al pegarle y al recibir un punto, partido a 3, 5, 7 o 10 puntos, festejo del ganador y revancha (los dos tocan 🔁 en el celular o el botón de la pantalla). **Liberar cancha** / **Que jueguen otros** desconecta a los jugadores para que entren otros. Si alguien se desconecta, el partido queda en pausa y al volver recupera su pala.
 - Tiempo real por WebSocket propio sin dependencias (`src/ws.js`); salas en memoria (`src/pong.js`). La física corre en la pantalla; el servidor solo reenvía los movimientos (~25 por segundo por jugador). Teclado para probar sin celulares: W/S y ↑/↓.
 
+## Ventas (POS propio de los dos locales)
+El sistema reemplaza a Fudo como punto de venta. **Transición**: se usan los dos en paralelo unas semanas; los precios se siguen trayendo de Fudo en cada sincronización y el stock lo sigue descontando *Consumos desde Fudo* hasta que se active "Descontar stock al cobrar" en Configuración del POS.
+
+- **Salón** (`posVender`): plano de mesas por sector (libre / ocupada / pidió la cuenta, total, minutos, mozo, 🔔 listo en cocina, ⏳ sin enviar). El plano se arma con *✏️ Editar plano* (arrastrar mesas, forma, lugares). En el celular las mesas se ven como grilla.
+- **Toma de pedido** (mozo en el celular o cajero): carta por categorías con buscador, notas para cocina, cantidades, *Enviar a cocina/barra* (cada envío es una comanda numerada), precuenta, pasar de mesa, cambiar mozo, comensales, cortesías, ítem libre, descuento y anulación (lo ya enviado necesita `posAnular` y motivo, y sale "ANULADO" en la comanda).
+- **Mostrador** y **Delivery** (tablero Pendiente → En cocina → En camino → Entregado, con repartidor, costo de envío y aviso por WhatsApp).
+- **Cocina / Barra** (`posCocina`): pantalla de comandas con reloj por color (verde < 10 min, amarillo < 20, rojo), sonido al entrar una comanda, marcar ítem o comanda lista, deshacer y pantalla completa. Cada categoría (o producto) va a cocina, barra o ninguna.
+- **Cobro** (`posCobrar`, con caja abierta): pagos combinados, vuelto, propina, descuento, cliente, cuenta corriente con límite y **factura electrónica ARCA** (A/B/C según condición del emisor y del cliente, IVA por alícuota, CAE y QR fiscal en el ticket). Si ARCA falla, la venta queda cobrada y se reintenta la factura. Anular una venta facturada hace la **nota de crédito**.
+- **Caja** (`posCaja`): apertura con fondo, ingresos / egresos / retiros, resumen por medio de pago, arqueo al cierre con diferencia e impresión del cierre.
+- **Cuentas corrientes** (`posCuentas`): clientes (CUIT/DNI, condición de IVA), límite, saldo, movimientos, pagos (entran en la caja abierta), ajustes y resumen imprimible.
+- **Ventas y reportes** (`posReportes`): historial con filtros (día comercial de 6 a 6), detalle, reimpresión, reportes por medio de pago, tipo, mozo, hora, productos y comprobantes; exportación CSV (incluye libro de comprobantes).
+- **Configuración del POS** (`posConfig`): cajas, factura al cobrar, propina sugerida, pie del ticket, descuento de stock, datos fiscales y prueba de conexión con ARCA, precios / IVA / estación por producto, categorías (estación, orden, color), medios de pago e impresoras.
+- Roles nuevos: **Mozo**, **Cajero** y **Cocina / Barra** (editables en Usuarios y roles).
+
+**Factura electrónica ARCA**: en Render → Environment cargar `ARCA_CERT` y `ARCA_KEY` (PEM o base64; por CUIT: `ARCA_CERT_<CUIT>` / `ARCA_KEY_<CUIT>`). CUIT, punto de venta (tipo web services), condición de IVA y homologación / producción se configuran por sucursal. Usa WSAA + WSFEv1 (`src/arca.js`, firma con `openssl cms`).
+
+**Comanderas**: impresoras térmicas en red (ESC/POS, puerto 9100). En una PC del local se ejecuta `node pos-puente.js https://LA-APP CODIGO` (se descarga desde Configuración del POS → Impresoras, donde también se genera el código). Sin comandera, las comandas se ven igual en la pantalla de Cocina / Barra; los tickets también se imprimen desde el navegador (80 mm).
+
 ## Juegos → Gran Premio Delivery (carreras tipo Mario Kart, estilo F1)
 - **Juegos → Gran Premio Delivery** (permiso `juegos`; largar/terminar con `juegosControl`). La pantalla grande muestra el **plano de la pista** con los autos y nombres, la **torre de tiempos estilo F1** (puesto, diferencia, vuelta, poderes y cervezas), la ventana **● EN VIVO** que sigue a un piloto al azar (cambia sola ante pasadas, bolas de muzza, choques o cada 8 s) y el feed de jugadas.
 - Cada uno juega en su celular escaneando el QR (`/karts?sala=CODIGO`, `public/karts.html`): vista 3D de su autito de delivery, acelera solo; ◀ ▶ (o inclinando el celular), FRENO y PODER. Semáforo de largada F1, minimapa, km/h, puesto y vuelta.

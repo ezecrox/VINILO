@@ -191,6 +191,13 @@ async function categoriasFudo(get = null) {
 }
 
 /** Sincroniza productos Fudo -> Vinilo: nombre, categoría y activo. No toca stock, unidad ni alertas. */
+// Precio de venta de Fudo → precio del POS propio en esa sucursal
+async function guardarPrecio(pool, col, fid, sucursalId, price) {
+  const precio = Number(price);
+  if (!sucursalId || price == null || !Number.isFinite(precio) || precio < 0) return;
+  await pool.query(`INSERT INTO producto_precios (producto_id, sucursal_id, precio) SELECT id, $2, $3 FROM productos WHERE ${col} = $1
+    ON CONFLICT (producto_id, sucursal_id) DO UPDATE SET precio = EXCLUDED.precio, actualizado_en = now() WHERE producto_precios.precio <> EXCLUDED.precio`, [fid, sucursalId, precio]).catch(() => {});
+}
 async function sincronizarProductos(pool, origen = 'MANUAL') {
   if (!configurado()) throw new Error('La integración con Fudo no está configurada (faltan FUDO_API_KEY y FUDO_API_SECRET en Render).');
   if (enCurso.productos) return enCurso.productos;
@@ -204,6 +211,7 @@ async function sincronizarProductos(pool, origen = 'MANUAL') {
       const remotos = await listarTodo('/products');
       r.leidos = remotos.length;
       const vistos = new Set();
+      const sucPrecio = await sucursalDeCuenta(pool, 'galpon').catch(() => null);
       for (const item of remotos) {
         const fid = String(item.id);
         const a = item.attributes || {};
@@ -242,6 +250,7 @@ async function sincronizarProductos(pool, origen = 'MANUAL') {
             else throw e;
           }
         }
+        await guardarPrecio(pool, 'fudo_id', fid, sucPrecio, a.price);
       }
       // Todos los productos del Fudo del Galpón quedan en su sucursal
       const sucG = await sucursalDeCuenta(pool, 'galpon');
@@ -314,12 +323,14 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
             }
           }
           await pool.query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [p.id, suc]);
+          await guardarPrecio(pool, 'fudo_bar_id', fid, suc, a.price);
         } else {
           const { rows: ocupado } = await pool.query('SELECT 1 FROM productos WHERE codigo = $1', [`B${fid}`]);
           const codigo = ocupado.length ? `BAR${fid}` : `B${fid}`;
           try {
             const { rows: n } = await pool.query(`INSERT INTO productos (codigo, nombre, categoria, unidad, activo, fudo_bar_id, descripcion, fudo_sync_en) VALUES ($1,$2,$3,'UN',$4,$5,$6,now()) RETURNING id`, [codigo, nombre, categoria, activo, fid, limpio(a.description, 2000) || null]);
             await pool.query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [n[0].id, suc]);
+            await guardarPrecio(pool, 'fudo_bar_id', fid, suc, a.price);
             r.creados++;
           } catch (e) {
             if (e.code === '23505' || /duplicate|unique/i.test(e.message)) r.avisos.push(`"${nombre}" (Fudo BAR ${fid}): código ${codigo} en uso`); else throw e;
