@@ -1171,3 +1171,6 @@ CREATE TABLE IF NOT EXISTS pos_pedidos_online (
   atendido_por INT REFERENCES usuarios(id)
 );
 CREATE INDEX IF NOT EXISTS idx_pos_online_suc ON pos_pedidos_online (sucursal_id, estado, creado_en);
+-- Pedido online combinado (el cliente le pide a los dos locales a la vez: un pedido por local, unidos por "grupo")
+ALTER TABLE pos_pedidos_online ADD COLUMN IF NOT EXISTS grupo VARCHAR(40);
+CREATE INDEX IF NOT EXISTS idx_pos_online_grupo ON pos_pedidos_online (grupo) WHERE grupo IS NOT NULL;

@@ -2969,7 +2969,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=3');
+      await cargarScript('/pos.js?v=4');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };

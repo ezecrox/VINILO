@@ -1456,3 +1456,4 @@ body:has(.ps-plano) #vn-fab { display: none !important; }
 .on-acc select { width: auto; }
 .ps-on-vacio { text-align: center; font-size: 1.1rem; color: var(--muted); padding: 30px; }
 .ps-qr svg { width: 240px; height: 240px; display: block; margin: 0 auto; }
+.on-combo { background: #efe6fb; color: #4b2a85; border-radius: 8px; padding: 6px 8px; margin-top: 6px; font-size: .86rem; }
