@@ -1438,3 +1438,21 @@ body:has(.ps-ed) #vn-fab, body:has(.ps-kds) #vn-fab, body:has(.ps-ed) .vn-fab, b
   .ps-el, .ps-rs { display: none; }
 }
 body:has(.ps-plano) #vn-fab { display: none !important; }
+/* Pedidos online */
+.ps-onl { background: var(--accent); color: #fff; font-weight: 800; border-radius: 99px; padding: 6px 14px; text-decoration: none; animation: psLate .8s ease-in-out infinite alternate; }
+.ps-onl[hidden] { display: none; }
+.ps-sw { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; border-radius: 99px; padding: 6px 12px; background: #fbe3e1; cursor: pointer; }
+.ps-sw.on { background: #e6f4ea; }
+.ps-on-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.ps-on.nuevo { border: 2px solid var(--accent); box-shadow: 0 4px 18px rgba(192,34,31,.15); margin: 0; }
+.on-top { display: flex; justify-content: space-between; align-items: center; font-size: 1.05rem; }
+.on-cli { margin: 8px 0; }
+.on-items { border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); padding: 6px 0; margin: 6px 0; }
+.on-items div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.on-items small { color: #b4481b; }
+.on-items .t { font-weight: 800; font-size: 1.1rem; }
+.on-nota { background: #fff6e5; padding: 6px 8px; border-radius: 6px; margin-top: 6px; }
+.on-acc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.on-acc select { width: auto; }
+.ps-on-vacio { text-align: center; font-size: 1.1rem; color: var(--muted); padding: 30px; }
+.ps-qr svg { width: 240px; height: 240px; display: block; margin: 0 auto; }

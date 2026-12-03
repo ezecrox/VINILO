@@ -238,6 +238,7 @@
     clave: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9"/><path d="m17 6 3 3"/>',
     salon: '<circle cx="12" cy="11" r="4"/><path d="M12 15v6M8 21h8"/><path d="M4 8v13M20 8v13M4 13h3M17 13h3"/>',
     mostrador: '<path d="M3 10h18v4H3z"/><path d="M5 14v7M19 14v7"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',
+    online: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/><path d="M9 8h6l-1 5h-4z"/>',
     delivery: '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
     cocina: '<path d="M6 13.9A4 4 0 0 1 7 6.1a5 5 0 0 1 10 0 4 4 0 0 1 1 7.8V21H6z"/><path d="M6 17h12"/>',
     caja: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M7 9V5h10v4"/><path d="M3 15h18"/><circle cx="12" cy="18" r="1"/>',
@@ -257,6 +258,7 @@
     { id: 'salon', lbl: 'Salón', ok: () => puede('posVender') || puede('posCobrar') },
     { id: 'mostrador', lbl: 'Mostrador', ok: () => puede('posVender') },
     { id: 'delivery', lbl: 'Delivery', ok: () => puede('posVender') },
+    { id: 'online', lbl: 'Pedidos online', ok: () => puede('posVender') },
     { id: 'cocina', lbl: 'Cocina / Barra', ok: () => puede('posCocina') },
     { id: 'caja', lbl: 'Caja', ok: () => puede('posCaja') },
     { id: 'cuentas', lbl: 'Cuentas corrientes', ok: () => puede('posCuentas') },
@@ -2965,9 +2967,9 @@
   // ---------- Juegos: Gran Premio Delivery (carrera F1 de delivery; cada uno maneja en su celu, la TV muestra pista, tiempos y cámara EN VIVO) ----------
   const cargarScript = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.dataset.src = src; sc.onload = ok; sc.onerror = () => mal(new Error('No se pudo cargar ' + src)); document.head.appendChild(sc); });
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
-  for (const v of ['salon', 'mostrador', 'delivery', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
+  for (const v of ['salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=2');
+      await cargarScript('/pos.js?v=3');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };

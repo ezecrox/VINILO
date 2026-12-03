@@ -1132,3 +1132,42 @@ CREATE TABLE IF NOT EXISTS pos_plano (
   texto       VARCHAR(60)
 );
 CREATE INDEX IF NOT EXISTS idx_pos_plano_suc ON pos_plano (sucursal_id, sector);
+
+-- ===== Pedido online de clientes (delivery, retiro en el local y desde la mesa con QR) =====
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_activo BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_abierto BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_delivery BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_retiro BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_mesa BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_envio NUMERIC(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_minimo NUMERIC(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_demora INT NOT NULL DEFAULT 40;
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_alias VARCHAR(80);
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_mensaje VARCHAR(300);
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_auto BOOLEAN NOT NULL DEFAULT FALSE;   -- aceptar solo los pedidos desde la mesa
+CREATE TABLE IF NOT EXISTS pos_pedidos_online (
+  id           SERIAL PRIMARY KEY,
+  sucursal_id  INT NOT NULL REFERENCES sucursales(id),
+  token        VARCHAR(40) NOT NULL UNIQUE,
+  tipo         VARCHAR(8) NOT NULL CHECK (tipo IN ('DELIVERY','RETIRO','MESA')),
+  mesa_id      INT REFERENCES pos_mesas(id),
+  nombre       VARCHAR(80) NOT NULL,
+  telefono     VARCHAR(40),
+  direccion    VARCHAR(200),
+  nota         VARCHAR(300),
+  pago         VARCHAR(14) NOT NULL DEFAULT 'EFECTIVO',
+  paga_con     NUMERIC(14,2),
+  items        JSONB NOT NULL,
+  subtotal     NUMERIC(14,2) NOT NULL,
+  envio        NUMERIC(14,2) NOT NULL DEFAULT 0,
+  total        NUMERIC(14,2) NOT NULL,
+  estado       VARCHAR(10) NOT NULL DEFAULT 'NUEVO' CHECK (estado IN ('NUEVO','ACEPTADO','RECHAZADO','CANCELADO')),
+  motivo       VARCHAR(200),
+  demora       INT,
+  venta_id     INT REFERENCES pos_ventas(id),
+  ip           VARCHAR(60),
+  creado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atendido_en  TIMESTAMPTZ,
+  atendido_por INT REFERENCES usuarios(id)
+);
+CREATE INDEX IF NOT EXISTS idx_pos_online_suc ON pos_pedidos_online (sucursal_id, estado, creado_en);

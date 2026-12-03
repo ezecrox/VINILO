@@ -446,9 +446,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   // =====================================================================
   // Catálogo para vender
   // =====================================================================
-  route('GET', '/api/pos/catalogo', async ({ user, url }) => {
-    permitirAlguno(user, 'posVender', 'posCobrar');
-    const suc = exigirSuc(user, url.searchParams.get('suc'));
+  async function leerCatalogo(suc) {
     const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, p.iva, pp.precio,
         COALESCE(NULLIF(p.pos_estacion, ''), pc.estacion, CASE WHEN p.categoria ~* '(bebid|trago|cervez|vino|gin|c[oó]ctel|coctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)' THEN 'BARRA' ELSE 'COCINA' END) AS estacion, pc.orden, pc.color
       FROM productos p JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1
@@ -458,6 +456,10 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const cats = []; const vistos = new Set();
     for (const r of rows) { const c = r.categoria || 'Varios'; if (!vistos.has(c)) { vistos.add(c); cats.push({ nombre: c, color: r.color || null }); } }
     return { categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: r.categoria || 'Varios', descripcion: r.descripcion, codigo_barras: r.codigo_barras, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
+  }
+  route('GET', '/api/pos/catalogo', async ({ user, url }) => {
+    permitirAlguno(user, 'posVender', 'posCobrar');
+    return leerCatalogo(exigirSuc(user, url.searchParams.get('suc')));
   });
 
   // =====================================================================
@@ -476,8 +478,9 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
         FROM pos_ventas v LEFT JOIN usuarios u ON u.id = v.mozo_id LEFT JOIN pos_venta_items i ON i.venta_id = v.id
         WHERE v.sucursal_id = $1 AND (v.estado IN ('ABIERTA','CUENTA') OR (v.tipo = 'DELIVERY' AND v.estado = 'CERRADA' AND v.delivery_estado <> 'ENTREGADO' AND v.cerrada_en > now() - interval '12 hours'))
         GROUP BY v.id, u.nombre ORDER BY v.abierta_en`, [suc])]);
+    const { rows: onl } = await query("SELECT COUNT(*) AS c FROM pos_pedidos_online WHERE sucursal_id = $1 AND estado = 'NUEVO'", [suc]);
     return {
-      v: version.get(suc) || 0,
+      v: version.get(suc) || 0, online_nuevos: Number(onl[0].c),
       mesas: mesas.map((m) => ({ ...m, id: Number(m.id), x: n(m.x), y: n(m.y), capacidad: Number(m.capacidad), w: m.w == null ? TAM[m.forma][0] : n(m.w), h: m.h == null ? TAM[m.forma][1] : n(m.h) })),
       plano: plano.map((e) => ({ ...e, id: Number(e.id), x: n(e.x), y: n(e.y), w: n(e.w), h: n(e.h) })),
       salones: (() => { const l = salones.map((x) => ({ nombre: x.nombre, orden: Number(x.orden), alto: Number(x.alto) })); for (const m of mesas) if (!l.some((x) => x.nombre === m.sector)) l.push({ nombre: m.sector, orden: 999, alto: 56 }); return l.sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre)); })(),
@@ -1169,6 +1172,182 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const { rows } = await query(`SELECT u.id, u.nombre FROM usuarios u WHERE u.activo AND u.rol <> 'PROVEEDOR'
       AND (NOT EXISTS (SELECT 1 FROM usuario_sucursales us WHERE us.usuario_id = u.id) OR EXISTS (SELECT 1 FROM usuario_sucursales us WHERE us.usuario_id = u.id AND us.sucursal_id = $1)) ORDER BY u.nombre`, [suc]);
     return rows.map((u) => ({ id: Number(u.id), nombre: u.nombre }));
+  });
+
+  // =====================================================================
+  // PEDIDO ONLINE DE CLIENTES (página pública /pedir)
+  // =====================================================================
+  const push = require('./push');
+  const onlineCfg = (c) => ({ activo: si(c.online_activo), abierto: si(c.online_abierto), delivery: si(c.online_delivery), retiro: si(c.online_retiro), mesa: si(c.online_mesa),
+    envio: n(c.online_envio), minimo: n(c.online_minimo), demora: Number(c.online_demora) || 40, alias: c.online_alias || null, mensaje: c.online_mensaje || null, auto: si(c.online_auto) });
+  const PAGOS = { EFECTIVO: 'Efectivo', TARJETA: 'Tarjeta (débito o crédito)', TRANSFERENCIA: 'Transferencia', QR: 'QR / Mercado Pago' };
+  const intentosIp = new Map();
+  const ipDe = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 60);
+  async function localPublico(l) {
+    const suc = toInt(l); if (!(suc > 0)) fail(404, 'Local inexistente');
+    const { rows } = await query('SELECT id, nombre, direccion FROM sucursales WHERE id = $1 AND activo', [suc]); if (!rows[0]) fail(404, 'Local inexistente');
+    const c = await config({ query }, suc);
+    if (!si(c.online_activo)) fail(404, `${rows[0].nombre} todavía no toma pedidos online`);
+    return { suc, local: { id: suc, nombre: rows[0].nombre, direccion: rows[0].direccion }, cfg: c };
+  }
+  route('GET', '/api/online/locales', async () => {
+    const { rows } = await query('SELECT s.id, s.nombre, s.direccion FROM sucursales s JOIN pos_config c ON c.sucursal_id = s.id WHERE s.activo AND c.online_activo ORDER BY s.id');
+    return rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, direccion: r.direccion }));
+  }, { auth: false });
+  route('GET', '/api/online/carta', async ({ url }) => {
+    const { suc, local, cfg } = await localPublico(url.searchParams.get('l'));
+    let mesa = null;
+    if (url.searchParams.get('m')) { const { rows } = await query('SELECT id, nombre, sector, forma FROM pos_mesas WHERE id = $1 AND sucursal_id = $2 AND activa', [toInt(url.searchParams.get('m')), suc]); if (rows[0]) mesa = { id: Number(rows[0].id), nombre: rows[0].nombre, sector: rows[0].sector, banqueta: rows[0].forma === 'BANQ' }; }
+    const o = onlineCfg(cfg); delete o.auto;
+    const cat = await leerCatalogo(suc);
+    return { local, opciones: o, pagos: PAGOS, mesa, categorias: cat.categorias, productos: cat.productos.map(({ codigo_barras, iva, estacion, ...p }) => p) };
+  }, { auth: false });
+
+  async function avisarPersonal(suc, titulo, cuerpo, tag) {
+    try {
+      const { rows } = await query(`SELECT u.id FROM usuarios u LEFT JOIN roles r ON r.codigo = u.rol WHERE u.activo AND (u.rol = 'ADMIN' OR (',' || COALESCE(r.permisos, '') || ',') LIKE '%,posVender,%')
+        AND (NOT EXISTS (SELECT 1 FROM usuario_sucursales us WHERE us.usuario_id = u.id) OR EXISTS (SELECT 1 FROM usuario_sucursales us WHERE us.usuario_id = u.id AND us.sucursal_id = $1))`, [suc]);
+      if (rows.length) await push.enviarAUsuarios(rows.map((r) => Number(r.id)), { title: titulo, body: cuerpo, url: '/#/online', tag });
+    } catch (e) { console.error('Aviso de pedido online:', e.message); }
+  }
+
+  route('POST', '/api/online/pedido', async ({ req, body }) => {
+    const ip = ipDe(req), ahora = Date.now();
+    const prev = (intentosIp.get(ip) || []).filter((t) => ahora - t < 15 * 60e3);
+    if (prev.length >= 6) fail(429, 'Hiciste muchos pedidos seguidos: esperá unos minutos o llamá al local');
+    const { suc, cfg } = await localPublico(body.l);
+    const o = onlineCfg(cfg);
+    const tipo = ['DELIVERY', 'RETIRO', 'MESA'].includes(body.tipo) ? body.tipo : fail(400, 'Elegí cómo querés tu pedido');
+    if (tipo === 'MESA' ? !o.mesa : (!o[tipo === 'DELIVERY' ? 'delivery' : 'retiro'])) fail(400, 'Esa opción no está disponible en este local');
+    if (tipo !== 'MESA' && !o.abierto) fail(409, 'El local no está tomando pedidos en este momento');
+    let mesa = null;
+    if (tipo === 'MESA') { const { rows } = await query('SELECT id, nombre FROM pos_mesas WHERE id = $1 AND sucursal_id = $2 AND activa', [toInt(body.mesa_id), suc]); if (!rows[0]) fail(400, 'No encontramos tu mesa: escaneá de nuevo el QR'); mesa = rows[0]; }
+    const nombre = str(body.nombre, 80); if (!nombre || nombre.length < 2) fail(400, 'Poné tu nombre');
+    const tel = String(body.telefono || '').replace(/[^\d+]/g, '');
+    if (tipo !== 'MESA' && tel.replace(/\D/g, '').length < 8) fail(400, 'Poné un teléfono de contacto');
+    const direccion = str(body.direccion, 200); if (tipo === 'DELIVERY' && (!direccion || direccion.length < 5)) fail(400, 'Poné la dirección de entrega');
+    const pago = tipo === 'MESA' ? 'EFECTIVO' : (PAGOS[body.pago] ? body.pago : 'EFECTIVO');
+    const cat = await leerCatalogo(suc), porId = new Map(cat.productos.map((p) => [p.id, p]));
+    const lineas = (Array.isArray(body.items) ? body.items : []).slice(0, 40);
+    if (!lineas.length) fail(400, 'Tu pedido está vacío');
+    const items = [];
+    for (const l of lineas) {
+      const p = porId.get(toInt(l.id)); if (!p) fail(409, 'Un producto de tu pedido ya no está disponible: actualizá la carta');
+      const c = toInt(l.cantidad); if (!(c >= 1 && c <= 30)) fail(400, 'Cantidad inválida');
+      items.push({ producto_id: p.id, nombre: p.nombre, cantidad: c, precio: p.precio, nota: str(l.nota, 120) });
+    }
+    const subtotal = r2(items.reduce((a, i) => a + i.cantidad * i.precio, 0));
+    if (tipo !== 'MESA' && o.minimo && subtotal < o.minimo) fail(400, `El pedido mínimo es ${pesos(o.minimo)}`);
+    const envio = tipo === 'DELIVERY' ? o.envio : 0, total = r2(subtotal + envio);
+    const pagaCon = pago === 'EFECTIVO' && n(body.paga_con) > 0 ? r2(n(body.paga_con)) : null;
+    const token = crypto.randomBytes(16).toString('hex');
+    const { rows } = await query(`INSERT INTO pos_pedidos_online (sucursal_id, token, tipo, mesa_id, nombre, telefono, direccion, nota, pago, paga_con, items, subtotal, envio, total, ip)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+    [suc, token, tipo, mesa && mesa.id, nombre, tel || null, tipo === 'DELIVERY' ? direccion : null, str(body.nota, 300), pago, pagaCon, JSON.stringify(items), subtotal, envio, total, ip]);
+    prev.push(ahora); intentosIp.set(ip, prev);
+    const id = Number(rows[0].id);
+    bump(suc);
+    if (tipo === 'MESA' && o.auto) { try { await aceptarPedido(id, null, { enviar: true }); } catch (e) { console.error('Auto-aceptar pedido de mesa:', e.message); } }
+    avisarPersonal(suc, tipo === 'MESA' ? `🛎️ Pedido desde la mesa ${mesa.nombre}` : `🛎️ Pedido online · ${tipo === 'DELIVERY' ? 'delivery' : 'para retirar'}`, `${nombre} · ${items.reduce((a, i) => a + i.cantidad, 0)} productos · ${pesos(total)}`, `pos-online-${id}`);
+    return { token };
+  }, { auth: false });
+
+  async function estadoParaCliente(p) {
+    if (p.estado === 'NUEVO') return { codigo: 'ESPERA', paso: 1, texto: 'Esperando que el local confirme tu pedido' };
+    if (p.estado === 'RECHAZADO') return { codigo: 'RECHAZADO', paso: 0, texto: `El local no pudo tomar tu pedido${p.motivo ? `: ${p.motivo}` : ''}` };
+    if (p.estado === 'CANCELADO') return { codigo: 'CANCELADO', paso: 0, texto: 'Cancelaste el pedido' };
+    const { rows: vs } = await query('SELECT estado, delivery_estado, tipo FROM pos_ventas WHERE id = $1', [p.venta_id]); const v = vs[0];
+    if (!v || v.estado === 'ANULADA') return { codigo: 'CANCELADO', paso: 0, texto: 'El pedido fue cancelado por el local' };
+    if (p.tipo === 'DELIVERY' && v.delivery_estado === 'ENTREGADO') return { codigo: 'ENTREGADO', paso: 5, texto: '¡Entregado! Que lo disfrutes 🍕' };
+    if (p.tipo === 'DELIVERY' && v.delivery_estado === 'EN_CAMINO') return { codigo: 'EN_CAMINO', paso: 4, texto: 'Tu pedido está en camino 🛵' };
+    const { rows: its } = await query("SELECT estado FROM pos_venta_items WHERE venta_id = $1 AND estado <> 'ANULADO' AND estacion <> 'NINGUNA' AND creado_en >= $2", [p.venta_id, p.atendido_en || p.creado_en]);
+    if (p.tipo === 'RETIRO' && v.estado === 'CERRADA' && (!its.length || its.every((i) => ['LISTO', 'ENTREGADO'].includes(i.estado)))) return { codigo: 'ENTREGADO', paso: 5, texto: '¡Retirado! Gracias 🍕' };
+    if (its.length && its.every((i) => ['LISTO', 'ENTREGADO'].includes(i.estado))) return { codigo: 'LISTO', paso: 4, texto: p.tipo === 'RETIRO' ? '¡Listo! Ya podés pasar a retirarlo' : p.tipo === 'MESA' ? '¡Listo! Ya te lo llevan a la mesa' : 'Listo: sale en un ratito' };
+    if (its.some((i) => i.estado === 'ENVIADO')) return { codigo: 'PREPARANDO', paso: 3, texto: 'Estamos preparando tu pedido 👨‍🍳' };
+    return { codigo: 'CONFIRMADO', paso: 2, texto: 'Pedido confirmado' };
+  }
+  const pedidoOut = (p) => ({ id: Number(p.id), tipo: p.tipo, mesa: p.mesa || null, nombre: p.nombre, telefono: p.telefono, direccion: p.direccion, nota: p.nota, pago: p.pago, pago_txt: PAGOS[p.pago] || p.pago,
+    paga_con: p.paga_con == null ? null : n(p.paga_con), items: typeof p.items === 'string' ? JSON.parse(p.items) : p.items, subtotal: n(p.subtotal), envio: n(p.envio), total: n(p.total),
+    estado: p.estado, motivo: p.motivo, demora: p.demora == null ? null : Number(p.demora), venta_id: p.venta_id && Number(p.venta_id), creado_en: p.creado_en, atendido_en: p.atendido_en });
+  route('GET', '/api/online/pedido/:token', async ({ params }) => {
+    const { rows } = await query('SELECT o.*, m.nombre AS mesa, s.nombre AS local, c.online_alias FROM pos_pedidos_online o JOIN sucursales s ON s.id = o.sucursal_id LEFT JOIN pos_mesas m ON m.id = o.mesa_id LEFT JOIN pos_config c ON c.sucursal_id = o.sucursal_id WHERE o.token = $1', [String(params.token).slice(0, 40)]);
+    if (!rows[0]) fail(404, 'Pedido inexistente');
+    const p = rows[0];
+    const { telefono, ...out } = pedidoOut(p);
+    return { ...out, local: p.local, sucursal_id: Number(p.sucursal_id), alias: p.pago === 'TRANSFERENCIA' ? p.online_alias : null, seguimiento: await estadoParaCliente(p) };
+  }, { auth: false });
+  route('POST', '/api/online/pedido/:token/cancelar', async ({ params }) => {
+    const { rows } = await query("UPDATE pos_pedidos_online SET estado = 'CANCELADO', atendido_en = now() WHERE token = $1 AND estado = 'NUEVO' RETURNING sucursal_id", [String(params.token).slice(0, 40)]);
+    if (!rows[0]) fail(409, 'El local ya confirmó tu pedido: para cancelarlo llamá al local');
+    bump(rows[0].sucursal_id); return { ok: true };
+  }, { auth: false });
+
+  // ---- Bandeja del local ----
+  async function aceptarPedido(id, user, { demora = null, enviar = true } = {}) {
+    return tx(async (db) => {
+      const { rows } = await db.query('SELECT * FROM pos_pedidos_online WHERE id = $1 FOR UPDATE', [id]); const p = rows[0];
+      if (!p) fail(404, 'Pedido inexistente'); if (user) exigirSuc(user, p.sucursal_id);
+      if (p.estado !== 'NUEVO') fail(409, p.estado === 'CANCELADO' ? 'El cliente canceló el pedido' : 'El pedido ya fue atendido');
+      const suc = Number(p.sucursal_id), uid = user ? user.id : null;
+      const items = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
+      const pagoTxt = `Online · paga ${PAGOS[p.pago] || p.pago}${p.paga_con ? ` (con ${pesos(p.paga_con)})` : ''}`;
+      let ventaId = null;
+      if (p.tipo === 'MESA') { const { rows: oc } = await db.query("SELECT id FROM pos_ventas WHERE mesa_id = $1 AND estado IN ('ABIERTA','CUENTA') FOR UPDATE", [p.mesa_id]); if (oc[0]) ventaId = Number(oc[0].id); }
+      if (!ventaId) {
+        await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`pos_venta_${suc}`]);
+        const { rows: nx } = await db.query('SELECT COALESCE(MAX(numero), 0) + 1 AS n FROM pos_ventas WHERE sucursal_id = $1', [suc]);
+        const tipoV = p.tipo === 'MESA' ? 'SALON' : p.tipo === 'DELIVERY' ? 'DELIVERY' : 'MOSTRADOR';
+        const { rows: nv } = await db.query(`INSERT INTO pos_ventas (sucursal_id, numero, tipo, mesa_id, mozo_id, comensales, cliente_nombre, telefono, direccion, delivery_estado, envio, nota, abierta_por)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        [suc, Number(nx[0].n), tipoV, p.tipo === 'MESA' ? p.mesa_id : null, uid, p.tipo === 'MESA' ? 1 : null, p.nombre, p.telefono, p.direccion, tipoV === 'DELIVERY' ? 'PENDIENTE' : null, n(p.envio),
+          [p.tipo === 'MESA' ? null : pagoTxt, p.nota].filter(Boolean).join(' · ') || null, uid]);
+        ventaId = Number(nv[0].id);
+      } else if (p.nota) await db.query("UPDATE pos_ventas SET nota = CONCAT_WS(' · ', NULLIF(nota, ''), $2::text) WHERE id = $1", [ventaId, `Online: ${p.nota}`]);
+      for (const it of items) {
+        const { rows: pr } = await db.query(`SELECT p.iva, COALESCE(NULLIF(p.pos_estacion, ''), pc.estacion, CASE WHEN p.categoria ~* '(bebid|trago|cervez|vino|gin|c[oó]ctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)' THEN 'BARRA' ELSE 'COCINA' END) AS estacion
+          FROM productos p LEFT JOIN pos_categorias pc ON pc.categoria = p.categoria WHERE p.id = $1`, [it.producto_id]);
+        await db.query('INSERT INTO pos_venta_items (venta_id, producto_id, nombre, cantidad, precio, iva, nota, estacion, cargado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+          [ventaId, it.producto_id, it.nombre, it.cantidad, it.precio, pr[0] ? n(pr[0].iva) : 21, it.nota ? `${it.nota} (online)` : (p.tipo === 'MESA' ? 'pedido desde la mesa' : null), pr[0] ? pr[0].estacion : 'COCINA', uid]);
+      }
+      await db.query("UPDATE pos_ventas SET estado = 'ABIERTA', cuenta_en = NULL WHERE id = $1 AND estado = 'CUENTA'", [ventaId]);
+      await recalcular(db, ventaId);
+      if (enviar) await enviarPendientes(db, await leerVenta(db, ventaId));
+      await db.query("UPDATE pos_pedidos_online SET estado = 'ACEPTADO', venta_id = $2, demora = $3, atendido_en = now(), atendido_por = $4 WHERE id = $1", [id, ventaId, demora, uid]);
+      bump(suc);
+      return { venta_id: ventaId };
+    });
+  }
+  route('GET', '/api/pos/online', async ({ user, url }) => {
+    algunoPos(user);
+    const suc = exigirSuc(user, url.searchParams.get('suc'));
+    const { rows } = await query(`SELECT o.*, m.nombre AS mesa, u.nombre AS atendio FROM pos_pedidos_online o LEFT JOIN pos_mesas m ON m.id = o.mesa_id LEFT JOIN usuarios u ON u.id = o.atendido_por
+      WHERE o.sucursal_id = $1 AND (o.estado = 'NUEVO' OR o.creado_en > now() - interval '18 hours') ORDER BY o.id DESC LIMIT 150`, [suc]);
+    const out = [];
+    for (const p of rows) out.push({ ...pedidoOut(p), atendio: p.atendio, token: p.token, seguimiento: p.estado === 'ACEPTADO' ? await estadoParaCliente(p) : null });
+    return { v: version.get(suc) || 0, config: onlineCfg(await config({ query }, suc)), pedidos: out };
+  });
+  route('POST', '/api/pos/online/:id/aceptar', async ({ user, params, body }) => {
+    permitir(user, 'posVender');
+    const demora = body.demora == null || body.demora === '' ? null : Math.max(5, Math.min(240, toInt(body.demora) || 30));
+    return aceptarPedido(toInt(params.id), user, { demora, enviar: body.enviar === undefined ? true : isTrue(body.enviar) });
+  });
+  route('POST', '/api/pos/online/:id/rechazar', async ({ user, params, body }) => {
+    permitir(user, 'posVender');
+    const motivo = str(body.motivo, 200) || 'No podemos tomarlo ahora';
+    const { rows } = await query("UPDATE pos_pedidos_online SET estado = 'RECHAZADO', motivo = $2, atendido_en = now(), atendido_por = $3 WHERE id = $1 AND estado = 'NUEVO' RETURNING sucursal_id", [toInt(params.id), motivo, user.id]);
+    if (!rows[0]) fail(409, 'El pedido ya fue atendido o cancelado');
+    exigirSuc(user, rows[0].sucursal_id); bump(rows[0].sucursal_id); return { ok: true };
+  });
+  route('PUT', '/api/pos/online/config/:suc', async ({ user, params, body }) => {
+    const suc = exigirSuc(user, params.suc);
+    await config({ query }, suc);
+    // Abrir / cerrar la toma de pedidos lo puede hacer cualquiera que venda; el resto, configuración
+    if (Object.keys(body).every((k) => k === 'abierto')) { permitir(user, 'posVender'); await query('UPDATE pos_config SET online_abierto = $2 WHERE sucursal_id = $1', [suc, isTrue(body.abierto)]); bump(suc); return { ok: true }; }
+    permitir(user, 'posConfig');
+    const c = { ...onlineCfg(await config({ query }, suc)), ...body };
+    await query(`UPDATE pos_config SET online_activo=$2, online_abierto=$3, online_delivery=$4, online_retiro=$5, online_mesa=$6, online_envio=$7, online_minimo=$8, online_demora=$9, online_alias=$10, online_mensaje=$11, online_auto=$12 WHERE sucursal_id=$1`,
+      [suc, isTrue(c.activo), isTrue(c.abierto), isTrue(c.delivery), isTrue(c.retiro), isTrue(c.mesa), Math.max(0, r2(n(c.envio))), Math.max(0, r2(n(c.minimo))), Math.max(5, Math.min(240, toInt(c.demora) || 40)), str(c.alias, 80), str(c.mensaje, 300), isTrue(c.auto)]);
+    bump(suc); return { ok: true };
   });
 };
 module.exports.Ticket = Ticket;

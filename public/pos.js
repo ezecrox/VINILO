@@ -120,6 +120,9 @@
         if (editar) arrastrable(b, m, plano, `/api/pos/mesas/${m.id}`, () => editarMesa(m)); else b.onclick = () => abrirMesa(m, ventaDe.get(m.id));
       });
       if (editar) $$('.ps-el', plano).forEach((d) => { const e = datos.plano.find((x) => x.id === Number(d.dataset.e)); arrastrable(d, e, plano, `/api/pos/plano/${e.id}`, () => editarElemento(e)); });
+      let chip = $('#ps-onl'); if (!chip) { chip = document.createElement('a'); chip.id = 'ps-onl'; chip.className = 'ps-onl'; chip.href = '#/online'; $('.ps-head').insertBefore(chip, $('.ps-head .spacer')); }
+      chip.hidden = !datos.online_nuevos; chip.textContent = `🛎️ ${datos.online_nuevos} pedido${datos.online_nuevos === 1 ? '' : 's'} online`;
+      if (datos.online_nuevos > (P.onlVistos || 0)) beep(); P.onlVistos = datos.online_nuevos;
       const otras = datos.ventas.filter((v) => !v.mesa_id);
       $('#ps-otras').innerHTML = otras.length ? `<h2 style="margin-top:18px">Mostrador y delivery abiertos</h2><div class="ps-chips">${otras.map((v) => `<button class="ps-chip ${v.estado === 'CUENTA' ? 'cuenta' : ''}" data-v="${v.id}">${v.tipo === 'DELIVERY' ? '🛵' : '🧾'} ${esc(lugar(v))} · <b>${pesos(v.total)}</b>${v.listos ? ' 🔔' : ''}</button>`).join('')}</div>` : '';
       $$('#ps-otras [data-v]').forEach((b) => (b.onclick = () => irA(datos.ventas.find((x) => x.id === Number(b.dataset.v)).tipo === 'DELIVERY' ? 'delivery' : 'mostrador', `v=${b.dataset.v}`)));
@@ -710,6 +713,62 @@
     $('#dt-imp', md).onclick = imp; if (imprimir) imp();
   }
   // =====================================================================
+  // PEDIDOS ONLINE (bandeja del local)
+  // =====================================================================
+  const urlPedir = (m) => `${location.origin}/pedir?l=${P.suc}${m ? '&m=' + m : ''}`;
+  async function vistaOnline(main) {
+    await inicio();
+    let d = null, vistos = null;
+    main.innerHTML = `<div class="ps-head"><h1>Pedidos online</h1>${selSuc(() => { vistos = null; cargar(); })}<span class="spacer"></span><span id="on-sw"></span>
+      <a class="btn sec sm" id="on-ver" target="_blank" rel="noopener">Ver la página</a><button class="btn sec sm" id="on-qr">QR para compartir</button></div><div id="on-c"></div>`;
+    $('#on-qr').onclick = () => qrModal(urlPedir(), 'Pedí online');
+    async function cargar() {
+      d = await C.api(`/api/pos/online?suc=${P.suc}`);
+      const nuevos = d.pedidos.filter((p) => p.estado === 'NUEVO');
+      const ids = new Set(nuevos.map((p) => p.id));
+      if (vistos && [...ids].some((i) => !vistos.has(i))) beep();
+      vistos = ids; pintar();
+    }
+    function pintar() {
+      const c = d.config; $('#on-ver').href = urlPedir();
+      $('#on-sw').innerHTML = c.activo ? `<label class="ps-sw ${c.abierto ? 'on' : ''}"><input type="checkbox" id="on-ab" ${c.abierto ? 'checked' : ''}> ${c.abierto ? '🟢 Tomando pedidos' : '🔴 Pedidos pausados'}</label>` : '';
+      if ($('#on-ab')) $('#on-ab').onchange = (e) => conCarga(null, async () => { await C.api(`/api/pos/online/config/${P.suc}`, { method: 'PUT', body: { abierto: e.target.checked } }); cargar(); });
+      if (!c.activo) { $('#on-c').innerHTML = `<div class="card">El pedido online está apagado en esta sucursal.${puede('posConfig') ? ' Activalo en <a href="#/pos-config?tab=online">Configuración del POS → Pedido online</a>.' : ' Pedile al encargado que lo active.'}</div>`; return; }
+      const nuevos = d.pedidos.filter((p) => p.estado === 'NUEVO'), resto = d.pedidos.filter((p) => p.estado !== 'NUEVO');
+      const tipoTxt = (p) => (p.tipo === 'DELIVERY' ? '🛵 Delivery' : p.tipo === 'RETIRO' ? '🏪 Retira en el local' : `📍 Mesa ${esc(p.mesa || '')}`);
+      $('#on-c').innerHTML = `${nuevos.length ? `<h2>Para confirmar (${nuevos.length})</h2><div class="ps-on-l">${nuevos.map((p) => `<div class="card ps-on nuevo"><div class="on-top"><b>${tipoTxt(p)}</b><span class="muted">#${p.id} · hace ${durTxt(minutos(p.creado_en))}</span></div>
+          <div class="on-cli"><b>${esc(p.nombre)}</b>${p.telefono ? ` · <a href="https://wa.me/${esc(p.telefono.replace(/\D/g, '').replace(/^0/, '').replace(/^(?!54)/, '549'))}" target="_blank" rel="noopener">${esc(p.telefono)}</a>` : ''}${p.direccion ? `<div>📍 ${esc(p.direccion)}</div>` : ''}</div>
+          <div class="on-items">${p.items.map((i) => `<div><span><b>${i.cantidad}</b> ${esc(i.nombre)}${i.nota ? ` <small>» ${esc(i.nota)}</small>` : ''}</span><span>${pesos(i.cantidad * i.precio)}</span></div>`).join('')}${p.envio ? `<div><span>Envío</span><span>${pesos(p.envio)}</span></div>` : ''}<div class="t"><span>Total</span><span>${pesos(p.total)}</span></div></div>
+          ${p.tipo !== 'MESA' ? `<div class="muted">💳 ${esc(p.pago_txt)}${p.paga_con ? ` · paga con ${pesos(p.paga_con)}` : ''}</div>` : ''}${p.nota ? `<div class="on-nota">📝 ${esc(p.nota)}</div>` : ''}
+          <div class="on-acc">${p.tipo !== 'MESA' ? `<select data-dem="${p.id}">${[15, 20, 30, 40, 45, 60, 75, 90].map((m) => `<option value="${m}" ${m === c.demora ? 'selected' : ''}>${m} min</option>`).join('')}</select>` : ''}<label class="check"><input type="checkbox" data-env="${p.id}" checked> Mandar a cocina</label>
+            <span style="flex:1"></span><button class="btn ghost" data-rech="${p.id}">Rechazar</button><button class="btn ok" data-acep="${p.id}">Aceptar</button></div></div>`).join('')}</div>` : '<div class="card ps-on-vacio">🛎️ No hay pedidos esperando. Cuando entre uno suena y aparece acá.</div>'}
+        <h2 style="margin-top:20px">Hoy</h2>${resto.length ? `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Hora</th><th>Tipo</th><th>Cliente</th><th>Estado</th><th class="num">Total</th><th></th></tr></thead><tbody>${resto.map((p) => `<tr class="${['RECHAZADO', 'CANCELADO'].includes(p.estado) ? 'ps-anul' : ''}"><td>${p.id}</td><td>${hora(p.creado_en)}</td><td>${tipoTxt(p)}</td><td>${esc(p.nombre)}</td>
+          <td>${p.estado === 'ACEPTADO' ? esc(p.seguimiento ? p.seguimiento.texto : 'Aceptado') : p.estado === 'RECHAZADO' ? `Rechazado${p.motivo ? ': ' + esc(p.motivo) : ''}` : 'Cancelado por el cliente'}${p.atendio ? ` <small class="muted">· ${esc(p.atendio)}</small>` : ''}</td><td class="num">${pesos(p.total)}</td>
+          <td>${p.venta_id ? `<button class="btn ghost sm" data-venta="${p.venta_id}" data-t="${p.tipo}">Abrir</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hubo pedidos hoy.</p>'}`;
+      $$('[data-acep]').forEach((b) => (b.onclick = () => conCarga(b, async () => {
+        const id = b.dataset.acep, dem = $(`[data-dem="${id}"]`), env = $(`[data-env="${id}"]`);
+        const r = await C.api(`/api/pos/online/${id}/aceptar`, { method: 'POST', body: { demora: dem ? dem.value : null, enviar: env ? env.checked : true } });
+        C.toast(`Pedido aceptado · venta creada${env && env.checked ? ' y enviada a cocina' : ''}`); await cargar();
+        if (r.venta_id && env && !env.checked) irA(d.pedidos.find((p) => String(p.id) === id).tipo === 'DELIVERY' ? 'delivery' : d.pedidos.find((p) => String(p.id) === id).tipo === 'MESA' ? 'salon' : 'mostrador', `v=${r.venta_id}`);
+      })));
+      $$('[data-rech]').forEach((b) => (b.onclick = () => {
+        const md = C.modal(`<h2>Rechazar pedido #${b.dataset.rech}</h2><p class="muted">El cliente ve el motivo en la página de su pedido.</p><div class="ps-menu">${['Estamos sin cocina en este momento', 'No llegamos a esa zona', 'Se nos terminó un producto del pedido', 'Estamos cerrando'].map((m) => `<button class="btn sec" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div><label style="margin-top:10px">Otro motivo</label><input id="rc-m"><div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn danger" id="rc-ok">Rechazar</button></div>`);
+        const ir = (motivo) => conCarga(null, async () => { await C.api(`/api/pos/online/${b.dataset.rech}/rechazar`, { method: 'POST', body: { motivo } }); C.closeModal(); cargar(); });
+        $$('[data-m]', md).forEach((x) => (x.onclick = () => ir(x.dataset.m))); $('#rc-ok', md).onclick = () => ir($('#rc-m', md).value);
+      }));
+      $$('[data-venta]').forEach((b) => (b.onclick = () => irA(b.dataset.t === 'DELIVERY' ? 'delivery' : b.dataset.t === 'MESA' ? 'salon' : 'mostrador', `v=${b.dataset.venta}`)));
+    }
+    await cargar();
+    vivo(main.firstElementChild, cargar, { cada: 3000 });
+  }
+  async function qrModal(url, titulo) {
+    const svg = await svgQR(url);
+    const md = C.modal(`<h2>${esc(titulo)}</h2><div class="ps-qr">${svg}</div><p style="word-break:break-all"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></p>
+      <div class="form-actions"><button class="btn sec" id="qr-cop">Copiar link</button><button class="btn sec" id="qr-imp">🖨️ Imprimir</button><button class="btn" data-close>Cerrar</button></div>`);
+    $('#qr-cop', md).onclick = () => { navigator.clipboard && navigator.clipboard.writeText(url); C.toast('Link copiado'); };
+    $('#qr-imp', md).onclick = () => imprimirHTML(`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial;text-align:center;padding:20mm}svg{width:90mm;height:90mm}h1{font-size:30px}</style></head><body><h1>${esc(titulo)}</h1>${svg}<p>Escaneá con la cámara del celular</p></body></html>`);
+  }
+  // =====================================================================
   // CUENTAS CORRIENTES
   // =====================================================================
   async function vistaCuentas(main) {
@@ -811,7 +870,7 @@
     await inicio();
     const tab = param('tab') || 'general';
     main.innerHTML = `<div class="ps-head"><h1>Configuración del POS</h1>${selSuc(() => cargar())}</div>
-      <div class="tabs">${[['general', 'General y cajas'], ['arca', 'Facturación ARCA'], ['precios', 'Precios y carta'], ['impresoras', 'Impresoras'], ['medios', 'Medios de pago']].map(([k, t]) => `<a href="#/pos-config?tab=${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}</div><div id="pc-c"></div>`;
+      <div class="tabs">${[['general', 'General y cajas'], ['online', 'Pedido online'], ['arca', 'Facturación ARCA'], ['precios', 'Precios y carta'], ['impresoras', 'Impresoras'], ['medios', 'Medios de pago']].map(([k, t]) => `<a href="#/pos-config?tab=${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}</div><div id="pc-c"></div>`;
     async function cargar() {
       const d = await C.api(`/api/pos/config/${P.suc}`), c = d.config, el = $('#pc-c');
       const guardar = async (btn, extra) => conCarga(btn, async () => { await C.api(`/api/pos/config/${P.suc}`, { method: 'PUT', body: { ...c, ...extra } }); await inicio(true); C.toast('Guardado'); cargar(); });
@@ -828,6 +887,26 @@
         $('#g-ok').onclick = () => guardar($('#g-ok'), { facturar: $('#g-fac').value, propina_sugerida: $('#g-prop').value, ticket_pie: $('#g-pie').value, descuenta_stock: $('#g-st').checked, almacen_id: $('#g-alm').value || null });
         $('#g-caja').onclick = async () => { const n = await pedir('Nueva caja', { label: 'Nombre', valor: `Caja ${d.cajas.length + 1}` }); if (n) conCarga(null, async () => { await C.api('/api/pos/cajas', { method: 'POST', body: { sucursal_id: P.suc, nombre: n } }); cargar(); }); };
         $$('[data-cj]').forEach((b) => (b.onclick = async () => { const x = d.cajas.find((k) => String(k.id) === b.dataset.cj); const n = await pedir('Renombrar caja', { valor: x.nombre }); if (n) conCarga(null, async () => { await C.api(`/api/pos/cajas/${x.id}`, { method: 'PUT', body: { nombre: n } }); cargar(); }); }));
+      }
+      if (tab === 'online') {
+        const o = (await C.api(`/api/pos/online?suc=${P.suc}`)).config;
+        const sal = await C.api(`/api/pos/salon?suc=${P.suc}`);
+        el.innerHTML = `<div class="card"><h2>Pedido online de clientes</h2>
+          <label class="check ps-prod-sw"><input type="checkbox" id="o-act" ${o.activo ? 'checked' : ''}> <b>Activar el pedido online en esta sucursal</b></label>
+          <p>Página para los clientes: <a href="${esc(urlPedir())}" target="_blank" rel="noopener">${esc(urlPedir())}</a> <button class="btn ghost sm" id="o-qr">QR</button></p>
+          <div class="row"><label class="check f"><input type="checkbox" id="o-del" ${o.delivery ? 'checked' : ''}> 🛵 Delivery</label><label class="check f"><input type="checkbox" id="o-ret" ${o.retiro ? 'checked' : ''}> 🏪 Retiro en el local</label><label class="check f"><input type="checkbox" id="o-mesa" ${o.mesa ? 'checked' : ''}> 📍 Pedir desde la mesa (QR en cada mesa)</label></div>
+          <div class="row" style="margin-top:10px"><div class="f s"><label>Costo de envío $</label><input id="o-env" type="number" value="${o.envio}"></div><div class="f s"><label>Pedido mínimo $</label><input id="o-min" type="number" value="${o.minimo}"></div><div class="f s"><label>Demora habitual (min)</label><input id="o-dem" type="number" value="${o.demora}"></div><div class="f"><label>Alias para transferencias</label><input id="o-ali" value="${esc(o.alias || '')}" placeholder="vinilo.bar.mp"></div></div>
+          <label style="margin-top:10px">Mensaje arriba de la carta</label><input id="o-msg" value="${esc(o.mensaje || '')}" maxlength="300" placeholder="Ej.: Delivery de 20 a 0 h en todo Junín">
+          <label class="check" style="margin-top:10px"><input type="checkbox" id="o-auto" ${o.auto ? 'checked' : ''}> Los pedidos <b>desde la mesa</b> se aceptan solos y van directo a cocina/barra (si no, el mozo los confirma en Pedidos online)</label>
+          <div class="form-actions"><button class="btn" id="o-ok">Guardar</button></div></div>
+          <div class="card"><h2>QR de las mesas</h2><p class="muted">Imprimí y pegá uno en cada mesa: el cliente escanea, ve la carta y pide; el pedido queda cargado en esa mesa.</p><div class="form-actions" style="justify-content:flex-start"><button class="btn sec" id="o-qrs">🖨️ Imprimir QR de todas las mesas (${sal.mesas.length})</button></div></div>`;
+        $('#o-qr').onclick = () => qrModal(urlPedir(), 'Pedí online');
+        $('#o-ok').onclick = () => conCarga($('#o-ok'), async () => { await C.api(`/api/pos/online/config/${P.suc}`, { method: 'PUT', body: { activo: $('#o-act').checked, delivery: $('#o-del').checked, retiro: $('#o-ret').checked, mesa: $('#o-mesa').checked, envio: $('#o-env').value, minimo: $('#o-min').value, demora: $('#o-dem').value, alias: $('#o-ali').value, mensaje: $('#o-msg').value, auto: $('#o-auto').checked, abierto: o.abierto } }); C.toast('Guardado'); cargar(); });
+        $('#o-qrs').onclick = () => conCarga($('#o-qrs'), async () => {
+          const ms = [...sal.mesas].sort((a, b) => a.sector.localeCompare(b.sector) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+          const qrs = []; for (const m of ms) qrs.push(await svgQR(urlPedir(m.id)));
+          imprimirHTML(`<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:10mm}body{font-family:Arial;margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}.q{border:1px dashed #999;border-radius:4mm;padding:5mm;text-align:center;break-inside:avoid}.q svg{width:48mm;height:48mm}.q b{display:block;font-size:20px}.q small{color:#555}</style></head><body><div class="g">${ms.map((m, i) => `<div class="q"><b>${m.forma === 'BANQ' ? 'Banqueta' : 'Mesa'} ${esc(m.nombre)}</b>${qrs[i]}<small>Escaneá y pedí desde tu celular<br>${esc((P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '')}</small></div>`).join('')}</div></body></html>`);
+        });
       }
       if (tab === 'arca') {
         el.innerHTML = `<div class="card"><h2>Datos fiscales de ${esc((P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre)}</h2>
@@ -918,6 +997,6 @@
 
   window.POS = {
     init(ctx) { C = ctx; },
-    vistas: { salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
+    vistas: { salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
   };
 })();
