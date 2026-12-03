@@ -69,6 +69,10 @@ Las tablas y los 3 almacenes se crean solos en el primer arranque.
 | `ADMIN_PASSWORD` | contraseña inicial del admin |
 | `PGSSL` | `true` solo si usás la URL externa de la base |
 
+## Productos por tarjetas
+
+En Productos primero se elige la sucursal y después la categoría, las dos con tarjetas. Cada tarjeta de categoría muestra cuántos productos e ingredientes tiene, algunos ejemplos, cuántos tienen gestión de stock y cuántos tienen alertas, respetando los filtros de arriba. Al tocar una se abre la lista; «← Categorías» vuelve. Si se escribe en Buscar, se busca directo en todas las categorías.
+
 ## Cargar el maestro de productos
 
 El archivo `db/productos_iniciales.csv` (exportado del sistema de ventas) se carga automáticamente al arrancar **si la tabla de productos está vacía**. El código de cada producto es el **ID** del maestro y la categoría queda como `Categoría / Subcategoría`.

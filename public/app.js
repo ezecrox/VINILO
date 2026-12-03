@@ -4360,30 +4360,63 @@
         + cats.map((c) => `<option value="${esc(c)}">${c === SIN_CAT ? 'Sin categoría' : esc(c)} (${cuenta.get(c)})</option>`).join('');
       if (keep && (keep === '*' || cuenta.has(keep))) sel.value = keep;
     };
-    try { const f = JSON.parse(localStorage.getItem(FKEY) || 'null'); if (f && $('#pr-suc') && [...$('#pr-suc').options].some((o) => o.value === f.suc)) $('#pr-suc').value = f.suc; if (!(f && f.suc) && sucsVis.length === 1 && $('#pr-suc')) $('#pr-suc').value = String(sucsVis[0].id); armarCategorias(f && f.cat); } catch (_) { armarCategorias(); }
+    try { const f = JSON.parse(localStorage.getItem(FKEY) || 'null'); if (f && $('#pr-suc') && [...$('#pr-suc').options].some((o) => o.value === f.suc)) $('#pr-suc').value = f.suc; if (!(f && f.suc) && sucsVis.length === 1 && $('#pr-suc')) $('#pr-suc').value = String(sucsVis[0].id); armarCategorias(/[?&]cat=/.test(location.hash) ? decodeURIComponent(location.hash.split("cat=")[1].split("&")[0]) : ""); } catch (_) { armarCategorias(); }
     const guardarFiltro = () => { try { localStorage.setItem(FKEY, JSON.stringify({ suc: $('#pr-suc') ? $('#pr-suc').value : '', cat: $('#pr-cat').value })); } catch (_) { /* sin storage */ } };
     const pintar = () => {
       guardarFiltro();
       const sfSel = $('#pr-suc') ? $('#pr-suc').value : 'todas';
-      if (!sfSel || !$('#pr-cat').value) {
-        $('#pr-tbl').innerHTML = `<div class="card empty">🔎 ${!sfSel ? 'Elegí una <b>sucursal</b> y luego una <b>categoría</b> para ver los productos.' : 'Ahora elegí una <b>categoría</b> (o “Todas las categorías”).'}<br><span class="muted">${productos.length} productos en el maestro.</span></div>`;
-        return;
-      }
       const q = $('#pr-q').value.trim().toLowerCase();
       const al = $('#pr-al').value;
       const inac = $('#pr-inac').checked;
-      const cat = $('#pr-cat').value;
+      const gs0 = $('#pr-gs').value, tipo0 = $('#pr-tipo').value;
+      // Tarjetas: primero la sucursal, después la categoría (con lo que se busque, se lista directo)
+      if (!sfSel) {
+        const opts = [...$('#pr-suc').options].filter((o) => o.value);
+        $('#pr-tbl').innerHTML = `<h2 class="pr-tit">Elegí la sucursal</h2><div class="pr-cards">${opts.map((o) => {
+          const n = productos.filter((p) => (inac || p.activo) && enSuc(p, o.value)).length;
+          const lg = o.value === 'ninguna' || o.value === 'todas' ? `<span class="pr-ini">${o.value === 'todas' ? '∑' : '◎'}</span>` : `<img class="pr-logo" src="${/galp/i.test(o.textContent) ? '/logo.png' : '/gato.png'}" alt="">`;
+          return `<button class="pr-card" data-suc="${esc(o.value)}">${lg}<span><b>${esc(o.textContent)}</b><small>${fmtN(n)} productos</small></span></button>`; }).join('')}</div>`;
+        $$('[data-suc]').forEach((b) => (b.onclick = () => { $('#pr-suc').value = b.dataset.suc; armarCategorias(''); pintar(); }));
+        return;
+      }
+      if (!$('#pr-cat').value && !q) {
+        const base = productos.filter((p) => (inac || p.activo) && enSuc(p, sfSel) && (!tipo0 || (p.tipo || 'PRODUCTO') === tipo0)
+          && (!gs0 || (gs0 === 'prod' ? p.gestion_produccion : gs0 === 'si' ? p.gestion_stock : !p.gestion_stock))
+          && (!al || (al === 'any' && tieneAlerta(p)) || (al === 'venc' && p.alerta_vencimiento) || (al === 'cuid' && p.alerta_cuidado) || (al === 'frio' && p.alerta_frio)));
+        const grupos = new Map();
+        base.forEach((p) => { const c = p.categoria || SIN_CAT; if (!grupos.has(c)) grupos.set(c, []); grupos.get(c).push(p); });
+        const cats = [...grupos.keys()].sort((a, b) => (a === SIN_CAT) - (b === SIN_CAT) || a.localeCompare(b, 'es'));
+        const nomSuc = ($('#pr-suc').selectedOptions[0] || {}).textContent || '';
+        const tarjeta = (c, lista) => {
+          const nom = c === '*' ? 'Todas las categorías' : c === SIN_CAT ? 'Sin categoría' : c;
+          const ing = lista.filter((p) => p.tipo === 'INGREDIENTE').length, gst = lista.filter((p) => p.gestion_stock).length, ale = lista.filter(tieneAlerta).length;
+          const muestra = lista.slice(0, 3).map((p) => esc(p.nombre)).join(' · ');
+          return `<button class="pr-card pr-cat ${c === '*' ? 'todas' : ''}" data-cat="${esc(c)}"><span class="pr-ini">${c === '*' ? '∑' : esc((nom.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/) || ['?'])[0].toUpperCase())}</span>
+            <span class="pr-cuerpo"><b>${esc(nom)}</b><small>${fmtN(lista.length)} ${lista.length === 1 ? 'producto' : 'productos'}${ing ? ` · ${fmtN(ing)} ingred.` : ''}</small>
+            ${c !== '*' && muestra ? `<em>${muestra}${lista.length > 3 ? '…' : ''}</em>` : ''}
+            <span class="pr-chips">${gst ? `<i>📦 ${fmtN(gst)} con stock</i>` : ''}${ale ? `<i class="al">⚠ ${fmtN(ale)}</i>` : ''}</span></span></button>`;
+        };
+        $('#pr-tbl').innerHTML = `<div class="pr-cab"><h2 class="pr-tit">${esc(nomSuc)} · ${fmtN(cats.length)} categorías</h2><button class="btn ghost sm" id="pr-otra-suc">Cambiar sucursal</button></div>
+          ${cats.length ? `<div class="pr-cards">${tarjeta('*', base)}${cats.map((c) => tarjeta(c, grupos.get(c))).join('')}</div>` : '<div class="card empty">No hay productos con esos filtros.</div>'}`;
+        $$('[data-cat]').forEach((b) => (b.onclick = () => { $('#pr-cat').value = b.dataset.cat; pintar(); window.scrollTo({ top: $('#pr-tbl').offsetTop - 80, behavior: 'smooth' }); }));
+        $('#pr-otra-suc').onclick = () => { $('#pr-suc').value = ''; armarCategorias(''); pintar(); };
+        return;
+      }
+      const cat = $('#pr-cat').value || '*';
       const gs = $('#pr-gs').value, tipo = $('#pr-tipo').value;
       const rows = productos.filter((p) => (inac || p.activo) && enSuc(p, sfSel) && (!tipo || (p.tipo || 'PRODUCTO') === tipo)
         && (cat === '*' || (cat === SIN_CAT ? !p.categoria : p.categoria === cat)) && (!gs || (gs === 'prod' ? p.gestion_produccion : gs === 'si' ? p.gestion_stock : !p.gestion_stock))
         && (!q || `${p.codigo} ${p.nombre} ${p.categoria || ''} ${p.descripcion || ''}`.toLowerCase().includes(q))
         && (!al || (al === 'any' && tieneAlerta(p)) || (al === 'venc' && p.alerta_vencimiento) || (al === 'cuid' && p.alerta_cuidado) || (al === 'frio' && p.alerta_frio)));
-      $('#pr-tbl').innerHTML = rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Unidad</th><th>Stock</th><th>Alertas</th><th>Nota</th><th></th></tr></thead><tbody>
+      const nomCat = cat === '*' ? (q && !$('#pr-cat').value ? `Resultados de “${esc($('#pr-q').value.trim())}”` : 'Todas las categorías') : cat === SIN_CAT ? 'Sin categoría' : esc(cat);
+      const volverCat = `<div class="pr-cab"><button class="btn ghost sm" id="pr-volver">← Categorías</button><h2 class="pr-tit">${nomCat}</h2></div>`;
+      $('#pr-tbl').innerHTML = volverCat + (rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Unidad</th><th>Stock</th><th>Alertas</th><th>Nota</th><th></th></tr></thead><tbody>
         ${rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)}${p.tipo === 'INGREDIENTE' ? ' <span class="badge b-ing" title="Ingrediente (insumo) de Fudo">🥫 Ingrediente</span>' : ''}${p.fudo_id || p.fudo_bar_id || p.fudo_ing_id || p.fudo_bar_ing_id ? ' <span class="badge b-rol" title="Sincronizado desde Fudo">Fudo</span>' : ''}${p.descripcion_pendiente ? ' <span class="badge b-ing" title="La descripción no se pudo publicar en Fudo todavía">⚠ Descripción sin publicar</span>' : ''}${p.descripcion ? `<div class="stock-hint" style="max-width:420px">${esc(p.descripcion.length > 110 ? p.descripcion.slice(0, 110) + '…' : p.descripcion)}</div>` : ''}${p.costo != null ? ` <span class="muted" title="Costo en Fudo">· costo $ ${Number(p.costo).toLocaleString('es-AR', { maximumFractionDigits: 2 })}</span>` : ''}${p.activo ? '' : ' (inactivo)'} ${chipsSuc(p, sucs)}</td><td>${esc(p.categoria || '')}</td><td>${esc(p.unidad)}</td>
           <td>${p.gestion_produccion ? `<button class="gs-tog prod" data-receta="${p.id}" title="Producto que se produce: tocá para ver o editar la receta">🍳 Receta</button> ` : ''}<button class="gs-tog ${p.gestion_stock ? 'on' : ''}" data-gs="${p.id}" title="${p.gestion_stock ? 'Se opera en la app (recepción, consumo, transferencias…). Tocá para pasarlo a solo maestro.' : 'Solo maestro: no se opera. Tocá para activar la gestión de stock.'}">${p.gestion_stock ? '✓ Gestiona' : 'Solo maestro'}</button></td>
           <td>${badgesAlerta(p)}</td><td class="muted">${esc(p.nota_alerta || '')}</td><td class="num"><button class="btn ghost sm" data-ed="${p.id}">Editar</button></td></tr>`).join('')}
         </tbody></table></div><div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><p class="muted" style="margin:0">${rows.length} de ${productos.length} productos · ${productos.filter((p) => p.gestion_stock).length} con gestión de stock</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" id="pr-gs-on">Activar gestión a los ${rows.length} filtrados</button><button class="btn sec sm" id="pr-gs-off">Pasar los ${rows.length} filtrados a solo maestro</button></div></div>` : `<div class="card empty">${productos.length ? 'Sin resultados.' : 'Todavía no hay productos. Cargalos uno a uno o importá el maestro en CSV.'}</div>`;
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" id="pr-gs-on">Activar gestión a los ${rows.length} filtrados</button><button class="btn sec sm" id="pr-gs-off">Pasar los ${rows.length} filtrados a solo maestro</button></div></div>` : `<div class="card empty">${productos.length ? 'Sin resultados.' : 'Todavía no hay productos. Cargalos uno a uno o importá el maestro en CSV.'}</div>`);
+      $('#pr-volver').onclick = () => { $('#pr-cat').value = ''; $('#pr-q').value = ''; pintar(); };
       const cambiarGestion = async (ids, valor, desc) => {
         if (!ids.length) return;
         if (ids.length > 1 && !confirm(`${valor ? 'Activar la gestión de stock' : 'Pasar a solo maestro'} ${desc}?${valor ? '' : '\n\nDejarán de aparecer en stock, recepción, consumos, transferencias y pedidos. El stock que tengan queda guardado y vuelve a verse si reactivás la gestión.'}`)) return;

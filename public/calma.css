@@ -269,3 +269,25 @@ body.en-inicio .hd-home { display: none; }
 .ini-panel[hidden] { display: none; }
 .ini-h2 { font-size: 1.35rem; margin: 0; }
 .ini-panel > .sub { margin-top: 4px; }
+
+/* Productos: tarjetas por sucursal y categoría */
+.pr-cab { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 14px; }
+.pr-cab .pr-tit { margin: 0; }
+.pr-tit { font-size: 1.1rem; margin: 6px 0 14px; }
+.pr-cab .pr-tit:first-child { flex: 1; }
+.pr-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.pr-card { display: flex; align-items: flex-start; gap: 14px; text-align: left; padding: 16px 18px; background: #fff; border: 1px solid var(--line); border-radius: 16px; cursor: pointer; font: inherit; color: var(--ink);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.pr-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(15,53,87,.08); border-color: #e3d4bd; }
+.pr-card b { display: block; font-weight: 600; color: var(--side); font-size: 1rem; }
+.pr-card small { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
+.pr-card em { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-style: normal; color: #8a8378; font-size: .78rem; line-height: 1.35; margin-top: 6px; }
+.pr-cuerpo { min-width: 0; flex: 1; }
+.pr-ini { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(22,95,150,.08); color: var(--brand-blue); font-weight: 700; font-size: 1.05rem; }
+.pr-card.todas .pr-ini { background: rgba(192,34,31,.07); color: var(--accent); }
+.pr-logo { flex: none; width: 42px; height: 42px; border-radius: 12px; object-fit: contain; background: #fdf6ec; padding: 2px; }
+.pr-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.pr-chips:empty { display: none; }
+.pr-chips i { font-style: normal; font-size: .72rem; background: #f4efe6; color: #6b6458; border-radius: 99px; padding: 2px 8px; }
+.pr-chips i.al { background: rgba(192,34,31,.08); color: var(--accent); }
+@media (max-width: 700px) { .pr-cards { grid-template-columns: 1fr 1fr; gap: 10px; } .pr-card { flex-direction: column; gap: 8px; padding: 13px; } .pr-card em { display: none; } }
