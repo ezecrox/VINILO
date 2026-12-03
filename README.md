@@ -73,6 +73,18 @@ Las tablas y los 3 almacenes se crean solos en el primer arranque.
 
 En Productos primero se elige la sucursal y después la categoría, las dos con tarjetas. Cada tarjeta de categoría muestra cuántos productos e ingredientes tiene, algunos ejemplos, cuántos tienen gestión de stock y cuántos tienen alertas, respetando los filtros de arriba. Al tocar una se abre la lista; «← Categorías» vuelve. Si se escribe en Buscar, se busca directo en todas las categorías.
 
+## Categorías, subcategorías e ingredientes
+
+Productos e ingredientes son dos tipos aparte (pestañas en «Productos e ingredientes»), cada uno con su propio árbol de categorías de dos niveles: categoría y subcategoría. Desde «Categorías y subcategorías» se crean, renombran, mueven (una subcategoría puede pasar a otra categoría o volverse principal) y borran; al borrar una con productos se elige a qué categoría pasan. El producto sigue guardando el texto «Categoría / Subcategoría» (lo usan el POS, Fudo y los reportes), así que renombrar actualiza los productos y la configuración del POS. Si se renombra una categoría que viene de Fudo, lo que Fudo siga mandando con el nombre viejo se guarda con el nuevo (tabla `categoria_alias`). Los ingredientes ya no llevan el prefijo «Ingredientes / » (migración única).
+
+## Costos
+
+Módulo **Costos** (Logística, permiso «Costos»):
+
+- **Ingredientes:** costo por unidad (de Fudo o cargado a mano; si se carga a mano, Fudo deja de pisarlo hasta tocar «↺ Fudo») y **merma %**. El costo real que usan las fichas es costo ÷ (1 − merma). Cada cambio queda en el historial y se ve la variación.
+- **Productos:** **por ficha** (ingredientes u otros productos con su cantidad, lo que rinde y otros costos por unidad como packaging) o **costo fijo** (lo que se compra hecho). Si no tiene ficha pero sí receta de producción, se usa la receta. Se detectan los ciclos y se avisa qué insumos no tienen costo.
+- **Costo %** = costo ÷ precio de venta sin IVA del local elegido, con margen y **precio sugerido** para llegar al costo objetivo. El objetivo es general (30 % por defecto) y se puede fijar por categoría o subcategoría en el gestor de categorías. Semáforo: verde hasta el objetivo, amarillo hasta 15 % arriba, rojo más arriba.
+
 ## Cargar el maestro de productos
 
 El archivo `db/productos_iniciales.csv` (exportado del sistema de ventas) se carga automáticamente al arrancar **si la tabla de productos está vacía**. El código de cada producto es el **ID** del maestro y la categoría queda como `Categoría / Subcategoría`.

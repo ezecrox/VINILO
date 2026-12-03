@@ -1233,3 +1233,63 @@ CREATE TABLE IF NOT EXISTS presupuestos (
   creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
   actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- =====================================================================
+-- Categorías y subcategorías de productos e ingredientes (dos niveles, por tipo).
+-- productos.categoria sigue guardando el texto "Categoría / Subcategoría" (lo usan el POS, Fudo y los filtros).
+CREATE TABLE IF NOT EXISTS categorias (
+  id             SERIAL PRIMARY KEY,
+  tipo           VARCHAR(12) NOT NULL DEFAULT 'PRODUCTO' CHECK (tipo IN ('PRODUCTO','INGREDIENTE')),
+  nombre         VARCHAR(60) NOT NULL,
+  padre_id       INT REFERENCES categorias(id) ON DELETE CASCADE,
+  orden          INT NOT NULL DEFAULT 100,
+  objetivo_costo NUMERIC(5,2),             -- costo % objetivo (si no, el de la categoría padre o el general)
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS categorias_uk ON categorias (tipo, COALESCE(padre_id, 0), lower(nombre));
+-- Renombres: lo que Fudo sigue mandando con el nombre viejo se guarda con el nuevo
+CREATE TABLE IF NOT EXISTS categoria_alias (
+  tipo VARCHAR(12) NOT NULL,
+  de   VARCHAR(80) NOT NULL,
+  a    VARCHAR(80),
+  PRIMARY KEY (tipo, de)
+);
+-- Los ingredientes son un tipo aparte: sus categorías ya no llevan el prefijo "Ingredientes / " (una sola vez)
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_config WHERE clave = 'mig_ing_categorias') THEN
+    UPDATE productos SET categoria = NULLIF(regexp_replace(categoria, '^Ingredientes( / )?', ''), '')
+      WHERE tipo = 'INGREDIENTE' AND categoria ~ '^Ingredientes( / |$)';
+    INSERT INTO app_config (clave, valor) VALUES ('mig_ing_categorias', '1');
+  END IF;
+END $$;
+
+-- ===== Costos =====
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS merma_pct NUMERIC(5,2) NOT NULL DEFAULT 0;      -- ingredientes: desperdicio
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS costo_manual BOOLEAN NOT NULL DEFAULT FALSE;    -- si se cargó a mano, Fudo no lo pisa
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS costo_modo VARCHAR(8) NOT NULL DEFAULT 'AUTO';  -- productos: AUTO / FICHA / FIJO
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS costo_en TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS costo_fichas (
+  producto_id    INT PRIMARY KEY REFERENCES productos(id) ON DELETE CASCADE,
+  rinde          NUMERIC(10,2) NOT NULL DEFAULT 1 CHECK (rinde > 0),   -- porciones o unidades que salen
+  extra          NUMERIC(14,2) NOT NULL DEFAULT 0,                     -- otros costos por unidad (packaging, gas…)
+  nota           TEXT,
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS costo_ficha_items (
+  producto_id INT NOT NULL REFERENCES costo_fichas(producto_id) ON DELETE CASCADE,
+  insumo_id   INT NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+  cantidad    NUMERIC(12,4) NOT NULL CHECK (cantidad > 0),             -- en la unidad del insumo, para toda la ficha
+  PRIMARY KEY (producto_id, insumo_id),
+  CHECK (producto_id <> insumo_id)
+);
+CREATE TABLE IF NOT EXISTS costo_historial (
+  id          SERIAL PRIMARY KEY,
+  producto_id INT NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+  costo_antes NUMERIC(14,2),
+  costo       NUMERIC(14,2),
+  origen      VARCHAR(12) NOT NULL DEFAULT 'MANUAL',                   -- MANUAL / FUDO
+  usuario_id  INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS costo_historial_prod_idx ON costo_historial (producto_id, creado_en DESC);
+INSERT INTO app_config (clave, valor) VALUES ('costo_objetivo', '30') ON CONFLICT (clave) DO NOTHING;

@@ -207,6 +207,7 @@ async function sincronizarProductos(pool, origen = 'MANUAL') {
     const r = { leidos: 0, creados: 0, actualizados: 0, desactivados: 0, avisos: [] };
     try {
       let etiqueta = () => null;
+      const aliasCat = await require('./categorias').cargarAlias(pool, 'PRODUCTO');
       try { etiqueta = await categoriasFudo(); } catch (e) { r.avisos.push(`Categorías no disponibles: ${e.message}`); }
       const remotos = await listarTodo('/products');
       r.leidos = remotos.length;
@@ -219,7 +220,7 @@ async function sincronizarProductos(pool, origen = 'MANUAL') {
         if (!nombre) continue;
         vistos.add(fid);
         const rel = item.relationships && item.relationships.productCategory && item.relationships.productCategory.data;
-        const categoria = rel ? etiqueta(rel.id) : null;
+        const categoria = aliasCat(rel ? etiqueta(rel.id) : null);
         const activo = a.active !== false;
         // 1) por fudo_id  2) producto sin vínculo cuyo código es el ID de Fudo
         let { rows } = await pool.query('SELECT * FROM productos WHERE fudo_id = $1', [fid]);
@@ -291,6 +292,7 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
       const suc = await sucursalDeCuenta(pool, 'bar');
       if (!suc) throw new Error('No encontré la sucursal VINILO BAR en Parametrización → Sucursales');
       let etiqueta = () => null;
+      const aliasCat = await require('./categorias').cargarAlias(pool, 'PRODUCTO');
       try { etiqueta = await categoriasFudo(cta.get); } catch (e) { r.avisos.push(`Categorías del BAR no disponibles: ${e.message}`); }
       const remotos = await listarCon(cta.get, '/products');
       r.leidos = remotos.length;
@@ -304,7 +306,7 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
         const nombre = limpio(a.name, 200); if (!nombre) continue;
         vistos.add(fid);
         const rel = item.relationships && item.relationships.productCategory && item.relationships.productCategory.data;
-        const categoria = rel ? etiqueta(rel.id) : null; const activo = a.active !== false;
+        const categoria = aliasCat(rel ? etiqueta(rel.id) : null); const activo = a.active !== false;
         let { rows } = await pool.query('SELECT * FROM productos WHERE fudo_bar_id = $1', [fid]);
         let p = rows[0];
         if (!p) {
@@ -357,7 +359,7 @@ async function sincronizarProductosBar(pool, origen = 'MANUAL') {
 
 // ---------- Ingredientes (insumos) ----------
 // Fudo: GET /ingredients (name, cost, stock, minStock, stockControl) con include=ingredientCategory,unit.
-// En Vinilo quedan en el maestro de productos con tipo INGREDIENTE, categoría "Ingredientes / <categoría de Fudo>",
+// En Vinilo quedan en el maestro de productos con tipo INGREDIENTE y la categoría de Fudo (un árbol aparte del de productos),
 // unidad y costo de Fudo. El stock lo sigue manejando la app (no se pisa con el de Fudo).
 const UNIDADES = { kilogramo: 'KG', kilogramos: 'KG', kilo: 'KG', kilos: 'KG', kg: 'KG', gramo: 'G', gramos: 'G', gr: 'G', g: 'G', litro: 'LT', litros: 'LT', l: 'LT', lt: 'LT', lts: 'LT',
   litre: 'LT', liter: 'LT', litres: 'LT', liters: 'LT', unit: 'UN', units: 'UN', kilogram: 'KG', kilograms: 'KG', gram: 'G', grams: 'G', millilitre: 'ML', milliliter: 'ML', ounce: 'OZ', dozen: 'DOC', mililitro: 'ML', mililitros: 'ML', ml: 'ML', centimetro: 'CM', centimetros: 'CM', cm: 'CM', metro: 'M', metros: 'M', unidad: 'UN', unidades: 'UN', u: 'UN', un: 'UN', unid: 'UN', cc: 'CC', onza: 'OZ', oz: 'OZ', docena: 'DOC', porcion: 'PORC', porciones: 'PORC', paquete: 'PAQ', caja: 'CAJA', botella: 'BOT', lata: 'LATA', bolsa: 'BOLSA' };
@@ -396,6 +398,7 @@ async function sincronizarIngredientes(pool, origen = 'MANUAL', cuenta = 'galpon
     const r = { leidos: 0, creados: 0, actualizados: 0, vinculados: 0, desactivados: 0, avisos: [] };
     try {
       const suc = await sucursalDeCuenta(pool, cuenta);
+      const aliasIng = await require('./categorias').cargarAlias(pool, 'INGREDIENTE');
       const { data: remotos, incl } = await listarIngredientes(esBar ? cta.get : fudoGet);
       r.leidos = remotos.length;
       // Ingredientes todavía sin vínculo con esta cuenta: se vinculan por nombre (p. ej. el mismo insumo en el Galpón y en el Bar)
@@ -409,7 +412,8 @@ async function sincronizarIngredientes(pool, origen = 'MANUAL', cuenta = 'galpon
         vistos.add(fid);
         const rc = item.relationships && item.relationships.ingredientCategory && item.relationships.ingredientCategory.data;
         const cat = rc && incl.get(`IngredientCategory:${rc.id}`);
-        const categoria = `Ingredientes${cat && cat.attributes && cat.attributes.name ? ' / ' + limpio(cat.attributes.name, 60) : ''}`.slice(0, 80);
+        // Los ingredientes son un tipo aparte: su categoría es la de Fudo, sin prefijo
+        const categoria = aliasIng(cat && cat.attributes && cat.attributes.name ? limpio(cat.attributes.name, 80) : null);
         const ru = item.relationships && item.relationships.unit && item.relationships.unit.data;
         const unidad = unidadDe(ru && incl.get(`Unit:${ru.id}`));
         const costo = Number.isFinite(Number(a.cost)) ? Number(a.cost) : null;
@@ -424,10 +428,12 @@ async function sincronizarIngredientes(pool, origen = 'MANUAL', cuenta = 'galpon
           const manda = !esBar || !p[otra];
           const nuevoNombre = manda ? nombre : p.nombre, nuevaCat = manda ? categoria : p.categoria;
           const nuevaUni = unidad && (manda || !p.unidad || p.unidad === 'UN') ? unidad : p.unidad;
-          const nuevoCosto = manda && costo !== null ? costo : (p.costo === null || p.costo === undefined ? costo : Number(p.costo));
+          const manual = p.costo_manual === true || p.costo_manual === 't';
+          const nuevoCosto = manual && p.costo != null ? Number(p.costo) : manda && costo !== null ? costo : (p.costo === null || p.costo === undefined ? costo : Number(p.costo));
+          if (nuevoCosto != null && Number(p.costo) !== Number(nuevoCosto)) await pool.query("INSERT INTO costo_historial (producto_id, costo_antes, costo, origen) VALUES ($1,$2,$3,'FUDO')", [p.id, p.costo, nuevoCosto]).catch(() => {});
           const activo = p.activo === true || p.activo === 't';
           if (p.nombre !== nuevoNombre || (p.categoria || null) !== nuevaCat || p.unidad !== nuevaUni || Number(p.costo) !== Number(nuevoCosto) || !activo) {
-            await pool.query('UPDATE productos SET nombre=$2, categoria=$3, unidad=$4, costo=$5, activo=TRUE, fudo_sync_en=now(), actualizado_en=now() WHERE id=$1', [p.id, nuevoNombre, nuevaCat, nuevaUni, nuevoCosto]);
+            await pool.query(`UPDATE productos SET nombre=$2, categoria=$3, unidad=$4, costo=$5, activo=TRUE, fudo_sync_en=now(), actualizado_en=now()${Number(p.costo) !== Number(nuevoCosto) ? ', costo_en=now()' : ''} WHERE id=$1`, [p.id, nuevoNombre, nuevaCat, nuevaUni, nuevoCosto]);
             r.actualizados++;
           }
           if (suc) await pool.query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [p.id, suc]);

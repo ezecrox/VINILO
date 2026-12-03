@@ -516,7 +516,7 @@ route('PUT', '/api/almacenes/:id', async ({ user, body, params }) => {
 
 // ---------- Productos ----------
 const PRODUCTO_COLS = `id, codigo, nombre, categoria, unidad, alerta_vencimiento, fecha_vencimiento,
-  alerta_cuidado, alerta_frio, nota_alerta, activo, fudo_id, fudo_bar_id, tipo, costo, descripcion, descripcion_pendiente, descripcion_error, fudo_ing_id, fudo_bar_ing_id, gestion_stock, gestion_produccion, codigo_barras,
+  alerta_cuidado, alerta_frio, nota_alerta, activo, fudo_id, fudo_bar_id, tipo, costo, merma_pct, descripcion, descripcion_pendiente, descripcion_error, fudo_ing_id, fudo_bar_ing_id, gestion_stock, gestion_produccion, codigo_barras,
   (SELECT string_agg(ps.sucursal_id::text, ',') FROM producto_sucursales ps WHERE ps.producto_id = productos.id) AS sucursales_csv,
   CASE WHEN fecha_vencimiento IS NULL THEN NULL ELSE (fecha_vencimiento - CURRENT_DATE) END AS dias_venc`;
 
@@ -525,6 +525,7 @@ function normalizarProducto(r) {
     ...r,
     id: Number(r.id),
     costo: r.costo === null || r.costo === undefined ? null : Number(r.costo),
+    merma_pct: r.merma_pct === null || r.merma_pct === undefined ? 0 : Number(r.merma_pct),
     tipo: r.tipo || 'PRODUCTO',
     alerta_vencimiento: isTrue(r.alerta_vencimiento),
     alerta_cuidado: isTrue(r.alerta_cuidado),
@@ -580,6 +581,7 @@ route('POST', '/api/productos', async ({ user, body }) => {
       `INSERT INTO productos (codigo, nombre, categoria, unidad, alerta_vencimiento, fecha_vencimiento, alerta_cuidado, alerta_frio, nota_alerta, activo, gestion_stock, gestion_produccion)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11::boolean, TRUE),coalesce($12::boolean, FALSE)) RETURNING id`, datosProducto(body));
     await guardarSucursalesProducto(Number(rows[0].id), body.sucursales);
+    if (['PRODUCTO', 'INGREDIENTE'].includes(body.tipo)) await query('UPDATE productos SET tipo = $2 WHERE id = $1', [Number(rows[0].id), body.tipo]);
     if (str(body.descripcion, 2000)) await query('UPDATE productos SET descripcion = $2 WHERE id = $1', [Number(rows[0].id), str(body.descripcion, 2000)]);
     return { id: Number(rows[0].id) };
   } catch (e) {
@@ -603,6 +605,7 @@ route('PUT', '/api/productos/:id', async ({ user, body, params }) => {
     throw e;
   }
   await guardarSucursalesProducto(toInt(params.id), body.sucursales);
+  if (['PRODUCTO', 'INGREDIENTE'].includes(body.tipo)) await query('UPDATE productos SET tipo = $2 WHERE id = $1', [pid, body.tipo]);
   // Descripción: si cambió, se guarda y se publica en Fudo (GALPON y BAR)
   if (body.descripcion !== undefined) {
     const desc = str(body.descripcion, 2000);
@@ -641,7 +644,7 @@ route('POST', '/api/productos/rapido', async ({ user, body }) => {
     const codigo = `${tipo === 'INGREDIENTE' ? 'ING' : 'PRD'}-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 36 * 36).toString(36).toUpperCase()}`;
     try {
       const { rows } = await query(`INSERT INTO productos (codigo, nombre, categoria, unidad, activo, tipo, descripcion, gestion_stock) VALUES ($1,$2,$3,$4,TRUE,$5,$6,$7) RETURNING id`,
-        [codigo, nombre, tipo === 'INGREDIENTE' ? 'Ingredientes / Nuevos' : 'Nuevos', unidad, tipo, desc, body.gestion_stock === false ? false : true]);
+        [codigo, nombre, 'Nuevos', unidad, tipo, desc, body.gestion_stock === false ? false : true]);
       const id = Number(rows[0].id);
       if (sucursal) await query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, sucursal]);
       const fudoRes = {};
@@ -1131,6 +1134,8 @@ require('./src/hornos')({ route, fail, permitir, server, currentUser });
 require('./src/laberinto')({ route, fail, permitir, server, currentUser });
 require('./src/karts')({ route, fail, permitir, server, currentUser });
 require('./src/coins')({ route, query, tx, fail, permitir, toInt, str });
+const categoriasMod = require('./src/categorias')({ route, query, tx, fail, permitir, toInt, str });
+require('./src/costos')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });
 require('./src/reseteo')({ route, query, tx, fail, verifyPassword });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });
