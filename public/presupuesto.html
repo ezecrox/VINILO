@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f3557">
 <title>Presupuesto · Vinilo</title>
-<link rel="icon" href="/logo.png">
+<link rel="icon" href="/gato.png">
 <style>
 :root { --azul: #0f3557; --azul2: #165f96; --rojo: #c0221f; --tinta: #1d2430; --gris: #5d6573; --crema: #fdf6ec; --linea: #ecdfcc; }
 * { box-sizing: border-box; }
@@ -58,7 +58,7 @@ body.prev { background: #fff; } body.prev .hoja { margin: 0 auto; box-shadow: no
   const det = [d.ocasion, d.hora ? `${d.hora} h` : '', d.personas ? `${d.personas} personas` : '', d.local].filter(Boolean);
   const emitido = new Date(d.emitido);
   el.innerHTML = `<div class="hoja">
-    <img class="logo" src="/logo.png" alt="Vinilo">
+    <img class="logo" src="${/galp/i.test(d.local || '') ? '/logo.png' : '/gato.png'}" alt="${/galp/i.test(d.local || '') ? 'El Galpón' : 'Vinilo Bar'}">
     <div class="cab"><h1>PRESUPUESTO</h1><h2>${esc(d.cliente)}</h2>${d.fecha_evento ? `<div class="fecha">${esc(fechaLarga(d.fecha_evento))}</div>` : ''}
       ${det.length ? `<div class="det">${det.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>
     <div class="sep"></div>

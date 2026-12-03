@@ -259,3 +259,4 @@ body.en-inicio .hd-home { display: none; }
 /* La pantalla de cocina ya no necesita compensar el menú */
 .ps-kds { margin-top: -36px; }
 .ct-top { top: 62px; } .pr-der { top: 76px; } @media (max-width: 700px) { .ct-top { top: 54px; } }
+.ps-suc-logo { width: 34px; height: 34px; border-radius: 10px; object-fit: contain; background: #fdf6ec; border: 1px solid var(--line); padding: 2px; vertical-align: middle; flex: none; }

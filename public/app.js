@@ -141,7 +141,7 @@
     $('#app').innerHTML = `
       <div class="login">
         <form id="login-form">
-          <div class="logo"><div class="logos"><img src="/logo.png" alt="Vinilo"><img src="/gato.png" alt="Vinilo Bar" class="gato"></div><b>VINILO APP</b></div>
+          <div class="logo"><div class="logos"><img src="/logo.png" alt="El Galpón"><img src="/gato.png" alt="Vinilo Bar" class="gato"></div><b>VINILO APP</b></div>
           <div class="f"><label for="u">Usuario</label><input id="u" autocomplete="username" required autofocus></div>
           <div class="f"><label for="p">Contraseña</label><input id="p" type="password" autocomplete="current-password" required></div>
           <div class="err" id="login-err"></div>
@@ -332,7 +332,7 @@
     const iniciales = String(S.user.nombre || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
     $('#app').innerHTML = `
       <header class="hd">
-        <a class="hd-brand" href="#/inicio" title="Inicio"><span class="logo-tile sm"><img src="/logo.png" alt="Vinilo"></span><span class="logo-gato sm"><img src="/gato.png" alt=""></span><b>VINILO</b></a>
+        <a class="hd-brand" href="#/inicio" title="Inicio"><span class="logo-tile sm"><img src="/logo.png" alt="El Galpón"></span><span class="logo-gato sm"><img src="/gato.png" alt="Vinilo Bar"></span><b>VINILO</b></a>
         <nav class="hd-mod" id="hd-mod" aria-live="polite"></nav>
         <span class="hd-esp"></span>
         <a class="hd-home" id="hd-home" href="#/inicio">${icono('panel')}<span>Inicio</span></a>
@@ -3040,7 +3040,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=7');
+      await cargarScript('/pos.js?v=8');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };

@@ -30,10 +30,13 @@
     if (forzar || !P.cat || P.catSuc !== P.suc || Date.now() - P.catEn > 120000) { P.cat = await C.api(`/api/pos/catalogo?suc=${P.suc}`); P.catSuc = P.suc; P.catEn = Date.now(); }
     return P.cat;
   }
+  // El Galpón usa la G; Vinilo Bar, el gato
+  const logoSuc = (nombre) => (/galp/i.test(String(nombre || '')) ? '<img class="ps-suc-logo" src="/logo.png" alt="El Galpón">' : '<img class="ps-suc-logo" src="/gato.png" alt="Vinilo Bar">');
   function selSuc(onCambio) {
-    if (P.ini.sucursales.length < 2) return `<span class="ps-suc1">${esc((P.ini.sucursales[0] || {}).nombre || '')}</span>`;
+    if (P.ini.sucursales.length < 2) return `${logoSuc((P.ini.sucursales[0] || {}).nombre)}<span class="ps-suc1">${esc((P.ini.sucursales[0] || {}).nombre || '')}</span>`;
     setTimeout(() => { const s = document.getElementById('ps-suc'); if (s) s.onchange = () => { P.suc = Number(s.value); localStorage.setItem('pos_suc', P.suc); onCambio(); }; });
-    return `<select id="ps-suc" class="ps-suc">${P.ini.sucursales.map((s) => `<option value="${s.id}" ${s.id === P.suc ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`;
+    const act = P.ini.sucursales.find((s) => s.id === P.suc) || P.ini.sucursales[0];
+    return `${logoSuc(act && act.nombre)}<select id="ps-suc" class="ps-suc">${P.ini.sucursales.map((s) => `<option value="${s.id}" ${s.id === P.suc ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`;
   }
   // Refresco en vivo: consulta la versión de la sucursal cada 2 s y redibuja cuando cambia (y cada 30 s por los relojes)
   function vivo(raiz, fn, { cada = 2000 } = {}) {

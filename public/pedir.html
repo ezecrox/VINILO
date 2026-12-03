@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#c0221f">
 <title>Pedí online · Vinilo</title>
-<link rel="icon" href="/logo.png">
+<link rel="icon" href="/gato.png">
 <style>
 :root { --rojo: #c0221f; --azul: #165f96; --tinta: #1b1a18; --gris: #6d6a63; --linea: #e8e3da; --fondo: #f7f3ec; --ok: #2f7d4f; }
 * { box-sizing: border-box; }
@@ -14,6 +14,7 @@ body { margin: 0; font: 16px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-
 button, input, select, textarea { font: inherit; }
 header { background: var(--tinta); color: #fff; padding: 16px 16px 14px; padding-top: calc(16px + env(safe-area-inset-top)); }
 header .top { display: flex; align-items: center; gap: 12px; max-width: 760px; margin: 0 auto; }
+header #h-logos { display: flex; gap: 6px; flex: none; }
 header img { height: 46px; width: 46px; border-radius: 12px; background: #fdf6ec; padding: 3px; object-fit: contain; }
 header h1 { margin: 0; font-size: 1.3rem; }
 header small { color: #cfc9bf; display: block; }
@@ -80,6 +81,8 @@ label { display: block; font-size: .82rem; font-weight: 700; color: var(--gris);
 .locs { display: flex; gap: 8px; max-width: 760px; margin: 12px auto 0; padding: 0 16px; }
 .locs button { position: relative; flex: 1; text-align: left; border: 2px solid var(--linea); background: #fff; border-radius: 14px; padding: 10px 12px; cursor: pointer; }
 .locs button.on { border-color: var(--rojo); background: #fff3f2; }
+.locs button { display: flex; align-items: center; gap: 10px; } .locs .lg { flex: none; width: 34px; height: 34px; border-radius: 9px; object-fit: contain; background: #fdf6ec; padding: 2px; } .locs .tx { min-width: 0; }
+.g-loc img, .seg-loc img { width: 22px; height: 22px; border-radius: 6px; object-fit: contain; vertical-align: -6px; margin-right: 6px; background: #fdf6ec; }
 .locs b { display: block; } .locs small { color: var(--gris); font-size: .78rem; }
 .locs i { position: absolute; top: -8px; right: -6px; background: var(--rojo); color: #fff; font-style: normal; font-weight: 800; font-size: .8rem; border-radius: 99px; padding: 1px 8px; }
 .g-loc { margin: 12px 0 6px; font-size: .95rem; } .g-loc .cerr { color: var(--rojo); font-size: .8rem; font-weight: 700; }
@@ -111,7 +114,7 @@ h1, h2 { font-weight: 600; letter-spacing: -.01em; }
 </style>
 </head>
 <body>
-<header><div class="top"><img src="/logo.png" alt=""><div><h1 id="h-nom">Vinilo</h1><small id="h-sub">Pedí online</small><span id="h-est"></span></div></div></header>
+<header><div class="top"><span id="h-logos"><img src="/gato.png" alt="Vinilo Bar"></span><div><h1 id="h-nom">Vinilo</h1><small id="h-sub">Pedí online</small><span id="h-est"></span></div></div></header>
 <nav class="locs" id="locs" hidden></nav>
 <div id="avisos"></div>
 <nav class="cats" id="cats"></nav>
@@ -126,6 +129,11 @@ h1, h2 { font-weight: 600; letter-spacing: -.01em; }
   const qs = new URLSearchParams(location.search);
   const L = Number(qs.get('l')) || null, M = Number(qs.get('m')) || null, MESA = !!(L && M);
   const kc = MESA ? `pedir_carrito_${L}_m${M}` : 'pedir_carrito', kp = MESA ? `pedir_pedido_${L}_m${M}` : 'pedir_seg';
+  // El Galpón usa la G; Vinilo Bar, el gato
+  const logoDe = (nombre) => (/galp/i.test(String(nombre || '')) ? '/logo.png' : '/gato.png');
+  const altDe = (nombre) => (/galp/i.test(String(nombre || '')) ? 'El Galpón' : 'Vinilo Bar');
+  const imgLogo = (nombre, cls = '') => `<img${cls ? ` class="${cls}"` : ''} src="${logoDe(nombre)}" alt="${altDe(nombre)}">`;
+  const ponerLogos = (nombres) => { $('#h-logos').innerHTML = [...new Set(nombres.map(logoDe))].map((u) => `<img src="${u}" alt="${u === '/logo.png' ? 'El Galpón' : 'Vinilo Bar'}">`).join(''); };
   let locales = [], cartas = new Map(), actual = null, carrito = [], tipo = MESA ? 'MESA' : null, pollT = null;
   const guardado = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* nada */ } };
@@ -160,10 +168,11 @@ h1, h2 { font-weight: 600; letter-spacing: -.01em; }
   function pintarTodo(prev) {
     const d = C(), varios = cartas.size > 1;
     $('#h-nom').textContent = varios ? 'Vinilo · Pedí online' : d.local.nombre;
+    ponerLogos(varios ? locales.map((l) => cartas.get(l.id).local.nombre) : [d.local.nombre]);
     $('#h-sub').textContent = varios ? 'Pedile a uno o a los dos locales en el mismo pedido' : (d.local.direccion || 'Pedí online');
     document.title = `Pedí online · ${varios ? 'Vinilo' : d.local.nombre}`;
     $('#h-est').innerHTML = varios ? '' : estadoTxt(d);
-    $('#locs').innerHTML = varios ? locales.map((l) => { const x = cartas.get(l.id), n = carrito.filter((i) => i.l === l.id).reduce((a, i) => a + i.cantidad, 0); return `<button data-l="${l.id}" class="${l.id === actual ? 'on' : ''}"><b>${esc(x.local.nombre)}</b><small>${abierto(x) ? `🟢 Abierto · ${x.opciones.demora} min` : '🔴 Cerrado'}</small>${n ? `<i>${n}</i>` : ''}</button>`; }).join('') : '';
+    $('#locs').innerHTML = varios ? locales.map((l) => { const x = cartas.get(l.id), n = carrito.filter((i) => i.l === l.id).reduce((a, i) => a + i.cantidad, 0); return `<button data-l="${l.id}" class="${l.id === actual ? 'on' : ''}">${imgLogo(x.local.nombre, 'lg')}<span class="tx"><b>${esc(x.local.nombre)}</b><small>${abierto(x) ? `🟢 Abierto · ${x.opciones.demora} min` : '🔴 Cerrado'}</small></span>${n ? `<i>${n}</i>` : ''}</button>`; }).join('') : '';
     $('#locs').hidden = !varios;
     document.querySelectorAll('#locs [data-l]').forEach((b) => (b.onclick = () => { actual = Number(b.dataset.l); pintarTodo(guardado(kp, null)); window.scrollTo({ top: 0 }); }));
     $('#avisos').innerHTML = (d.mesa ? `<div class="aviso mesa">📍 Estás en ${d.mesa.banqueta ? 'la banqueta' : 'la mesa'} ${esc(d.mesa.nombre)}${d.mesa.sector && d.mesa.sector !== 'Salón' ? ' · ' + esc(d.mesa.sector) : ''}: pedí y te lo llevamos.</div>` : '')
@@ -235,7 +244,7 @@ h1, h2 { font-weight: 600; letter-spacing: -.01em; }
     const pintar = () => {
       if (!carrito.length) return cerrar();
       const grupos = ls(), varios = grupos.length > 1;
-      h.querySelector('#c-l').innerHTML = grupos.map((l) => { const d = cartas.get(l); return `${cartas.size > 1 ? `<div class="g-loc"><b>${esc(d.local.nombre)}</b>${!abierto(d) ? ' <span class="cerr">cerrado ahora</span>' : ''}</div>` : ''}${carrito.map((i, k) => (i.l !== l ? '' : `<div class="linea"><div class="f1"><b>${esc(i.nombre)}</b><div class="paso"><button data-k="${k}" data-a="-">−</button><span>${i.cantidad}</span><button data-k="${k}" data-a="+">+</button></div><span>${pesos(i.cantidad * i.precio)}</span></div><input data-n="${k}" value="${esc(i.nota || '')}" placeholder="Aclaración para la cocina (opcional)" maxlength="120"></div>`)).join('')}`; }).join('');
+      h.querySelector('#c-l').innerHTML = grupos.map((l) => { const d = cartas.get(l); return `${cartas.size > 1 ? `<div class="g-loc">${imgLogo(d.local.nombre)}<b>${esc(d.local.nombre)}</b>${!abierto(d) ? ' <span class="cerr">cerrado ahora</span>' : ''}</div>` : ''}${carrito.map((i, k) => (i.l !== l ? '' : `<div class="linea"><div class="f1"><b>${esc(i.nombre)}</b><div class="paso"><button data-k="${k}" data-a="-">−</button><span>${i.cantidad}</span><button data-k="${k}" data-a="+">+</button></div><span>${pesos(i.cantidad * i.precio)}</span></div><input data-n="${k}" value="${esc(i.nota || '')}" placeholder="Aclaración para la cocina (opcional)" maxlength="120"></div>`)).join('')}`; }).join('');
       h.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { const it = carrito[Number(b.dataset.k)]; it.cantidad += b.dataset.a === '-' ? -1 : 1; if (it.cantidad <= 0) carrito.splice(Number(b.dataset.k), 1); guardar(kc, carrito); pintar(); }));
       h.querySelectorAll('[data-n]').forEach((i) => (i.onchange = () => { carrito[Number(i.dataset.n)].nota = i.value; guardar(kc, carrito); }));
       const tp = h.querySelector('#c-tipos');
@@ -293,7 +302,7 @@ h1, h2 { font-weight: 600; letter-spacing: -.01em; }
     const flujo = p.tipo === 'DELIVERY' ? [['ESPERA', 'Enviado'], ['CONFIRMADO', 'Confirmado'], ['PREPARANDO', 'Preparando'], ['LISTO', 'Listo'], ['EN_CAMINO', 'En camino'], ['ENTREGADO', 'Entregado']]
       : p.tipo === 'RETIRO' ? [['ESPERA', 'Enviado'], ['CONFIRMADO', 'Confirmado'], ['PREPARANDO', 'Preparando'], ['LISTO', 'Listo'], ['ENTREGADO', 'Retirado']] : [['ESPERA', 'Enviado'], ['CONFIRMADO', 'Confirmado'], ['PREPARANDO', 'Preparando'], ['LISTO', 'Listo']];
     const idx = flujo.findIndex((f) => f[0] === s.codigo), paso = idx >= 0 ? idx + 1 : 0;
-    return `<div class="seg">${varios ? `<div class="seg-loc">${esc(p.local)} · pedido #${p.id}</div>` : ''}<div class="grande">${ICO[s.codigo]}</div><h2>${esc(s.texto)}</h2>
+    return `<div class="seg">${varios ? `<div class="seg-loc">${imgLogo(p.local)}${esc(p.local)} · pedido #${p.id}</div>` : ''}<div class="grande">${ICO[s.codigo]}</div><h2>${esc(s.texto)}</h2>
       ${p.demora && !fin && paso < 4 ? `<p>Tiempo estimado: <b>${p.demora} min</b> (${new Date(new Date(p.atendido_en).getTime() + p.demora * 60000).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} aprox.)</p>` : ''}
       ${paso ? `<div class="pasos">${flujo.map((f, i) => `<div class="${i + 1 < paso || (fin && i + 1 === paso) ? 'ok' : i + 1 === paso ? 'ac' : ''}"><i>${i + 1 < paso || (fin && i + 1 <= paso) ? '✓' : i + 1}</i>${f[1]}</div>`).join('')}</div>` : ''}
       <div class="resumen">${p.items.map((i) => `<div><span>${i.cantidad} × ${esc(i.nombre)}${i.nota ? ` <small>(${esc(i.nota)})</small>` : ''}</span><span>${pesos(i.cantidad * i.precio)}</span></div>`).join('')}
@@ -309,6 +318,7 @@ h1, h2 { font-weight: 600; letter-spacing: -.01em; }
     try { lista = seg.grupo ? await api(`/api/online/grupo/${seg.grupo}`) : [await api(`/api/online/pedido/${seg.token}`)]; }
     catch (e) { localStorage.removeItem(kp); return location.reload(); }
     const varios = lista.length > 1, fin = lista.every((p) => FINALES.includes(p.seguimiento.codigo));
+    ponerLogos(lista.map((p) => p.local));
     $('#h-nom').textContent = varios ? 'Tu pedido a los dos locales' : lista[0].local; $('#h-sub').textContent = varios ? lista.map((p) => `${p.local} #${p.id}`).join(' · ') : `Pedido #${lista[0].id}`; $('#h-est').innerHTML = '';
     $('#main').innerHTML = (varios ? `<div class="aviso" style="margin-top:14px">Cada local prepara y envía su parte por separado. ${(() => { const vivos = lista.filter((p) => !['RECHAZADO', 'CANCELADO'].includes(p.seguimiento.codigo)); return vivos.length > 1 ? `Total de los dos: <b>${pesos(vivos.reduce((a, p) => a + p.total, 0))}</b>` : vivos.length ? `Total a pagar: <b>${pesos(vivos[0].total)}</b> (${esc(vivos[0].local)})` : ''; })()}</div>` : '')
       + lista.map((p) => tarjeta(p, varios)).join('')
