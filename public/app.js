@@ -3130,10 +3130,13 @@
       if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ titulo: '¡Gran Premio Delivery!', texto: 'Carrera de autos de delivery al estilo Fórmula 1. Cada uno maneja desde su celular: agarrá cajas de pizza para tener turbo, aceite de oliva, bolas de muzza y escudo. ¡El primero en llevar la pizza a la meta gana!', qr: qrSvg,
         extra: `<p class="pg-cod">🏎️ ${J.length} en la grilla · Sala <b>${esc(sala || '…')}</b></p>` })}</div>`; botones(); return; }
       w.innerHTML = `<div class="gp-arena">
-          <div class="gp-torre" id="gp-torre"></div>
-          <div class="gp-centro"><div class="gp-mapa"><canvas id="gp-cv" width="1000" height="640" aria-label="Plano de la pista con los autos"></canvas><div class="lb-over" id="gp-over"></div></div></div>
+          <div class="gp-pantalla">
+            <div class="gp-vivo"><canvas id="gp-cam" width="1280" height="720" aria-label="Cámara en vivo de un jugador"></canvas><div class="gp-vivo-tag">● EN VIVO</div><div class="gp-cam-nom" id="gp-cam-nom"></div><div class="gp-cam-txt" id="gp-cam-txt"></div></div>
+            <div class="gp-torre" id="gp-torre"></div>
+            <div class="lb-over" id="gp-over"></div>
+          </div>
           <div class="gp-lado">
-            <div class="gp-vivo"><div class="gp-vivo-tag">● EN VIVO</div><canvas id="gp-cam" width="640" height="360" aria-label="Cámara en vivo de un jugador"></canvas><div class="gp-cam-nom" id="gp-cam-nom"></div><div class="gp-cam-txt" id="gp-cam-txt"></div></div>
+            <div class="gp-mapa"><canvas id="gp-cv" width="1000" height="640" aria-label="Plano de la pista con los autos"></canvas></div>
             <div class="gp-datos"><div><small>Pista</small><b id="gp-pn">${esc(P ? P.nombre : '')}</b></div><div><small>Tiempo</small><b id="gp-reloj">0:00.0</b></div><div><small>🍺 en pista</small><b id="gp-cerv">0</b></div></div>
             <div class="gp-esp" id="gp-esp"></div>
             <div class="gp-jug" id="gp-jug"></div>
@@ -3237,11 +3240,11 @@
           for (const [id, cs, cx] of cajas) if (!cajasOff.has(id)) objs.push({ s: cs, x: cx, tipo: 'caja' });
           for (const [cs, cx, tom] of cervezas) if (!tom) objs.push({ s: cs, x: cx, tipo: 'cerveza' });
           for (const [tipo, ps, px] of peligros) objs.push({ s: ps, x: px, tipo });
-          R.dibujar(g, 640, 360, { ...yo, color: colorDe(camId), fx: { fuera: Math.abs(yo.x) > 1.08 && E.fase === 'carrera' } }, otros, objs);
+          R.dibujar(g, cam.width, cam.height, { ...yo, color: colorDe(camId), fx: { fuera: Math.abs(yo.x) > 1.08 && E.fase === 'carrera' } }, otros, objs);
           const r = (E.ranking || []).find((x) => x.id === camId);
           const nm = $('#gp-cam-nom'); const txt = `${r ? r.puesto + '.º · ' : ''}${nombreDe(camId)} · ${Math.round((yo.v || 0) * KP.KMH)} km/h`; if (nm.textContent !== txt) nm.textContent = txt;
           const ct = $('#gp-cam-txt'), mostrarTxt = Date.now() < camTextoHasta ? camTexto : ''; if (ct.textContent !== mostrarTxt) { ct.textContent = mostrarTxt; ct.style.display = mostrarTxt ? 'block' : 'none'; ct.classList.toggle('rec', camTipo === 'record'); }
-        } else { g.fillStyle = '#141010'; g.fillRect(0, 0, 640, 360); g.fillStyle = '#f5c232'; g.font = '26px sans-serif'; g.textAlign = 'center'; g.fillText('Esperando pilotos…', 320, 186); }
+        } else { g.fillStyle = '#141010'; g.fillRect(0, 0, cam.width, cam.height); g.fillStyle = '#f5c232'; g.font = '52px sans-serif'; g.textAlign = 'center'; g.fillText('Esperando pilotos…', cam.width / 2, cam.height / 2 + 18); }
       }
       const rel = $('#gp-reloj'); if (rel) rel.textContent = E.fase === 'carrera' && E.inicio ? fmt(Date.now() + relojOff - E.inicio) + (E.fin != null ? ` · cierra en ${Math.ceil(Math.max(0, E.fin - (Date.now() - (E._recibido || Date.now()))) / 1000)} s` : '') : '0:00.0';
       if (E.fase === 'cuenta') { const n = Math.ceil(Math.max(0, E._cuenta - Date.now()) / 1000), luces = 5 - n; document.querySelectorAll('.semaforo-tv i').forEach((el, i) => el.classList.toggle('on', i < luces)); }
