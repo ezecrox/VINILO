@@ -23,7 +23,7 @@ const GRUPOS = [
     tablas: ['login_log', 'fudo_sync_log', 'notificaciones', 'push_envios', 'avisos_leidos', 'juego_partidas'] },
   { clave: 'productos', tipo: 'Maestros', nombre: 'Productos e ingredientes', requiere: ['stock', 'compras'], desc: 'Productos, ingredientes, categorías, precios, costos y fichas de costo, ajustes del POS por sucursal, recetas y stock mínimo. Mientras Fudo siga conectado, en la próxima sincronización se vuelven a traer los productos de Fudo.',
     antes: ['UPDATE pos_venta_items SET producto_id = NULL', 'UPDATE consumos_personal SET producto_id = NULL'],
-    tablas: ['stock_minimos', 'canilla_productos', 'costo_historial', 'costo_ficha_items', 'costo_fichas', 'receta_insumos', 'recetas', 'producto_pos', 'producto_precios', 'producto_sucursales', 'productos', 'categoria_alias', 'categorias'] },
+    tablas: ['stock_minimos', 'pos_carta_items', 'canilla_productos', 'costo_historial', 'costo_ficha_items', 'costo_fichas', 'receta_insumos', 'recetas', 'producto_pos', 'producto_precios', 'producto_sucursales', 'productos', 'categoria_alias', 'categorias'] },
   { clave: 'proveedores', tipo: 'Maestros', nombre: 'Proveedores', requiere: ['compras'], desc: 'Proveedores (los usuarios de tipo proveedor quedan sin proveedor asignado). Mientras Fudo siga conectado, se vuelven a traer en la próxima sincronización.',
     antes: ['UPDATE movimientos SET proveedor_id = NULL', 'UPDATE usuarios SET proveedor_id = NULL', 'UPDATE notificaciones SET proveedor_id = NULL'],
     tablas: ['proveedores'] },

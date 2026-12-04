@@ -26,8 +26,12 @@
   }
   const cfg = () => (P.ini.config || {})[P.suc] || {};
   const medios = () => P.ini.medios.filter((m) => (m.activo_suc ? m.activo_suc[P.suc] : m.activo));
-  async function catalogo(forzar = false) {
-    if (forzar || !P.cat || P.catSuc !== P.suc || Date.now() - P.catEn > 120000) { P.cat = await C.api(`/api/pos/catalogo?suc=${P.suc}`); P.catSuc = P.suc; P.catEn = Date.now(); }
+  // Catálogo por canal (salón, mostrador, delivery): si el local tiene una carta vigente, trae esa carta
+  async function catalogo(forzar = false, canal = '', carta = '') {
+    const k = `${P.suc}|${canal}|${carta}`;
+    if (forzar || !P.cat || P.catKey !== k || Date.now() - P.catEn > 120000) {
+      P.cat = await C.api(`/api/pos/catalogo?suc=${P.suc}${canal ? `&canal=${canal}` : ''}${carta ? `&carta=${carta}` : ''}`); P.catKey = k; P.catEn = Date.now();
+    }
     return P.cat;
   }
   // El Galpón usa la G; Vinilo Bar, el gato
@@ -209,14 +213,14 @@
     await inicio();
     let v = await C.api(`/api/pos/ventas/${id}`);
     if (v.sucursal_id !== P.suc) { P.suc = v.sucursal_id; }
-    const cat = await catalogo();
+    let cat = await catalogo(false, v.tipo);
     let catSel = localStorage.getItem('pos_cat') || '', busca = '', tab = 'carta';
     let cola = Promise.resolve();
     main.innerHTML = `<div class="ps-ed">
       <div class="ps-ed-top"><button class="btn ghost" id="ed-volver">← ${volver === 'salon' ? 'Salón' : volver === 'delivery' ? 'Delivery' : volver === 'ventas' ? 'Ventas' : 'Mostrador'}</button><div id="ed-tit" class="ps-ed-tit"></div></div>
       <div class="ps-ed-tabs"><button data-t="carta" class="on">Carta</button><button data-t="pedido">Pedido <b id="ed-n"></b></button></div>
       <div class="ps-ed-body">
-        <section class="ps-carta"><div class="ps-busca"><input id="ed-q" placeholder="Buscar producto…" autocomplete="off"></div><div class="ps-cats" id="ed-cats"></div><div class="ps-prods" id="ed-prods"></div></section>
+        <section class="ps-carta"><div class="ps-busca"><input id="ed-q" placeholder="Buscar producto…" autocomplete="off"><select id="ed-carta" class="ps-carta-sel" hidden aria-label="Carta"></select></div><div class="ps-cats" id="ed-cats"></div><div class="ps-prods" id="ed-prods"></div></section>
         <section class="ps-pedido"><div id="ed-lineas" class="ps-lineas"></div><div id="ed-tot" class="ps-tot"></div><div id="ed-acc" class="ps-acc"></div></section>
       </div></div>`;
     const raiz = main.firstElementChild;
@@ -224,6 +228,14 @@
     $$('.ps-ed-tabs button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; $$('.ps-ed-tabs button').forEach((x) => x.classList.toggle('on', x === b)); raiz.dataset.tab = tab; }));
     raiz.dataset.tab = tab;
     $('#ed-q').oninput = (e) => { busca = e.target.value.trim().toLowerCase(); pintarProds(); };
+    // Selector de carta (si el local tiene cartas)
+    const pintarSelCarta = () => {
+      const sel = $('#ed-carta'); if (!sel) return;
+      sel.hidden = !(cat.cartas && cat.cartas.length);
+      sel.innerHTML = (cat.cartas || []).map((c) => `<option value="${c.id}" ${cat.carta && cat.carta.id === c.id ? 'selected' : ''}>📋 ${esc(c.nombre)}</option>`).join('') + `<option value="todo" ${cat.carta ? '' : 'selected'}>Todo el catálogo</option>`;
+      sel.onchange = async () => { cat = await catalogo(true, v.tipo, sel.value); catSel = ''; pintarSelCarta(); pintarCats(); pintarProds(); };
+    };
+    pintarSelCarta();
     const abierta = () => ['ABIERTA', 'CUENTA'].includes(v.estado);
     function pintarCats() {
       if (catSel && !cat.categorias.some((c) => c.nombre === catSel)) catSel = '';
@@ -242,7 +254,7 @@
     function agregar(pid, nota = null, cantidad = 1) {
       if (!abierta()) return C.toast('La venta ya está cerrada', true);
       const el = $(`[data-p="${pid}"]`); if (el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-      cola = cola.then(async () => { try { v = await C.api(`/api/pos/ventas/${id}/items`, { method: 'POST', body: { items: [{ producto_id: pid, cantidad, nota }] } }); pintarPedido(); } catch (e) { C.toast(e.message, true); } });
+      cola = cola.then(async () => { try { v = await C.api(`/api/pos/ventas/${id}/items`, { method: 'POST', body: { items: [{ producto_id: pid, cantidad, nota, carta_id: cat.carta ? cat.carta.id : null }] } }); pintarPedido(); } catch (e) { C.toast(e.message, true); } });
     }
     async function agregarConNota(pid) { const nota = await pedir('Nota para cocina', { label: 'Ej.: sin cebolla, bien cocida, para compartir', requerido: false }); if (nota !== null) agregar(pid, nota || null); }
     function pintarPedido() {
@@ -1182,6 +1194,142 @@
     await cargar();
   }
 
+  // ======================= Cartas (agrupadores de productos vendibles por local) =======================
+  const CANAL_LBL = { SALON: 'Salón', MOSTRADOR: 'Mostrador', DELIVERY: 'Delivery', ONLINE: 'Pedido online' };
+  const DIAS_LBL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+  const diasTxt = (d) => (d === '0123456' ? 'Todos los días' : d === '12345' ? 'Lunes a viernes' : d === '06' || d === '60' ? 'Fines de semana' : [...d].map((x) => ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][x]).join(', '));
+  async function vistaCartas(main) {
+    await inicio();
+    const q = new URLSearchParams((location.hash.split('?')[1]) || '');
+    if (q.get('c')) return editorCarta(main, q.get('c') === 'nueva' ? null : Number(q.get('c')));
+    const d = await C.api(`/api/pos/cartas?suc=${P.suc}`);
+    const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
+    main.innerHTML = `<div class="ps-cab"><h1>Cartas</h1>${selSuc(() => vistaCartas(main))}<span class="spacer"></span><button class="btn" id="ca-nueva">+ Nueva carta</button></div>
+      <p class="sub" style="margin-top:-8px">Cada carta agrupa los productos que se venden en ${esc(nomSuc)}, ordenados en secciones y con precios propios si querés. Elegí en qué canales y horarios se usa sola; si un canal no tiene carta, se ve el catálogo completo.</p>
+      <div class="ca-ahora">${Object.keys(CANAL_LBL).map((k) => `<div><small>${CANAL_LBL[k]}</small><b>${d.vigentes[k] ? `📋 ${esc(d.vigentes[k].nombre)}` : '<span class="muted">Catálogo completo</span>'}</b></div>`).join('')}</div>
+      ${d.cartas.length ? `<div class="ca-grid">${d.cartas.map((c) => `<div class="ca-card ${c.activa ? '' : 'off'}">
+        <div class="ca-cab"><b>${esc(c.nombre)}</b><label class="ca-sw" title="${c.activa ? 'Activa' : 'Pausada'}"><input type="checkbox" data-act="${c.id}" ${c.activa ? 'checked' : ''}><span></span></label></div>
+        ${c.descripcion ? `<p class="muted ca-desc">${esc(c.descripcion)}</p>` : ''}
+        <div class="ca-chips">${c.canales.length ? c.canales.map((k) => `<span>${CANAL_LBL[k]}</span>`).join('') : '<span class="off">Solo a mano</span>'}</div>
+        <p class="ca-hor">🗓 ${diasTxt(c.dias)}${c.desde ? ` · ${c.desde} a ${c.hasta}` : ''}<br>🍕 ${c.productos} ${c.productos === 1 ? 'producto' : 'productos'} · ${c.n_secciones} ${c.n_secciones === 1 ? 'sección' : 'secciones'}</p>
+        <div class="ca-acc"><button class="btn sm" data-ed="${c.id}">Editar</button><button class="btn ghost sm" data-dup="${c.id}">Duplicar</button><button class="btn ghost sm" data-del="${c.id}" title="Borrar">🗑</button></div></div>`).join('')}</div>`
+        : '<div class="card empty">Todavía no hay cartas en este local. Creá la primera (por ejemplo "Salón" o "Delivery").</div>'}`;
+    $('#ca-nueva').onclick = () => irA('cartas', 'c=nueva');
+    $$('[data-ed]').forEach((b) => (b.onclick = () => irA('cartas', `c=${b.dataset.ed}`)));
+    $$('[data-act]').forEach((x) => (x.onchange = async () => { try { await C.api(`/api/pos/cartas/${x.dataset.act}`, { method: 'PUT', body: { activa: x.checked } }); P.cat = null; vistaCartas(main); } catch (e) { C.toast(e.message, true); x.checked = !x.checked; } }));
+    $$('[data-del]').forEach((b) => (b.onclick = async () => { const c = d.cartas.find((x) => x.id === Number(b.dataset.del)); if (!confirm(`¿Borrar la carta "${c.nombre}"? Los productos no se borran.`)) return; try { await C.api(`/api/pos/cartas/${c.id}`, { method: 'DELETE' }); P.cat = null; C.toast('Carta borrada'); vistaCartas(main); } catch (e) { C.toast(e.message, true); } }));
+    $$('[data-dup]').forEach((b) => (b.onclick = () => {
+      const c = d.cartas.find((x) => x.id === Number(b.dataset.dup));
+      const m = C.modal(`<h2>Duplicar "${esc(c.nombre)}"</h2>
+        <div class="f"><label>¿En qué local?</label><select id="du-s">${P.ini.sucursales.map((s) => `<option value="${s.id}" ${s.id === P.suc ? 'selected' : ''}>${esc(s.nombre)}${s.id === P.suc ? ' (este)' : ''}</option>`).join('')}</select></div>
+        <div class="f mt"><label>Nombre</label><input id="du-n" value="${esc(c.nombre)}${' (copia)'}" maxlength="60"></div>
+        <p class="stock-hint">Si es en este local, la copia queda pausada para que la edites. En otro local se copian solo los productos que se venden allá; los precios de la carta se copian igual.</p>
+        <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="du-ok">Duplicar</button></div>`);
+      $('#du-s', m).onchange = () => { $('#du-n', m).value = Number($('#du-s', m).value) === P.suc ? `${c.nombre} (copia)` : c.nombre; };
+      $('#du-ok', m).onclick = async () => {
+        try { const r = await C.api(`/api/pos/cartas/${c.id}/duplicar`, { method: 'POST', body: { sucursal_id: Number($('#du-s', m).value), nombre: $('#du-n', m).value } }); C.closeModal();
+          C.toast(`Carta duplicada · ${r.copiados} productos${r.omitidos ? ` (${r.omitidos} no se venden en ese local)` : ''}`); P.cat = null; vistaCartas(main); } catch (e) { C.toast(e.message, true); }
+      };
+    }));
+  }
+
+  async function editorCarta(main, id) {
+    const prods = await C.api(`/api/pos/cartas-productos?suc=${P.suc}`);
+    const porId = new Map(prods.map((p) => [p.id, p]));
+    let c = id ? await C.api(`/api/pos/cartas/${id}`) : { nombre: '', descripcion: '', canales: ['SALON', 'MOSTRADOR', 'DELIVERY', 'ONLINE'], dias: '0123456', desde: null, hasta: null, activa: true, secciones: [], items: [] };
+    if (c.sucursal_id && c.sucursal_id !== P.suc) { P.suc = c.sucursal_id; localStorage.setItem('pos_suc', P.suc); }
+    // Cada ítem queda con su sección explícita (si no tenía, la categoría del producto)
+    let secciones = [...c.secciones];
+    let items = (c.items || []).map((i) => ({ ...i, seccion: i.seccion || i.categoria || 'Varios' }));
+    items.forEach((i) => { if (!secciones.includes(i.seccion)) secciones.push(i.seccion); });
+    let secAct = secciones[0] || '', cambios = false, busca = '', catF = '';
+    const cats = [...new Set(prods.map((p) => p.categoria || 'Varios'))];
+    const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
+    main.innerHTML = `<div class="ps-cab"><button class="btn ghost" id="ce-volver">← Cartas</button><h1 style="margin-left:4px">${id ? 'Editar carta' : 'Nueva carta'}</h1><span class="muted">${esc(nomSuc)}</span>
+        <span class="spacer"></span><span class="muted" id="ce-est"></span><button class="btn" id="ce-guardar">Guardar</button></div>
+      <div class="card ce-datos">
+        <div class="row"><div class="f w"><label>Nombre *</label><input id="ce-nom" value="${esc(c.nombre)}" maxlength="60" placeholder="Ej.: Salón, Delivery, Mediodía, Eventos"></div>
+          <div class="f w"><label>Descripción</label><input id="ce-desc" value="${esc(c.descripcion || '')}" maxlength="200" placeholder="Opcional"></div>
+          <label class="check" style="align-self:end"><input type="checkbox" id="ce-act" ${c.activa ? 'checked' : ''}> Activa</label></div>
+        <div class="row mt ce-cfg">
+          <div class="f"><label>Se usa sola en</label><div class="ce-canales">${Object.keys(CANAL_LBL).map((k) => `<label><input type="checkbox" value="${k}" ${c.canales.includes(k) ? 'checked' : ''}> ${CANAL_LBL[k]}</label>`).join('')}</div></div>
+          <div class="f"><label>Días</label><div class="ce-dias">${DIAS_LBL.map((x, i) => `<button type="button" data-d="${i}" class="${c.dias.includes(String(i)) ? 'on' : ''}">${x}</button>`).join('')}</div></div>
+          <div class="f s"><label>Desde</label><input id="ce-desde" type="time" value="${c.desde || ''}"></div><div class="f s"><label>Hasta</label><input id="ce-hasta" type="time" value="${c.hasta || ''}"></div>
+        </div>
+        <p class="stock-hint">Sin horario vale todo el día. Si dos cartas valen a la vez para un canal, gana la que tiene horario (por ejemplo "Mediodía" de 12 a 16 sobre "Salón"). Sin canales marcados, la carta solo se elige a mano en la venta.</p>
+      </div>
+      <div class="ce-cuerpo">
+        <section class="ce-carta"><div class="ce-carta-cab"><h2>Carta <span class="muted" id="ce-n"></span></h2><button class="btn ghost sm" id="ce-sec">+ Sección</button></div><div id="ce-secs"></div></section>
+        <aside class="ce-prods"><h2>Productos de ${esc(nomSuc)}</h2>
+          <div class="ce-filtros"><input id="ce-q" placeholder="Buscar…"><select id="ce-cf"><option value="">Todas las categorías</option>${cats.map((x) => `<option>${esc(x)}</option>`).join('')}</select></div>
+          <p class="stock-hint" id="ce-dest"></p><div id="ce-lista" class="ce-lista"></div></aside>
+      </div>`;
+    const marcar = () => { cambios = true; $('#ce-est').textContent = 'Cambios sin guardar'; };
+    window.onbeforeunload = () => (cambios ? true : undefined);
+    $('#ce-volver').onclick = () => { if (cambios && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return; cambios = false; window.onbeforeunload = null; irA('cartas'); };
+    ['#ce-nom', '#ce-desc', '#ce-desde', '#ce-hasta', '#ce-act'].forEach((x) => $(x).addEventListener('input', marcar));
+    $$('.ce-canales input').forEach((x) => (x.onchange = marcar));
+    $$('.ce-dias button').forEach((b) => (b.onclick = () => { b.classList.toggle('on'); marcar(); }));
+    function pintarCarta() {
+      $('#ce-n').textContent = `${items.length} ${items.length === 1 ? 'producto' : 'productos'}`;
+      if (secAct && !secciones.includes(secAct)) secAct = secciones[0] || '';
+      $('#ce-secs').innerHTML = secciones.length ? secciones.map((s, si) => {
+        const its = items.filter((i) => i.seccion === s);
+        return `<div class="ce-sec ${s === secAct ? 'act' : ''}" data-s="${esc(s)}">
+          <div class="ce-sec-cab"><button class="ce-sec-nom" data-sel="${si}" title="Agregar productos acá">${esc(s)} <i>${its.length}</i></button><span class="spacer"></span>
+            <button class="btn ghost sm" data-ren="${si}" title="Renombrar">✎</button><button class="btn ghost sm" data-su="${si}" ${si ? '' : 'disabled'} title="Subir">↑</button><button class="btn ghost sm" data-sb="${si}" ${si < secciones.length - 1 ? '' : 'disabled'} title="Bajar">↓</button><button class="btn ghost sm" data-sd="${si}" title="Quitar sección">🗑</button></div>
+          ${its.length ? its.map((i) => { const k = items.indexOf(i); return `<div class="ce-it ${i.activo === false ? 'off' : ''}"><span class="ce-it-n">${esc(i.nombre)}${i.activo === false ? ' <small>(inactivo)</small>' : ''}</span>
+            <span class="ce-it-p"><input type="number" min="0" step="0.01" data-pr="${k}" value="${i.precio ?? ''}" placeholder="${i.precio_local != null ? Math.round(i.precio_local) : 'sin precio'}" title="Precio en esta carta (vacío = el del local)"></span>
+            ${secciones.length > 1 ? `<select class="ce-it-s" data-is="${k}" title="Pasar a otra sección">${secciones.map((x) => `<option ${x === i.seccion ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
+            <button class="btn ghost sm" data-iu="${k}" title="Subir">↑</button><button class="btn ghost sm" data-ib="${k}" title="Bajar">↓</button><button class="btn ghost sm" data-iq="${k}" title="Quitar">✕</button></div>`; }).join('') : '<p class="muted ce-vacia">Sección vacía: tocá su nombre y agregá productos desde la derecha.</p>'}</div>`;
+      }).join('') : '<div class="card empty">Agregá una sección (por ejemplo "Pizzas") o tocá "+ Toda la categoría" en un producto de la derecha.</div>';
+      $$('[data-sel]').forEach((b) => (b.onclick = () => { secAct = secciones[Number(b.dataset.sel)]; pintarCarta(); pintarProds(); }));
+      $$('[data-ren]').forEach((b) => (b.onclick = async () => { const i = Number(b.dataset.ren), viejo = secciones[i]; const nv = await pedir('Nombre de la sección', { valor: viejo }); if (!nv || nv === viejo) return; if (secciones.includes(nv)) return C.toast('Ya hay una sección con ese nombre', true); secciones[i] = nv; items.forEach((x) => { if (x.seccion === viejo) x.seccion = nv; }); if (secAct === viejo) secAct = nv; marcar(); pintarCarta(); }));
+      const mover = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; marcar(); pintarCarta(); };
+      $$('[data-su]').forEach((b) => (b.onclick = () => mover(secciones, Number(b.dataset.su), -1)));
+      $$('[data-sb]').forEach((b) => (b.onclick = () => mover(secciones, Number(b.dataset.sb), 1)));
+      $$('[data-sd]').forEach((b) => (b.onclick = () => { const s = secciones[Number(b.dataset.sd)], n = items.filter((x) => x.seccion === s).length; if (n && !confirm(`¿Quitar la sección "${s}" y sus ${n} productos de la carta?`)) return; secciones = secciones.filter((x) => x !== s); items = items.filter((x) => x.seccion !== s); marcar(); pintarCarta(); pintarProds(); }));
+      const moverIt = (k, d) => { const s = items[k].seccion; const mismos = items.map((x, i) => i).filter((i) => items[i].seccion === s); const p = mismos.indexOf(k), q2 = mismos[p + d]; if (q2 === undefined) return; [items[k], items[q2]] = [items[q2], items[k]]; marcar(); pintarCarta(); };
+      $$('[data-iu]').forEach((b) => (b.onclick = () => moverIt(Number(b.dataset.iu), -1)));
+      $$('[data-ib]').forEach((b) => (b.onclick = () => moverIt(Number(b.dataset.ib), 1)));
+      $$('[data-iq]').forEach((b) => (b.onclick = () => { items.splice(Number(b.dataset.iq), 1); marcar(); pintarCarta(); pintarProds(); }));
+      $$('[data-is]').forEach((x) => (x.onchange = () => { const it = items[Number(x.dataset.is)]; items.splice(Number(x.dataset.is), 1); it.seccion = x.value; items.push(it); marcar(); pintarCarta(); }));
+      $$('[data-pr]').forEach((x) => (x.oninput = () => { items[Number(x.dataset.pr)].precio = x.value === '' ? null : Number(x.value); marcar(); }));
+    }
+    function pintarProds() {
+      const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+      const qq = norm(busca), en = new Set(items.map((i) => i.producto_id));
+      const lista = prods.filter((p) => (!catF || (p.categoria || 'Varios') === catF) && (!qq || norm(p.nombre).includes(qq)));
+      $('#ce-dest').innerHTML = secAct ? `Se agregan en <b>${esc(secAct)}</b>. Tocá otra sección para cambiar.` : 'Se agregan en una sección con el nombre de su categoría.';
+      const grupos = new Map(); lista.forEach((p) => { const k = p.categoria || 'Varios'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
+      $('#ce-lista').innerHTML = lista.length ? [...grupos.entries()].map(([g, ps]) => `<div class="ce-g"><div class="ce-g-cab"><b>${esc(g)}</b><button class="btn ghost sm" data-gall="${esc(g)}">+ Toda la categoría</button></div>
+        ${ps.map((p) => `<button class="ce-p ${en.has(p.id) ? 'en' : ''}" data-add="${p.id}" ${en.has(p.id) ? 'disabled' : ''}><span>${esc(p.nombre)}</span><small>${p.precio != null ? pesos(p.precio) : 'sin precio'}</small><i>${en.has(p.id) ? '✓' : '+'}</i></button>`).join('')}</div>`).join('')
+        : '<p class="muted">No hay productos con ese filtro.</p>';
+      const agregar = (p, sec) => {
+        if (items.some((i) => i.producto_id === p.id)) return;
+        const s = sec || p.categoria || 'Varios';
+        if (!secciones.includes(s)) secciones.push(s);
+        items.push({ producto_id: p.id, nombre: p.nombre, categoria: p.categoria, activo: true, seccion: s, precio: null, precio_local: p.precio });
+      };
+      $$('[data-add]').forEach((b) => (b.onclick = () => { agregar(porId.get(Number(b.dataset.add)), secAct); marcar(); pintarCarta(); pintarProds(); }));
+      $$('[data-gall]').forEach((b) => (b.onclick = () => { const g = b.dataset.gall; prods.filter((p) => (p.categoria || 'Varios') === g).forEach((p) => agregar(p, g)); secAct = g; marcar(); pintarCarta(); pintarProds(); }));
+    }
+    $('#ce-q').oninput = (e) => { busca = e.target.value; pintarProds(); };
+    $('#ce-cf').onchange = (e) => { catF = e.target.value; pintarProds(); };
+    $('#ce-sec').onclick = async () => { const nv = await pedir('Nombre de la nueva sección', { label: 'Ej.: Entradas, Pizzas, Promos, Bebidas' }); if (!nv) return; if (secciones.includes(nv)) return C.toast('Ya existe', true); secciones.push(nv); secAct = nv; marcar(); pintarCarta(); pintarProds(); };
+    $('#ce-guardar').onclick = () => conCarga($('#ce-guardar'), async () => {
+      const body = { sucursal_id: P.suc, nombre: $('#ce-nom').value, descripcion: $('#ce-desc').value, activa: $('#ce-act').checked,
+        canales: $$('.ce-canales input:checked').map((x) => x.value), dias: $$('.ce-dias .on').map((b) => b.dataset.d).join(''),
+        desde: $('#ce-desde').value || null, hasta: $('#ce-hasta').value || null, secciones,
+        items: secciones.flatMap((s) => items.filter((i) => i.seccion === s)).map((i) => ({ producto_id: i.producto_id, seccion: i.seccion, precio: i.precio })) };
+      if (!body.items.length && !confirm('La carta no tiene productos: no se va a usar en ningún canal. ¿Guardar igual?')) return;
+      if (id) await C.api(`/api/pos/cartas/${id}`, { method: 'PUT', body });
+      else { const r = await C.api('/api/pos/cartas', { method: 'POST', body }); id = r.id; history.replaceState(null, '', `#/cartas?c=${id}`); }
+      cambios = false; window.onbeforeunload = null; $('#ce-est').textContent = 'Guardado ✓'; P.cat = null; C.toast('Carta guardada');
+    });
+    pintarCarta(); pintarProds();
+  }
+
   // ======================= Canillas de cerveza =======================
   const litrosTxt = (v) => `${Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 1 })} L`;
   const AJ_LBL = { MEDICION: 'Medición', MERMA: 'Merma', CORTESIA: 'Cortesía', PRUEBA: 'Prueba', FUERA_POS: 'Fuera del POS' };
@@ -1408,6 +1556,6 @@
 
   window.POS = {
     init(ctx) { C = ctx; },
-    vistas: { canillas: vistaCanillas, presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
+    vistas: { cartas: vistaCartas, canillas: vistaCanillas, presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
   };
 })();

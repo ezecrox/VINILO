@@ -85,6 +85,16 @@ Módulo **Costos** (Logística, permiso «Costos»):
 - **Productos:** **por ficha** (ingredientes u otros productos con su cantidad, lo que rinde y otros costos por unidad como packaging) o **costo fijo** (lo que se compra hecho). Si no tiene ficha pero sí receta de producción, se usa la receta. Se detectan los ciclos y se avisa qué insumos no tienen costo.
 - **Costo %** = costo ÷ precio de venta sin IVA del local elegido, con margen y **precio sugerido** para llegar al costo objetivo. El objetivo es general (30 % por defecto) y se puede fijar por categoría o subcategoría en el gestor de categorías. Semáforo: verde hasta el objetivo, amarillo hasta 15 % arriba, rojo más arriba.
 
+## Cartas
+
+Módulo **Cartas** (Ventas, permiso de configuración del POS): cada local puede tener las cartas que quiera, por ejemplo Salón, Delivery, Mediodía o Eventos.
+
+- **Contenido:** cada carta agrupa productos vendibles del local en **secciones** ordenables (por ejemplo Promos, Pizzas, Tragos), con **precio propio opcional** por producto. Si no se pone precio, usa el del local.
+- **Canales:** se elige en qué canales se usa sola (salón, mostrador, delivery, pedido online), qué **días** y en qué **horario**. Si dos cartas valen a la vez para un canal, gana la que tiene horario. Si un canal no tiene ninguna carta vigente, se ve el catálogo completo, como antes.
+- **En la venta:** el mozo o el cajero ve la carta vigente y puede cambiarla a mano desde un selector, o pasar a «Todo el catálogo». Cada ítem se cobra con el precio de la carta con la que se cargó.
+- **Pedido online:** `/pedir` usa la carta del canal «Pedido online».
+- **Duplicar:** se puede duplicar una carta en el mismo local (la copia queda pausada) o en el otro, donde solo se copian los productos que se venden allá.
+
 ## Canillas de cerveza
 
 Módulo **Canillas** (Ventas; permisos «Canillas» para operar y «Canillas: configuración» para armar las canillas):

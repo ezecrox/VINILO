@@ -1343,3 +1343,28 @@ CREATE TABLE IF NOT EXISTS canilla_productos (
   canilla_id  INT NOT NULL REFERENCES canillas(id) ON DELETE CASCADE,
   ml          INT NOT NULL CHECK (ml > 0)
 );
+
+-- ===== Cartas: agrupan los productos que se venden, por sucursal (Salón, Delivery, Mediodía, Eventos…) =====
+CREATE TABLE IF NOT EXISTS pos_cartas (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  nombre      VARCHAR(60) NOT NULL,
+  descripcion VARCHAR(200),
+  canales     VARCHAR(60) NOT NULL DEFAULT 'SALON,MOSTRADOR,DELIVERY,ONLINE', -- dónde se usa sola
+  dias        VARCHAR(7) NOT NULL DEFAULT '0123456',                            -- 0 = domingo
+  desde       TIME,
+  hasta       TIME,
+  secciones   TEXT NOT NULL DEFAULT '[]',                                       -- orden de las secciones (JSON)
+  activa      BOOLEAN NOT NULL DEFAULT TRUE,
+  orden       INT NOT NULL DEFAULT 100,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pos_carta_items (
+  carta_id    INT NOT NULL REFERENCES pos_cartas(id) ON DELETE CASCADE,
+  producto_id INT NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+  seccion     VARCHAR(60),                 -- si no tiene, va en la categoría del producto
+  orden       INT NOT NULL DEFAULT 100,
+  precio      NUMERIC(14,2),               -- precio propio de esta carta (si no, el del local)
+  PRIMARY KEY (carta_id, producto_id)
+);

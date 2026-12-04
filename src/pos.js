@@ -43,6 +43,8 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   // ---------- Versión por sucursal: las pantallas consultan cada 2 s y recargan cuando cambia ----------
   const version = new Map(), puente = new Map();
   const bump = (suc) => version.set(Number(suc), (version.get(Number(suc)) || 0) + 1);
+  const CARTAS = require('./cartas');
+  CARTAS({ route, query, tx, fail, permitir, toInt, str, bump });
   const algunoPos = (u) => permitirAlguno(u, ...PERMS_POS);
 
   async function sucursalesDe(user) {
@@ -483,18 +485,43 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   // =====================================================================
   // Catálogo para vender
   // =====================================================================
-  async function leerCatalogo(suc) {
+  // Catálogo de un local. Si hay una carta vigente para el canal (o se pide una), muestra solo esa carta,
+  // con sus secciones y sus precios; si no, el catálogo completo del local.
+  async function leerCatalogo(suc, { canal = null, cartaId = null, todo = false } = {}) {
+    let carta = null;
+    if (todo) carta = null;
+    else if (cartaId) {
+      const { rows } = await query('SELECT id, nombre FROM pos_cartas WHERE id = $1 AND sucursal_id = $2 AND activa', [cartaId, suc]);
+      carta = rows[0] ? { id: Number(rows[0].id), nombre: rows[0].nombre } : null;
+    } else if (canal) carta = await CARTAS.cartaVigente(query, suc, canal);
+    const cartas = canal || cartaId || todo ? await CARTAS.cartasDe(query, suc) : [];
+    if (carta) {
+      const { rows: cc } = await query('SELECT secciones FROM pos_cartas WHERE id = $1', [carta.id]);
+      let orden = []; try { orden = JSON.parse(cc[0].secciones) || []; } catch (_) { /* sin orden */ }
+      const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, ${IVA_SQL} AS iva, COALESCE(ci.precio, pp.precio) AS precio, ${EST_SQL} AS estacion,
+          ci.seccion, ci.orden AS iorden, pcs.orden AS corden, pcs.color
+        FROM pos_carta_items ci JOIN productos p ON p.id = ci.producto_id LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1 ${JOIN_SUC(1)}
+        WHERE ci.carta_id = $2 AND p.activo AND COALESCE(ci.precio, pp.precio) IS NOT NULL`, [suc, carta.id]);
+      const sec = (r) => r.seccion || r.categoria || 'Varios';
+      const pos = (r) => { const i = orden.indexOf(sec(r)); return i < 0 ? 1000 + (r.corden == null ? 100 : Number(r.corden)) : i; };
+      rows.sort((a, b) => pos(a) - pos(b) || sec(a).localeCompare(sec(b), 'es') || Number(a.iorden) - Number(b.iorden) || a.nombre.localeCompare(b.nombre, 'es'));
+      const cats = []; const vistos = new Set();
+      for (const r of rows) { const c = sec(r); if (!vistos.has(c)) { vistos.add(c); cats.push({ nombre: c, color: r.seccion ? null : r.color || null }); } }
+      return { carta, cartas, categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: sec(r), descripcion: r.descripcion, codigo_barras: r.codigo_barras, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
+    }
     const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, ${IVA_SQL} AS iva, pp.precio, ${EST_SQL} AS estacion, pcs.orden, pcs.color
       FROM productos p JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1 ${JOIN_SUC(1)}
       WHERE p.activo AND ${VIS_SQL} AND p.tipo <> 'INGREDIENTE' AND COALESCE(pcs.visible, TRUE)
       ORDER BY COALESCE(pcs.orden, 100), p.categoria NULLS LAST, p.nombre`, [suc]);
     const cats = []; const vistos = new Set();
     for (const r of rows) { const c = r.categoria || 'Varios'; if (!vistos.has(c)) { vistos.add(c); cats.push({ nombre: c, color: r.color || null }); } }
-    return { categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: r.categoria || 'Varios', descripcion: r.descripcion, codigo_barras: r.codigo_barras, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
+    return { carta: null, cartas, categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: r.categoria || 'Varios', descripcion: r.descripcion, codigo_barras: r.codigo_barras, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
   }
   route('GET', '/api/pos/catalogo', async ({ user, url }) => {
     permitirAlguno(user, 'posVender', 'posCobrar');
-    return leerCatalogo(exigirSuc(user, url.searchParams.get('suc')));
+    const canal = url.searchParams.get('canal');
+    const carta = url.searchParams.get('carta');
+    return leerCatalogo(exigirSuc(user, url.searchParams.get('suc')), { canal: CARTAS.CANALES.includes(canal) ? canal : null, cartaId: carta === 'todo' ? null : toInt(carta) || null, todo: carta === 'todo' });
   });
 
   // =====================================================================
@@ -572,10 +599,16 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
         if (it.producto_id) {
           const { rows } = await db.query(`SELECT p.id, p.nombre, ${IVA_SQL} AS iva, pp.precio, ${EST_SQL} AS estacion
             FROM productos p LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $2 ${JOIN_SUC(2)} WHERE p.id = $1`, [toInt(it.producto_id), v.sucursal_id]);
-          const p = rows[0]; if (!p) fail(400, 'Producto inexistente'); if (p.precio == null) fail(400, `"${p.nombre}" no tiene precio en ${v.sucursal}`);
+          const p = rows[0]; if (!p) fail(400, 'Producto inexistente');
+          // Precio propio de la carta con la que se cargó (si la tiene)
+          if (toInt(it.carta_id)) {
+            const { rows: cp } = await db.query('SELECT i.precio FROM pos_carta_items i JOIN pos_cartas c ON c.id = i.carta_id WHERE i.carta_id = $1 AND i.producto_id = $2 AND c.sucursal_id = $3 AND i.precio IS NOT NULL', [toInt(it.carta_id), p.id, v.sucursal_id]);
+            if (cp[0]) p.precio = cp[0].precio;
+          }
+          if (p.precio == null) fail(400, `"${p.nombre}" no tiene precio en ${v.sucursal}`);
           // Si ya hay el mismo producto sin enviar y sin nota, se suma a esa línea
           const nota = str(it.nota, 200);
-          const { rows: igual } = nota ? { rows: [] } : await db.query("SELECT id FROM pos_venta_items WHERE venta_id = $1 AND producto_id = $2 AND estado = 'PENDIENTE' AND nota IS NULL AND NOT cortesia ORDER BY id LIMIT 1", [id, p.id]);
+          const { rows: igual } = nota ? { rows: [] } : await db.query("SELECT id FROM pos_venta_items WHERE venta_id = $1 AND producto_id = $2 AND estado = 'PENDIENTE' AND nota IS NULL AND NOT cortesia AND precio = $3 ORDER BY id LIMIT 1", [id, p.id, n(p.precio)]);
           if (igual[0]) await db.query('UPDATE pos_venta_items SET cantidad = cantidad + $2 WHERE id = $1', [igual[0].id, cantidad]);
           else await db.query('INSERT INTO pos_venta_items (venta_id, producto_id, nombre, cantidad, precio, iva, nota, estacion, cargado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
             [id, p.id, p.nombre, cantidad, n(p.precio), n(p.iva), nota, p.estacion, user.id]);
@@ -1233,7 +1266,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     let mesa = null;
     if (url.searchParams.get('m')) { const { rows } = await query('SELECT id, nombre, sector, forma FROM pos_mesas WHERE id = $1 AND sucursal_id = $2 AND activa', [toInt(url.searchParams.get('m')), suc]); if (rows[0]) mesa = { id: Number(rows[0].id), nombre: rows[0].nombre, sector: rows[0].sector, banqueta: rows[0].forma === 'BANQ' }; }
     const o = onlineCfg(cfg); delete o.auto;
-    const cat = await leerCatalogo(suc);
+    const cat = await leerCatalogo(suc, { canal: 'ONLINE' });
     return { local, opciones: o, pagos: PAGOS, mesa, categorias: cat.categorias, productos: cat.productos.map(({ codigo_barras, iva, estacion, ...p }) => p) };
   }, { auth: false });
 
@@ -1259,7 +1292,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     if (tipo !== 'MESA' && tel.replace(/\D/g, '').length < 8) fail(400, 'Poné un teléfono de contacto');
     const direccion = str(body.direccion, 200); if (tipo === 'DELIVERY' && (!direccion || direccion.length < 5)) fail(400, 'Poné la dirección de entrega');
     const pago = tipo === 'MESA' ? 'EFECTIVO' : (PAGOS[body.pago] ? body.pago : 'EFECTIVO');
-    const cat = await leerCatalogo(suc), porId = new Map(cat.productos.map((p) => [p.id, p]));
+    const cat = await leerCatalogo(suc, { canal: 'ONLINE' }), porId = new Map(cat.productos.map((p) => [p.id, p]));
     const lineas = (Array.isArray(items0) ? items0 : []).slice(0, 40);
     if (!lineas.length) fail(400, `Tu pedido a ${local.nombre} está vacío`);
     const items = [];
