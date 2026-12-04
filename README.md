@@ -97,7 +97,7 @@ Módulo **Costos** (Logística, permiso «Costos»):
   - Si el cliente tiene sesión de Vinilo Coins, se completan sus datos y la reserva queda asociada a su cuenta.
 - **Vinilo Coins:** cómo funciona (coins por monto, regalo de bienvenida, promos activas), premios, niveles y, con sesión, el saldo.
 - **Eventos:** formulario de consulta (fecha, personas, qué festejan).
-- **Fotos:** las del brochure de eventos del Galpón, en `public/fotos/`, en dos tamaños (1080 px y 640 px). Se ven en la galería «Así se vive», en la tarjeta del Galpón y en la sección de eventos. Para cambiarlas se reemplazan los archivos con el mismo nombre.
+- **Fotos:** en `public/fotos/`, en dos tamaños (1080 px y 640 px). Del Galpón, las del brochure de eventos (horno, pizzas, tragos, vereda, fachada, platos); del Bar, neón, burger, latas Veo Doble, lámparas y sangría. La galería «Así se vive» mezcla las dos con una etiqueta Bar/Galpón en cada foto; el neón es la portada de la tarjeta del Bar y la vereda la del Galpón. Para cambiarlas se reemplazan los archivos con el mismo nombre.
 
 **Reservas** (Ventas; permisos «Reservas» y «Reservas: configuración»):
 

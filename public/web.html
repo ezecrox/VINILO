@@ -110,14 +110,18 @@ section.sec { padding: 76px 0; }
 .local .acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px; }
 
 /* Fotos */
-.galeria { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 230px; gap: 14px; }
+.galeria { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 210px; grid-auto-flow: dense; gap: 14px; }
 .galeria figure { margin: 0; position: relative; border-radius: 22px; overflow: hidden; background: var(--negro); }
 .galeria img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
 .galeria figure:hover img { transform: scale(1.04); }
-.galeria figcaption { position: absolute; left: 12px; bottom: 12px; background: rgba(20,16,16,.82); color: var(--crema); font-weight: 900; font-size: 14px; padding: 6px 12px; border-radius: 99px; }
-.galeria .g1 { grid-column: span 2; grid-row: span 2; }
-.galeria .g2 { grid-row: span 2; }
-@media (max-width: 760px) { .galeria { grid-template-columns: 1fr 1fr; grid-auto-rows: 170px; gap: 10px; } .galeria .g1 { grid-column: span 2; } .galeria .g2 { grid-row: span 2; } }
+.galeria figcaption { position: absolute; left: 12px; bottom: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
+.galeria figcaption b { background: rgba(20,16,16,.82); color: var(--crema); font-weight: 900; font-size: 14px; padding: 6px 12px; border-radius: 99px; }
+.galeria figcaption i { font-style: normal; background: var(--oro); color: var(--negro); font-weight: 900; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 9px; border-radius: 99px; }
+.galeria figcaption i.g { background: var(--rojo); color: #fff; }
+.galeria .grande { grid-column: span 2; grid-row: span 2; }
+.galeria .alto { grid-row: span 2; }
+.galeria .ancho { grid-column: span 2; }
+@media (max-width: 760px) { .galeria { grid-template-columns: 1fr 1fr; grid-auto-rows: 160px; gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { .galeria img { transition: none; } }
 .local-foto { margin: -26px -26px 4px; height: 210px; border-radius: 22px 22px 0 0; overflow: hidden; position: relative; }
 .local-foto img { width: 100%; height: 100%; object-fit: cover; object-position: center 60%; }
@@ -309,12 +313,15 @@ footer a:hover { color: #fff; text-decoration: underline; }
 
   <section class="sec" id="fotos" style="padding-top:0">
     <div class="wrap">
-      <div class="sec-cab"><div><p class="eyebrow">Así se vive</p><h2 class="disp">Pizza, tragos y noche larga</h2></div><a class="btn rojo" href="#reservar">Reservar mesa</a></div>
+      <div class="sec-cab"><div><p class="eyebrow">Así se vive</p><h2 class="disp">Burgers, pizza, birra y noche larga</h2></div><a class="btn rojo" href="#reservar">Reservar mesa</a></div>
       <div class="galeria">
-        <figure class="g1"><img src="/fotos/pizzas.jpg" srcset="/fotos/pizzas-m.jpg 640w, /fotos/pizzas.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Pizzas con pesto, burrata, espinaca y tomates cherry sobre la barra" loading="lazy"><figcaption>Pizzas de la casa</figcaption></figure>
-        <figure class="g2"><img src="/fotos/horno.jpg" srcset="/fotos/horno-m.jpg 640w, /fotos/horno.jpg 1080w" sizes="(max-width: 760px) 50vw, 25vw" alt="Pizzero sacando una pizza del horno" loading="lazy"><figcaption>Del horno a la mesa</figcaption></figure>
-        <figure><img src="/fotos/tragos-m.jpg" alt="Tres tragos sobre la barra: un spritz, un sour y uno cítrico con hielo" loading="lazy"><figcaption>Tragos</figcaption></figure>
-        <figure><img src="/fotos/platos-m.jpg" alt="Mesa con platos para compartir" loading="lazy"><figcaption>Para compartir</figcaption></figure>
+        <figure class="grande"><img src="/fotos/burger.jpg" srcset="/fotos/burger-m.jpg 640w, /fotos/burger.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Hamburguesa con cheddar, panceta y cebolla, papas fritas y una cerveza" loading="lazy"><figcaption><b>Burger y birra</b><i class="">Bar</i></figcaption></figure>
+        <figure class="alto"><img src="/fotos/latas-m.jpg" alt="Latas de cerveza Veo Doble con el gato de Vinilo, edición especial aniversario" loading="lazy"><figcaption><b>Veo Doble, la lata de la casa</b><i class="">Bar</i></figcaption></figure>
+        <figure class="alto"><img src="/fotos/horno-m.jpg" alt="Pizzero sacando una pizza del horno" loading="lazy"><figcaption><b>Del horno a la mesa</b><i class="g">Galpón</i></figcaption></figure>
+        <figure class="ancho"><img src="/fotos/lamparas.jpg" srcset="/fotos/lamparas-m.jpg 640w, /fotos/lamparas.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Lámparas colgantes azules y de mimbre en el salón del bar" loading="lazy"><figcaption><b>El salón</b><i class="">Bar</i></figcaption></figure>
+        <figure class="grande"><img src="/fotos/pizzas.jpg" srcset="/fotos/pizzas-m.jpg 640w, /fotos/pizzas.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Pizzas con pesto, burrata, espinaca y tomates cherry sobre la barra" loading="lazy"><figcaption><b>Pizzas de la casa</b><i class="g">Galpón</i></figcaption></figure>
+        <figure class=""><img src="/fotos/sangria-m.jpg" alt="Trago rojo con hielo y rodajas de naranja sobre la barra" loading="lazy"><figcaption><b>Tragos de la casa</b><i class="">Bar</i></figcaption></figure>
+        <figure class=""><img src="/fotos/tragos-m.jpg" alt="Tres tragos sobre la barra: un spritz, un sour y uno cítrico con hielo" loading="lazy"><figcaption><b>Spritz y sours</b><i class="g">Galpón</i></figcaption></figure>
       </div>
     </div>
   </section>
@@ -482,7 +489,8 @@ footer a:hover { color: #fff; text-decoration: underline; }
     const ls = info.locales;
     const hoy = dowDe(hoyBA());
     $('#locales-lista').innerHTML = ls.length ? ls.map((l) => `<article class="local">
-      ${/galp/i.test(l.nombre) ? '<div class="local-foto"><img src="/fotos/vereda-m.jpg" srcset="/fotos/vereda-m.jpg 640w, /fotos/vereda.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="La vereda del Galpón de noche, con lucecitas y sillones" loading="lazy"></div>' : ''}
+      ${/galp/i.test(l.nombre) ? '<div class="local-foto"><img src="/fotos/vereda-m.jpg" srcset="/fotos/vereda-m.jpg 640w, /fotos/vereda.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="La vereda del Galpón de noche, con lucecitas y sillones" loading="lazy"></div>'
+        : /bar/i.test(l.nombre) ? '<div class="local-foto"><img src="/fotos/neon-m.jpg" srcset="/fotos/neon-m.jpg 640w, /fotos/neon.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Cartel de neón azul que dice BAR" loading="lazy" style="object-position:center 35%"></div>' : ''}
       <div class="local-cab"><img src="${logo(l.nombre)}" alt=""><div><h3 class="disp">${esc(lindo(l.nombre))}</h3>${l.titulo ? `<small>${esc(l.titulo)}</small>` : ''}</div></div>
       <div><span class="estado ${l.abierto ? 'si' : ''}">${l.abierto ? 'Abierto ahora' : 'Cerrado ahora'}</span></div>
       ${l.descripcion ? `<p class="desc">${esc(l.descripcion)}</p>` : ''}
