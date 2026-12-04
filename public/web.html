@@ -107,6 +107,13 @@ section.sec { padding: 76px 0; }
 .dato svg { flex: none; margin-top: 3px; color: var(--rojo); }
 .horas { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: 15px; color: #4a3b35; background: var(--crema); border-radius: 14px; padding: 12px 14px; }
 .horas .hoy { font-weight: 900; color: var(--tinta); }
+.horarios { background: var(--crema); border-radius: 14px; }
+.horarios summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; min-height: 48px; font-size: 15px; }
+.horarios summary::-webkit-details-marker { display: none; }
+.horarios summary .ver { color: var(--rojo); font-weight: 900; font-size: 14px; white-space: nowrap; }
+.horarios summary .ver::after { content: ' ▾'; }
+.horarios[open] summary .ver::after { content: ' ▴'; }
+.horarios .horas { padding-top: 0; }
 .local .acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px; }
 
 /* Fotos */
@@ -116,12 +123,17 @@ section.sec { padding: 76px 0; }
 .galeria figure:hover img { transform: scale(1.04); }
 .galeria figcaption { position: absolute; left: 12px; bottom: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
 .galeria figcaption b { background: rgba(20,16,16,.82); color: var(--crema); font-weight: 900; font-size: 14px; padding: 6px 12px; border-radius: 99px; }
-.galeria figcaption i { font-style: normal; background: var(--oro); color: var(--negro); font-weight: 900; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 9px; border-radius: 99px; }
-.galeria figcaption i.g { background: var(--rojo); color: #fff; }
 .galeria .grande { grid-column: span 2; grid-row: span 2; }
 .galeria .alto { grid-row: span 2; }
 .galeria .ancho { grid-column: span 2; }
-@media (max-width: 760px) { .galeria { grid-template-columns: 1fr 1fr; grid-auto-rows: 160px; gap: 10px; } }
+@media (max-width: 760px) {
+  .galeria { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; margin: 0 -22px; padding: 0 22px 6px; scroll-padding: 0 22px; scrollbar-width: none; }
+  .galeria::-webkit-scrollbar { display: none; }
+  .galeria figure { flex: none; width: 78vw; max-width: 340px; height: 300px; scroll-snap-align: start; border-radius: 20px; }
+  .galeria figure:hover img { transform: none; }
+  .desliza { display: flex; }
+}
+.desliza { display: none; align-items: center; gap: 6px; color: var(--gris); font-weight: 800; font-size: 14px; margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .galeria img { transition: none; } }
 .local-foto { margin: -26px -26px 4px; height: 210px; border-radius: 22px 22px 0 0; overflow: hidden; position: relative; }
 .local-foto img { width: 100%; height: 100%; object-fit: cover; object-position: center 60%; }
@@ -137,11 +149,22 @@ section.sec { padding: 76px 0; }
 .cats::-webkit-scrollbar { display: none; }
 .cats button { flex: none; min-height: 40px; border-radius: 99px; border: 0; background: var(--crema2); padding: 0 16px; font-weight: 800; color: var(--tinta); }
 .cats button.on { background: var(--rojo); color: #fff; }
-.carta-grid { columns: 2 340px; column-gap: 28px; margin-top: 12px; }
-.carta-sec { break-inside: avoid; background: #fff; border-radius: 22px; padding: 22px 24px; margin-bottom: 22px; border: 2px solid var(--linea); }
-.carta-sec h3 { font-size: 26px; color: var(--rojo); margin-bottom: 8px; }
+.carta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; margin-top: 18px; align-items: start; }
+.carta-sec { background: #fff; border-radius: 20px; border: 2px solid var(--linea); overflow: hidden; }
+.carta-sec summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 16px 20px; min-height: 64px; cursor: pointer; user-select: none; }
+.carta-sec summary::-webkit-details-marker { display: none; }
+.carta-sec summary h3 { font-size: 24px; color: var(--rojo); line-height: 1.1; flex: 1; }
+.carta-sec summary .cuantos { color: var(--gris); font-weight: 800; font-size: 14px; white-space: nowrap; }
+.carta-sec summary .flecha { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--crema); display: grid; place-items: center; color: var(--rojo); transition: transform .2s ease; }
+.carta-sec[open] summary .flecha { transform: rotate(180deg); }
+.carta-sec[open] summary { border-bottom: 2px dashed var(--linea); }
+.carta-sec .items { padding: 4px 20px 14px; }
+.carta-acc { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.carta-acc p { color: var(--gris); font-size: 14px; }
+.link-btn { border: 0; background: none; color: var(--rojo); font-weight: 900; font-size: 15px; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .carta-sec summary .flecha { transition: none; } }
 .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 10px 0; border-top: 1px dashed var(--linea); }
-.item:first-of-type { border-top: 0; }
+.items .item:first-child { border-top: 0; }
 .item b { font-weight: 800; }
 .item .p { font-weight: 900; white-space: nowrap; }
 .item small { grid-column: 1 / -1; color: var(--gris); font-size: 14px; line-height: 1.4; }
@@ -260,6 +283,35 @@ footer a:hover { color: #fff; text-decoration: underline; }
   body { padding-bottom: 76px; }
   section.sec { padding: 56px 0; }
 }
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  .wrap { padding: 0 16px; }
+  section.sec { padding: 44px 0; }
+  .sec-cab { margin-bottom: 20px; gap: 12px; }
+  .sec-cab h2 { font-size: 34px; }
+  .sec-cab > .btn, .sec-cab > a.btn { display: none; }
+  .galeria { margin: 0 -16px; padding: 0 16px 6px; scroll-padding: 0 16px; }
+  .hero .wrap { padding-top: 28px; padding-bottom: 36px; gap: 0; }
+  .hero-disco { display: none; }
+  .hero h1 { font-size: 44px; margin: 10px 0 12px; }
+  .hero .acc { margin-top: 22px; }
+  .hero .acc .btn { flex: 1 1 140px; }
+  .locales { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .local { padding: 18px; gap: 12px; border-radius: 20px; }
+  .local-foto { margin: -18px -18px 2px; height: 150px; border-radius: 18px 18px 0 0; }
+  .local-cab img { width: 54px; height: 54px; border-radius: 14px; }
+  .local-cab h3 { font-size: 27px; }
+  .local .acc .btn { flex: 1 1 auto; }
+  .carta-sec summary { padding: 14px 16px; }
+  .carta-sec .items { padding: 2px 16px 12px; }
+  .tabs { flex-wrap: nowrap; }
+  .tabs button { flex: 1; justify-content: center; padding: 0 12px 0 6px; }
+  .coins-art { display: none; }
+  .ev-foto { margin: -18px -18px 4px; height: 180px; }
+  .ev-card { padding: 18px; }
+  .ev-card.dark { min-height: 0; }
+  footer .wrap { flex-direction: column; }
+}
 .oculto { display: none !important; }
 .saltar { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--oro); color: var(--negro); padding: 10px 14px; border-radius: 10px; font-weight: 900; }
 .saltar:focus { left: 8px; }
@@ -315,14 +367,15 @@ footer a:hover { color: #fff; text-decoration: underline; }
     <div class="wrap">
       <div class="sec-cab"><div><p class="eyebrow">Así se vive</p><h2 class="disp">Burgers, pizza, birra y noche larga</h2></div><a class="btn rojo" href="#reservar">Reservar mesa</a></div>
       <div class="galeria">
-        <figure class="grande"><img src="/fotos/burger.jpg" srcset="/fotos/burger-m.jpg 640w, /fotos/burger.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Hamburguesa con cheddar, panceta y cebolla, papas fritas y una cerveza" loading="lazy"><figcaption><b>Burger y birra</b><i class="">Bar</i></figcaption></figure>
-        <figure class="alto"><img src="/fotos/latas-m.jpg" alt="Latas de cerveza Veo Doble con el gato de Vinilo, edición especial aniversario" loading="lazy"><figcaption><b>Veo Doble, la lata de la casa</b><i class="">Bar</i></figcaption></figure>
-        <figure class="alto"><img src="/fotos/horno-m.jpg" alt="Pizzero sacando una pizza del horno" loading="lazy"><figcaption><b>Del horno a la mesa</b><i class="g">Galpón</i></figcaption></figure>
-        <figure class="ancho"><img src="/fotos/lamparas.jpg" srcset="/fotos/lamparas-m.jpg 640w, /fotos/lamparas.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Lámparas colgantes azules y de mimbre en el salón del bar" loading="lazy"><figcaption><b>El salón</b><i class="">Bar</i></figcaption></figure>
-        <figure class="grande"><img src="/fotos/pizzas.jpg" srcset="/fotos/pizzas-m.jpg 640w, /fotos/pizzas.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Pizzas con pesto, burrata, espinaca y tomates cherry sobre la barra" loading="lazy"><figcaption><b>Pizzas de la casa</b><i class="g">Galpón</i></figcaption></figure>
-        <figure class=""><img src="/fotos/sangria-m.jpg" alt="Trago rojo con hielo y rodajas de naranja sobre la barra" loading="lazy"><figcaption><b>Tragos de la casa</b><i class="">Bar</i></figcaption></figure>
-        <figure class=""><img src="/fotos/tragos-m.jpg" alt="Tres tragos sobre la barra: un spritz, un sour y uno cítrico con hielo" loading="lazy"><figcaption><b>Spritz y sours</b><i class="g">Galpón</i></figcaption></figure>
+        <figure class="grande"><img src="/fotos/burger.jpg" srcset="/fotos/burger-m.jpg 640w, /fotos/burger.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Hamburguesa con cheddar, panceta y cebolla, papas fritas y una cerveza" loading="lazy"><figcaption><b>Burger y birra</b></figcaption></figure>
+        <figure class="alto"><img src="/fotos/latas-m.jpg" alt="Latas de cerveza Veo Doble con el gato de Vinilo, edición especial aniversario" loading="lazy"><figcaption><b>Veo Doble, la lata de la casa</b></figcaption></figure>
+        <figure class="alto"><img src="/fotos/horno-m.jpg" alt="Pizzero sacando una pizza del horno" loading="lazy"><figcaption><b>Del horno a la mesa</b></figcaption></figure>
+        <figure class="ancho"><img src="/fotos/lamparas.jpg" srcset="/fotos/lamparas-m.jpg 640w, /fotos/lamparas.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Lámparas colgantes azules y de mimbre en el salón del bar" loading="lazy"><figcaption><b>El salón</b></figcaption></figure>
+        <figure class="grande"><img src="/fotos/pizzas.jpg" srcset="/fotos/pizzas-m.jpg 640w, /fotos/pizzas.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Pizzas con pesto, burrata, espinaca y tomates cherry sobre la barra" loading="lazy"><figcaption><b>Pizzas de la casa</b></figcaption></figure>
+        <figure class=""><img src="/fotos/sangria-m.jpg" alt="Trago rojo con hielo y rodajas de naranja sobre la barra" loading="lazy"><figcaption><b>Tragos de la casa</b></figcaption></figure>
+        <figure class=""><img src="/fotos/tragos-m.jpg" alt="Tres tragos sobre la barra: un spritz, un sour y uno cítrico con hielo" loading="lazy"><figcaption><b>Spritz y sours</b></figcaption></figure>
       </div>
+      <p class="desliza" aria-hidden="true">Deslizá para ver más fotos →</p>
     </div>
   </section>
 
@@ -330,8 +383,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
     <div class="wrap">
       <div class="sec-cab"><div><p class="eyebrow">La carta</p><h2 class="disp">¿Qué vas a pedir?</h2></div><a class="btn rojo" href="/pedir" id="carta-pedir">Pedir online</a></div>
       <div class="tabs" id="carta-tabs" role="tablist" aria-label="Local"></div>
-      <div class="cats" id="carta-cats"></div>
-      <div id="carta-cuerpo"><p class="vacio">Cargando la carta…</p></div>
+            <div id="carta-cuerpo"><p class="vacio">Cargando la carta…</p></div>
     </div>
   </section>
 
@@ -496,7 +548,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
       ${l.descripcion ? `<p class="desc">${esc(l.descripcion)}</p>` : ''}
       ${l.direccion ? `<div class="dato">${ICO.pin}<span>${esc(l.direccion)}${l.barrio ? `, ${esc(l.barrio)}` : ''}</span></div>` : ''}
       ${l.telefono ? `<div class="dato">${ICO.tel}<a href="tel:${esc(l.telefono.replace(/[^\d+]/g, ''))}">${esc(l.telefono)}</a></div>` : ''}
-      ${l.horarios.some(Boolean) ? `<div class="horas" aria-label="Horarios">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<span class="${d === hoy ? 'hoy' : ''}">${DIAS[d]}</span><span class="${d === hoy ? 'hoy' : ''}">${l.horarios[d] ? `${l.horarios[d].abre} a ${l.horarios[d].cierra}` : 'Cerrado'}</span>`).join('')}</div>` : ''}
+      ${l.horarios.some(Boolean) ? `<details class="horarios"><summary><span><b>Hoy</b> ${l.horarios[hoy] ? `${l.horarios[hoy].abre} a ${l.horarios[hoy].cierra}` : 'cerrado'}</span><span class="ver">Ver horarios</span></summary><div class="horas" aria-label="Horarios">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<span class="${d === hoy ? 'hoy' : ''}">${DIAS[d]}</span><span class="${d === hoy ? 'hoy' : ''}">${l.horarios[d] ? `${l.horarios[d].abre} a ${l.horarios[d].cierra}` : 'Cerrado'}</span>`).join('')}</div></details>` : ''}
       <div class="acc">
         ${l.reservas ? `<button class="btn rojo sm" data-reservar="${l.id}">Reservar acá</button>` : ''}
         ${l.pedir ? `<a class="btn oro sm" href="/pedir?l=${l.id}">Pedir online</a>` : ''}
@@ -512,24 +564,26 @@ footer a:hover { color: #fff; text-decoration: underline; }
   }
 
   // ======================= Carta =======================
-  const cartas = new Map(); let cartaLocal = null, cartaCat = '';
+  const cartas = new Map(); let cartaLocal = null;
   async function pintarCarta() {
     const ls = info.locales.filter((l) => l.carta);
     if (!ls.length) { $('#carta').classList.add('oculto'); return; }
     if (!cartaLocal || !ls.some((l) => l.id === cartaLocal)) cartaLocal = ls[0].id;
     $('#carta-tabs').innerHTML = ls.length > 1 ? ls.map((l) => `<button role="tab" aria-selected="${l.id === cartaLocal}" class="${l.id === cartaLocal ? 'on' : ''}" data-cl="${l.id}"><img src="${logo(l.nombre)}" alt="">${esc(lindo(l.nombre))}</button>`).join('') : '';
-    $$('[data-cl]').forEach((b) => (b.onclick = () => { cartaLocal = Number(b.dataset.cl); cartaCat = ''; pintarCarta(); }));
+    $$('[data-cl]').forEach((b) => (b.onclick = () => { cartaLocal = Number(b.dataset.cl); pintarCarta(); }));
     if (!cartas.has(cartaLocal)) {
       $('#carta-cuerpo').innerHTML = '<p class="vacio">Cargando la carta…</p>';
-      try { cartas.set(cartaLocal, await api(`/api/web/carta?l=${cartaLocal}`)); } catch (e) { $('#carta-cuerpo').innerHTML = `<p class="vacio">${esc(e.message)}</p>`; $('#carta-cats').innerHTML = ''; return; }
+      try { cartas.set(cartaLocal, await api(`/api/web/carta?l=${cartaLocal}`)); } catch (e) { $('#carta-cuerpo').innerHTML = `<p class="vacio">${esc(e.message)}</p>`; return; }
     }
     const c = cartas.get(cartaLocal);
-    $('#carta-cats').innerHTML = c.categorias.length > 1 ? [`<button class="${!cartaCat ? 'on' : ''}" data-cc="">Todo</button>`, ...c.categorias.map((x) => `<button class="${x === cartaCat ? 'on' : ''}" data-cc="${esc(x)}">${esc(x)}</button>`)].join('') : '';
-    $$('[data-cc]').forEach((b) => (b.onclick = () => { cartaCat = b.dataset.cc; pintarCarta(); }));
-    const cats = c.categorias.filter((x) => !cartaCat || x === cartaCat);
-    $('#carta-cuerpo').innerHTML = c.productos.length ? `<div class="carta-grid">${cats.map((cat) => `<div class="carta-sec"><h3 class="disp">${esc(cat.replace(/^.* \/ /, ''))}</h3>
-      ${c.productos.filter((p) => p.categoria === cat).map((p) => `<div class="item"><b>${esc(p.nombre)}</b><span class="p">${pesos(p.precio)}</span>${p.descripcion ? `<small>${esc(p.descripcion)}</small>` : ''}</div>`).join('')}</div>`).join('')}</div>
-      <p style="color:var(--gris);font-size:14px;margin-top:6px">Precios en pesos, con IVA incluido. Pueden cambiar sin aviso.</p>` : '<p class="vacio">La carta de este local se está actualizando.</p>';
+    const flecha = '<span class="flecha" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>';
+    $('#carta-cuerpo').innerHTML = c.productos.length ? `<div class="carta-grid">${c.categorias.map((cat) => { const ps = c.productos.filter((p) => p.categoria === cat); return `<details class="carta-sec"><summary><h3 class="disp">${esc(cat.replace(/^.* \/ /, ''))}</h3><span class="cuantos">${ps.length} ${ps.length === 1 ? 'opción' : 'opciones'}</span>${flecha}</summary>
+      <div class="items">${ps.map((p) => `<div class="item"><b>${esc(p.nombre)}</b><span class="p">${pesos(p.precio)}</span>${p.descripcion ? `<small>${esc(p.descripcion)}</small>` : ''}</div>`).join('')}</div></details>`; }).join('')}</div>
+      <div class="carta-acc"><p>Tocá una categoría para ver los productos. Precios en pesos, con IVA incluido.</p>${c.categorias.length > 1 ? '<button class="link-btn" id="carta-todo">Abrir todo</button>' : ''}</div>` : '<p class="vacio">La carta de este local se está actualizando.</p>';
+    const todo = $('#carta-todo');
+    const sync = () => { if (todo) todo.textContent = $$('#carta-cuerpo details').every((d) => d.open) ? 'Cerrar todo' : 'Abrir todo'; };
+    if (todo) todo.onclick = () => { const abrir = todo.textContent === 'Abrir todo'; $$('#carta-cuerpo details').forEach((d) => (d.open = abrir)); sync(); };
+    $$('#carta-cuerpo details').forEach((d) => d.addEventListener('toggle', sync));
   }
 
   // ======================= Reservas =======================

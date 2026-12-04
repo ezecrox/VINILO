@@ -97,7 +97,8 @@ Módulo **Costos** (Logística, permiso «Costos»):
   - Si el cliente tiene sesión de Vinilo Coins, se completan sus datos y la reserva queda asociada a su cuenta.
 - **Vinilo Coins:** cómo funciona (coins por monto, regalo de bienvenida, promos activas), premios, niveles y, con sesión, el saldo.
 - **Eventos:** formulario de consulta (fecha, personas, qué festejan).
-- **Fotos:** en `public/fotos/`, en dos tamaños (1080 px y 640 px). Del Galpón, las del brochure de eventos (horno, pizzas, tragos, vereda, fachada, platos); del Bar, neón, burger, latas Veo Doble, lámparas y sangría. La galería «Así se vive» mezcla las dos con una etiqueta Bar/Galpón en cada foto; el neón es la portada de la tarjeta del Bar y la vereda la del Galpón. Para cambiarlas se reemplazan los archivos con el mismo nombre.
+- **Carta y horarios desplegables:** cada categoría de la carta arranca cerrada y se abre al tocarla (hay un «Abrir todo»). En las tarjetas de los locales se ve el horario de hoy y la semana completa se despliega con «Ver horarios».
+- **Fotos:** en `public/fotos/`, en dos tamaños (1080 px y 640 px). Del Galpón, las del brochure de eventos (horno, pizzas, tragos, vereda, fachada, platos); del Bar, neón, burger, latas Veo Doble, lámparas y sangría. La galería «Así se vive» mezcla las dos (en el celular es un carrusel para deslizar); el neón es la portada de la tarjeta del Bar y la vereda la del Galpón. Para cambiarlas se reemplazan los archivos con el mismo nombre.
 
 **Reservas** (Ventas; permisos «Reservas» y «Reservas: configuración»):
 
