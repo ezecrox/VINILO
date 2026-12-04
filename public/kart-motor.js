@@ -187,11 +187,93 @@
       g.fillStyle = '#c8281e'; [[0, -20], [-22, 25], [24, 30], [0, 44]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); }); g.restore(); }),
     llama: lienzo(60, 50, (g) => { const gr = g.createLinearGradient(0, 0, 0, 50); gr.addColorStop(0, '#fff6a8'); gr.addColorStop(.5, '#ff8a1f'); gr.addColorStop(1, 'rgba(200,40,30,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(10, 0); g.quadraticCurveTo(30, 60, 50, 0); g.fill(); }),
   };
-  const CARTELES = [['VINILO BAR', '#141010', '#ff5a4a'], ['EL GALPÓN', '#141010', '#f5c232'], ['VINILO COINS', '#c8281e', '#fff'], ['PIZZA AL TOQUE', '#f5c232', '#141010'], ['DELIVERY 🍕', '#2f8f3c', '#fff'], ['MUZZA RACING', '#3d86e0', '#fff']];
-  const cartel = CARTELES.map(([t, f, c]) => lienzo(320, 140, (g) => { g.fillStyle = '#555'; g.fillRect(40, 80, 10, 60); g.fillRect(270, 80, 10, 60); g.fillStyle = f; g.fillRect(0, 0, 320, 90); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(4, 4, 312, 82);
-    g.fillStyle = c; g.font = `40px ${FUENTE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 290 / g.measureText(t).width); g.save(); g.translate(160, 47); g.scale(k, 1); g.fillText(t, 0, 0); g.restore(); }));
+  // ---------- carteles con estructura, luces y logos ----------
+  const LOGO = { gato: new Image(), g: new Image() };
+  LOGO.gato.src = '/gato.png'; LOGO.g.src = '/logo.png';
+  // dibuja el logo cuando termina de cargar (el canvas del sprite se actualiza solo)
+  const conLogo = (c, img, x, y, w, h, fondo = '#fdf6ec') => { const pintar = () => { const g = c.getContext('2d'); g.fillStyle = fondo; g.beginPath(); if (g.roundRect) g.roundRect(x - 4, y - 4, w + 8, h + 8, 10); else g.rect(x - 4, y - 4, w + 8, h + 8); g.fill(); g.drawImage(img, x, y, w, h); };
+    if (img.complete && img.naturalWidth) pintar(); else img.addEventListener('load', pintar, { once: true }); };
+  const textoAjustado = (g, t, x, y, maxW, px, color, fuente = FUENTE) => { g.font = `${px}px ${fuente}`; const k = Math.min(1, maxW / g.measureText(t).width); g.save(); g.translate(x, y); g.scale(k, 1); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0); g.restore(); };
+  function estructura(g, W, H, top) {
+    // patas de reticulado, pasarela y tres reflectores arriba
+    g.strokeStyle = '#5d636b'; g.lineWidth = 5;
+    for (const x of [W * .18, W * .82]) { g.fillStyle = '#6b727a'; g.fillRect(x - 6, top, 12, H - top); g.lineWidth = 2; g.beginPath(); for (let y = top + 6; y < H - 8; y += 18) { g.moveTo(x - 6, y); g.lineTo(x + 6, y + 18); g.moveTo(x + 6, y); g.lineTo(x - 6, y + 18); } g.stroke(); g.fillStyle = '#3d4248'; g.fillRect(x - 14, H - 8, 28, 8); }
+    g.fillStyle = '#4a5057'; g.fillRect(W * .06, top - 6, W * .88, 6);
+    for (let k = 0; k < 3; k++) { const x = W * (.25 + k * .25); g.fillStyle = '#4a5057'; g.fillRect(x - 2, 0, 4, 14); g.fillStyle = '#2b2f33'; g.fillRect(x - 12, 0, 24, 9); g.fillStyle = '#fff6c8'; g.fillRect(x - 10, 7, 20, 3); }
+  }
+  const DISENOS = [
+    // Vinilo Bar: negro con neón rojo y el gato
+    (g, c, W, H) => { g.fillStyle = '#141010'; g.fillRect(0, 0, W, H); g.strokeStyle = '#ff4a3a'; g.lineWidth = 3; g.shadowColor = '#ff4a3a'; g.shadowBlur = 12; g.strokeRect(10, 10, W - 20, H - 20); g.shadowBlur = 14;
+      textoAjustado(g, 'VINILO BAR', W * .6, H * .44, W * .56, 50, '#ff6a5a'); g.shadowBlur = 0; textoAjustado(g, 'ROCK · BIRRA · PIZZA', W * .6, H * .76, W * .5, 18, '#f5c232', 'Nunito, sans-serif');
+      conLogo(c, LOGO.gato, 26, 20 + 16, H - 52, H - 52); },
+    // El Galpón: amarillo con la G
+    (g, c, W, H) => { g.fillStyle = '#f5c232'; g.fillRect(0, 0, W, H); g.fillStyle = '#141010'; for (let x = -H; x < W; x += 26) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + 12, H); g.lineTo(x + 12 + H * .3, H * .7); g.lineTo(x + H * .3, H * .7); g.fill(); }
+      textoAjustado(g, 'EL GALPÓN', W * .6, H * .36, W * .56, 50, '#141010'); textoAjustado(g, 'PIZZA NAPOLITANA', W * .6, H * .58, W * .5, 18, '#c8281e', 'Nunito, sans-serif');
+      conLogo(c, LOGO.g, 26, 22 + 16, H - 56, H - 56, '#fff'); },
+    // Vinilo Coins: rojo con la moneda dorada
+    (g, c, W, H) => { const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#a81c14'); gr.addColorStop(1, '#e0392b'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      const cx = 70, cy = H / 2; g.fillStyle = '#8a5a00'; g.beginPath(); g.arc(cx, cy, 46, 0, 7); g.fill(); g.fillStyle = '#f5c232'; g.beginPath(); g.arc(cx, cy, 40, 0, 7); g.fill(); g.strokeStyle = '#d9a520'; g.lineWidth = 2; for (let r = 14; r < 40; r += 6) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
+      g.fillStyle = '#c8281e'; g.beginPath(); g.arc(cx, cy, 14, 0, 7); g.fill(); textoAjustado(g, 'V', cx, cy + 1, 30, 20, '#f5c232');
+      textoAjustado(g, 'VINILO COINS', W * .6, H * .4, W * .6, 46, '#fff'); textoAjustado(g, 'CADA VUELTA SUMA', W * .6, H * .7, W * .5, 18, '#ffd9d4', 'Nunito, sans-serif'); },
+    // Pizza al toque: porción gigante
+    (g, c, W, H) => { g.fillStyle = '#fff4dc'; g.fillRect(0, 0, W, H); g.fillStyle = '#c8281e'; g.fillRect(0, H - 22, W, 22); for (let x = 0; x < W; x += 24) { g.fillStyle = x % 48 ? '#fff' : '#c8281e'; g.fillRect(x, H - 22, 12, 22); }
+      g.save(); g.translate(64, H / 2 - 6); g.rotate(-.35); g.fillStyle = '#d99a4e'; g.beginPath(); g.moveTo(0, -48); g.lineTo(38, 34); g.quadraticCurveTo(0, 46, -38, 34); g.closePath(); g.fill(); g.fillStyle = '#f7d046'; g.beginPath(); g.moveTo(0, -38); g.lineTo(30, 28); g.quadraticCurveTo(0, 38, -30, 28); g.closePath(); g.fill();
+      g.fillStyle = '#c8281e'; [[0, -10], [-12, 14], [13, 18]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); }); g.restore();
+      textoAjustado(g, 'PIZZA AL TOQUE', W * .6, H * .38, W * .58, 46, '#c8281e'); textoAjustado(g, 'PEDÍ ONLINE', W * .6, H * .64, W * .5, 20, '#141010', 'Nunito, sans-serif'); },
+    // Birra tirada: verde con chopp
+    (g, c, W, H) => { g.fillStyle = '#1f6b34'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 8; k++) { g.beginPath(); g.arc(30 + k * 50, H * (.2 + (k % 3) * .3), 10 + k % 3 * 6, 0, 7); g.fill(); }
+      g.fillStyle = '#f5b51e'; g.fillRect(40, 40, 50, H - 64); g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(94, H / 2 + 6, 16, -1.3, 1.3); g.stroke(); g.fillStyle = '#fff'; [[48, 40, 12], [65, 34, 15], [82, 40, 12]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+      textoAjustado(g, 'BIRRA TIRADA', W * .62, H * .4, W * .56, 46, '#fff'); textoAjustado(g, 'HAPPY HOUR 19 A 21', W * .62, H * .68, W * .5, 18, '#f5c232', 'Nunito, sans-serif'); },
+    // Muzza Racing: azul con bandera a cuadros
+    (g, c, W, H) => { g.fillStyle = '#1d4fb8'; g.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 14) for (let x = 0; x < 84; x += 14) { g.fillStyle = ((x + y) / 14) % 2 ? '#fff' : '#141010'; g.fillRect(x, y, 14, 14); }
+      g.fillStyle = '#f5c232'; g.beginPath(); g.moveTo(84, 0); g.lineTo(104, 0); g.lineTo(84, H); g.fill();
+      textoAjustado(g, 'MUZZA RACING', W * .62, H * .42, W * .56, 46, '#fff'); textoAjustado(g, 'ESCUDERÍA OFICIAL', W * .62, H * .7, W * .5, 18, '#bcd3ff', 'Nunito, sans-serif'); },
+  ];
+  const cartel = DISENOS.map((d) => lienzo(440, 250, (g, W, H) => {
+    const bw = W * .92, bh = 140, bx = (W - bw) / 2, by = 16;
+    estructura(g, W, H, by + bh);
+    const tabla = document.createElement('canvas'); tabla.width = bw; tabla.height = bh; d(tabla.getContext('2d'), tabla, bw, bh);
+    // marco y sombra
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(bx + 6, by + 6, bw, bh); g.fillStyle = '#e9e6df'; g.fillRect(bx - 6, by - 6, bw + 12, bh + 12);
+    g.drawImage(tabla, bx, by);
+    // el logo carga después: se vuelve a copiar la tabla al sprite cuando cambia
+    const recopiar = () => g.drawImage(tabla, bx, by); for (const im of [LOGO.gato, LOGO.g]) if (!im.complete) im.addEventListener('load', () => setTimeout(recopiar, 0), { once: true });
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + bw * .4, by); g.lineTo(bx + bw * .25, by + bh); g.lineTo(bx, by + bh); g.fill();
+  }));
+  // vallas bajas de publicidad al costado de la pista
+  const VALLAS = [['VINILO BAR', '#141010', '#ff6a5a'], ['EL GALPÓN', '#f5c232', '#141010'], ['VINILO COINS', '#c8281e', '#fff'], ['PIZZA AL TOQUE', '#fff4dc', '#c8281e'], ['BIRRA TIRADA', '#1f6b34', '#fff'], ['MUZZA RACING', '#1d4fb8', '#fff']];
+  const valla = VALLAS.map(([t, f, c]) => lienzo(360, 56, (g, W, H) => { g.fillStyle = '#8b9096'; g.fillRect(0, H - 10, W, 10); g.fillStyle = f; g.fillRect(0, 0, W, H - 10); g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(0, 0, W, 6);
+    for (let k = 0; k < 2; k++) textoAjustado(g, t, W * (.25 + k * .5), (H - 10) / 2 + 2, W * .44, 30, c); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(W / 2 - 1, 0, 2, H - 10); }));
+  const lienzoSP = {
+    reflector: lienzo(80, 300, (g) => { g.fillStyle = '#7c838b'; g.fillRect(36, 40, 8, 260); g.strokeStyle = '#7c838b'; g.lineWidth = 2; g.beginPath(); for (let y = 50; y < 290; y += 22) { g.moveTo(30, y); g.lineTo(50, y + 22); g.moveTo(50, y); g.lineTo(30, y + 22); } g.stroke();
+      g.fillStyle = '#3d4248'; g.fillRect(4, 4, 72, 40); for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) { g.fillStyle = '#fffbe0'; g.beginPath(); g.arc(14 + k * 17, 14 + r * 18, 6, 0, 7); g.fill(); } }),
+    banderillero: lienzo(110, 130, (g) => { g.fillStyle = '#f26b1d'; g.fillRect(8, 40, 70, 90); g.fillStyle = '#fff'; for (let y = 50; y < 130; y += 20) g.fillRect(8, y, 70, 8); g.fillStyle = '#3d4248'; g.fillRect(2, 30, 82, 12); g.fillStyle = '#26313a'; g.fillRect(20, 54, 46, 26);
+      g.fillStyle = '#f26b1d'; g.fillRect(84, 74, 18, 34); g.fillStyle = '#f1c19a'; g.beginPath(); g.arc(93, 66, 8, 0, 7); g.fill(); g.fillStyle = '#333'; g.fillRect(86, 108, 6, 22); g.fillRect(96, 108, 6, 22);
+      g.fillStyle = '#ddd'; g.fillRect(100, 26, 3, 50); g.fillStyle = '#ffd400'; g.fillRect(103, 26, 7, 4); g.fillStyle = '#2f8f3c'; g.fillRect(103, 30, 7, 14); }),
+    puente: lienzo(640, 240, (g, W, H) => { g.fillStyle = '#5d636b'; g.fillRect(10, 40, 26, H - 40); g.fillRect(W - 36, 40, 26, H - 40); g.fillStyle = '#141010'; g.fillRect(0, 20, W, 70);
+      g.fillStyle = '#c8281e'; g.fillRect(0, 84, W, 8); textoAjustado(g, 'VINILO BAR  ·  EL GALPÓN', W / 2, 55, W * .62, 46, '#f5c232');
+      for (let k = 0; k < 9; k++) { g.fillStyle = '#2b2f33'; g.fillRect(40 + k * 68, 6, 26, 14); g.fillStyle = '#fff6c8'; g.fillRect(42 + k * 68, 16, 22, 3); }
+      const c = g.canvas; conLogo(c, LOGO.gato, 50, 30, 50, 50); conLogo(c, LOGO.g, W - 100, 30, 50, 50, '#fff'); }),
+    carpa: lienzo(200, 150, (g, W, H) => { g.fillStyle = '#e9e3d5'; g.fillRect(20, 60, 160, 90); for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#fff' : '#c8281e'; g.beginPath(); g.moveTo(100, 10); g.lineTo(10 + k * 22.5, 64); g.lineTo(32.5 + k * 22.5, 64); g.closePath(); g.fill(); }
+      g.fillStyle = '#c8281e'; for (let x = 10; x < 190; x += 22.5) { g.beginPath(); g.arc(x + 11, 64, 11, 0, Math.PI); g.fill(); } g.fillStyle = '#141010'; g.fillRect(40, 90, 120, 30); textoAjustado(g, 'PIZZA', 100, 105, 110, 24, '#f5c232'); g.fillStyle = '#8a5532'; g.fillRect(30, 120, 140, 30); }),
+    foodtruck: lienzo(260, 150, (g, W, H) => { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(130, 142, 120, 8, 0, 0, 7); g.fill(); g.fillStyle = '#f5c232'; g.beginPath(); if (g.roundRect) g.roundRect(10, 20, 240, 104, 16); else g.rect(10, 20, 240, 104); g.fill();
+      g.fillStyle = '#141010'; g.fillRect(40, 40, 130, 46); g.fillStyle = '#c8281e'; g.fillRect(34, 34, 142, 8); for (let x = 34; x < 176; x += 14) { g.fillStyle = x % 28 ? '#fff' : '#c8281e'; g.fillRect(x, 34, 14, 8); }
+      textoAjustado(g, 'PIZZA TRUCK', 105, 64, 120, 24, '#f5c232'); g.fillStyle = '#26313a'; g.fillRect(190, 36, 46, 40); for (const x of [56, 200]) { g.fillStyle = '#161616'; g.beginPath(); g.arc(x, 124, 18, 0, 7); g.fill(); g.fillStyle = '#bbb'; g.beginPath(); g.arc(x, 124, 7, 0, 7); g.fill(); } }),
+    silo: lienzo(170, 260, (g, W, H) => { for (const [x, w, h] of [[10, 70, 200], [86, 70, 230]]) { const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#9aa3ab'); gr.addColorStop(.4, '#e2e6ea'); gr.addColorStop(1, '#7d868f'); g.fillStyle = gr; g.fillRect(x, H - h, w, h);
+      g.fillStyle = '#8e979f'; g.beginPath(); g.moveTo(x - 4, H - h); g.lineTo(x + w / 2, H - h - 30); g.lineTo(x + w + 4, H - h); g.fill(); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2; for (let y = H - h + 14; y < H; y += 14) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke(); } } }),
+    molino: lienzo(140, 260, (g, W, H) => { g.strokeStyle = '#6b6f74'; g.lineWidth = 4; g.beginPath(); g.moveTo(40, H); g.lineTo(66, 70); g.lineTo(92, H); g.moveTo(48, H - 60); g.lineTo(84, H - 60); g.moveTo(56, H - 120); g.lineTo(76, H - 120); g.moveTo(46, H - 30); g.lineTo(86, H - 90); g.stroke();
+      g.save(); g.translate(66, 60); for (let k = 0; k < 16; k++) { g.rotate(Math.PI / 8); g.fillStyle = k % 2 ? '#c9cdd1' : '#9aa0a6'; g.beginPath(); g.moveTo(4, -3); g.lineTo(50, -9); g.lineTo(50, 9); g.lineTo(4, 3); g.fill(); } g.restore(); g.fillStyle = '#555'; g.beginPath(); g.arc(66, 60, 8, 0, 7); g.fill(); g.fillStyle = '#9aa0a6'; g.beginPath(); g.moveTo(70, 56); g.lineTo(128, 50); g.lineTo(128, 72); g.lineTo(70, 64); g.fill(); }),
+    vaca: lienzo(90, 60, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(42, 28, 30, 16, 0, 0, 7); g.fill(); g.fillStyle = '#141010'; [[30, 22, 9], [52, 32, 8], [58, 20, 6]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(76, 22, 10, 8, 0, 0, 7); g.fill(); g.fillStyle = '#f2a7a0'; g.beginPath(); g.ellipse(82, 25, 5, 4, 0, 0, 7); g.fill(); g.fillStyle = '#ddd'; for (const x of [20, 30, 54, 62]) g.fillRect(x, 40, 5, 18); }),
+    tanque: lienzo(110, 260, (g, W, H) => { g.fillStyle = '#9aa3ab'; for (const x of [22, 82]) g.fillRect(x, 100, 8, 160); g.strokeStyle = '#9aa3ab'; g.lineWidth = 3; g.beginPath(); for (let y = 110; y < 250; y += 36) { g.moveTo(26, y); g.lineTo(86, y + 36); g.moveTo(86, y); g.lineTo(26, y + 36); } g.stroke();
+      g.fillStyle = '#e8e2d6'; g.fillRect(6, 30, 98, 72); g.fillStyle = '#c8281e'; g.fillRect(6, 30, 98, 10); g.fillStyle = '#b9b2a6'; g.beginPath(); g.moveTo(2, 30); g.lineTo(55, 4); g.lineTo(108, 30); g.fill(); textoAjustado(g, 'JUNÍN', 55, 70, 80, 22, '#c8281e'); }),
+    publico: lienzo(300, 90, (g, W, H) => { for (let f = 0; f < 4; f++) for (let x = 4; x < W; x += 9) { const y = 24 + f * 14 + (x % 3); g.fillStyle = ['#f5c232', '#c8281e', '#3d86e0', '#f6ede3', '#2f8f3c', '#141010', '#7fc8ff'][(x * 7 + f * 5) % 7]; g.fillRect(x - 3, y, 7, 12); g.fillStyle = '#f1c19a'; g.beginPath(); g.arc(x, y - 3, 3.5, 0, 7); g.fill(); }
+      g.fillStyle = '#7fc8ff'; g.fillRect(60, 4, 40, 22); g.fillStyle = '#fff'; g.fillRect(60, 11, 40, 7); g.fillStyle = '#c8281e'; g.fillRect(200, 6, 40, 20); textoAjustado(g, 'VAMOS!', 220, 16, 36, 12, '#fff', 'Nunito, sans-serif');
+      g.strokeStyle = '#8b9096'; g.lineWidth = 2; for (let x = 0; x < W; x += 10) { g.beginPath(); g.moveTo(x, 40); g.lineTo(x, H); g.stroke(); } g.beginPath(); g.moveTo(0, 40); g.lineTo(W, 40); g.stroke(); }),
+  };
+  Object.assign(SP, lienzoSP);
   // ancho en el mundo (en anchos de pista) de cada sprite
-  const ANCHO = { arbol: 0.9, pino: 0.6, cubiertas: 0.5, tribuna: 2.2, boxes: 2.2, largada: 2.6, cartel: 1.2, bandera: 0.25, cono: 0.1, pizzaGigante: 1.1, caja: 0.22, cerveza: 0.17, aceite: 0.45, bola: 0.2, auto: 0.34 };
+  const ANCHO = { valla: 0.75, reflector: 0.28, banderillero: 0.3, puente: 2.8, carpa: 0.6, foodtruck: 0.75, silo: 0.9, molino: 0.7, vaca: 0.22, tanque: 0.55, publico: 1.4, arbol: 0.9, pino: 0.6, cubiertas: 0.5, tribuna: 2.2, boxes: 2.2, largada: 2.6, cartel: 1.45, bandera: 0.25, cono: 0.1, pizzaGigante: 1.1, caja: 0.22, cerveza: 0.17, aceite: 0.45, bola: 0.2, auto: 0.34 };
 
   // ---------- escenografía (fija por pista) ----------
   const escenarios = new Map();
@@ -206,13 +288,25 @@
     for (let i = 70; i < P.n - 40; i++) {
       const s = P.segs[i];
       if (Math.abs(s.curva) > 1.8 && i % 5 === 0) poner(i, SP.cubiertas, Math.sign(s.curva) * 1.25, ANCHO.cubiertas);
-      if (i % 47 === 0) { const lado = s.curva > 0.5 ? -1 : 1; poner(i, cartel[Math.floor(rnd() * cartel.length)], lado * 1.35, ANCHO.cartel); }
+      const recta = Math.abs(s.curva) < 0.8, ext = s.curva > 0 ? -1 : 1;
+      if (i % 47 === 0) poner(i, cartel[Math.floor(rnd() * cartel.length)], ext * 1.55, ANCHO.cartel);
+      if (recta && i % 5 === 0) { poner(i, valla[(i / 5) % valla.length], -1.42, ANCHO.valla); poner(i + 2, valla[(i / 5 + 3) % valla.length], 1.42, ANCHO.valla); }
+      if (i % 38 === 0) poner(i, SP.reflector, (i % 76 ? 1 : -1) * 2.3, ANCHO.reflector);
+      if (i % 85 === 40) poner(i, SP.banderillero, ext * 1.75, ANCHO.banderillero);
+      if (recta && i % 25 === 12) poner(i, SP.publico, (i % 50 ? 1 : -1) * 2.6, ANCHO.publico);
+      if (i % 140 === 70) { poner(i, SP.carpa, 3.0, ANCHO.carpa); poner(i + 3, SP.foodtruck, -3.2, ANCHO.foodtruck); }
+      if (i % 23 === 11) { const r = rnd(), lado = rnd() < .5 ? -1 : 1, lejos = lado * (4 + rnd() * 5);
+        if (r < .25) poner(i, SP.silo, lejos, ANCHO.silo); else if (r < .45) poner(i, SP.molino, lejos, ANCHO.molino); else if (r < .55) poner(i, SP.tanque, lejos, ANCHO.tanque);
+        else for (let k = 0; k < 3; k++) poner(i + k * 2, SP.vaca, lado * (3.4 + rnd() * 2.5), ANCHO.vaca); }
       if (i % 9 === 0) { const lado = rnd() < .5 ? -1 : 1; poner(i, rnd() < .6 ? SP.arbol : SP.pino, lado * (1.6 + rnd() * 1.8), rnd() < .6 ? ANCHO.arbol : ANCHO.pino); }
       if (i % 160 === 100) poner(i, SP.pizzaGigante, (s.curva > 0 ? -1 : 1) * 2.4, ANCHO.pizzaGigante);
       if (i % 61 === 30) poner(i, SP.bandera, (rnd() < .5 ? -1 : 1) * 1.3, ANCHO.bandera);
       if (Math.abs(s.curva) > 2.5 && i % 7 === 3) poner(i, SP.cono, -Math.sign(s.curva) * 1.15, ANCHO.cono);
       if (i % 120 === 60) for (let k = 0; k < 4; k++) poner(i + k * 4, SP.tribuna, (s.curva > 0 ? -1 : 1) * 2.0, ANCHO.tribuna);
     }
+    // puentes de publicidad sobre la pista, en las rectas más largas
+    let corrida = 0, puestos = 0;
+    for (let i = 80; i < P.n - 60 && puestos < 3; i++) { if (Math.abs(P.segs[i].curva) < 0.3) corrida++; else corrida = 0; if (corrida === 40) { poner(i - 20, SP.puente, 0, ANCHO.puente); puestos++; corrida = -120; } }
     // fondo acumulado (para el desplazamiento del paisaje)
     const acum = new Float32Array(P.n); let a = 0; for (let i = 0; i < P.n; i++) { acum[i] = a; a += P.segs[i].curva; }
     const fondo = { cielo: lienzo(1024, 200, (g) => { const gr = g.createLinearGradient(0, 0, 0, 200); gr.addColorStop(0, P.cielo[0]); gr.addColorStop(1, P.cielo[1]); g.fillStyle = gr; g.fillRect(0, 0, 1024, 200);
@@ -221,7 +315,10 @@
       lomas: lienzo(1024, 120, (g) => { g.fillStyle = '#7aa86a'; g.beginPath(); g.moveTo(0, 120); for (let x = 0; x <= 1024; x += 16) g.lineTo(x, 60 + Math.sin(x / 90) * 18 + Math.sin(x / 37) * 8); g.lineTo(1024, 120); g.fill();
         // perfil de ciudad: tanque de agua, iglesia y edificios
         g.fillStyle = '#6b7f8f'; for (let x = 40; x < 1024; x += 120) { const h = 20 + (x * 13 % 40); g.fillRect(x, 70 - h, 26, h + 10); g.fillRect(x + 30, 80 - h / 2, 18, h / 2 + 10); }
-        g.fillRect(500, 22, 6, 50); g.beginPath(); g.moveTo(490, 30); g.lineTo(516, 30); g.lineTo(503, 8); g.fill(); g.fillRect(780, 30, 30, 10); g.fillRect(793, 40, 4, 40); }),
+        g.fillRect(500, 22, 6, 50); g.beginPath(); g.moveTo(490, 30); g.lineTo(516, 30); g.lineTo(503, 8); g.fill(); g.fillRect(780, 30, 30, 10); g.fillRect(793, 40, 4, 40);
+        // silos y molinos de la pampa a lo lejos
+        g.fillStyle = '#8796a3'; for (const x of [240, 262, 640, 930]) { g.fillRect(x, 44, 18, 40); g.beginPath(); g.moveTo(x - 2, 44); g.lineTo(x + 9, 34); g.lineTo(x + 20, 44); g.fill(); }
+        g.strokeStyle = '#71808c'; g.lineWidth = 2; for (const x of [360, 880]) { g.beginPath(); g.moveTo(x - 8, 84); g.lineTo(x, 46); g.lineTo(x + 8, 84); g.stroke(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(x, 46); g.lineTo(x + Math.cos(a) * 12, 46 + Math.sin(a) * 12); g.stroke(); } } }),
       arboles: lienzo(1024, 80, (g) => { for (let x = 0; x < 1024; x += 14) { g.fillStyle = x % 28 ? '#3d7a3a' : '#356f33'; g.beginPath(); g.arc(x, 60 + Math.sin(x / 50) * 6, 14, 0, 7); g.fill(); } g.fillRect(0, 62, 1024, 18); }) };
     const r = { porSeg, acum, fondo }; escenarios.set(P.id, r); return r;
   }
@@ -278,6 +375,9 @@
         const colKerb = kerb ? (claro ? '#d8301f' : '#f6ede3') : '#e9e6df';
         poligono(g, pr.x1 - pr.w1 - r1, pr.y1, pr.x1 - pr.w1, pr.y1, pr.x2 - pr.w2, pr.y2, pr.x2 - pr.w2 - r2, pr.y2, colKerb);
         poligono(g, pr.x1 + pr.w1 + r1, pr.y1, pr.x1 + pr.w1, pr.y1, pr.x2 + pr.w2, pr.y2, pr.x2 + pr.w2 + r2, pr.y2, colKerb);
+        // cantero de grava en el lado de afuera de las curvas cerradas
+        if (Math.abs(s.curva) > 2) { const lado = s.curva > 0 ? -1 : 1, a1 = pr.w1 * (kerb ? 1.17 : 1.07), b1 = pr.w1 * 1.75, a2 = pr.w2 * (kerb ? 1.17 : 1.07), b2 = pr.w2 * 1.75;
+          poligono(g, pr.x1 + lado * a1, pr.y1, pr.x1 + lado * b1, pr.y1, pr.x2 + lado * b2, pr.y2, pr.x2 + lado * a2, pr.y2, claro ? '#d9c79c' : '#cfbd92'); }
         // asfalto
         poligono(g, pr.x1 - pr.w1, pr.y1, pr.x1 + pr.w1, pr.y1, pr.x2 + pr.w2, pr.y2, pr.x2 - pr.w2, pr.y2, claro ? '#5b5d63' : '#55575d');
         // marcas de goma de la trazada
