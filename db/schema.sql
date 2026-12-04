@@ -1370,3 +1370,58 @@ CREATE TABLE IF NOT EXISTS pos_carta_items (
 );
 -- Cartas de ambas sucursales: sucursal_id vacío = la usan todos los locales
 ALTER TABLE pos_cartas ALTER COLUMN sucursal_id DROP NOT NULL;
+
+-- ===== Página web para clientes y reservas =====
+CREATE TABLE IF NOT EXISTS web_locales (
+  sucursal_id      INT PRIMARY KEY REFERENCES sucursales(id) ON DELETE CASCADE,
+  visible          BOOLEAN NOT NULL DEFAULT TRUE,
+  titulo           VARCHAR(80),
+  descripcion      VARCHAR(400),
+  direccion        VARCHAR(200),
+  barrio           VARCHAR(80),
+  telefono         VARCHAR(40),
+  whatsapp         VARCHAR(40),
+  instagram        VARCHAR(60),
+  mapa_url         VARCHAR(400),
+  horarios         TEXT NOT NULL DEFAULT '[]',     -- JSON: 7 días (0 = domingo) {abre, cierra} o null = cerrado
+  carta_publica    BOOLEAN NOT NULL DEFAULT TRUE,
+  reservas_activas BOOLEAN NOT NULL DEFAULT FALSE,
+  res_auto         BOOLEAN NOT NULL DEFAULT FALSE, -- confirmar solas (si hay cupo)
+  res_dias         VARCHAR(7) NOT NULL DEFAULT '0123456',
+  res_desde        TIME NOT NULL DEFAULT '20:00',
+  res_hasta        TIME NOT NULL DEFAULT '23:00',
+  res_intervalo    INT NOT NULL DEFAULT 30,
+  res_duracion     INT NOT NULL DEFAULT 120,       -- minutos que ocupa una reserva (para el cupo)
+  res_cupo         INT NOT NULL DEFAULT 40,        -- personas reservadas a la vez
+  res_max_personas INT NOT NULL DEFAULT 12,
+  res_anticipacion INT NOT NULL DEFAULT 2,         -- horas mínimas de anticipación
+  res_dias_max     INT NOT NULL DEFAULT 30,
+  res_nota         VARCHAR(300),
+  eventos          BOOLEAN NOT NULL DEFAULT TRUE,
+  actualizado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS reservas (
+  id               SERIAL PRIMARY KEY,
+  sucursal_id      INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  token            VARCHAR(40) NOT NULL UNIQUE,
+  tipo             VARCHAR(8) NOT NULL DEFAULT 'MESA' CHECK (tipo IN ('MESA','EVENTO')),
+  fecha            DATE NOT NULL,
+  hora             TIME NOT NULL,
+  personas         INT NOT NULL CHECK (personas > 0),
+  nombre           VARCHAR(80) NOT NULL,
+  celular          VARCHAR(30),
+  email            VARCHAR(120),
+  ocasion          VARCHAR(40),
+  comentario       VARCHAR(500),
+  estado           VARCHAR(12) NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','CONFIRMADA','CANCELADA','LLEGO','NO_VINO')),
+  origen           VARCHAR(10) NOT NULL DEFAULT 'WEB',
+  mesa_id          INT REFERENCES pos_mesas(id) ON DELETE SET NULL,
+  nota_interna     VARCHAR(500),
+  respuesta        VARCHAR(300),                   -- mensaje del local que ve el cliente
+  coins_cliente_id INT REFERENCES coins_clientes(id) ON DELETE SET NULL,
+  cancelada_por    VARCHAR(10),
+  usuario_id       INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS reservas_suc_fecha_idx ON reservas (sucursal_id, fecha, hora);

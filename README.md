@@ -85,6 +85,28 @@ Módulo **Costos** (Logística, permiso «Costos»):
 - **Productos:** **por ficha** (ingredientes u otros productos con su cantidad, lo que rinde y otros costos por unidad como packaging) o **costo fijo** (lo que se compra hecho). Si no tiene ficha pero sí receta de producción, se usa la receta. Se detectan los ciclos y se avisa qué insumos no tienen costo.
 - **Costo %** = costo ÷ precio de venta sin IVA del local elegido, con margen y **precio sugerido** para llegar al costo objetivo. El objetivo es general (30 % por defecto) y se puede fijar por categoría o subcategoría en el gestor de categorías. Semáforo: verde hasta el objetivo, amarillo hasta 15 % arriba, rojo más arriba.
 
+## Página web para clientes y reservas
+
+**`/web`** es la página pública, con el estilo de Vinilo Coins (disco dorado, Lilita One y Nunito, crema, negro, rojo y dorado). También responde en `/reserva` y `/carta`. Cuando haya dominio propio puede ir en la raíz. Tiene:
+
+- **Locales:** bajada, descripción, «abierto/cerrado ahora», dirección, teléfono, horarios de la semana (hoy resaltado) y botones de reservar, pedir online, cómo llegar, WhatsApp e Instagram.
+- **Carta:** la carta del salón de cada local (la carta vigente para el canal Salón; si no hay, todo el catálogo con precio), por secciones, sin pedir.
+- **Reservas:** local, personas, día (próximos días o calendario), horarios libres según el cupo (marca «últimos»), datos, ocasión y comentario. Más personas que el máximo se consulta como **evento**.
+  - Al reservar se abre un **ticket** (`/reserva?t=…`) con el estado, el mensaje del local, «Agendar» (.ics), cómo llegar, WhatsApp y cancelar.
+  - El navegador recuerda las reservas próximas («Mis reservas»).
+  - Si el cliente tiene sesión de Vinilo Coins, se completan sus datos y la reserva queda asociada a su cuenta.
+- **Vinilo Coins:** cómo funciona (coins por monto, regalo de bienvenida, promos activas), premios, niveles y, con sesión, el saldo.
+- **Eventos:** formulario de consulta (fecha, personas, qué festejan).
+
+**Reservas** (Ventas; permisos «Reservas» y «Reservas: configuración»):
+
+- **Agenda:** próximos 14 días con cantidad y pendientes. Cada día muestra reservas y personas, y cada reserva permite confirmar, rechazar (con mensaje para el cliente), llegó, no vino, cancelar, deshacer, asignar mesa, WhatsApp con mensaje armado (con el link de la reserva) y editar.
+- **Carga manual:** se cargan reservas por teléfono, WhatsApp o en el local.
+- **Web y reservas:** datos públicos del local, horarios por día, mostrar carta y reservas online.
+  - Las reservas online pueden confirmarse solas si hay cupo, o quedar «por confirmar».
+  - Se configuran días y primer/último turno, cada cuántos minutos, cuánto dura una reserva, cupo de personas a la vez, máximo por reserva, anticipación, hasta cuántos días, nota para el cliente y consultas de eventos.
+- **Avisos:** cada reserva nueva o cancelada manda un aviso push a quien tiene el permiso. En el Panel aparecen «Reservas para confirmar» y «Reservas de hoy».
+
 ## Cartas
 
 Módulo **Cartas** (Ventas, permiso de configuración del POS): cada local puede tener las cartas que quiera, por ejemplo Salón, Delivery, Mediodía o Eventos.

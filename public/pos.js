@@ -1194,6 +1194,141 @@
     await cargar();
   }
 
+  // ======================= Reservas (agenda del personal) =======================
+  const RES_EST = { PENDIENTE: 'Por confirmar', CONFIRMADA: 'Confirmada', CANCELADA: 'Cancelada', LLEGO: 'Llegó', NO_VINO: 'No vino' };
+  const DIAS_L = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const fLarga = (f) => { const d = new Date(f + 'T12:00:00Z'); return `${DIAS_L[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
+  const sumD = (f, n) => { const x = new Date(f + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const lindoLocal = (n) => String(n || '').replace(/^VINILO\s+GALP[OÓ]N$/i, 'El Galpón').replace(/^VINILO BAR$/i, 'Vinilo Bar');
+  async function vistaReservas(main) {
+    let suc = Number(localStorage.getItem('pos_suc')) || null, fecha = null, d = null;
+    const cfgOk = puede('reservasConfig');
+    async function cargar() {
+      d = await C.api(`/api/reservas?${suc ? `suc=${suc}&` : ''}${fecha ? `fecha=${fecha}` : ''}`);
+      suc = d.sucursal; fecha = d.fecha; localStorage.setItem('pos_suc', suc);
+      pintar();
+    }
+    const nomSuc = () => (d.sucursales.find((s) => s.id === suc) || {}).nombre || '';
+    const waLink = (r, txt) => (r.celular ? `https://wa.me/${String(r.celular).replace(/\D/g, '').replace(/^(?!54)/, '549')}?text=${encodeURIComponent(txt)}` : null);
+    const msgConfirma = (r) => `¡Hola ${String(r.nombre).split(' ')[0]}! Tu reserva en ${lindoLocal(nomSuc())} para el ${fLarga(r.fecha)} a las ${r.hora} (${r.personas} personas) está confirmada.${d.config.res_nota ? ' ' + d.config.res_nota : ''} Podés verla o cancelarla acá: ${location.origin}/reserva?t=${r.token}`;
+    function tarjeta(r) {
+      const activa = ['PENDIENTE', 'CONFIRMADA'].includes(r.estado);
+      const wa = waLink(r, r.estado === 'CONFIRMADA' ? msgConfirma(r) : `¡Hola ${String(r.nombre).split(' ')[0]}! Te escribimos de ${lindoLocal(nomSuc())} por tu reserva del ${fLarga(r.fecha)} a las ${r.hora}.`);
+      return `<div class="rv ${r.estado}" data-r="${r.id}">
+        <div class="rv-h"><b>${r.hora}</b>${r.tipo === 'EVENTO' ? '<span class="rv-ev">Evento</span>' : ''}</div>
+        <div class="rv-c">
+          <div class="rv-t"><b>${esc(r.nombre)}</b><span class="rv-p">${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}</span><span class="rv-e ${r.estado}">${RES_EST[r.estado]}</span>${r.coins ? '<span class="rv-coins" title="Cliente de Vinilo Coins">🪙 Coins</span>' : ''}</div>
+          <div class="rv-d">${[r.ocasion ? `🎉 ${esc(r.ocasion)}` : '', r.celular ? `📱 ${esc(r.celular)}` : '', r.origen !== 'WEB' ? `vía ${esc(r.origen.toLowerCase())}${r.usuario ? ` (${esc(r.usuario)})` : ''}` : 'vía web', r.mesa ? `🪑 ${esc(r.mesa)}` : ''].filter(Boolean).join(' · ')}</div>
+          ${r.comentario ? `<p class="rv-com">“${esc(r.comentario)}”</p>` : ''}${r.nota_interna ? `<p class="rv-nota">📝 ${esc(r.nota_interna)}</p>` : ''}${r.respuesta ? `<p class="rv-nota">💬 Al cliente: ${esc(r.respuesta)}</p>` : ''}
+          <div class="rv-acc">
+            ${r.estado === 'PENDIENTE' ? `<button class="btn sm" data-est="CONFIRMADA">✓ Confirmar</button><button class="btn ghost sm" data-est="CANCELADA">Rechazar</button>` : ''}
+            ${r.estado === 'CONFIRMADA' ? `<button class="btn sm" data-est="LLEGO">Llegó</button><button class="btn ghost sm" data-est="NO_VINO">No vino</button><button class="btn ghost sm" data-est="CANCELADA">Cancelar</button>` : ''}
+            ${!activa ? `<button class="btn ghost sm" data-est="${r.estado === 'LLEGO' || r.estado === 'NO_VINO' ? 'CONFIRMADA' : 'PENDIENTE'}">Deshacer</button>` : ''}
+            ${activa && r.tipo === 'MESA' && d.mesas.length ? `<select class="rv-mesa" aria-label="Mesa"><option value="">Mesa…</option>${d.mesas.map((m) => `<option value="${m.id}" ${m.id === r.mesa_id ? 'selected' : ''}>${esc(m.sector)} · ${esc(m.nombre)}${m.capacidad ? ` (${m.capacidad})` : ''}</option>`).join('')}</select>` : ''}
+            ${wa ? `<a class="btn ghost sm" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+            <button class="btn ghost sm" data-edit title="Editar">✎</button>
+          </div></div></div>`;
+    }
+    function pintar() {
+      const rs = d.reservas, act = rs.filter((r) => ['PENDIENTE', 'CONFIRMADA', 'LLEGO'].includes(r.estado));
+      const pers = act.reduce((a, r) => a + r.personas, 0);
+      const prox = new Map(d.proximos.map((x) => [x.fecha, x]));
+      main.innerHTML = `<div class="ps-cab"><h1>Reservas</h1>${logoSuc(nomSuc())}${d.sucursales.length > 1 ? `<select id="rv-suc" class="ps-suc">${d.sucursales.map((s) => `<option value="${s.id}" ${s.id === suc ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>` : `<span class="ps-suc1">${esc(nomSuc())}</span>`}
+        <span class="spacer"></span><a class="btn ghost sm" href="/web" target="_blank" rel="noopener">🌐 Ver la página</a>${cfgOk ? '<button class="btn ghost sm" id="rv-cfg">⚙ Web y reservas</button>' : ''}<button class="btn sm" id="rv-nueva">+ Reserva</button></div>
+        ${!d.config.reservas_activas ? `<div class="card rv-aviso">Las reservas online de este local están <b>apagadas</b>: en la web se ve "reservá por teléfono o WhatsApp". ${cfgOk ? '<button class="btn sm" id="rv-activar">Configurar y activar</button>' : 'Pedile a un encargado que las active.'}</div>` : ''}
+        <div class="rv-dias">${Array.from({ length: 14 }, (_, i) => sumD(d.hoy, i)).map((f, i) => { const x = prox.get(f); return `<button data-f="${f}" class="${f === fecha ? 'on' : ''}"><small>${i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DIAS_L[new Date(f + 'T12:00:00Z').getUTCDay()].slice(0, 3)}</small><b>${Number(f.slice(8))}</b>${x ? `<i class="${x.pendientes ? 'pend' : ''}">${x.reservas}</i>` : '<i class="cero">·</i>'}</button>`; }).join('')}
+          <label class="rv-otra"><span class="sr">Otra fecha</span><input type="date" id="rv-f" value="${fecha}"></label></div>
+        <div class="rv-res"><h2>${fecha === d.hoy ? 'Hoy' : fLarga(fecha)}</h2><span><b>${act.length}</b> ${act.length === 1 ? 'reserva' : 'reservas'} · <b>${pers}</b> personas${d.config.res_cupo ? ` · cupo ${d.config.res_cupo} a la vez` : ''}</span>${d.pendientes ? `<span class="rv-e PENDIENTE">${d.pendientes} por confirmar en total</span>` : ''}</div>
+        ${rs.length ? `<div class="rv-lista">${rs.map(tarjeta).join('')}</div>` : '<div class="card empty">No hay reservas para este día.</div>'}`;
+      if ($('#rv-suc')) $('#rv-suc').onchange = () => { suc = Number($('#rv-suc').value); cargar(); };
+      $$('[data-f]').forEach((b) => (b.onclick = () => { fecha = b.dataset.f; cargar(); }));
+      $('#rv-f').onchange = (e) => { if (e.target.value) { fecha = e.target.value; cargar(); } };
+      $('#rv-nueva').onclick = () => editar(null);
+      if ($('#rv-cfg')) $('#rv-cfg').onclick = () => configWeb();
+      if ($('#rv-activar')) $('#rv-activar').onclick = () => configWeb();
+      $$('.rv').forEach((el) => {
+        const r = rs.find((x) => x.id === Number(el.dataset.r));
+        $$('[data-est]', el).forEach((b) => (b.onclick = () => conCarga(b, async () => {
+          const est = b.dataset.est;
+          if (est === 'CANCELADA' && !confirm(`¿${r.estado === 'PENDIENTE' ? 'Rechazar' : 'Cancelar'} la reserva de ${r.nombre}?`)) return;
+          let respuesta;
+          if (est === 'CANCELADA') { const m = await pedir('Mensaje para el cliente (opcional)', { label: 'Lo ve en el link de su reserva. Ej.: Ese horario está completo, ¿te sirve a las 22?', requerido: false }); if (m === null) return; respuesta = m || undefined; }
+          await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body: { estado: est, ...(respuesta ? { respuesta } : {}) } });
+          C.toast(`${r.nombre}: ${RES_EST[est].toLowerCase()}`);
+          await cargar();
+          if (est === 'CONFIRMADA' && r.estado === 'PENDIENTE' && r.celular) {
+            const r2 = d.reservas.find((x) => x.id === r.id) || r;
+            const md = C.modal(`<h2>Reserva confirmada ✓</h2><p>¿Le avisás a ${esc(r.nombre)} por WhatsApp? El mensaje lleva el link para ver o cancelar la reserva.</p>
+              <div class="form-actions"><button class="btn ghost" data-close>Ahora no</button><a class="btn" href="${esc(waLink(r2, msgConfirma(r2)))}" target="_blank" rel="noopener" id="rv-wa">Abrir WhatsApp</a></div>`);
+            $('#rv-wa', md).onclick = () => C.closeModal();
+          }
+        })));
+        const sel = $('.rv-mesa', el); if (sel) sel.onchange = async () => { try { await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body: { mesa_id: sel.value ? Number(sel.value) : null } }); C.toast(sel.value ? `Mesa asignada a ${r.nombre}` : 'Mesa quitada'); cargar(); } catch (e) { C.toast(e.message, true); } };
+        $('[data-edit]', el).onclick = () => editar(r);
+      });
+    }
+    function editar(r) {
+      const nuevo = !r;
+      r = r || { fecha, hora: d.turnos[Math.min(2, d.turnos.length - 1)] || '21:00', personas: 2, tipo: 'MESA', estado: 'CONFIRMADA', origen: 'TELEFONO' };
+      const m = C.modal(`<h2>${nuevo ? 'Nueva reserva' : `Reserva de ${esc(r.nombre)}`}</h2>
+        <form id="rv-form"><div class="row"><div class="f"><label>Fecha</label><input name="fecha" type="date" value="${r.fecha}" required></div>
+          <div class="f s"><label>Hora</label><input name="hora" type="time" value="${r.hora}" required list="rv-turnos"><datalist id="rv-turnos">${d.turnos.map((t) => `<option value="${t}">`).join('')}</datalist></div>
+          <div class="f s"><label>Personas</label><input name="personas" type="number" min="1" max="500" value="${r.personas}" required></div>
+          <div class="f s"><label>Tipo</label><select name="tipo"><option value="MESA" ${r.tipo === 'MESA' ? 'selected' : ''}>Mesa</option><option value="EVENTO" ${r.tipo === 'EVENTO' ? 'selected' : ''}>Evento</option></select></div></div>
+        <div class="row mt"><div class="f w"><label>Nombre *</label><input name="nombre" value="${esc(r.nombre || '')}" maxlength="80" required></div><div class="f"><label>Celular</label><input name="celular" type="tel" value="${esc(r.celular || '')}" maxlength="30"></div></div>
+        <div class="row mt"><div class="f"><label>Ocasión</label><input name="ocasion" value="${esc(r.ocasion || '')}" maxlength="40" placeholder="Cumpleaños, after office…"></div>
+          ${nuevo ? `<div class="f s"><label>Vino por</label><select name="origen"><option value="TELEFONO">Teléfono</option><option value="WHATSAPP">WhatsApp</option><option value="LOCAL">En el local</option></select></div>` : ''}</div>
+        <div class="f mt"><label>Comentario del cliente</label><input name="comentario" value="${esc(r.comentario || '')}" maxlength="500"></div>
+        <div class="f mt"><label>Nota interna <small class="muted">(solo el equipo)</small></label><input name="nota_interna" value="${esc(r.nota_interna || '')}" maxlength="500"></div>
+        ${nuevo ? '' : `<div class="f mt"><label>Mensaje al cliente <small class="muted">(lo ve en el link de su reserva)</small></label><input name="respuesta" value="${esc(r.respuesta || '')}" maxlength="300"></div>`}
+        ${!nuevo && r.token ? `<p class="stock-hint">Link del cliente: <a href="/reserva?t=${esc(r.token)}" target="_blank" rel="noopener">${location.origin}/reserva?t=${esc(r.token)}</a></p>` : ''}
+        <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">${nuevo ? 'Guardar reserva' : 'Guardar cambios'}</button></div></form>`);
+      $('#rv-form', m).onsubmit = (e) => { e.preventDefault(); conCarga($('#rv-form button:last-child', m), async () => {
+        const body = Object.fromEntries(new FormData(e.target).entries()); body.sucursal_id = suc;
+        if (nuevo) await C.api('/api/reservas', { method: 'POST', body }); else await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body });
+        C.closeModal(); C.toast(nuevo ? 'Reserva cargada' : 'Reserva guardada'); fecha = body.fecha; cargar();
+      }); };
+    }
+    async function configWeb() {
+      const c = await C.api(`/api/reservas/config?suc=${suc}`);
+      const DN = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+      const m = C.modal(`<h2>Web y reservas · ${esc(lindoLocal(nomSuc()))}</h2>
+        <form id="cw"><div class="cw-sec"><h3>En la página web</h3>
+          <label class="check"><input type="checkbox" name="visible" ${c.visible ? 'checked' : ''}> Mostrar este local en la página</label>
+          <div class="row mt"><div class="f w"><label>Bajada</label><input name="titulo" value="${esc(c.titulo || '')}" maxlength="80" placeholder="Ej.: Pizzería y patio cervecero"></div></div>
+          <div class="f mt"><label>Descripción</label><textarea name="descripcion" rows="2" maxlength="400">${esc(c.descripcion || '')}</textarea></div>
+          <div class="row mt"><div class="f w"><label>Dirección</label><input name="direccion" value="${esc(c.direccion || '')}" maxlength="200"></div><div class="f"><label>Barrio / ciudad</label><input name="barrio" value="${esc(c.barrio || '')}" maxlength="80"></div></div>
+          <div class="row mt"><div class="f"><label>Teléfono</label><input name="telefono" value="${esc(c.telefono || '')}" maxlength="40"></div><div class="f"><label>WhatsApp (con código, ej. 5491122334455)</label><input name="whatsapp" value="${esc(c.whatsapp || '')}" maxlength="40"></div><div class="f"><label>Instagram</label><input name="instagram" value="${esc(c.instagram ? '@' + c.instagram : '')}" maxlength="60"></div></div>
+          <div class="f mt"><label>Link de Google Maps</label><input name="mapa_url" value="${esc(c.mapa_url || '')}" maxlength="400" placeholder="https://maps.app.goo.gl/…"></div>
+          <label class="check mt"><input type="checkbox" name="carta_publica" ${c.carta_publica ? 'checked' : ''}> Mostrar la carta (la del salón; si no hay carta de salón, todo el catálogo con precio)</label>
+          <h4 class="mt">Horarios</h4><div class="cw-horas">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<div class="cw-h" data-d="${i}"><span>${DN[i]}</span><label class="check"><input type="checkbox" class="cw-ab" ${c.horarios[i] ? 'checked' : ''}> Abre</label><input type="time" class="cw-a" value="${c.horarios[i] ? c.horarios[i].abre : '19:00'}" aria-label="${DN[i]} abre"><span>a</span><input type="time" class="cw-c" value="${c.horarios[i] ? c.horarios[i].cierra : '01:00'}" aria-label="${DN[i]} cierra"></div>`).join('')}</div></div>
+        <div class="cw-sec"><h3>Reservas online</h3>
+          <label class="check"><input type="checkbox" name="reservas_activas" ${c.reservas_activas ? 'checked' : ''}> Tomar reservas desde la web</label>
+          <label class="check"><input type="checkbox" name="res_auto" ${c.res_auto ? 'checked' : ''}> Confirmarlas solas si hay cupo <small class="muted">(si no, quedan "por confirmar" y les llega aviso)</small></label>
+          <div class="f mt"><label>Días que se reserva</label><div class="ce-dias">${['D', 'L', 'M', 'M', 'J', 'V', 'S'].map((x, i) => `<button type="button" data-rd="${i}" class="${c.res_dias.includes(String(i)) ? 'on' : ''}">${x}</button>`).join('')}</div></div>
+          <div class="row mt"><div class="f s"><label>Primer turno</label><input name="res_desde" type="time" value="${c.res_desde}"></div><div class="f s"><label>Último turno</label><input name="res_hasta" type="time" value="${c.res_hasta}"></div>
+            <div class="f s"><label>Cada (min)</label><input name="res_intervalo" type="number" min="10" max="120" value="${c.res_intervalo}"></div><div class="f s"><label>Dura (min)</label><input name="res_duracion" type="number" min="30" max="480" value="${c.res_duracion}"></div></div>
+          <div class="row mt"><div class="f s"><label>Cupo (personas a la vez)</label><input name="res_cupo" type="number" min="1" max="2000" value="${c.res_cupo}"></div><div class="f s"><label>Máx. por reserva</label><input name="res_max_personas" type="number" min="1" max="200" value="${c.res_max_personas}"></div>
+            <div class="f s"><label>Anticipación (h)</label><input name="res_anticipacion" type="number" min="0" max="72" value="${c.res_anticipacion}"></div><div class="f s"><label>Hasta (días)</label><input name="res_dias_max" type="number" min="1" max="365" value="${c.res_dias_max}"></div></div>
+          <div class="f mt"><label>Nota para el cliente</label><input name="res_nota" value="${esc(c.res_nota || '')}" maxlength="300" placeholder="Ej.: Te guardamos la mesa 15 minutos."></div>
+          <p class="stock-hint">El cupo cuenta las personas con reserva que se superponen en el tiempo que dura cada una. Más de "máx. por reserva" se consulta como evento.</p>
+          <label class="check mt"><input type="checkbox" name="eventos" ${c.eventos ? 'checked' : ''}> Recibir consultas de eventos desde la web</label></div>
+        <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">Guardar</button></div></form>`, { wide: true });
+      $$('[data-rd]', m).forEach((b) => (b.onclick = () => b.classList.toggle('on')));
+      $('#cw', m).onsubmit = (e) => { e.preventDefault(); conCarga($('#cw > .form-actions .btn:last-child', m), async () => {
+        const f = e.target, body = { sucursal_id: suc };
+        ['titulo', 'descripcion', 'direccion', 'barrio', 'telefono', 'whatsapp', 'instagram', 'mapa_url', 'res_desde', 'res_hasta', 'res_intervalo', 'res_duracion', 'res_cupo', 'res_max_personas', 'res_anticipacion', 'res_dias_max', 'res_nota'].forEach((k) => { body[k] = f[k].value; });
+        ['visible', 'carta_publica', 'reservas_activas', 'res_auto', 'eventos'].forEach((k) => { body[k] = f[k].checked; });
+        body.res_dias = $$('[data-rd].on', m).map((b) => b.dataset.rd).join('');
+        body.horarios = [0, 1, 2, 3, 4, 5, 6].map((i) => { const fila = $(`.cw-h[data-d="${i}"]`, m); return $('.cw-ab', fila).checked ? { abre: $('.cw-a', fila).value, cierra: $('.cw-c', fila).value } : null; });
+        await C.api('/api/reservas/config', { method: 'PUT', body });
+        C.closeModal(); C.toast('Guardado: ya se ve en la página'); cargar();
+      }); };
+    }
+    await cargar();
+    const t = setInterval(() => { if (!document.body.contains(main) || !$('.rv-dias')) return clearInterval(t); if (!document.querySelector('.modal-bg') && !document.hidden) cargar().catch(() => {}); }, 30000);
+  }
+
   // ======================= Cartas (agrupadores de productos vendibles por local) =======================
   const CANAL_LBL = { SALON: 'Salón', MOSTRADOR: 'Mostrador', DELIVERY: 'Delivery', ONLINE: 'Pedido online' };
   const DIAS_LBL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
@@ -1571,6 +1706,6 @@
 
   window.POS = {
     init(ctx) { C = ctx; },
-    vistas: { cartas: vistaCartas, canillas: vistaCanillas, presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
+    vistas: { reservas: vistaReservas, cartas: vistaCartas, canillas: vistaCanillas, presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
   };
 })();

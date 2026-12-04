@@ -14,6 +14,7 @@ const GRUPOS = [
   { clave: 'compras', tipo: 'Transacciones', nombre: 'Órdenes de compra y notas de pedido', desc: 'Órdenes de compra a proveedores (con sus archivos) y notas de pedido internas.',
     antes: ['UPDATE movimientos SET oc_id = NULL, pedido_id = NULL'],
     tablas: ['oc_archivos', 'oc_items', 'ordenes_compra', 'pedido_items', 'pedidos'] },
+  { clave: 'reservas', tipo: 'Transacciones', nombre: 'Reservas', desc: 'Reservas y consultas de eventos de la web y del teléfono (la configuración de la web se conserva).', tablas: ['reservas'] },
   { clave: 'barriles', tipo: 'Transacciones', nombre: 'Barriles de cerveza', desc: 'Barriles en depósito, conectados y terminados, con sus mermas y mediciones (las canillas y sus productos se conservan).', tablas: ['barril_ajustes', 'barriles'] },
   { clave: 'presupuestos', tipo: 'Transacciones', nombre: 'Presupuestos de eventos', desc: 'Todos los presupuestos (los links que ya se mandaron dejan de funcionar).', tablas: ['presupuestos'] },
   { clave: 'personal', tipo: 'Transacciones', nombre: 'Registros del personal', desc: 'Fichadas, solicitudes (adelantos, vacaciones, licencias) y checklists completados.',

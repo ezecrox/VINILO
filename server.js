@@ -71,6 +71,7 @@ function serveStatic(req, res, pathname) {
   if (pathname === '/karts' || pathname === '/karts/') file = path.join(PUBLIC_DIR, 'karts.html'); // Gran Premio Delivery
   if (pathname === '/presupuesto' || pathname === '/presupuesto/') file = path.join(PUBLIC_DIR, 'presupuesto.html'); // presupuesto de evento para el cliente
   if (pathname === '/pedir' || pathname === '/pedir/') file = path.join(PUBLIC_DIR, 'pedir.html'); // pedido online de clientes
+  if (['/web', '/web/', '/reserva', '/reserva/', '/reservas', '/carta'].includes(pathname)) file = path.join(PUBLIC_DIR, 'web.html'); // página web para clientes
   if (pathname === '/canillas-tv' || pathname === '/canillas-tv/') file = path.join(PUBLIC_DIR, 'canillas-tv.html'); // pizarra de canillas para la TV
   if (pathname === '/coins' || pathname === '/coins/') file = path.join(PUBLIC_DIR, 'coins.html'); // portal de clientes de Vinilo Coins
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC_DIR, 'index.html');
@@ -1138,6 +1139,7 @@ require('./src/coins')({ route, query, tx, fail, permitir, toInt, str });
 const categoriasMod = require('./src/categorias')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/costos')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/canillas')({ route, query, tx, fail, permitir, toInt, str });
+require('./src/reservas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });
 require('./src/reseteo')({ route, query, tx, fail, verifyPassword });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });

@@ -1261,6 +1261,15 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const { rows } = await query('SELECT s.id, s.nombre, s.direccion FROM sucursales s JOIN pos_config c ON c.sucursal_id = s.id WHERE s.activo AND c.online_activo ORDER BY s.id');
     return rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, direccion: r.direccion }));
   }, { auth: false });
+  // Carta pública para la página web (la carta del salón, sin pedir)
+  route('GET', '/api/web/carta', async ({ url }) => {
+    const suc = toInt(url.searchParams.get('l'));
+    const { rows } = await query('SELECT s.id, s.nombre, w.visible, w.carta_publica FROM sucursales s LEFT JOIN web_locales w ON w.sucursal_id = s.id WHERE s.id = $1 AND s.activo', [suc]);
+    const r = rows[0];
+    if (!r || r.visible === false || r.visible === 'f' || r.carta_publica === false || r.carta_publica === 'f') fail(404, 'Carta no disponible');
+    const cat = await leerCatalogo(suc, { canal: 'SALON' });
+    return { local: r.nombre, carta: cat.carta ? cat.carta.nombre : null, categorias: cat.categorias.map((c) => c.nombre), productos: cat.productos.map((p) => ({ nombre: p.nombre, descripcion: p.descripcion, categoria: p.categoria, precio: p.precio })) };
+  }, { auth: false });
   route('GET', '/api/online/carta', async ({ url }) => {
     const { suc, local, cfg } = await localPublico(url.searchParams.get('l'));
     let mesa = null;

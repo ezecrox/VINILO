@@ -242,6 +242,19 @@ async function calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc = () => ''
         detalle: 'Cargá FUDO_API_KEY y FUDO_API_SECRET en Render para sincronizar proveedores, productos y ventas.', items: [] });
     }
   }
+  // ---- Reservas ----
+  if (p('reservas')) {
+    try {
+      const { pendientes, hoy } = await require('./reservas').alertas(query, user.sucursales ? user.sucursales.map(Number) : null);
+      const fd = (f) => new Date(String(f instanceof Date ? f.toISOString() : f).slice(0, 10) + 'T12:00:00Z').toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+      add({ id: 'reservas-pend', prioridad: 'alta', titulo: 'Reservas para confirmar', cantidad: pendientes.length, link: '#/reservas', accion: 'Ver reservas',
+        detalle: 'Llegaron por la web y esperan respuesta.',
+        items: pendientes.slice(0, 6).map((r) => ({ texto: `${r.tipo === 'EVENTO' ? '🎉 ' : ''}${r.nombre} · ${Number(r.personas)} pers.`, sub: `${fd(r.fecha)} ${String(r.hora).slice(0, 5)} · ${r.local}`, link: '#/reservas' })) });
+      add({ id: 'reservas-hoy', prioridad: 'baja', titulo: 'Reservas de hoy', cantidad: hoy.length, link: '#/reservas', accion: 'Ver agenda',
+        detalle: `${hoy.reduce((a, r) => a + Number(r.personas), 0)} personas en total.`,
+        items: hoy.slice(0, 6).map((r) => ({ texto: `${String(r.hora).slice(0, 5)} · ${r.nombre}`, sub: `${Number(r.personas)} pers. · ${r.local}`, link: '#/reservas' })) });
+    } catch (_) { /* tablas nuevas todavía sin crear */ }
+  }
   // ---- Canillas de cerveza ----
   if (p('canillas')) {
     try {
