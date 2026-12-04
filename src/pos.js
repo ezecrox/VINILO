@@ -491,7 +491,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     let carta = null;
     if (todo) carta = null;
     else if (cartaId) {
-      const { rows } = await query('SELECT id, nombre FROM pos_cartas WHERE id = $1 AND sucursal_id = $2 AND activa', [cartaId, suc]);
+      const { rows } = await query('SELECT id, nombre FROM pos_cartas WHERE id = $1 AND (sucursal_id = $2 OR sucursal_id IS NULL) AND activa', [cartaId, suc]);
       carta = rows[0] ? { id: Number(rows[0].id), nombre: rows[0].nombre } : null;
     } else if (canal) carta = await CARTAS.cartaVigente(query, suc, canal);
     const cartas = canal || cartaId || todo ? await CARTAS.cartasDe(query, suc) : [];
@@ -602,7 +602,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
           const p = rows[0]; if (!p) fail(400, 'Producto inexistente');
           // Precio propio de la carta con la que se cargó (si la tiene)
           if (toInt(it.carta_id)) {
-            const { rows: cp } = await db.query('SELECT i.precio FROM pos_carta_items i JOIN pos_cartas c ON c.id = i.carta_id WHERE i.carta_id = $1 AND i.producto_id = $2 AND c.sucursal_id = $3 AND i.precio IS NOT NULL', [toInt(it.carta_id), p.id, v.sucursal_id]);
+            const { rows: cp } = await db.query('SELECT i.precio FROM pos_carta_items i JOIN pos_cartas c ON c.id = i.carta_id WHERE i.carta_id = $1 AND i.producto_id = $2 AND (c.sucursal_id = $3 OR c.sucursal_id IS NULL) AND i.precio IS NOT NULL', [toInt(it.carta_id), p.id, v.sucursal_id]);
             if (cp[0]) p.precio = cp[0].precio;
           }
           if (p.precio == null) fail(400, `"${p.nombre}" no tiene precio en ${v.sucursal}`);

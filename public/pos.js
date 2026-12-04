@@ -1205,10 +1205,10 @@
     const d = await C.api(`/api/pos/cartas?suc=${P.suc}`);
     const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
     main.innerHTML = `<div class="ps-cab"><h1>Cartas</h1>${selSuc(() => vistaCartas(main))}<span class="spacer"></span><button class="btn" id="ca-nueva">+ Nueva carta</button></div>
-      <p class="sub" style="margin-top:-8px">Cada carta agrupa los productos que se venden en ${esc(nomSuc)}, ordenados en secciones y con precios propios si querés. Elegí en qué canales y horarios se usa sola; si un canal no tiene carta, se ve el catálogo completo.</p>
+      <p class="sub" style="margin-top:-8px">Cada carta agrupa los productos que se venden en ${esc(nomSuc)} (o en ambas sucursales), ordenados en secciones y con precios propios si querés. Elegí en qué canales y horarios se usa sola; si un canal no tiene carta, se ve el catálogo completo.</p>
       <div class="ca-ahora">${Object.keys(CANAL_LBL).map((k) => `<div><small>${CANAL_LBL[k]}</small><b>${d.vigentes[k] ? `📋 ${esc(d.vigentes[k].nombre)}` : '<span class="muted">Catálogo completo</span>'}</b></div>`).join('')}</div>
       ${d.cartas.length ? `<div class="ca-grid">${d.cartas.map((c) => `<div class="ca-card ${c.activa ? '' : 'off'}">
-        <div class="ca-cab"><b>${esc(c.nombre)}</b><label class="ca-sw" title="${c.activa ? 'Activa' : 'Pausada'}"><input type="checkbox" data-act="${c.id}" ${c.activa ? 'checked' : ''}><span></span></label></div>
+        <div class="ca-cab"><b>${esc(c.nombre)}${c.ambas ? ' <span class="ca-ambas">Ambas sucursales</span>' : ''}</b><label class="ca-sw" title="${c.activa ? 'Activa' : 'Pausada'}"><input type="checkbox" data-act="${c.id}" ${c.activa ? 'checked' : ''}><span></span></label></div>
         ${c.descripcion ? `<p class="muted ca-desc">${esc(c.descripcion)}</p>` : ''}
         <div class="ca-chips">${c.canales.length ? c.canales.map((k) => `<span>${CANAL_LBL[k]}</span>`).join('') : '<span class="off">Solo a mano</span>'}</div>
         <p class="ca-hor">🗓 ${diasTxt(c.dias)}${c.desde ? ` · ${c.desde} a ${c.hasta}` : ''}<br>🍕 ${c.productos} ${c.productos === 1 ? 'producto' : 'productos'} · ${c.n_secciones} ${c.n_secciones === 1 ? 'sección' : 'secciones'}</p>
@@ -1221,34 +1221,40 @@
     $$('[data-dup]').forEach((b) => (b.onclick = () => {
       const c = d.cartas.find((x) => x.id === Number(b.dataset.dup));
       const m = C.modal(`<h2>Duplicar "${esc(c.nombre)}"</h2>
-        <div class="f"><label>¿En qué local?</label><select id="du-s">${P.ini.sucursales.map((s) => `<option value="${s.id}" ${s.id === P.suc ? 'selected' : ''}>${esc(s.nombre)}${s.id === P.suc ? ' (este)' : ''}</option>`).join('')}</select></div>
+        <div class="f"><label>¿En qué local?</label><select id="du-s">${P.ini.sucursales.map((s) => `<option value="${s.id}" ${!c.ambas && s.id === P.suc ? 'selected' : ''}>${esc(s.nombre)}${s.id === P.suc ? ' (este)' : ''}</option>`).join('')}${P.ini.sucursales.length > 1 ? `<option value="ambas" ${c.ambas ? 'selected' : ''}>Ambas sucursales</option>` : ''}</select></div>
         <div class="f mt"><label>Nombre</label><input id="du-n" value="${esc(c.nombre)}${' (copia)'}" maxlength="60"></div>
         <p class="stock-hint">Si es en este local, la copia queda pausada para que la edites. En otro local se copian solo los productos que se venden allá; los precios de la carta se copian igual.</p>
         <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="du-ok">Duplicar</button></div>`);
-      $('#du-s', m).onchange = () => { $('#du-n', m).value = Number($('#du-s', m).value) === P.suc ? `${c.nombre} (copia)` : c.nombre; };
+      const mismoDu = () => ($('#du-s', m).value === 'ambas' ? c.ambas : !c.ambas && Number($('#du-s', m).value) === P.suc);
+      $('#du-s', m).onchange = () => { $('#du-n', m).value = mismoDu() ? `${c.nombre} (copia)` : c.nombre; };
       $('#du-ok', m).onclick = async () => {
-        try { const r = await C.api(`/api/pos/cartas/${c.id}/duplicar`, { method: 'POST', body: { sucursal_id: Number($('#du-s', m).value), nombre: $('#du-n', m).value } }); C.closeModal();
+        try { const r = await C.api(`/api/pos/cartas/${c.id}/duplicar`, { method: 'POST', body: { sucursal_id: $('#du-s', m).value === 'ambas' ? 'ambas' : Number($('#du-s', m).value), nombre: $('#du-n', m).value } }); C.closeModal();
           C.toast(`Carta duplicada · ${r.copiados} productos${r.omitidos ? ` (${r.omitidos} no se venden en ese local)` : ''}`); P.cat = null; vistaCartas(main); } catch (e) { C.toast(e.message, true); }
       };
     }));
   }
 
   async function editorCarta(main, id) {
-    const prods = await C.api(`/api/pos/cartas-productos?suc=${P.suc}`);
-    const porId = new Map(prods.map((p) => [p.id, p]));
-    let c = id ? await C.api(`/api/pos/cartas/${id}`) : { nombre: '', descripcion: '', canales: ['SALON', 'MOSTRADOR', 'DELIVERY', 'ONLINE'], dias: '0123456', desde: null, hasta: null, activa: true, secciones: [], items: [] };
+    let c = id ? await C.api(`/api/pos/cartas/${id}`) : { ambas: false, nombre: '', descripcion: '', canales: ['SALON', 'MOSTRADOR', 'DELIVERY', 'ONLINE'], dias: '0123456', desde: null, hasta: null, activa: true, secciones: [], items: [] };
     if (c.sucursal_id && c.sucursal_id !== P.suc) { P.suc = c.sucursal_id; localStorage.setItem('pos_suc', P.suc); }
+    let ambas = !!c.ambas;
+    let prods = await C.api(`/api/pos/cartas-productos?suc=${ambas ? 'ambas' : P.suc}`);
+    let porId = new Map(prods.map((p) => [p.id, p]));
+    const sucs = P.ini.sucursales;
+    const inicial = (nombre) => (/galp/i.test(nombre) ? 'G' : /bar/i.test(nombre) ? 'B' : String(nombre || '?').replace(/^VINILO\s*/i, '').charAt(0));
+    const preciosTxt = (mapa, base) => (ambas ? sucs.map((s) => `${inicial(s.nombre)} ${mapa && mapa[s.id] != null ? pesos(mapa[s.id]) : '—'}`).join(' · ') : base != null ? pesos(base) : 'sin precio');
     // Cada ítem queda con su sección explícita (si no tenía, la categoría del producto)
     let secciones = [...c.secciones];
     let items = (c.items || []).map((i) => ({ ...i, seccion: i.seccion || i.categoria || 'Varios' }));
     items.forEach((i) => { if (!secciones.includes(i.seccion)) secciones.push(i.seccion); });
     let secAct = secciones[0] || '', cambios = false, busca = '', catF = '';
-    const cats = [...new Set(prods.map((p) => p.categoria || 'Varios'))];
+    let cats = [...new Set(prods.map((p) => p.categoria || 'Varios'))];
     const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
-    main.innerHTML = `<div class="ps-cab"><button class="btn ghost" id="ce-volver">← Cartas</button><h1 style="margin-left:4px">${id ? 'Editar carta' : 'Nueva carta'}</h1><span class="muted">${esc(nomSuc)}</span>
+    main.innerHTML = `<div class="ps-cab"><button class="btn ghost" id="ce-volver">← Cartas</button><h1 style="margin-left:4px">${id ? 'Editar carta' : 'Nueva carta'}</h1>
         <span class="spacer"></span><span class="muted" id="ce-est"></span><button class="btn" id="ce-guardar">Guardar</button></div>
       <div class="card ce-datos">
-        <div class="row"><div class="f w"><label>Nombre *</label><input id="ce-nom" value="${esc(c.nombre)}" maxlength="60" placeholder="Ej.: Salón, Delivery, Mediodía, Eventos"></div>
+        <div class="row">${sucs.length > 1 ? `<div class="f"><label>Local</label><select id="ce-suc"><option value="${P.suc}" ${ambas ? '' : 'selected'}>${esc(nomSuc)}</option><option value="ambas" ${ambas ? 'selected' : ''}>Ambas sucursales</option></select></div>` : ''}
+          <div class="f w"><label>Nombre *</label><input id="ce-nom" value="${esc(c.nombre)}" maxlength="60" placeholder="Ej.: Salón, Delivery, Mediodía, Eventos"></div>
           <div class="f w"><label>Descripción</label><input id="ce-desc" value="${esc(c.descripcion || '')}" maxlength="200" placeholder="Opcional"></div>
           <label class="check" style="align-self:end"><input type="checkbox" id="ce-act" ${c.activa ? 'checked' : ''}> Activa</label></div>
         <div class="row mt ce-cfg">
@@ -1260,7 +1266,7 @@
       </div>
       <div class="ce-cuerpo">
         <section class="ce-carta"><div class="ce-carta-cab"><h2>Carta <span class="muted" id="ce-n"></span></h2><button class="btn ghost sm" id="ce-sec">+ Sección</button></div><div id="ce-secs"></div></section>
-        <aside class="ce-prods"><h2>Productos de ${esc(nomSuc)}</h2>
+        <aside class="ce-prods"><h2 id="ce-ptit">Productos de ${ambas ? 'ambas sucursales' : esc(nomSuc)}</h2>
           <div class="ce-filtros"><input id="ce-q" placeholder="Buscar…"><select id="ce-cf"><option value="">Todas las categorías</option>${cats.map((x) => `<option>${esc(x)}</option>`).join('')}</select></div>
           <p class="stock-hint" id="ce-dest"></p><div id="ce-lista" class="ce-lista"></div></aside>
       </div>`;
@@ -1279,7 +1285,7 @@
           <div class="ce-sec-cab"><button class="ce-sec-nom" data-sel="${si}" title="Agregar productos acá">${esc(s)} <i>${its.length}</i></button><span class="spacer"></span>
             <button class="btn ghost sm" data-ren="${si}" title="Renombrar">✎</button><button class="btn ghost sm" data-su="${si}" ${si ? '' : 'disabled'} title="Subir">↑</button><button class="btn ghost sm" data-sb="${si}" ${si < secciones.length - 1 ? '' : 'disabled'} title="Bajar">↓</button><button class="btn ghost sm" data-sd="${si}" title="Quitar sección">🗑</button></div>
           ${its.length ? its.map((i) => { const k = items.indexOf(i); return `<div class="ce-it ${i.activo === false ? 'off' : ''}"><span class="ce-it-n">${esc(i.nombre)}${i.activo === false ? ' <small>(inactivo)</small>' : ''}</span>
-            <span class="ce-it-p"><input type="number" min="0" step="0.01" data-pr="${k}" value="${i.precio ?? ''}" placeholder="${i.precio_local != null ? Math.round(i.precio_local) : 'sin precio'}" title="Precio en esta carta (vacío = el del local)"></span>
+            <span class="ce-it-p"><input type="number" min="0" step="0.01" data-pr="${k}" value="${i.precio ?? ''}" placeholder="${ambas ? 'del local' : i.precio_local != null ? Math.round(i.precio_local) : 'sin precio'}" title="Precio en esta carta (vacío = el del local)${ambas ? `\n${preciosTxt(i.precios)}` : ''}"></span>
             ${secciones.length > 1 ? `<select class="ce-it-s" data-is="${k}" title="Pasar a otra sección">${secciones.map((x) => `<option ${x === i.seccion ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
             <button class="btn ghost sm" data-iu="${k}" title="Subir">↑</button><button class="btn ghost sm" data-ib="${k}" title="Bajar">↓</button><button class="btn ghost sm" data-iq="${k}" title="Quitar">✕</button></div>`; }).join('') : '<p class="muted ce-vacia">Sección vacía: tocá su nombre y agregá productos desde la derecha.</p>'}</div>`;
       }).join('') : '<div class="card empty">Agregá una sección (por ejemplo "Pizzas") o tocá "+ Toda la categoría" en un producto de la derecha.</div>';
@@ -1303,22 +1309,31 @@
       $('#ce-dest').innerHTML = secAct ? `Se agregan en <b>${esc(secAct)}</b>. Tocá otra sección para cambiar.` : 'Se agregan en una sección con el nombre de su categoría.';
       const grupos = new Map(); lista.forEach((p) => { const k = p.categoria || 'Varios'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
       $('#ce-lista').innerHTML = lista.length ? [...grupos.entries()].map(([g, ps]) => `<div class="ce-g"><div class="ce-g-cab"><b>${esc(g)}</b><button class="btn ghost sm" data-gall="${esc(g)}">+ Toda la categoría</button></div>
-        ${ps.map((p) => `<button class="ce-p ${en.has(p.id) ? 'en' : ''}" data-add="${p.id}" ${en.has(p.id) ? 'disabled' : ''}><span>${esc(p.nombre)}</span><small>${p.precio != null ? pesos(p.precio) : 'sin precio'}</small><i>${en.has(p.id) ? '✓' : '+'}</i></button>`).join('')}</div>`).join('')
+        ${ps.map((p) => `<button class="ce-p ${en.has(p.id) ? 'en' : ''}" data-add="${p.id}" ${en.has(p.id) ? 'disabled' : ''}><span>${esc(p.nombre)}</span><small>${preciosTxt(p.precios, p.precio)}</small><i>${en.has(p.id) ? '✓' : '+'}</i></button>`).join('')}</div>`).join('')
         : '<p class="muted">No hay productos con ese filtro.</p>';
       const agregar = (p, sec) => {
         if (items.some((i) => i.producto_id === p.id)) return;
         const s = sec || p.categoria || 'Varios';
         if (!secciones.includes(s)) secciones.push(s);
-        items.push({ producto_id: p.id, nombre: p.nombre, categoria: p.categoria, activo: true, seccion: s, precio: null, precio_local: p.precio });
+        items.push({ producto_id: p.id, nombre: p.nombre, categoria: p.categoria, activo: true, seccion: s, precio: null, precio_local: p.precio, precios: p.precios });
       };
       $$('[data-add]').forEach((b) => (b.onclick = () => { agregar(porId.get(Number(b.dataset.add)), secAct); marcar(); pintarCarta(); pintarProds(); }));
       $$('[data-gall]').forEach((b) => (b.onclick = () => { const g = b.dataset.gall; prods.filter((p) => (p.categoria || 'Varios') === g).forEach((p) => agregar(p, g)); secAct = g; marcar(); pintarCarta(); pintarProds(); }));
     }
     $('#ce-q').oninput = (e) => { busca = e.target.value; pintarProds(); };
+    if ($('#ce-suc')) $('#ce-suc').onchange = async () => {
+      ambas = $('#ce-suc').value === 'ambas'; marcar();
+      prods = await C.api(`/api/pos/cartas-productos?suc=${ambas ? 'ambas' : P.suc}`); porId = new Map(prods.map((p) => [p.id, p]));
+      cats = [...new Set(prods.map((p) => p.categoria || 'Varios'))];
+      $('#ce-cf').innerHTML = '<option value="">Todas las categorías</option>' + cats.map((x) => `<option>${esc(x)}</option>`).join(''); catF = '';
+      items.forEach((i) => { const p = porId.get(i.producto_id); if (p) { i.precios = p.precios; i.precio_local = p.precio; } });
+      $('#ce-ptit').textContent = `Productos de ${ambas ? 'ambas sucursales' : nomSuc}`;
+      pintarCarta(); pintarProds();
+    };
     $('#ce-cf').onchange = (e) => { catF = e.target.value; pintarProds(); };
     $('#ce-sec').onclick = async () => { const nv = await pedir('Nombre de la nueva sección', { label: 'Ej.: Entradas, Pizzas, Promos, Bebidas' }); if (!nv) return; if (secciones.includes(nv)) return C.toast('Ya existe', true); secciones.push(nv); secAct = nv; marcar(); pintarCarta(); pintarProds(); };
     $('#ce-guardar').onclick = () => conCarga($('#ce-guardar'), async () => {
-      const body = { sucursal_id: P.suc, nombre: $('#ce-nom').value, descripcion: $('#ce-desc').value, activa: $('#ce-act').checked,
+      const body = { sucursal_id: ambas ? 'ambas' : P.suc, nombre: $('#ce-nom').value, descripcion: $('#ce-desc').value, activa: $('#ce-act').checked,
         canales: $$('.ce-canales input:checked').map((x) => x.value), dias: $$('.ce-dias .on').map((b) => b.dataset.d).join(''),
         desde: $('#ce-desde').value || null, hasta: $('#ce-hasta').value || null, secciones,
         items: secciones.flatMap((s) => items.filter((i) => i.seccion === s)).map((i) => ({ producto_id: i.producto_id, seccion: i.seccion, precio: i.precio })) };

@@ -93,7 +93,8 @@ Módulo **Cartas** (Ventas, permiso de configuración del POS): cada local puede
 - **Canales:** se elige en qué canales se usa sola (salón, mostrador, delivery, pedido online), qué **días** y en qué **horario**. Si dos cartas valen a la vez para un canal, gana la que tiene horario. Si un canal no tiene ninguna carta vigente, se ve el catálogo completo, como antes.
 - **En la venta:** el mozo o el cajero ve la carta vigente y puede cambiarla a mano desde un selector, o pasar a «Todo el catálogo». Cada ítem se cobra con el precio de la carta con la que se cargó.
 - **Pedido online:** `/pedir` usa la carta del canal «Pedido online».
-- **Duplicar:** se puede duplicar una carta en el mismo local (la copia queda pausada) o en el otro, donde solo se copian los productos que se venden allá.
+- **Ambas sucursales:** una carta puede ser de un local o de **ambas sucursales**. Se arma una sola vez y la usan los dos locales: cada uno muestra los productos que vende y con su propio precio, salvo los precios propios de la carta, que valen para los dos. Si un local tiene además una carta propia para el mismo canal, gana la del local. Solo quien tiene acceso a todos los locales puede crear o editar cartas de ambas sucursales.
+- **Duplicar:** se puede duplicar una carta en el mismo local (la copia queda pausada), en el otro local (solo se copian los productos que se venden allá) o como carta de ambas sucursales.
 
 ## Canillas de cerveza
 

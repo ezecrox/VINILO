@@ -13,29 +13,34 @@ const json = (t, def) => { try { const v = JSON.parse(t); return Array.isArray(v
 async function cartaVigente(query, suc, canal) {
   if (!CANALES.includes(canal)) return null;
   const { rows } = await query(`SELECT c.id, c.nombre FROM pos_cartas c, (SELECT (now() AT TIME ZONE '${TZ}') AS ahora) t
-    WHERE c.sucursal_id = $1 AND c.activa AND (',' || c.canales || ',') LIKE '%,' || $2 || ',%'
+    WHERE (c.sucursal_id = $1 OR c.sucursal_id IS NULL) AND c.activa AND (',' || c.canales || ',') LIKE '%,' || $2 || ',%'
       AND EXISTS (SELECT 1 FROM pos_carta_items i WHERE i.carta_id = c.id)
       AND position(extract(dow FROM t.ahora)::int::text IN c.dias) > 0
       AND (c.desde IS NULL OR c.hasta IS NULL OR CASE WHEN c.desde <= c.hasta THEN t.ahora::time BETWEEN c.desde AND c.hasta ELSE (t.ahora::time >= c.desde OR t.ahora::time <= c.hasta) END)
-    ORDER BY (c.desde IS NOT NULL AND c.hasta IS NOT NULL) DESC, c.orden, c.id LIMIT 1`, [suc, canal]);
+    ORDER BY (c.desde IS NOT NULL AND c.hasta IS NOT NULL) DESC, (c.sucursal_id IS NOT NULL) DESC, c.orden, c.id LIMIT 1`, [suc, canal]);
   return rows[0] ? { id: Number(rows[0].id), nombre: rows[0].nombre } : null;
 }
 async function cartasDe(query, suc) {
   const { rows } = await query(`SELECT c.id, c.nombre, c.canales, (SELECT count(*) FROM pos_carta_items i WHERE i.carta_id = c.id) AS n
-    FROM pos_cartas c WHERE c.sucursal_id = $1 AND c.activa ORDER BY c.orden, c.id`, [suc]);
+    FROM pos_cartas c WHERE (c.sucursal_id = $1 OR c.sucursal_id IS NULL) AND c.activa ORDER BY (c.sucursal_id IS NULL), c.orden, c.id`, [suc]);
   return rows.filter((r) => Number(r.n) > 0).map((r) => ({ id: Number(r.id), nombre: r.nombre, canales: String(r.canales || '').split(',').filter(Boolean) }));
 }
 
 module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str, bump }) {
-  const sucOk = (user, suc) => { if (!suc) fail(400, 'Elegí la sucursal'); if (user.sucursales && !user.sucursales.map(Number).includes(Number(suc))) fail(403, 'No tenés acceso a esa sucursal'); return Number(suc); };
+  const AMBAS = 'ambas';
+  const sucOk = (user, suc) => {
+    if (suc === AMBAS || suc === null) { if (user.sucursales) fail(403, 'Solo quien tiene acceso a todos los locales puede manejar cartas de ambas sucursales'); return null; }
+    if (!suc) fail(400, 'Elegí la sucursal'); if (user.sucursales && !user.sucursales.map(Number).includes(Number(suc))) fail(403, 'No tenés acceso a esa sucursal'); return Number(suc);
+  };
+  const sucParam = (v) => (String(v) === AMBAS ? AMBAS : toInt(v));
   async function leer(db, id, user) {
     const { rows } = await db.query('SELECT * FROM pos_cartas WHERE id = $1', [id]);
     if (!rows[0]) fail(404, 'Carta inexistente');
-    if (user) sucOk(user, rows[0].sucursal_id);
+    if (user) sucOk(user, rows[0].sucursal_id == null ? null : rows[0].sucursal_id);
     return rows[0];
   }
   const salida = (c, items = null, extra = {}) => ({
-    id: Number(c.id), sucursal_id: Number(c.sucursal_id), nombre: c.nombre, descripcion: c.descripcion, canales: String(c.canales || '').split(',').filter(Boolean),
+    id: Number(c.id), sucursal_id: c.sucursal_id == null ? null : Number(c.sucursal_id), ambas: c.sucursal_id == null, nombre: c.nombre, descripcion: c.descripcion, canales: String(c.canales || '').split(',').filter(Boolean),
     dias: String(c.dias || ''), desde: hhmm(c.desde), hasta: hhmm(c.hasta), secciones: json(c.secciones, []), activa: si(c.activa), orden: Number(c.orden),
     actualizado_en: c.actualizado_en, ...(items ? { items } : {}), ...extra,
   });
@@ -57,7 +62,7 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
     const suc = sucOk(user, toInt(url.searchParams.get('suc')));
     const { rows } = await query(`SELECT c.*, (SELECT count(*) FROM pos_carta_items i JOIN productos p ON p.id = i.producto_id AND p.activo WHERE i.carta_id = c.id) AS productos,
         (SELECT count(DISTINCT COALESCE(i.seccion, p.categoria, 'Varios')) FROM pos_carta_items i JOIN productos p ON p.id = i.producto_id AND p.activo WHERE i.carta_id = c.id) AS n_secciones
-      FROM pos_cartas c WHERE c.sucursal_id = $1 ORDER BY c.orden, c.id`, [suc]);
+      FROM pos_cartas c WHERE c.sucursal_id = $1 OR c.sucursal_id IS NULL ORDER BY (c.sucursal_id IS NULL), c.orden, c.id`, [suc]);
     const vig = {};
     for (const canal of CANALES) vig[canal] = await cartaVigente(query, suc, canal);
     return { cartas: rows.map((c) => salida(c, null, { productos: Number(c.productos), n_secciones: Number(c.n_secciones) })), vigentes: vig };
@@ -65,21 +70,31 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
   route('GET', '/api/pos/cartas/:id', async ({ user, params }) => {
     permitir(user, 'posConfig');
     const c = await leer({ query }, toInt(params.id), user);
-    const { rows } = await query(`SELECT i.producto_id, i.seccion, i.orden, i.precio, p.nombre, p.categoria, p.activo, pp.precio AS precio_local
-      FROM pos_carta_items i JOIN productos p ON p.id = i.producto_id LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $2
+    const { rows } = await query(`SELECT i.producto_id, i.seccion, i.orden, i.precio, p.nombre, p.categoria, p.activo,
+        (SELECT json_object_agg(pp.sucursal_id, pp.precio) FROM producto_precios pp WHERE pp.producto_id = p.id AND ($2::int IS NULL OR pp.sucursal_id = $2)) AS precios
+      FROM pos_carta_items i JOIN productos p ON p.id = i.producto_id
       WHERE i.carta_id = $1 ORDER BY i.orden, p.nombre`, [c.id, c.sucursal_id]);
-    return salida(c, rows.map((r) => ({ producto_id: Number(r.producto_id), nombre: r.nombre, categoria: r.categoria, activo: si(r.activo), seccion: r.seccion, orden: Number(r.orden), precio: n(r.precio), precio_local: n(r.precio_local) })));
+    return salida(c, rows.map((r) => { const pr = precios(r.precios, c.sucursal_id); return { producto_id: Number(r.producto_id), nombre: r.nombre, categoria: r.categoria, activo: si(r.activo), seccion: r.seccion, orden: Number(r.orden), precio: n(r.precio), precio_local: pr.precio, precios: pr.mapa }; }));
   });
   // Productos vendibles del local para armar cartas
   route('GET', '/api/pos/cartas-productos', async ({ user, url }) => {
     permitir(user, 'posConfig');
-    const suc = sucOk(user, toInt(url.searchParams.get('suc')));
-    const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, pp.precio FROM productos p LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1
+    const suc = sucOk(user, sucParam(url.searchParams.get('suc')));
+    const { rows } = await query(`SELECT p.id, p.nombre, p.categoria,
+        (SELECT json_object_agg(pp.sucursal_id, pp.precio) FROM producto_precios pp WHERE pp.producto_id = p.id AND ($1::int IS NULL OR pp.sucursal_id = $1)) AS precios
+      FROM productos p
       WHERE p.activo AND COALESCE(p.tipo, 'PRODUCTO') <> 'INGREDIENTE'
-        AND (NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id AND ps.sucursal_id = $1))
+        AND ($1::int IS NULL OR NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id AND ps.sucursal_id = $1))
       ORDER BY p.categoria NULLS LAST, p.nombre`, [suc]);
-    return rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: r.categoria, precio: n(r.precio) }));
+    return rows.map((r) => { const pr = precios(r.precios, suc); return { id: Number(r.id), nombre: r.nombre, categoria: r.categoria, precio: pr.precio, precios: pr.mapa }; });
   });
+  // Precios del local (o de cada local, si la carta es de ambas)
+  function precios(js, suc) {
+    let m = js; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (_) { m = null; } }
+    const mapa = {}; Object.entries(m || {}).forEach(([k, v]) => { if (v != null) mapa[k] = Number(v); });
+    return { mapa, precio: suc ? (mapa[suc] ?? null) : (Object.values(mapa)[0] ?? null) };
+  }
+  const bumpTodos = async (suc) => { if (!bump) return; if (suc) return bump(suc); const { rows } = await query('SELECT id FROM sucursales'); rows.forEach((r) => bump(Number(r.id))); };
   async function guardarItems(db, cartaId, body) {
     if (!Array.isArray(body.items)) return;
     const vistos = new Set();
@@ -95,14 +110,14 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
   const seccionesOk = (s) => JSON.stringify([...new Set((Array.isArray(s) ? s : []).map((x) => String(x || '').trim().slice(0, 60)).filter(Boolean))].slice(0, 60));
   route('POST', '/api/pos/cartas', async ({ user, body }) => {
     permitir(user, 'posConfig');
-    const suc = sucOk(user, toInt(body.sucursal_id));
+    const suc = sucOk(user, sucParam(body.sucursal_id));
     const d = datos(body);
     return tx(async (db) => {
       const { rows } = await db.query(`INSERT INTO pos_cartas (sucursal_id, nombre, descripcion, canales, dias, desde, hasta, activa, secciones, orden)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,(SELECT COALESCE(max(orden), 0) + 10 FROM pos_cartas WHERE sucursal_id = $1)) RETURNING id`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,(SELECT COALESCE(max(orden), 0) + 10 FROM pos_cartas WHERE sucursal_id IS NOT DISTINCT FROM $1::int)) RETURNING id`,
         [suc, d.nombre, d.descripcion, d.canales, d.dias, d.desde, d.hasta, d.activa, seccionesOk(body.secciones)]);
       await guardarItems(db, Number(rows[0].id), body);
-      if (bump) bump(suc);
+      await bumpTodos(suc);
       return { id: Number(rows[0].id) };
     });
   });
@@ -111,10 +126,14 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
     return tx(async (db) => {
       const c = await leer(db, toInt(params.id), user);
       const d = datos(body, c);
+      if (body.sucursal_id !== undefined) {
+        const nueva = sucOk(user, sucParam(body.sucursal_id));
+        if (nueva !== (c.sucursal_id == null ? null : Number(c.sucursal_id))) { await db.query('UPDATE pos_cartas SET sucursal_id = $2 WHERE id = $1', [c.id, nueva]); await bumpTodos(nueva); }
+      }
       await db.query(`UPDATE pos_cartas SET nombre=$2, descripcion=$3, canales=$4, dias=$5, desde=$6, hasta=$7, activa=$8, secciones=COALESCE($9, secciones), orden=COALESCE($10, orden), actualizado_en=now() WHERE id=$1`,
         [c.id, d.nombre, d.descripcion, d.canales, d.dias, d.desde, d.hasta, d.activa, body.secciones === undefined ? null : seccionesOk(body.secciones), body.orden === undefined ? null : toInt(body.orden)]);
       await guardarItems(db, c.id, body);
-      if (bump) bump(Number(c.sucursal_id));
+      await bumpTodos(c.sucursal_id == null ? null : Number(c.sucursal_id));
       return { ok: true };
     });
   });
@@ -122,7 +141,7 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
     permitir(user, 'posConfig');
     const c = await leer({ query }, toInt(params.id), user);
     await query('DELETE FROM pos_cartas WHERE id = $1', [c.id]);
-    if (bump) bump(Number(c.sucursal_id));
+    await bumpTodos(c.sucursal_id == null ? null : Number(c.sucursal_id));
     return { ok: true };
   });
   // Duplicar (en el mismo local o en otro): solo lleva los productos que se venden en el destino
@@ -130,18 +149,19 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
     permitir(user, 'posConfig');
     return tx(async (db) => {
       const c = await leer(db, toInt(params.id), user);
-      const destino = sucOk(user, toInt(body.sucursal_id) || Number(c.sucursal_id));
-      const mismo = destino === Number(c.sucursal_id);
+      const origen = c.sucursal_id == null ? null : Number(c.sucursal_id);
+      const destino = body.sucursal_id === undefined ? origen : sucOk(user, sucParam(body.sucursal_id));
+      const mismo = destino === origen;
       const nombre = str(body.nombre, 60) || (mismo ? `${c.nombre} (copia)`.slice(0, 60) : c.nombre);
       const { rows } = await db.query(`INSERT INTO pos_cartas (sucursal_id, nombre, descripcion, canales, dias, desde, hasta, activa, secciones, orden)
-        SELECT $2, $3, descripcion, canales, dias, desde, hasta, ${mismo ? 'FALSE' : 'activa'}, secciones, (SELECT COALESCE(max(orden), 0) + 10 FROM pos_cartas WHERE sucursal_id = $2) FROM pos_cartas WHERE id = $1 RETURNING id`, [c.id, destino, nombre]);
+        SELECT $2, $3, descripcion, canales, dias, desde, hasta, ${mismo ? 'FALSE' : 'activa'}, secciones, (SELECT COALESCE(max(orden), 0) + 10 FROM pos_cartas WHERE sucursal_id IS NOT DISTINCT FROM $2::int) FROM pos_cartas WHERE id = $1 RETURNING id`, [c.id, destino, nombre]);
       const nueva = Number(rows[0].id);
       const { rows: it } = await db.query(`INSERT INTO pos_carta_items (carta_id, producto_id, seccion, orden, precio)
         SELECT $2, i.producto_id, i.seccion, i.orden, i.precio FROM pos_carta_items i
-        WHERE i.carta_id = $1 AND (NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = i.producto_id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = i.producto_id AND ps.sucursal_id = $3))
+        WHERE i.carta_id = $1 AND ($3::int IS NULL OR NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = i.producto_id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = i.producto_id AND ps.sucursal_id = $3))
         RETURNING producto_id`, [c.id, nueva, destino]);
       const { rows: tot } = await db.query('SELECT count(*) AS n FROM pos_carta_items WHERE carta_id = $1', [c.id]);
-      if (bump) bump(destino);
+      await bumpTodos(destino);
       return { id: nueva, copiados: it.length, omitidos: Number(tot[0].n) - it.length };
     });
   });

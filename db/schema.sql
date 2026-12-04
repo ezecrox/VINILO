@@ -1368,3 +1368,5 @@ CREATE TABLE IF NOT EXISTS pos_carta_items (
   precio      NUMERIC(14,2),               -- precio propio de esta carta (si no, el del local)
   PRIMARY KEY (carta_id, producto_id)
 );
+-- Cartas de ambas sucursales: sucursal_id vacío = la usan todos los locales
+ALTER TABLE pos_cartas ALTER COLUMN sucursal_id DROP NOT NULL;
