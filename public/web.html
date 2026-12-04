@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#141010">
 <meta property="og:title" content="Vinilo · Vinilo Bar y El Galpón">
 <meta property="og:description" content="Reservá tu mesa, mirá la carta, pedí online y sumá Vinilo Coins.">
-<meta property="og:image" content="/gato.png">
+<meta property="og:image" content="/fotos/pizzas.jpg">
 <link rel="icon" href="/gato.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -108,6 +108,21 @@ section.sec { padding: 76px 0; }
 .horas { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: 15px; color: #4a3b35; background: var(--crema); border-radius: 14px; padding: 12px 14px; }
 .horas .hoy { font-weight: 900; color: var(--tinta); }
 .local .acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 4px; }
+
+/* Fotos */
+.galeria { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 230px; gap: 14px; }
+.galeria figure { margin: 0; position: relative; border-radius: 22px; overflow: hidden; background: var(--negro); }
+.galeria img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+.galeria figure:hover img { transform: scale(1.04); }
+.galeria figcaption { position: absolute; left: 12px; bottom: 12px; background: rgba(20,16,16,.82); color: var(--crema); font-weight: 900; font-size: 14px; padding: 6px 12px; border-radius: 99px; }
+.galeria .g1 { grid-column: span 2; grid-row: span 2; }
+.galeria .g2 { grid-row: span 2; }
+@media (max-width: 760px) { .galeria { grid-template-columns: 1fr 1fr; grid-auto-rows: 170px; gap: 10px; } .galeria .g1 { grid-column: span 2; } .galeria .g2 { grid-row: span 2; } }
+@media (prefers-reduced-motion: reduce) { .galeria img { transition: none; } }
+.local-foto { margin: -26px -26px 4px; height: 210px; border-radius: 22px 22px 0 0; overflow: hidden; position: relative; }
+.local-foto img { width: 100%; height: 100%; object-fit: cover; object-position: center 60%; }
+.ev-foto { margin: -26px -26px 6px; height: 260px; border-radius: 22px 22px 0 0; overflow: hidden; }
+.ev-foto img { width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
 
 /* Carta */
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -221,10 +236,11 @@ section.sec { padding: 76px 0; }
 /* Eventos */
 .eventos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
 .ev-card { background: #fff; border-radius: 24px; padding: 26px; border: 2px solid var(--linea); display: flex; flex-direction: column; gap: 10px; }
-.ev-card.dark { background: var(--negro); color: var(--crema); border-color: var(--negro); }
+.ev-card.dark { background: linear-gradient(180deg, rgba(20,16,16,.94) 0%, rgba(20,16,16,.7) 55%, rgba(20,16,16,.9) 100%), url(/fotos/platos-m.jpg) center / cover no-repeat; color: var(--crema); border-color: var(--negro); min-height: 360px; }
 .ev-card h3 { font-size: 30px; line-height: 1.05; }
-.ev-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.ev-tipo { background: var(--crema); border-radius: 18px; padding: 16px; font-weight: 800; }
+.ev-tipos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1000px) { .ev-tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ev-tipo { background: var(--crema); border-radius: 18px; padding: 14px 12px; font-weight: 800; font-size: 15px; overflow-wrap: anywhere; }
 .ev-tipo svg { color: var(--rojo); display: block; margin-bottom: 8px; }
 @media (max-width: 820px) { .eventos { grid-template-columns: 1fr; } }
 
@@ -291,6 +307,18 @@ footer a:hover { color: #fff; text-decoration: underline; }
     </div>
   </section>
 
+  <section class="sec" id="fotos" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-cab"><div><p class="eyebrow">Así se vive</p><h2 class="disp">Pizza, tragos y noche larga</h2></div><a class="btn rojo" href="#reservar">Reservar mesa</a></div>
+      <div class="galeria">
+        <figure class="g1"><img src="/fotos/pizzas.jpg" srcset="/fotos/pizzas-m.jpg 640w, /fotos/pizzas.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="Pizzas con pesto, burrata, espinaca y tomates cherry sobre la barra" loading="lazy"><figcaption>Pizzas de la casa</figcaption></figure>
+        <figure class="g2"><img src="/fotos/horno.jpg" srcset="/fotos/horno-m.jpg 640w, /fotos/horno.jpg 1080w" sizes="(max-width: 760px) 50vw, 25vw" alt="Pizzero sacando una pizza del horno" loading="lazy"><figcaption>Del horno a la mesa</figcaption></figure>
+        <figure><img src="/fotos/tragos-m.jpg" alt="Tres tragos sobre la barra: un spritz, un sour y uno cítrico con hielo" loading="lazy"><figcaption>Tragos</figcaption></figure>
+        <figure><img src="/fotos/platos-m.jpg" alt="Mesa con platos para compartir" loading="lazy"><figcaption>Para compartir</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
   <section class="sec" id="carta" style="padding-top:0">
     <div class="wrap">
       <div class="sec-cab"><div><p class="eyebrow">La carta</p><h2 class="disp">¿Qué vas a pedir?</h2></div><a class="btn rojo" href="/pedir" id="carta-pedir">Pedir online</a></div>
@@ -330,6 +358,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
       <div class="sec-cab"><div><p class="eyebrow">Eventos y grupos</p><h2 class="disp">Festejá con nosotros</h2></div><p>Cumpleaños, fin de año de la empresa, despedidas o el after office de todo el equipo. Te armamos un menú por persona.</p></div>
       <div class="eventos">
         <div class="ev-card">
+          <div class="ev-foto"><img src="/fotos/fachada-m.jpg" srcset="/fotos/fachada-m.jpg 640w, /fotos/fachada.jpg 1080w" sizes="(max-width: 820px) 100vw, 50vw" alt="La entrada del Galpón Vinilo iluminada de noche, con gente en la puerta" loading="lazy"></div>
           <div class="ev-tipos">
             <div class="ev-tipo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>Cumpleaños</div>
             <div class="ev-tipo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>Empresas</div>
@@ -453,6 +482,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
     const ls = info.locales;
     const hoy = dowDe(hoyBA());
     $('#locales-lista').innerHTML = ls.length ? ls.map((l) => `<article class="local">
+      ${/galp/i.test(l.nombre) ? '<div class="local-foto"><img src="/fotos/vereda-m.jpg" srcset="/fotos/vereda-m.jpg 640w, /fotos/vereda.jpg 1080w" sizes="(max-width: 760px) 100vw, 50vw" alt="La vereda del Galpón de noche, con lucecitas y sillones" loading="lazy"></div>' : ''}
       <div class="local-cab"><img src="${logo(l.nombre)}" alt=""><div><h3 class="disp">${esc(lindo(l.nombre))}</h3>${l.titulo ? `<small>${esc(l.titulo)}</small>` : ''}</div></div>
       <div><span class="estado ${l.abierto ? 'si' : ''}">${l.abierto ? 'Abierto ahora' : 'Cerrado ahora'}</span></div>
       ${l.descripcion ? `<p class="desc">${esc(l.descripcion)}</p>` : ''}
