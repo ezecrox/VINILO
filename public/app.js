@@ -2208,59 +2208,38 @@
   };
 
   // ---------- Juegos: Pizzaiolo de la Noche (QR) ----------
-  // ---------- Escena previa de los juegos: Sr. Pizzaiolo, horno napolitano, pizzas y logo del Galpón ----------
-  const PIZZA_SVG = `<g><circle r="40" fill="#e0a24a"/><circle r="31" fill="#d8301f"/><circle cx="-12" cy="-8" r="8" fill="#fbf3df"/><circle cx="11" cy="-12" r="7" fill="#fbf3df"/><circle cx="4" cy="12" r="8" fill="#fbf3df"/><circle cx="-14" cy="12" r="5" fill="#fbf3df"/><ellipse cx="14" cy="6" rx="7" ry="3.5" fill="#2f8f3c" transform="rotate(35 14 6)"/>${Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * Math.PI * 2; return `<circle cx="${(Math.cos(a) * 37).toFixed(1)}" cy="${(Math.sin(a) * 37).toFixed(1)}" r="3" fill="#7a3a12"/>`; }).join('')}</g>`;
-  function escenaPrevia({ titulo, texto, qr = '', extra = '' }) {
-    const pizzas = [[180, 120, 0.9, 0], [520, 70, 0.6, 2], [760, 150, 0.7, 4], [1380, 110, 0.8, 1], [1500, 380, 0.55, 3], [300, 330, 0.5, 5]];
-    return `<div class="esc">
-      <svg class="esc-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="esc-cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1d15"/><stop offset="1" stop-color="#150b08"/></linearGradient>
-          <pattern id="esc-lad" width="80" height="40" patternUnits="userSpaceOnUse"><rect width="80" height="40" fill="none"/><path d="M0 39.5h80M40 0v20M0 20h80M79.5 20v20" stroke="#000" stroke-opacity=".28" stroke-width="3"/></pattern>
-          <pattern id="esc-mos" width="26" height="22" patternUnits="userSpaceOnUse"><rect width="26" height="22" fill="#b4482b"/><rect x="2" y="2" width="22" height="8" rx="3" fill="#c9603a"/><rect x="-11" y="13" width="22" height="8" rx="3" fill="#9c3a22"/><rect x="15" y="13" width="22" height="8" rx="3" fill="#a94025"/></pattern>
-          <radialGradient id="esc-fuego" cx="50%" cy="85%" r="70%"><stop offset="0" stop-color="#ffe07a"/><stop offset=".4" stop-color="#ff8a1f"/><stop offset="1" stop-color="#7a1f0a" stop-opacity="0"/></radialGradient>
-          <linearGradient id="esc-mad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5532"/><stop offset="1" stop-color="#5a321b"/></linearGradient>
-          <g id="esc-pz">${PIZZA_SVG}</g>
-        </defs>
-        <rect width="1600" height="900" fill="url(#esc-cielo)"/><rect width="1600" height="760" fill="url(#esc-lad)"/>
-        ${pizzas.map(([x, y, s, d]) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="esc-flota" style="animation-delay:-${d}s"><use href="#esc-pz"/></g></g>`).join('')}
-        <!-- horno napolitano -->
-        <g class="esc-horno">
-          <rect x="330" y="250" width="70" height="140" fill="#8f3a22"/><rect x="318" y="240" width="94" height="22" rx="4" fill="#6e2a17"/>
-          ${[0, 1, 2].map((i) => `<circle class="esc-humo" cx="365" cy="230" r="${18 + i * 6}" fill="#9a8a84" style="animation-delay:${i * 1.1}s"/>`).join('')}
-          <path d="M110 770V600Q110 330 365 330T620 600V770Z" fill="url(#esc-mos)"/><path d="M110 600Q110 330 365 330T620 600" fill="none" stroke="#7d2c16" stroke-width="10"/>
-          <ellipse class="esc-brillo" cx="365" cy="760" rx="330" ry="160" fill="url(#esc-fuego)" opacity=".55"/>
-          <path d="M235 770V650Q235 540 365 540T495 650V770Z" fill="#1c0a05" stroke="#e7d2b8" stroke-width="12"/>
-          <g class="esc-llamas">${[[290, 1], [335, 1.25], [380, 0.95], [425, 1.15]].map(([x, s], i) => `<path d="M${x} 760c-22-34 4-60 14-96 12 36 40 62 18 96z" fill="${i % 2 ? '#ffb13b' : '#ff7a1f'}" style="transform-origin:${x + 10}px 760px;animation-delay:-${i * 0.23}s;--s:${s}"/>`).join('')}</g>
-          <rect x="300" y="350" width="130" height="34" rx="8" fill="#e7d2b8"/><text x="365" y="374" text-anchor="middle" font-family="Lilita One, Nunito, sans-serif" font-size="22" fill="#7d2c16">VINILO</text>
-        </g>
-        <rect y="760" width="1600" height="140" fill="url(#esc-mad)"/><rect y="760" width="1600" height="10" fill="#a56a40"/>
-        <!-- Sr. Pizzaiolo -->
-        <g transform="translate(-230 0)"><g class="esc-chef">
-          <ellipse cx="960" cy="800" rx="150" ry="18" fill="#000" opacity=".3"/>
-          <path d="M840 800V640q0-70 120-80 120 10 120 80v160z" fill="#f7f4ef"/><path d="M960 560v240" stroke="#ddd5cc" stroke-width="4"/>
-          ${[610, 660, 710, 760].map((y) => `<circle cx="935" cy="${y}" r="6" fill="#c9bfb4"/><circle cx="985" cy="${y}" r="6" fill="#c9bfb4"/>`).join('')}
-          <path d="M915 560l45 46 45-46z" fill="#c8281e"/>
-          <g class="esc-brazo"><path d="M1060 610q70-40 100-120" stroke="#f7f4ef" stroke-width="44" stroke-linecap="round" fill="none"/><circle cx="1162" cy="482" r="24" fill="#f1c19a"/>
-            <path d="M1170 470l90-150" stroke="#8a5532" stroke-width="14" stroke-linecap="round"/><ellipse cx="1280" cy="300" rx="78" ry="26" fill="#c79a5c" transform="rotate(-58 1280 300)"/>
-            <g transform="translate(1282 296) rotate(-58) scale(.85 .3)"><use href="#esc-pz"/></g></g>
-          <path d="M860 610q-60 30-50 110" stroke="#f7f4ef" stroke-width="44" stroke-linecap="round" fill="none"/><circle cx="812" cy="724" r="24" fill="#f1c19a"/>
-          <g class="esc-masa"><g transform="translate(812 640) scale(.7)"><use href="#esc-pz"/></g></g>
-          <circle cx="960" cy="470" r="86" fill="#f1c19a"/><circle cx="876" cy="476" r="16" fill="#e8ad86"/><circle cx="1044" cy="476" r="16" fill="#e8ad86"/>
-          <circle cx="915" cy="500" r="17" fill="#ee8c7a" opacity=".55"/><circle cx="1005" cy="500" r="17" fill="#ee8c7a" opacity=".55"/>
-          <g class="esc-ojos"><ellipse cx="930" cy="455" rx="9" ry="12" fill="#2b1810"/><ellipse cx="990" cy="455" rx="9" ry="12" fill="#2b1810"/></g>
-          <path d="M912 430q18-12 36 0M972 430q18-12 36 0" stroke="#2b1810" stroke-width="6" fill="none" stroke-linecap="round"/>
-          <circle cx="960" cy="485" r="15" fill="#e39a76"/>
-          <path d="M960 505c-20-10-46-10-64 8 6-26 40-30 64-18 24-12 58-8 64 18-18-18-44-18-64-8z" fill="#2b1810"/>
-          <path d="M935 530q25 18 50 0" stroke="#8c3b2a" stroke-width="5" fill="none" stroke-linecap="round"/>
-          <rect x="890" y="365" width="140" height="34" rx="6" fill="#f7f4ef"/><circle cx="905" cy="330" r="42" fill="#fff"/><circle cx="960" cy="305" r="52" fill="#fff"/><circle cx="1015" cy="330" r="42" fill="#fff"/>
-          <rect x="890" y="380" width="140" height="10" fill="#e6dfd6"/>
-        </g></g>
-        <g transform="translate(-340 -120)"><g class="esc-globo"><path d="M1040 200h300a28 28 0 0 1 28 28v70a28 28 0 0 1-28 28h-220l-40 40 6-40h-46a28 28 0 0 1-28-28v-70a28 28 0 0 1 28-28z" fill="#fff"/>
-          <text x="1190" y="275" text-anchor="middle" font-family="Lilita One, Nunito, sans-serif" font-size="40" fill="#c8281e">¡Listo para jugar!</text></g></g>
-      </svg>
-      <div class="esc-logo"><img src="/logo.png" alt="El Galpón"></div>
-      <div class="esc-panel">${qr ? `<div class="esc-qr">${qr}</div>` : ''}<div><h2>${esc(titulo)}</h2><p>${esc(texto)}</p>${extra}</div></div>
+  // ---------- Pantalla de entrada de los juegos: minimalista, con los logos de los dos locales y un emblema por juego ----------
+  const JUEGOS_EMB = {
+    pizzaiolo: { nombre: 'Pizzaiolo de la Noche', color: '#c8281e', etiqueta: '#c8281e',
+      icono: '<circle cx="105" cy="108" r="14"/><circle cx="120" cy="99" r="17"/><circle cx="135" cy="108" r="14"/><rect x="100" y="108" width="40" height="24" rx="3"/><rect x="100" y="126" width="40" height="6" fill="#e2d6c4"/>' },
+    guerra: { nombre: 'Guerra de Hornos', color: '#d8501f', etiqueta: 'url(#emb-mitad)',
+      icono: '<g transform="rotate(40 120 120)"><rect x="117" y="104" width="6" height="40" rx="3"/><ellipse cx="120" cy="100" rx="13" ry="16"/></g><g transform="rotate(-40 120 120)"><rect x="117" y="104" width="6" height="40" rx="3"/><ellipse cx="120" cy="100" rx="13" ry="16"/></g>' },
+    laberinto: { nombre: 'Laberinto del Pizzaiolo', color: '#f5c232', etiqueta: '#f5c232',
+      icono: '<g fill="none" stroke="#141010" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M96 92h48v56H96V104"/><path d="M108 104h24v32h-24v-12"/><path d="M120 116v8"/></g><circle cx="120" cy="124" r="4" fill="#c8281e"/>' },
+    karts: { nombre: 'Gran Premio Delivery', color: '#e23a2a', etiqueta: '#c8281e',
+      icono: `<rect x="100" y="94" width="4" height="46" rx="2"/>${Array.from({ length: 12 }, (_, k) => { const c = k % 4, f = Math.floor(k / 4); return `<rect x="${104 + c * 9}" y="${96 + f * 8}" width="9" height="8" fill="${(c + f) % 2 ? '#141010' : '#fdf6ec'}"/>`; }).join('')}` },
+    pong: { nombre: 'Pong Pizza', color: '#2f8f3c', etiqueta: '#2f8f3c',
+      icono: '<rect x="95" y="98" width="7" height="28" rx="3"/><rect x="138" y="114" width="7" height="28" rx="3"/><circle cx="121" cy="117" r="9" fill="#f5c232" stroke="#c8281e" stroke-width="3"/>' },
+  };
+  function emblemaJuego(k) {
+    const j = JUEGOS_EMB[k] || JUEGOS_EMB.pizzaiolo;
+    return `<svg class="escm-emb" viewBox="0 0 240 240" role="img" aria-label="${esc(j.nombre)}">
+      <defs><linearGradient id="emb-mitad" x1="0" y1="0" x2="1" y2="0"><stop offset=".5" stop-color="#c8281e"/><stop offset=".5" stop-color="#2f8f3c"/></linearGradient>
+        <path id="emb-aro-${k}" d="M120 120m-90 0a90 90 0 1 1 180 0a90 90 0 1 1-180 0"/></defs>
+      <circle cx="120" cy="120" r="118" fill="#0b0909"/>
+      ${[64, 70, 76, 82, 100, 106, 112].map((r) => `<circle cx="120" cy="120" r="${r}" fill="none" stroke="#fff" stroke-opacity=".07"/>`).join('')}
+      <g class="escm-brillo"><path d="M120 120L120 2A118 118 0 0 1 184 21Z" fill="#fff" opacity=".07"/><path d="M120 120L120 238A118 118 0 0 1 56 219Z" fill="#fff" opacity=".05"/></g>
+      <text font-family="Lilita One, Nunito, sans-serif" font-size="14" letter-spacing="3" fill="#f5c232"><textPath href="#emb-aro-${k}" startOffset="0" textLength="556" lengthAdjust="spacing">${esc(j.nombre.toUpperCase())} · VINILO BAR · EL GALPÓN ·</textPath></text>
+      <circle cx="120" cy="120" r="56" fill="${j.etiqueta}"/>
+      <g fill="#fdf6ec">${j.icono}</g>
+    </svg>`;
+  }
+  function escenaPrevia({ juego = 'pizzaiolo', texto, qr = '', extra = '' }) {
+    const j = JUEGOS_EMB[juego] || JUEGOS_EMB.pizzaiolo;
+    return `<div class="esc esc-min" style="--ac:${j.color}">
+      <div class="escm-marcas"><span><img src="/gato.png" alt="Vinilo Bar"></span><span><img src="/logo.png" alt="El Galpón"></span><em>Vinilo Bar · El Galpón</em></div>
+      <div class="escm-centro">${emblemaJuego(juego)}<div class="escm-tit"><small>Juego de la casa</small><h2>${esc(j.nombre)}</h2><p>${esc(texto)}</p></div></div>
+      <div class="escm-qr">${qr ? `<div class="esc-qr">${qr}</div>` : ''}<b>Escaneá y anotate</b><small>Tu celular es el control</small>${extra}</div>
     </div>`;
   }
   // Conteo de 10 a 0 a pantalla completa (sincronizado con la hora en que arranca)
@@ -2343,7 +2322,7 @@
       $('#pz-sub').textContent = `${d.sucursal.nombre} · jornada del ${fmtDia(d.fecha)}${d.activo ? '' : ' · ⏸ juego pausado'}${cerrado ? ' · esperando que lo inicies' : ''}`;
       if ($('#pz-ini')) { $('#pz-ini').hidden = !cerrado; $('#pz-fin').hidden = cerrado; }
       if (cerrado) {
-        $('#pz-body').innerHTML = `<div class="pz-esc">${escenaPrevia({ titulo: '¡Escaneá y anotate!', texto: 'Poné tu nombre en el celular. El juego arranca cuando el Sr. Pizzaiolo dé la orden.', qr: d.qr,
+        $('#pz-body').innerHTML = `<div class="pz-esc">${escenaPrevia({ juego: 'pizzaiolo', texto: 'Poné tu nombre en el celular. El juego arranca cuando el Sr. Pizzaiolo dé la orden.', qr: d.qr,
           extra: d.premio ? `<div class="pz-premio" style="margin-top:10px">🏆 ${esc(d.premio)}</div>` : '' })}</div>`;
         return;
       }
@@ -2800,7 +2779,7 @@
     let montada = false;
     const pintar = () => {
       const w = $('#gh-wrap'); if (!w) return;
-      if (G.fase === 'previa' || G.fase === 'conteo10') { montada = false; w.innerHTML = `<div class="pz-esc">${escenaPrevia({ titulo: '¡Guerra de Hornos!', texto: `Dos equipos, ${max} por lado. Escaneá el QR, poné tu nombre y te toca Tomate 🍅 o Albahaca 🌿. ¡Amasado, armado, horneado y la pala final!`, qr: qrSvg,
+      if (G.fase === 'previa' || G.fase === 'conteo10') { montada = false; w.innerHTML = `<div class="pz-esc">${escenaPrevia({ juego: 'guerra', texto: `Dos equipos, ${max} por lado. Escaneá el QR, poné tu nombre y te toca Tomate 🍅 o Albahaca 🌿. ¡Amasado, armado, horneado y la pala final!`, qr: qrSvg,
         extra: `<p class="pg-cod">🍅 ${delEq('tomate').length}/${max} · 🌿 ${delEq('albahaca').length}/${max} · Sala <b>${esc(sala || '…')}</b></p>` })}</div>`; return; }
       if (!montada) { w.innerHTML = arena(); montada = true; pintarJugadores(); }
       const arenaEl = $('#gh-arena'); arenaEl.dataset.ronda = ronda() ? ronda().id : ''; arenaEl.dataset.fase = G.fase;
@@ -2948,7 +2927,7 @@
     const contar = () => { const el = $('#lb-n'); if (el) el.textContent = J.filter((j) => j.conectado).length; };
     const pintar = () => {
       const w = $('#lb-wrap'); if (!w) return;
-      if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ titulo: '¡Laberinto del Pizzaiolo!', texto: 'Sos un pizzaiolo con la pizza en la pala, en primera persona. Encontrá el horno antes que nadie. Si te cruzás a otro en un pasillo… ¡palazo!', qr: qrSvg,
+      if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ juego: 'laberinto', texto: 'Sos un pizzaiolo con la pizza en la pala, en primera persona. Encontrá el horno antes que nadie. Si te cruzás a otro en un pasillo… ¡palazo!', qr: qrSvg,
         extra: `<p class="pg-cod">👥 ${J.length} en la salida · Sala <b>${esc(sala || '…')}</b></p>` })}</div>`; botones(); return; }
       w.innerHTML = `<div class="lb-arena" id="lb-arena">
           <div class="lb-lado">
@@ -3127,7 +3106,7 @@
     const colorDe = (id) => (J.find((j) => j.id === id) || {}).c || '#888';
     const pintar = () => {
       const w = $('#gp-wrap'); if (!w) return;
-      if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ titulo: '¡Gran Premio Delivery!', texto: 'Carrera de autos de delivery al estilo Fórmula 1. Cada uno maneja desde su celular: agarrá cajas de pizza para tener turbo, aceite de oliva, bolas de muzza y escudo. ¡El primero en llevar la pizza a la meta gana!', qr: qrSvg,
+      if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ juego: 'karts', texto: 'Carrera de autos de delivery al estilo Fórmula 1. Cada uno maneja desde su celular: agarrá cajas de pizza para tener turbo, aceite de oliva, bolas de muzza y escudo. ¡El primero en llevar la pizza a la meta gana!', qr: qrSvg,
         extra: `<p class="pg-cod">🏎️ ${J.length} en la grilla · Sala <b>${esc(sala || '…')}</b></p>` })}</div>`; botones(); return; }
       w.innerHTML = `<div class="gp-arena">
           <div class="gp-pantalla">
@@ -3385,7 +3364,7 @@
     const slot = (l) => `<div class="pg-slot ${l} ${J[l] ? (J[l].conectado ? 'ok' : 'off') : ''}"><span>${l === 'izq' ? 'Pala roja' : 'Pala verde'}</span><b>${J[l] ? esc(J[l].nombre) + (J[l].conectado ? '' : ' (desconectado)') : 'Esperando jugador…'}</b></div>`;
     const pintarOver = () => {
       let h = '';
-      if (G.fase === 'previa' || G.fase === 'conteo10') h = escenaPrevia({ titulo: '¡Pong Pizza!', texto: 'Escaneá el QR, poné tu nombre y tu celular es el control. Se juega de a dos.', qr: qrSvg,
+      if (G.fase === 'previa' || G.fase === 'conteo10') h = escenaPrevia({ juego: 'pong', texto: 'Escaneá el QR, poné tu nombre y tu celular es el control. Se juega de a dos.', qr: qrSvg,
         extra: `${slot('izq')}${slot('der')}<p class="pg-cod">Sala <b>${esc(sala || '…')}</b></p>` });
       else if (G.fase === 'esperando' || G.fase === 'pausa') h = `<div class="pg-espera"><div class="pg-qr">${qrSvg}</div><div><h2>${G.fase === 'pausa' ? 'Partido en pausa' : '¡Escaneá y jugá!'}</h2>
         <p>${G.fase === 'pausa' ? 'Se desconectó un jugador. Si vuelve a entrar, el partido sigue.' : 'Escaneá el QR con el celular, poné tu nombre y tu celular se vuelve el control. Se juega de a dos.'}</p>${slot('izq')}${slot('der')}<p class="pg-cod">Sala <b>${esc(sala || '…')}</b></p></div></div>`;

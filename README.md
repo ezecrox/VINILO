@@ -397,7 +397,7 @@ El sistema reemplaza a Fudo como punto de venta. **Transición**: se usan los do
 - El servidor (`src/karts.js`, WebSocket `/ws/karts`) valida posiciones, cuenta vueltas, arma el ranking y la tabla final con tiempos y premios.
 
 ### Inicio de los juegos (Pizzaiolo y Pong)
-- Los juegos arrancan **cerrados**: la pantalla muestra la escena de espera (Sr. Pizzaiolo con su pala, horno napolitano con fuego, pizzas volando y logo del Galpón) con el QR para anotarse.
+- Los juegos arrancan **cerrados**: la pantalla de entrada es minimalista, con los logos de Vinilo Bar y El Galpón arriba, el emblema del juego (un disco de vinilo con el nombre alrededor y un ícono en la etiqueta: gorro de chef, palas cruzadas, laberinto, bandera a cuadros o paletas), el nombre, una línea de cómo se juega y el QR para anotarse.
 - **▶ Iniciar juego** (permiso `juegosControl`) muestra en la pantalla y en los celulares un conteo de **10 a 0** sincronizado (hora del servidor). En el Pizzaiolo, los que ya se anotaron arrancan solos al llegar a cero; en el Pong, al terminar el conteo empieza el partido (con su 3‑2‑1) cuando están los dos jugadores.
 - **⏹ Terminar juego** vuelve a la escena de espera. Estado del Pizzaiolo por sucursal en `app_config` (`juego_estado_<id>`).
 - Pong más rápido: el celular manda cada movimiento en el próximo cuadro (~60/s) y la pantalla sigue a la pala casi sin suavizado.
