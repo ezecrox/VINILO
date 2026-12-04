@@ -162,9 +162,36 @@
     arbol: lienzo(120, 180, (g) => { g.fillStyle = '#5a3a22'; g.fillRect(54, 110, 12, 70); for (let k = 0; k < 22; k++) { g.fillStyle = ['#2f6b37', '#3b7d43', '#265a2e'][k % 3]; g.beginPath(); g.arc(60 + Math.cos(k * 2.3) * (14 + k % 4 * 8), 70 + Math.sin(k * 2.3) * (14 + k % 3 * 10), 22, 0, 7); g.fill(); } }),
     pino: lienzo(90, 200, (g) => { g.fillStyle = '#5a3a22'; g.fillRect(40, 160, 10, 40); for (let k = 0; k < 5; k++) { g.fillStyle = k % 2 ? '#24572c' : '#2f6b37'; g.beginPath(); g.moveTo(45, 10 + k * 26); g.lineTo(85, 70 + k * 22); g.lineTo(5, 70 + k * 22); g.fill(); } }),
     cubiertas: lienzo(90, 60, (g) => { for (let f = 0; f < 3; f++) for (let c = 0; c < 4 - (f ? 1 : 0); c++) { const x = 12 + c * 22 + (f % 2) * 11, y = 50 - f * 16; g.fillStyle = '#1b1b1b'; g.beginPath(); g.ellipse(x, y, 11, 8, 0, 0, 7); g.fill(); g.fillStyle = (c + f) % 2 ? '#c8281e' : '#f6ede3'; g.fillRect(x - 11, y - 2, 22, 3); } }),
-    tribuna: lienzo(300, 150, (g) => { g.fillStyle = '#8a929c'; g.beginPath(); g.moveTo(0, 150); g.lineTo(0, 60); g.lineTo(300, 20); g.lineTo(300, 150); g.fill();
-      g.fillStyle = '#c8281e'; g.fillRect(0, 0, 300, 12); g.fillStyle = '#f6ede3'; for (let x = 0; x < 300; x += 30) g.fillRect(x, 0, 15, 12);
-      for (let f = 0; f < 7; f++) for (let x = 6; x < 296; x += 9) { const y = 70 - x * 40 / 300 + f * 12; g.fillStyle = ['#f5c232', '#c8281e', '#3d86e0', '#f6ede3', '#2f8f3c', '#141010'][(x * 7 + f * 3) % 6]; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); } }),
+    tribuna: lienzo(420, 200, (g, W, H) => {
+      // techo voladizo con columnas, gradas escalonadas con butacas y gente, y baranda con publicidad abajo
+      const sem0 = 4242; let q = sem0; const r = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
+      g.fillStyle = '#3b4148'; for (const x of [16, W / 2 - 4, W - 24]) g.fillRect(x, 30, 8, H - 30);
+      g.fillStyle = '#2b3036'; g.beginPath(); g.moveTo(0, 30); g.lineTo(W, 18); g.lineTo(W, 30); g.lineTo(0, 42); g.closePath(); g.fill();
+      g.fillStyle = '#c8281e'; g.fillRect(0, 40, W, 3);
+      const filas = 7, y0 = 48, alto = 15, colores = ['#c8281e', '#c8281e', '#1d4fb8', '#f5c232'];
+      for (let f = 0; f < filas; f++) {
+        const y = y0 + f * alto;
+        g.fillStyle = f % 2 ? '#9aa1a9' : '#a9b0b7'; g.fillRect(0, y, W, alto);                        // escalón
+        g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y + alto - 3, W, 3);
+        for (let x = 6; x < W - 4; x += 12) {
+          const bloque = Math.floor(x / 105) % colores.length;
+          g.fillStyle = colores[bloque]; g.fillRect(x, y + 5, 9, alto - 7);                           // butaca
+          if (r() < .62) {                                                                             // espectador
+            const cam = ['#f6ede3', '#141010', '#c8281e', '#7fc8ff', '#2f8f3c', '#f5c232', '#3d86e0'][Math.floor(r() * 7)];
+            g.fillStyle = cam; g.fillRect(x, y - 1, 9, 9);
+            g.fillStyle = ['#f1c19a', '#d9a27a', '#b07a55'][Math.floor(r() * 3)]; g.beginPath(); g.arc(x + 4.5, y - 4, 3.6, 0, 7); g.fill();
+            if (r() < .18) { g.strokeStyle = g.fillStyle; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 1, y); g.lineTo(x - 2, y - 9); g.moveTo(x + 8, y); g.lineTo(x + 11, y - 9); g.stroke(); }
+          }
+        }
+      }
+      // banderas argentinas y de la casa
+      for (const [x, c1, c2] of [[70, '#7fc8ff', '#fff'], [210, '#c8281e', '#f5c232'], [330, '#7fc8ff', '#fff']]) { g.fillStyle = '#ddd'; g.fillRect(x, y0 - 2, 2, 30); g.fillStyle = c1; g.fillRect(x + 2, y0 - 2, 22, 5); g.fillStyle = c2; g.fillRect(x + 2, y0 + 3, 22, 5); g.fillStyle = c1; g.fillRect(x + 2, y0 + 8, 22, 5); }
+      // baranda y franja de publicidad
+      const yb = y0 + filas * alto; g.fillStyle = '#141010'; g.fillRect(0, yb, W, H - yb);
+      g.fillStyle = '#f5c232'; g.font = `20px ${FUENTE}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('VINILO BAR  ·  EL GALPÓN  ·  VINILO COINS', W / 2, yb + (H - yb) / 2 + 1);
+      g.strokeStyle = '#d0d4d8'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, yb - 1); g.lineTo(W, yb - 1); g.stroke();
+    }),
     boxes: lienzo(260, 120, (g) => { g.fillStyle = '#e9e3d5'; g.fillRect(0, 20, 260, 100); g.fillStyle = '#141010'; g.fillRect(0, 10, 260, 14); g.fillStyle = '#f5c232'; g.font = `16px ${FUENTE}`; g.textAlign = 'center'; g.fillText('PITS · DELIVERY', 130, 22);
       for (let k = 0; k < 4; k++) { g.fillStyle = '#2b2b2b'; g.fillRect(10 + k * 62, 50, 54, 70); g.fillStyle = ['#c8281e', '#3d86e0', '#f5c232', '#2f8f3c'][k]; g.fillRect(10 + k * 62, 44, 54, 6); } }),
     largada: lienzo(420, 160, (g) => { g.fillStyle = '#2b2b2b'; g.fillRect(6, 30, 12, 130); g.fillRect(402, 30, 12, 130); g.fillStyle = '#141010'; g.fillRect(0, 0, 420, 44);
@@ -273,7 +300,7 @@
   };
   Object.assign(SP, lienzoSP);
   // ancho en el mundo (en anchos de pista) de cada sprite
-  const ANCHO = { valla: 0.75, reflector: 0.28, banderillero: 0.3, puente: 2.8, carpa: 0.6, foodtruck: 0.75, silo: 0.9, molino: 0.7, vaca: 0.22, tanque: 0.55, publico: 1.4, arbol: 0.9, pino: 0.6, cubiertas: 0.5, tribuna: 2.2, boxes: 2.2, largada: 2.6, cartel: 1.45, bandera: 0.25, cono: 0.1, pizzaGigante: 1.1, caja: 0.22, cerveza: 0.17, aceite: 0.45, bola: 0.2, auto: 0.34 };
+  const ANCHO = { valla: 0.75, reflector: 0.28, banderillero: 0.3, puente: 2.8, carpa: 0.6, foodtruck: 0.75, silo: 0.9, molino: 0.7, vaca: 0.22, tanque: 0.55, publico: 1.4, arbol: 0.9, pino: 0.6, cubiertas: 0.5, tribuna: 2.1, boxes: 2.2, largada: 2.6, cartel: 1.45, bandera: 0.25, cono: 0.1, pizzaGigante: 1.1, caja: 0.22, cerveza: 0.17, aceite: 0.45, bola: 0.2, auto: 0.34 };
 
   // ---------- escenografía (fija por pista) ----------
   const escenarios = new Map();
@@ -283,7 +310,7 @@
     const porSeg = Array.from({ length: P.n }, () => []);
     const poner = (i, img, x, ancho) => porSeg[((i % P.n) + P.n) % P.n].push({ img, x, ancho });
     poner(4, SP.largada, 0, ANCHO.largada);
-    for (let i = 8; i < 60; i += 9) { poner(i, SP.tribuna, -1.9, ANCHO.tribuna); poner(i + 4, SP.tribuna, 1.9, ANCHO.tribuna); }
+    for (let i = 10; i < 60; i += 16) { poner(i, SP.tribuna, -2.5, ANCHO.tribuna); poner(i + 8, SP.tribuna, 2.5, ANCHO.tribuna); }
     for (let i = P.n - 40; i < P.n; i += 10) poner(i, SP.boxes, -2.1, ANCHO.boxes);
     for (let i = 70; i < P.n - 40; i++) {
       const s = P.segs[i];
@@ -302,7 +329,7 @@
       if (i % 160 === 100) poner(i, SP.pizzaGigante, (s.curva > 0 ? -1 : 1) * 2.4, ANCHO.pizzaGigante);
       if (i % 61 === 30) poner(i, SP.bandera, (rnd() < .5 ? -1 : 1) * 1.3, ANCHO.bandera);
       if (Math.abs(s.curva) > 2.5 && i % 7 === 3) poner(i, SP.cono, -Math.sign(s.curva) * 1.15, ANCHO.cono);
-      if (i % 120 === 60) for (let k = 0; k < 4; k++) poner(i + k * 4, SP.tribuna, (s.curva > 0 ? -1 : 1) * 2.0, ANCHO.tribuna);
+      if (i % 120 === 60) for (let k = 0; k < 2; k++) poner(i + k * 10, SP.tribuna, (s.curva > 0 ? -1 : 1) * 2.6, ANCHO.tribuna);
     }
     // puentes de publicidad sobre la pista, en las rectas más largas
     let corrida = 0, puestos = 0;

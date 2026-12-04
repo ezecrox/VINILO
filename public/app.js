@@ -3037,7 +3037,7 @@
   }
   VIEWS.karts = async (main) => {
     if (VIEWS.karts._fin) VIEWS.karts._fin();
-    await cargarScript('/kart-pistas.js?v=4'); await cargarScript('/kart-motor.js?v=4');
+    await cargarScript('/kart-pistas.js?v=4'); await cargarScript('/kart-motor.js?v=5');
     const KP = window.KartPistas, control = puede('juegosControl');
     main.innerHTML = `<div class="pz gp">
       <div class="pz-top"><div class="pz-marca"><img src="/gato.png" alt=""><div><h1>Gran Premio Delivery</h1><p id="gp-sub">Conectando…</p></div></div>
