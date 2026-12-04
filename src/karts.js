@@ -11,7 +11,7 @@ const salas = new Map();
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const COLORES = ['#c8281e', '#3d86e0', '#2f8f3c', '#f5c232', '#8e44ad', '#ff8a1f', '#16a5a5', '#e8579b', '#6b4f2a', '#4a4a4a', '#1d1d1d', '#9fb6cf'];
 const PODERES = { turbo: '🔥 Turbo', aceite: '🫒 Aceite de oliva', bola: '🧀 Bola de muzza', escudo: '🛡️ Escudo de pala' };
-const CFG_INICIAL = { pista: 1, vueltas: 3, premios: 3, premio: 'Cerveza gratis', ganador: true, maxSpeed: true, fueraPista: true };
+const CFG_INICIAL = { pista: 1, vueltas: 3, premios: 3, premio: 'Cerveza gratis', ganador: true, maxSpeed: true, fueraPista: true, boxes: true };
 const siNo = (v, base) => (v === undefined ? base : v === true || v === 'true' || v === 1);
 const FUERA = 1.08;   // |x| más allá del pianito = fuera de pista
 const limpiarCfg = (c = {}, base = CFG_INICIAL) => ({
@@ -22,6 +22,7 @@ const limpiarCfg = (c = {}, base = CFG_INICIAL) => ({
   ganador: siNo(c.ganador, base.ganador),
   maxSpeed: siNo(c.maxSpeed, base.maxSpeed !== false),
   fueraPista: siNo(c.fueraPista, base.fueraPista !== false),
+  boxes: siNo(c.boxes, base.boxes !== false),
 });
 const nuevoCodigo = () => { let c; do { c = Array.from({ length: 4 }, () => LETRAS[crypto.randomInt(LETRAS.length)]).join(''); } while (salas.has(c)); return c; };
 const limpiarNombre = (n) => String(n || '').replace(/[<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
@@ -72,7 +73,7 @@ function estado(s) {
     cfg: s.cfg, pistas: KP.listar(),
     ranking: rk.map((j, i) => ({ id: j.id, nombre: j.nombre, c: j.color, puesto: i + 1, vuelta: Math.max(1, Math.min(s.cfg.vueltas, j.lap + 1)), llego: j.llego ? j.llego - s.inicio : null,
       dif: lider && !lider.llego && i > 0 && !j.llego ? Math.round(Math.max(0, progreso(lider, L) - progreso(j, L)) / KP.MAX_VEL * 10) / 10 : null, cervezas: cervezasDe(s, j.id), gana: !!(s.cfg.ganador && s.fase === 'fin' && i === 0 && j.llego),
-      mejor: j.mejor || null, fuera: Math.round(j.fuera || 0), ms: !!(fin && s.cfg.maxSpeed && esp.maxSpeed && esp.maxSpeed.id === j.id), fp: !!(fin && s.cfg.fueraPista && esp.fueraPista && esp.fueraPista.id === j.id) })),
+      mejor: j.mejor || null, fuera: Math.round(j.fuera || 0), pit: !!j.pit, ms: !!(fin && s.cfg.maxSpeed && esp.maxSpeed && esp.maxSpeed.id === j.id), fp: !!(fin && s.cfg.fueraPista && esp.fueraPista && esp.fueraPista.id === j.id) })),
     especiales: esp,
     cervezas: { total: s.cervezas.length, quedan: s.cervezas.filter((c) => !c.por).length } };
 }
@@ -81,7 +82,7 @@ function ubicarEnGrilla(s, j, i) {
   const L = s.P.largo, fila = Math.floor(i / 2);
   j.s = ((L - 500 - fila * 650) % L + L) % L; j.x = i % 2 ? 0.38 : -0.38; j.v = 0; j.lap = -1; j.giro = 0;
   j.llego = null; j.item = null; j.escudo = 0; j.spin = 0; j.turbo = 0; j.t = Date.now(); j.pasadaT = 0;
-  j.lapIni = 0; j.mejor = 0; j.mejorN = 0; j.ultima = 0; j.fuera = 0; j.fueraDesde = 0; j.pastoT = 0;
+  j.lapIni = 0; j.mejor = 0; j.mejorN = 0; j.ultima = 0; j.fuera = 0; j.fueraDesde = 0; j.pastoT = 0; j.pit = false; j.parando = 0;
 }
 function nuevaCarrera(s) {
   clearTimeout(s.tFin); clearTimeout(s.tLargada);
@@ -221,8 +222,14 @@ function conectarJugador(ws, codigo) {
       const d = delta(yo.s, ns, L), tope = KP.MAX_VEL * (yo.turbo > ahora ? 1.55 : 1.32);
       if (d > tope * Math.max(dt, 0.1) * 1.4 + 900 || d < -1500 || Math.abs(nx) > 3.2) { ws.enviar({ t: 'corr', s: yo.s, x: yo.x }); return; }
       const antes = yo.s; yo.s = ((ns % L) + L) % L; yo.x = nx; yo.v = Math.max(0, Math.min(tope, nv));
+      // parada en boxes: quieto en el lugar de parada de la calle de boxes al menos 2,5 s
+      const enPit = KP.enPit(s.P, yo.s, nx), segI = Math.floor(yo.s / KP.SEG) % s.P.n;
+      if (s.cfg.boxes && !yo.pit && enPit && Math.abs(segI - s.P.pit.para) <= 4 && nv < 400) {
+        if (!yo.parando) { yo.parando = ahora; aTv(s, { t: 'evento', tipo: 'boxes', id: yo.id, txt: `🔧 ¡${yo.nombre} entra a boxes!` }); }
+        else if (ahora - yo.parando >= KP.PIT_PARADA - 500) { yo.pit = true; yo.parando = 0; ws.enviar({ t: 'boxesOk' }); aTv(s, { t: 'evento', tipo: 'boxes', id: yo.id, txt: `🔧 ${yo.nombre} cambió gomas y sale de boxes` }); avisar(s); }
+      } else if (!enPit) yo.parando = 0;
       // tiempo fuera de pista (lo mide el servidor)
-      if (Math.abs(nx) > FUERA && yo.v > 300) {
+      if (Math.abs(nx) > FUERA && !enPit && yo.v > 300) {
         yo.fuera = (yo.fuera || 0) + dt * 1000;
         if (!yo.fueraDesde) yo.fueraDesde = ahora;
         else if (ahora - yo.fueraDesde > 1200 && ahora - yo.pastoT > 9000) {
@@ -243,7 +250,11 @@ function conectarJugador(ws, codigo) {
           ws.enviar({ t: 'tiempo', ms: t, mejor: yo.mejor, record });
           if (record) aTv(s, { t: 'evento', tipo: 'record', id: yo.id, ms: t, txt: `⚡ ¡VUELTA MÁS RÁPIDA! ${yo.nombre} · ${fmtMs(t)}${s.cfg.maxSpeed ? ' · va por el premio Max Speed' : ''}` });
         }
-        if (yo.lap >= s.cfg.vueltas) {
+        if (yo.lap >= s.cfg.vueltas && s.cfg.boxes && !yo.pit) {
+          yo.lap = s.cfg.vueltas - 1;
+          ws.enviar({ t: 'faltaBoxes' });
+          aTv(s, { t: 'evento', tipo: 'aviso', id: yo.id, txt: `⚠️ ¡${yo.nombre} no paró en boxes! Tiene que dar otra vuelta` });
+        } else if (yo.lap >= s.cfg.vueltas) {
           yo.llego = ahora;
           const puesto = [...s.jugadores.values()].filter((j) => j.llego).length;
           ws.enviar({ t: 'llegaste', puesto, ms: ahora - s.inicio });

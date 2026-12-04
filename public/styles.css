@@ -1161,7 +1161,7 @@ body.tv .lb-arena { min-height: calc(100vh - 120px); }
 /* ---------- Gran Premio Delivery (TV) ---------- */
 .gp-arena { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 14px; background: #141010; border-radius: 22px; padding: 14px; color: #fff; margin-top: 14px; align-items: start; }
 .gp-pantalla { position: relative; border-radius: 16px; overflow: hidden; background: #000; min-width: 0; box-shadow: 0 0 0 2px rgba(255,255,255,.08); }
-.gp-pantalla .lb-over { z-index: 5; border-radius: 16px; }
+.gp-pantalla .lb-over { z-index: 5; border-radius: 16px; overflow-y: auto; justify-content: flex-start; }
 .gp-torre { position: absolute; top: 3%; left: 1.6%; width: clamp(210px, 23%, 300px); max-height: 94%; background: rgba(13,13,16,.84); backdrop-filter: blur(4px); border-radius: 12px; overflow: hidden; z-index: 3; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
 .gp-torre-tit { background: #c8281e; font: 1.1rem "Lilita One", Nunito, sans-serif; letter-spacing: .06em; padding: 8px 12px; }
 .gp-fila { display: grid; grid-template-columns: 28px 6px 1fr auto; gap: 8px; align-items: center; padding: 5px 10px; border-top: 1px solid #23232a; font-weight: 800; }

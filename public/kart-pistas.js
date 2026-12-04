@@ -71,9 +71,14 @@
       for (let d = 0; d < 60 && Math.abs(segs[i % n].curva) > 1.5; d++) i++;
       [-0.6, -0.2, 0.2, 0.6].forEach((x) => cajas.push({ id: cajas.length, s: (i % n) * SEG + SEG / 2, x }));
     }
-    return { id: P.id, nombre: P.nombre, dificultad: P.dificultad, ancho: P.ancho, cielo: P.cielo, pasto: P.pasto, vueltas: P.vueltas, segs, n, largo, plano, ancho_plano: (x1 - x0) * esc, alto_plano: (y1 - y0) * esc, cajas };
+    // calle de boxes, a la izquierda antes de la meta: entrada, lugar de parada y salida (en segmentos)
+    const pit = { entra: n - 80, para: n - 44, sale: n - 14 };
+    return { pit, id: P.id, nombre: P.nombre, dificultad: P.dificultad, ancho: P.ancho, cielo: P.cielo, pasto: P.pasto, vueltas: P.vueltas, segs, n, largo, plano, ancho_plano: (x1 - x0) * esc, alto_plano: (y1 - y0) * esc, cajas };
   }
 
+  /** ¿Está en la calle de boxes? (zona de boxes y del lado de adentro de la línea blanca de la izquierda) */
+  const enPit = (P, s, x) => { const i = Math.floor(((s % P.largo) + P.largo) % P.largo / SEG) % P.n; return i >= P.pit.entra && i <= P.pit.sale && x < -1.1; };
+  const PIT_X = -1.7, PIT_VEL = MAX_VEL * 0.3, PIT_PARADA = 3000;
   const listar = () => Object.values(PISTAS).map((p) => ({ id: p.id, nombre: p.nombre, dificultad: p.dificultad }));
-  return { SEG, MAX_VEL, KMH, PISTAS, MODELOS, construir, listar };
+  return { SEG, MAX_VEL, KMH, PISTAS, MODELOS, construir, listar, enPit, PIT_X, PIT_VEL, PIT_PARADA };
 }));

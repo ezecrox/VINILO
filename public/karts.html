@@ -80,8 +80,8 @@ input[type=text]{font:700 18px Nunito;padding:14px;border:2px solid #eadcd5;bord
   <button class="ctrl vacio" id="poder" aria-label="Usar poder">SIN<br>PODER</button>
   <div id="res"></div>
 </div>
-<script src="/kart-pistas.js?v=4"></script>
-<script src="/kart-motor.js?v=5"></script>
+<script src="/kart-pistas.js?v=5"></script>
+<script src="/kart-motor.js?v=6"></script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
@@ -98,6 +98,7 @@ const ICON = { turbo: '🔥', aceite: '🫒', bola: '🧀', escudo: '🛡️' };
 let ws = null, unido = false, liberado = false, color = '#c8281e', fase = 'lobby', est = {}, relojOff = 0, jug = new Map();
 let P = null, R = null, pistaId = 0, cajas = [], cajasOff = new Set(), cervezas = [], peligros = [], vueltas = 3, premioTxt = 'Cerveza gratis';
 let dirS = 0, derrapeT = 0, derrapeLado = 0, miniHasta = 0, rebufoT = 0, fueraAhora = false, vibT = 0, mejorVuelta = 0, ultVuelta = 0, shake = 0;
+let pitHecho = false, paradaHasta = 0, enPitAhora = false, pitAviso = 0;
 let s = 0, x = 0, v = 0, lap = -1, giro = 0, item = null, spinHasta = 0, turboHasta = 0, escudoHasta = 0, llegue = null, pidiendoCaja = 0;
 const otros = new Map();
 
@@ -113,7 +114,7 @@ function recibir(m) {
   if (m.t === 'error') { const e = $('#err'); if (e && !unido) { e.textContent = m.msg; $('#go').disabled = false; } return; }
   if (m.t === 'unido') { const primera = !unido; unido = true; color = m.color; if (primera) { s = m.s; x = m.x; lap = m.lap; } item = m.item || null; pintarPoder(); empezar(); return; }
   if (m.t === 'pista') { if (m.id !== pistaId || !P) { pistaId = m.id; P = KP.construir(m.id); R = KartMotor.crear(P); armarMini(); } cajas = m.cajas; cervezas = m.cervezas; vueltas = m.vueltas; premioTxt = m.premio; return; }
-  if (m.t === 'grilla') { s = m.s; x = m.x; lap = m.lap; v = 0; llegue = null; mejorVuelta = ultVuelta = 0; miniHasta = 0; derrapeT = 0; item = null; spinHasta = turboHasta = escudoHasta = 0; pintarPoder(); return; }
+  if (m.t === 'grilla') { s = m.s; x = m.x; lap = m.lap; v = 0; llegue = null; pitHecho = false; paradaHasta = 0; mejorVuelta = ultVuelta = 0; miniHasta = 0; derrapeT = 0; item = null; spinHasta = turboHasta = escudoHasta = 0; pintarPoder(); return; }
   if (m.t === 'cajas') { cajasOff = new Set(m.off); return; }
   if (m.t === 'estado') { const antes = fase; est = m; fase = m.fase; relojOff = m.ahora - Date.now(); est._cuenta = Date.now() + (m.cuenta || 0);
     if (antes !== fase) { if (fase === 'carrera') sonido('largada'); if (fase === 'fin') sonido('fin'); }
@@ -134,6 +135,8 @@ function recibir(m) {
   if (m.t === 'golpe') { shake = 1; spinHasta = Date.now() + (m.tipo === 'bola' ? 1600 : 1200); turboHasta = 0; mostrar(m.tipo === 'bola' ? '¡PAF!' : '¡PATINÁS!', m.tipo === 'bola' ? `Te tiró una bola de muzza ${m.por}` : 'Pisaste aceite de oliva'); sonido('golpe'); try { navigator.vibrate && navigator.vibrate([80, 40, 140]); } catch (_) { /* nada */ } return; }
   if (m.t === 'escudo') { escudoHasta = 0; mostrar('🛡️', '¡El escudo te salvó!'); sonido('escudo'); return; }
   if (m.t === 'acerto') { mostrar(m.tipo === 'bola' ? '¡LE DISTE!' : '¡PATINÓ!', m.a); sonido('acierto'); return; }
+  if (m.t === 'boxesOk') { pitHecho = true; mostrar('🔧 ¡GOMAS NUEVAS!', 'Parada hecha: ya podés ganar'); sonido('mini'); return; }
+  if (m.t === 'faltaBoxes') { mostrar('⚠️ ¡NO PARASTE EN BOXES!', 'Te toca otra vuelta: entrá a boxes'); sonido('golpe'); return; }
   if (m.t === 'vuelta') { mostrar(m.vuelta === vueltas ? '¡ÚLTIMA VUELTA!' : `VUELTA ${m.vuelta}`, ''); sonido('vuelta'); return; }
   if (m.t === 'llegaste') { llegue = m; mostrar(m.puesto === 1 ? '¡GANASTE!' : `LLEGASTE ${m.puesto}.º`, fmt(m.ms)); sonido('fin'); return; }
   if (m.t === 'cerveza') { if (cervezas[m.i]) cervezas[m.i][2] = 1; return; }
@@ -151,7 +154,7 @@ function pantallaIngreso() {
     <label>Elegí tu auto</label><div class="modelos" id="modelos">${KP.MODELOS.map((m) => `<button type="button" data-m="${m.id}" class="${m.id === modelo ? 'on' : ''}"><canvas width="160" height="96"></canvas><span>${esc(m.nombre)}</span></button>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="incl" ${inclinar ? 'checked' : ''}> Doblar inclinando el celular</label>
     <div class="err" id="err"></div><button class="btn" id="go">Entrar a la grilla</button>
-    <p style="font-size:14px">Jugá con el celular acostado. El auto acelera solo: ◀ ▶ para doblar y el botón rojo para usar el poder. <b>Derrape:</b> mantené FRENO mientras doblás y soltá para un mini-turbo. Pegate atrás de otro auto para agarrar <b>rebufo</b>. ¡Ojo con el pasto! Hay premio ⚡ Max Speed (vuelta más rápida) y 🌾 Fuera de Pista.</p>`;
+    <p style="font-size:14px">Jugá con el celular acostado. El auto acelera solo: ◀ ▶ para doblar y el botón rojo para usar el poder. <b>Derrape:</b> mantené FRENO mientras doblás y soltá para un mini-turbo. Pegate atrás de otro auto para agarrar <b>rebufo</b>. ¡Ojo con el pasto! Hay premio ⚡ Max Speed (vuelta más rápida) y 🌾 Fuera de Pista. <b>🔧 Boxes:</b> una vez en la carrera tenés que entrar a la calle de boxes (a la izquierda, antes de la meta): el auto para solo en la línea amarilla y te cambian las gomas en 3 segundos. Si no parás, no podés ganar.</p>`;
   document.querySelectorAll('#modelos button').forEach((b) => { const cv = b.querySelector('canvas'); cv.getContext('2d').drawImage(KartMotor.auto('#c8281e', 0, b.dataset.m), 0, 0, 160, 96);
     b.onclick = () => { modelo = b.dataset.m; guardar('gp_modelo', modelo); document.querySelectorAll('#modelos button').forEach((x) => x.classList.toggle('on', x === b)); }; });
   $('#go').onclick = async () => {
@@ -227,8 +230,14 @@ function fisica(dt) {
   else if (derrapeT) { if (derrapeT > 0.7 && !spin) { miniHasta = ahora + (derrapeT > 1.5 ? 1300 : 700); sonido('mini'); } derrapeT = 0; }
   const derrapando = derrapeT > 0;
   let max = MAXV * (1 + ayuda + rebufoT * 0.09) * (turbo ? 1.45 : mini ? 1.2 : 1);
-  const fuera = Math.abs(x) > 1.08; fueraAhora = fuera;
+  const segI = Math.floor(((s % L) + L) % L / KP.SEG) % P.n, pitOn = !est.cfg || est.cfg.boxes !== false;
+  const enPit = KP.enPit(P, s, x); enPitAhora = enPit;
+  // parada automática en el lugar de boxes (una vez por carrera)
+  if (pitOn && enPit && !pitHecho && !paradaHasta && Math.abs(segI - P.pit.para) <= 1) { paradaHasta = ahora + KP.PIT_PARADA; v = 0; sonido('golpe'); }
+  if (paradaHasta) { if (ahora < paradaHasta) { v = 0; return; } paradaHasta = 0; pitHecho = true; }
+  const fuera = Math.abs(x) > 1.08 && !enPit; fueraAhora = fuera;
   if (fuera) max = Math.min(max, MAXV * 0.5);
+  if (enPit) max = Math.min(max, KP.PIT_VEL);
   if (spin) v = Math.max(0, v - MAXV * 1.1 * dt);
   else if (derrapando) v = Math.max(MAXV * 0.45, v - MAXV * 0.1 * dt);
   else if (frena) v = Math.max(0, v - MAXV * 1.0 * dt);
@@ -282,10 +291,14 @@ function hud() {
   const total = otros.size + 1;
   $('#h-pos').innerHTML = `${llegue ? llegue.puesto : adelante + 1}<small>/${total}</small>`;
   const fxEl = $('#h-fx'); let fxt = '', fxc = '';
-  if (fase === 'carrera' && !llegue) { if (fueraAhora) { fxt = '🌾 FUERA DE PISTA'; fxc = 'pasto'; } else if (derrapeT > 1.5) { fxt = '🔥 MINI-TURBO MAX'; fxc = 'drift2'; } else if (derrapeT > 0.7) { fxt = '💨 MINI-TURBO'; fxc = 'drift1'; } else if (rebufoT > 0.5) { fxt = '🌬️ REBUFO'; fxc = 'rebufo'; } }
+  const segH = Math.floor(((s % P.largo) + P.largo) % P.largo / KP.SEG) % P.n, pitOn = !est.cfg || est.cfg.boxes !== false;
+  if (fase === 'carrera' && !llegue && pitOn && paradaHasta) { fxt = `🔧 PARADA EN BOXES · ${Math.max(0, (paradaHasta - Date.now()) / 1000).toFixed(1)} s`; fxc = 'drift2'; }
+  else if (fase === 'carrera' && !llegue && pitOn && enPitAhora) { fxt = pitHecho ? '🔧 SALIDA DE BOXES' : '🔧 PIT LANE · frená en la línea amarilla'; fxc = 'rebufo'; }
+  else if (fase === 'carrera' && !llegue && pitOn && !pitHecho && segH > P.pit.entra - 60 && segH <= P.pit.entra + 6) { fxt = '⬅ ENTRADA A BOXES · tirate a la izquierda'; fxc = 'drift1'; }
+  else if (fase === 'carrera' && !llegue) { if (fueraAhora) { fxt = '🌾 FUERA DE PISTA'; fxc = 'pasto'; } else if (derrapeT > 1.5) { fxt = '🔥 MINI-TURBO MAX'; fxc = 'drift2'; } else if (derrapeT > 0.7) { fxt = '💨 MINI-TURBO'; fxc = 'drift1'; } else if (rebufoT > 0.5) { fxt = '🌬️ REBUFO'; fxc = 'rebufo'; } }
   fxEl.textContent = fxt; fxEl.className = 'hud ' + fxc;
   $('#h-lap').textContent = mejorVuelta ? `⚡ mejor ${fmt(mejorVuelta)}${ultVuelta && ultVuelta !== mejorVuelta ? ` · última ${fmt(ultVuelta)}` : ''}` : '';
-  $('#h-vuelta').textContent = `Vuelta ${Math.max(1, Math.min(vueltas, lap + 1))}/${vueltas}`;
+  $('#h-vuelta').textContent = `Vuelta ${Math.max(1, Math.min(vueltas, lap + 1))}/${vueltas}${pitOn ? (pitHecho ? ' · 🔧 ✓' : ' · 🔧 pendiente') : ''}`;
   if (fase === 'carrera' && est.inicio) $('#h-t').textContent = fmt((llegue ? llegue.ms : Date.now() + relojOff - est.inicio));
   if (fase === 'cuenta') { const n = Math.ceil(Math.max(0, est._cuenta - Date.now()) / 1000), luces = 5 - n; $$('.semaforo i').forEach((el, i) => el.classList.toggle('on', i < luces)); }
 }
@@ -336,7 +349,7 @@ setInterval(() => { if (fase === 'cuenta' && ac) tono(440, .15); }, 1000);
 
 if (!SALA) { $('#card').innerHTML = '<h2 style="color:#20130f">Gran Premio Delivery</h2><p>Escaneá el QR que aparece en la pantalla del bar para entrar a la carrera.</p>'; }
 else { pantallaIngreso(); conectar(); }
-if (location.hash === '#prueba') window.__gp = { estado: () => ({ s, x, v, lap, item, fase }), fx: (o) => { if (o.derrape) { derrapeT = o.derrape; derrapeLado = 1; } if (o.turbo) turboHasta = Date.now() + 3000; }, ver: (ns, nx) => { s = ns; x = nx; } };
+if (location.hash === '#prueba') window.__gp = { estado: () => ({ s, x, v, lap, item, fase, pitHecho, parada: paradaHasta > 0, pit: P && P.pit, seg: P ? Math.floor(s / KP.SEG) % P.n : 0 }), mover: (nx) => { x = nx; }, fx: (o) => { if (o.derrape) { derrapeT = o.derrape; derrapeLado = 1; } if (o.turbo) turboHasta = Date.now() + 3000; }, ver: (ns, nx) => { s = ns; x = nx; } };
 requestAnimationFrame(bucle);
 }
 </script>

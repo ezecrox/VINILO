@@ -298,9 +298,13 @@
       g.fillStyle = '#7fc8ff'; g.fillRect(60, 4, 40, 22); g.fillStyle = '#fff'; g.fillRect(60, 11, 40, 7); g.fillStyle = '#c8281e'; g.fillRect(200, 6, 40, 20); textoAjustado(g, 'VAMOS!', 220, 16, 36, 12, '#fff', 'Nunito, sans-serif');
       g.strokeStyle = '#8b9096'; g.lineWidth = 2; for (let x = 0; x < W; x += 10) { g.beginPath(); g.moveTo(x, 40); g.lineTo(x, H); g.stroke(); } g.beginPath(); g.moveTo(0, 40); g.lineTo(W, 40); g.stroke(); }),
   };
+  lienzoSP.pitCartel = lienzo(200, 170, (g) => { g.fillStyle = '#6b727a'; g.fillRect(96, 90, 8, 80); g.fillStyle = '#1d4fb8'; g.fillRect(4, 4, 192, 90); g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(9, 9, 182, 80);
+    textoAjustado(g, '⬅ BOXES', 100, 40, 170, 40, '#fff'); textoAjustado(g, 'PARADA OBLIGATORIA', 100, 74, 170, 15, '#f5c232', 'Nunito, sans-serif'); });
+  lienzoSP.piruli = lienzo(70, 150, (g) => { g.fillStyle = '#f26b1d'; g.fillRect(22, 70, 26, 50); g.fillStyle = '#f1c19a'; g.beginPath(); g.arc(35, 60, 11, 0, 7); g.fill(); g.fillStyle = '#333'; g.fillRect(24, 120, 9, 30); g.fillRect(37, 120, 9, 30);
+    g.fillStyle = '#ddd'; g.fillRect(50, 20, 4, 70); g.fillStyle = '#c8281e'; g.beginPath(); g.arc(52, 20, 16, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); textoAjustado(g, 'STOP', 52, 21, 26, 11, '#fff', 'Nunito, sans-serif'); });
   Object.assign(SP, lienzoSP);
   // ancho en el mundo (en anchos de pista) de cada sprite
-  const ANCHO = { valla: 0.75, reflector: 0.28, banderillero: 0.3, puente: 2.8, carpa: 0.6, foodtruck: 0.75, silo: 0.9, molino: 0.7, vaca: 0.22, tanque: 0.55, publico: 1.4, arbol: 0.9, pino: 0.6, cubiertas: 0.5, tribuna: 2.1, boxes: 2.2, largada: 2.6, cartel: 1.45, bandera: 0.25, cono: 0.1, pizzaGigante: 1.1, caja: 0.22, cerveza: 0.17, aceite: 0.45, bola: 0.2, auto: 0.34 };
+  const ANCHO = { pitCartel: 0.5, piruli: 0.22, valla: 0.75, reflector: 0.28, banderillero: 0.3, puente: 2.8, carpa: 0.6, foodtruck: 0.75, silo: 0.9, molino: 0.7, vaca: 0.22, tanque: 0.55, publico: 1.4, arbol: 0.9, pino: 0.6, cubiertas: 0.5, tribuna: 2.1, boxes: 2.2, largada: 2.6, cartel: 1.45, bandera: 0.25, cono: 0.1, pizzaGigante: 1.1, caja: 0.22, cerveza: 0.17, aceite: 0.45, bola: 0.2, auto: 0.34 };
 
   // ---------- escenografía (fija por pista) ----------
   const escenarios = new Map();
@@ -311,13 +315,14 @@
     const poner = (i, img, x, ancho) => porSeg[((i % P.n) + P.n) % P.n].push({ img, x, ancho });
     poner(4, SP.largada, 0, ANCHO.largada);
     for (let i = 10; i < 60; i += 16) { poner(i, SP.tribuna, -2.5, ANCHO.tribuna); poner(i + 8, SP.tribuna, 2.5, ANCHO.tribuna); }
-    for (let i = P.n - 40; i < P.n; i += 10) poner(i, SP.boxes, -2.1, ANCHO.boxes);
+    for (let i = P.pit.entra + 14; i < P.pit.sale - 4; i += 9) poner(i, SP.boxes, -3.0, ANCHO.boxes);
+    poner(P.pit.entra - 6, SP.pitCartel, -1.3, ANCHO.pitCartel); poner(P.pit.para + 1, SP.piruli, -2.45, ANCHO.piruli);
     for (let i = 70; i < P.n - 40; i++) {
       const s = P.segs[i];
       if (Math.abs(s.curva) > 1.8 && i % 5 === 0) poner(i, SP.cubiertas, Math.sign(s.curva) * 1.25, ANCHO.cubiertas);
       const recta = Math.abs(s.curva) < 0.8, ext = s.curva > 0 ? -1 : 1;
       if (i % 47 === 0) poner(i, cartel[Math.floor(rnd() * cartel.length)], ext * 1.55, ANCHO.cartel);
-      if (recta && i % 5 === 0) { poner(i, valla[(i / 5) % valla.length], -1.42, ANCHO.valla); poner(i + 2, valla[(i / 5 + 3) % valla.length], 1.42, ANCHO.valla); }
+      if (recta && i % 5 === 0) { if (i < P.pit.entra - 4 || i > P.pit.sale + 2) poner(i, valla[(i / 5) % valla.length], -1.42, ANCHO.valla); poner(i + 2, valla[(i / 5 + 3) % valla.length], 1.42, ANCHO.valla); }
       if (i % 38 === 0) poner(i, SP.reflector, (i % 76 ? 1 : -1) * 2.3, ANCHO.reflector);
       if (i % 85 === 40) poner(i, SP.banderillero, ext * 1.75, ANCHO.banderillero);
       if (recta && i % 25 === 12) poner(i, SP.publico, (i % 50 ? 1 : -1) * 2.6, ANCHO.publico);
@@ -405,6 +410,12 @@
         // cantero de grava en el lado de afuera de las curvas cerradas
         if (Math.abs(s.curva) > 2) { const lado = s.curva > 0 ? -1 : 1, a1 = pr.w1 * (kerb ? 1.17 : 1.07), b1 = pr.w1 * 1.75, a2 = pr.w2 * (kerb ? 1.17 : 1.07), b2 = pr.w2 * 1.75;
           poligono(g, pr.x1 + lado * a1, pr.y1, pr.x1 + lado * b1, pr.y1, pr.x2 + lado * b2, pr.y2, pr.x2 + lado * a2, pr.y2, claro ? '#d9c79c' : '#cfbd92'); }
+        // calle de boxes a la izquierda (se ensancha en la entrada y se cierra en la salida)
+        if (i >= P.pit.entra && i <= P.pit.sale) { const f = Math.max(0, Math.min(1, (i - P.pit.entra) / 14, (P.pit.sale - i) / 8));
+          if (f > 0) { const a1 = pr.w1 * 1.08, b1 = pr.w1 * (1.08 + 1.2 * f), a2 = pr.w2 * 1.08, b2 = pr.w2 * (1.08 + 1.2 * f);
+            poligono(g, pr.x1 - b1, pr.y1, pr.x1 - a1, pr.y1, pr.x2 - a2, pr.y2, pr.x2 - b2, pr.y2, claro ? '#4f5157' : '#4a4c52');
+            const l1 = pr.w1 * .025, l2 = pr.w2 * .025; poligono(g, pr.x1 - a1 - l1, pr.y1, pr.x1 - a1 + l1, pr.y1, pr.x2 - a2 + l2, pr.y2, pr.x2 - a2 - l2, pr.y2, '#f6ede3');
+            if (Math.abs(i - P.pit.para) <= 2) { const c1 = pr.w1 * 1.7, c2 = pr.w2 * 1.7, h1 = pr.w1 * .3, h2 = pr.w2 * .3; poligono(g, pr.x1 - c1 - h1, pr.y1, pr.x1 - c1 + h1, pr.y1, pr.x2 - c2 + h2, pr.y2, pr.x2 - c2 - h2, pr.y2, i === P.pit.para ? '#f5c232' : '#c8281e'); } } }
         // asfalto
         poligono(g, pr.x1 - pr.w1, pr.y1, pr.x1 + pr.w1, pr.y1, pr.x2 + pr.w2, pr.y2, pr.x2 - pr.w2, pr.y2, claro ? '#5b5d63' : '#55575d');
         // marcas de goma de la trazada
