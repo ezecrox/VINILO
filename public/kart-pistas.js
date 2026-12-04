@@ -21,7 +21,17 @@
       tramos: [[0, 90, 0, 0, 0], [20, 30, 20, 6, 0], [15, 20, 15, -5, 0], [15, 20, 15, 5.5, 20], [30, 120, 30, 0, 60], [20, 40, 20, -6, -30], [20, 40, 20, 6, -30],
         [15, 25, 15, -4, 0], [15, 25, 15, 4.5, 0], [25, 90, 25, 0, 30], [25, 40, 25, 6, -30], [15, 30, 15, -5.5, 15], [15, 30, 15, 5.5, -15], [30, 80, 30, 0, 0],
         [20, 50, 20, 5, 40], [20, 40, 20, -3, -40], [25, 60, 25, 6, 0], [20, 80, 20, 0, 0]] },
+    // Autódromo Eusebio Marcilla (Junín, trazado 2011): 4,2 km, sentido horario, plano como la pampa.
+    // Recta principal larga, chicana de frenada, el curvón rápido, la horquilla y la chicana antes de volver a la principal.
+    4: { id: 4, nombre: 'Autódromo de Junín', dificultad: 'Media', ancho: 2200, vueltas: 3, cielo: ['#6db3e8', '#eef6ff'], pasto: ['#62a84c', '#5a9f45'],
+      tramos: [[0, 150, 0, 0, 0], [10, 10, 10, 4.5, 0], [10, 10, 10, -4, 0], [25, 40, 25, 2.5, 0], [0, 90, 0, 0, 0], [40, 90, 40, 2, 0], [0, 80, 0, 0, 0],
+        [15, 35, 15, 6, 0], [0, 55, 0, 0, 0], [10, 12, 10, -4.5, 0], [10, 12, 10, 4.5, 0], [0, 90, 0, 0, 0], [20, 40, 20, 3.5, 0], [0, 40, 0, 0, 0]] },
   };
+  // autos para elegir en el celular (el dibujo de cada uno está en kart-motor.js)
+  const MODELOS = [
+    { id: 'f1', nombre: 'F1 Delivery' }, { id: 'f1-flecha', nombre: 'F1 Flecha' }, { id: 'f1-clasico', nombre: 'F1 Clásico 75' },
+    { id: 'colapinto', nombre: 'Colapinto 43' }, { id: 'horno', nombre: 'Horno Rodante' }, { id: 'torino', nombre: 'Torino 380' }, { id: 'fitito', nombre: 'Fiat 600' },
+  ];
 
   const easeIn = (a, b, p) => a + (b - a) * Math.pow(p, 2);
   const easeInOut = (a, b, p) => a + (b - a) * ((-Math.cos(p * Math.PI) / 2) + 0.5);
@@ -65,5 +75,5 @@
   }
 
   const listar = () => Object.values(PISTAS).map((p) => ({ id: p.id, nombre: p.nombre, dificultad: p.dificultad }));
-  return { SEG, MAX_VEL, KMH, PISTAS, construir, listar };
+  return { SEG, MAX_VEL, KMH, PISTAS, MODELOS, construir, listar };
 }));

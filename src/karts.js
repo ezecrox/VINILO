@@ -48,7 +48,7 @@ function prepararPista(s) {
   }
 }
 const pistaMsg = (s) => ({ t: 'pista', id: s.P.id, cajas: s.cajas.map((c) => [c.id, c.s, c.x]), cervezas: s.cervezas.map((c) => [c.s, c.x, c.por ? 1 : 0]), premio: s.cfg.premio, vueltas: s.cfg.vueltas });
-const publico = (s) => [...s.jugadores.values()].map((j) => ({ id: j.id, nombre: j.nombre, c: j.color, conectado: !!(j.ws && j.ws.abierto) }));
+const publico = (s) => [...s.jugadores.values()].map((j) => ({ id: j.id, nombre: j.nombre, c: j.color, m: j.modelo || 'f1', conectado: !!(j.ws && j.ws.abierto) }));
 function aTodos(s, m, conTv = true) { const txt = JSON.stringify(m); for (const j of s.jugadores.values()) if (j.ws && j.ws.abierto) j.ws.enviar(txt); if (conTv && s.tv && s.tv.abierto) s.tv.enviar(txt); }
 const aTv = (s, m) => { if (s.tv && s.tv.abierto) s.tv.enviar(m); };
 function ranking(s) {
@@ -198,17 +198,20 @@ function conectarJugador(ws, codigo) {
     const ahora = Date.now(), L = s.P.largo;
     if (m.t === 'unir' && !yo) {
       const id = String(m.id || '').slice(0, 40), nombre = limpiarNombre(m.nombre);
+      const modelo = KP.MODELOS.some((x) => x.id === m.modelo) ? m.modelo : 'f1';
       if (!id) return;
       if (nombre.length < 2) return ws.enviar({ t: 'error', msg: 'Poné tu nombre (al menos 2 letras)' });
       const previo = s.jugadores.get(id);
-      if (previo) { yo = previo; if (previo.ws && previo.ws !== ws && previo.ws.abierto) previo.ws.cerrar(); yo.ws = ws; yo.nombre = nombre; }
+      if (previo) { yo = previo; if (previo.ws && previo.ws !== ws && previo.ws.abierto) previo.ws.cerrar(); yo.ws = ws; yo.nombre = nombre; yo.modelo = modelo; }
       else {
         if (s.jugadores.size >= 16) return ws.enviar({ t: 'error', msg: 'La grilla está completa (16 autos). ¡Esperá la próxima carrera!' });
-        yo = { id, nombre, ws, color: COLORES[s.colorI++ % COLORES.length] }; s.jugadores.set(id, yo);
+        yo = { id, nombre, ws, modelo, color: COLORES[s.colorI++ % COLORES.length] }; s.jugadores.set(id, yo);
         ubicarEnGrilla(s, yo, s.jugadores.size - 1);
       }
       ws.enviar({ t: 'unido', id: yo.id, color: yo.color, s: yo.s, x: yo.x, lap: yo.lap, item: yo.item });
       ws.enviar(pistaMsg(s)); ws.enviar({ t: 'cajas', off: s.cajas.filter((c) => c.vuelve).map((c) => c.id) }); avisar(s);
+    } else if (yo && m.t === 'modelo') {
+      if (KP.MODELOS.some((x) => x.id === m.modelo)) { yo.modelo = m.modelo; avisar(s); }
     } else if (yo && m.t === 'pos') {
       const ns = Number(m.s), nx = Number(m.x), nv = Number(m.v);
       if (![ns, nx, nv].every(Number.isFinite)) return;

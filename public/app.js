@@ -3104,6 +3104,7 @@
     };
     const nombreDe = (id) => (J.find((j) => j.id === id) || {}).nombre || '';
     const colorDe = (id) => (J.find((j) => j.id === id) || {}).c || '#888';
+    const modeloDe = (id) => (J.find((j) => j.id === id) || {}).m || 'f1';
     const pintar = () => {
       const w = $('#gp-wrap'); if (!w) return;
       if (previa) { w.innerHTML = `<div class="pz-esc">${escenaPrevia({ juego: 'karts', texto: 'Carrera de autos de delivery al estilo Fórmula 1. Cada uno maneja desde su celular: agarrá cajas de pizza para tener turbo, aceite de oliva, bolas de muzza y escudo. ¡El primero en llevar la pizza a la meta gana!', qr: qrSvg,
@@ -3214,12 +3215,12 @@
         const g = cam.getContext('2d');
         if (camId) {
           const yo = posAuto(camId, t), otros = [];
-          for (const id of autos.keys()) { if (id === camId) continue; const p = posAuto(id, t); otros.push({ ...p, color: colorDe(id), nombre: nombreDe(id) }); }
+          for (const id of autos.keys()) { if (id === camId) continue; const p = posAuto(id, t); otros.push({ ...p, color: colorDe(id), modelo: modeloDe(id), nombre: nombreDe(id) }); }
           const objs = [];
           for (const [id, cs, cx] of cajas) if (!cajasOff.has(id)) objs.push({ s: cs, x: cx, tipo: 'caja' });
           for (const [cs, cx, tom] of cervezas) if (!tom) objs.push({ s: cs, x: cx, tipo: 'cerveza' });
           for (const [tipo, ps, px] of peligros) objs.push({ s: ps, x: px, tipo });
-          R.dibujar(g, cam.width, cam.height, { ...yo, color: colorDe(camId), fx: { fuera: Math.abs(yo.x) > 1.08 && E.fase === 'carrera' } }, otros, objs);
+          R.dibujar(g, cam.width, cam.height, { ...yo, color: colorDe(camId), modelo: modeloDe(camId), fx: { fuera: Math.abs(yo.x) > 1.08 && E.fase === 'carrera' } }, otros, objs);
           const r = (E.ranking || []).find((x) => x.id === camId);
           const nm = $('#gp-cam-nom'); const txt = `${r ? r.puesto + '.º · ' : ''}${nombreDe(camId)} · ${Math.round((yo.v || 0) * KP.KMH)} km/h`; if (nm.textContent !== txt) nm.textContent = txt;
           const ct = $('#gp-cam-txt'), mostrarTxt = Date.now() < camTextoHasta ? camTexto : ''; if (ct.textContent !== mostrarTxt) { ct.textContent = mostrarTxt; ct.style.display = mostrarTxt ? 'block' : 'none'; ct.classList.toggle('rec', camTipo === 'record'); }

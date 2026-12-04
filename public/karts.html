@@ -20,6 +20,7 @@ input[type=text]{font:700 18px Nunito;padding:14px;border:2px solid #eadcd5;bord
 .btn{font:800 18px Nunito;border:0;border-radius:16px;padding:16px;min-height:56px;background:#c8281e;color:#fff;box-shadow:0 5px 0 #8e1a13;width:100%;cursor:pointer}
 .btn:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #ff8a1f;outline-offset:2px}
 .err{color:#c8281e;font-weight:800;min-height:20px}
+.modelos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.modelos button{border:2px solid #eadfd6;background:#f8f2ec;border-radius:14px;padding:6px 4px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font:800 12px Nunito;color:#20130f;cursor:pointer}.modelos button.on{border-color:#c8281e;background:#fff1ee;box-shadow:0 0 0 2px #c8281e}.modelos canvas{width:100%;height:auto}
 .chk{display:flex;gap:10px;align-items:center;font-weight:800}
 .chk input{width:22px;height:22px}
 #juego{position:fixed;inset:0;display:none}
@@ -90,7 +91,7 @@ const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* n
 const KP = window.KartPistas, MAXV = KP.MAX_VEL;
 const SALA = (new URLSearchParams(location.search).get('sala') || '').toUpperCase();
 let ID = leer('gp_id'); if (!ID) { ID = Math.random().toString(36).slice(2) + Date.now().toString(36); guardar('gp_id', ID); }
-let nombre = leer('pz_nombre'), inclinar = leer('gp_incl') === '1';
+let nombre = leer('pz_nombre'), inclinar = leer('gp_incl') === '1', modelo = leer('gp_modelo') || 'f1';
 const ICON = { turbo: '🔥', aceite: '🫒', bola: '🧀', escudo: '🛡️' };
 
 // ---------- estado ----------
@@ -103,7 +104,7 @@ const otros = new Map();
 // ---------- conexión ----------
 function conectar() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/karts?sala=${encodeURIComponent(SALA)}`);
-  ws.onopen = () => { if (unido) ws.send(JSON.stringify({ t: 'unir', id: ID, nombre })); };
+  ws.onopen = () => { if (unido) ws.send(JSON.stringify({ t: 'unir', id: ID, nombre, modelo })); };
   ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } recibir(m); };
   ws.onclose = () => { if (!liberado) setTimeout(conectar, 1500); };
 }
@@ -147,15 +148,18 @@ const fmt = (ms) => { const t = Math.max(0, ms) / 1000; return `${Math.floor(t /
 function pantallaIngreso() {
   $('#card').innerHTML = `<h2 style="color:#20130f">Gran Premio Delivery 🏎️🍕</h2><p>Manejá tu auto de delivery y llevá la pizza primero a la meta. Agarrá cajas de pizza para tener poderes: turbo, aceite de oliva, bola de muzza y escudo.</p>
     <label for="nom">Tu nombre</label><input type="text" id="nom" maxlength="14" placeholder="Ej.: Caro" value="${esc(nombre)}" autocomplete="given-name">
+    <label>Elegí tu auto</label><div class="modelos" id="modelos">${KP.MODELOS.map((m) => `<button type="button" data-m="${m.id}" class="${m.id === modelo ? 'on' : ''}"><canvas width="160" height="96"></canvas><span>${esc(m.nombre)}</span></button>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="incl" ${inclinar ? 'checked' : ''}> Doblar inclinando el celular</label>
     <div class="err" id="err"></div><button class="btn" id="go">Entrar a la grilla</button>
     <p style="font-size:14px">Jugá con el celular acostado. El auto acelera solo: ◀ ▶ para doblar y el botón rojo para usar el poder. <b>Derrape:</b> mantené FRENO mientras doblás y soltá para un mini-turbo. Pegate atrás de otro auto para agarrar <b>rebufo</b>. ¡Ojo con el pasto! Hay premio ⚡ Max Speed (vuelta más rápida) y 🌾 Fuera de Pista.</p>`;
+  document.querySelectorAll('#modelos button').forEach((b) => { const cv = b.querySelector('canvas'); cv.getContext('2d').drawImage(KartMotor.auto('#c8281e', 0, b.dataset.m), 0, 0, 160, 96);
+    b.onclick = () => { modelo = b.dataset.m; guardar('gp_modelo', modelo); document.querySelectorAll('#modelos button').forEach((x) => x.classList.toggle('on', x === b)); }; });
   $('#go').onclick = async () => {
     const n = $('#nom').value.trim(); if (n.length < 2) { $('#err').textContent = 'Poné tu nombre'; return; }
     nombre = n; guardar('pz_nombre', n); inclinar = $('#incl').checked; guardar('gp_incl', inclinar ? '1' : '0'); $('#go').disabled = true; iniciarAudio();
     if (inclinar && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { try { if ((await DeviceOrientationEvent.requestPermission()) !== 'granted') inclinar = false; } catch (_) { inclinar = false; } }
     try { const d = document.documentElement; (d.requestFullscreen ? d.requestFullscreen() : Promise.resolve()).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (_) { /* nada */ }
-    enviar({ t: 'unir', id: ID, nombre });
+    enviar({ t: 'unir', id: ID, nombre, modelo });
   };
 }
 function empezar() { $('#ingreso').style.display = 'none'; $('#juego').style.display = 'block'; redimensionar(); pintarHud(); }
@@ -250,7 +254,7 @@ function bucle(ahora) {
     if (ahora - ultEnvio > 66) { ultEnvio = ahora; enviar({ t: 'pos', s: Math.round(s), x: Math.round(x * 100) / 100, v: Math.round(v), giro }); }
     const t = performance.now() - 110, autos = [];
     for (const [id, o] of otros) { const k = Math.max(0, Math.min(1.2, (t - o.t0) / Math.max(1, o.t1 - o.t0))), j = jug.get(id);
-      autos.push({ s: o.s0 + delta(o.s0, o.s1) * k, x: o.x0 + (o.x1 - o.x0) * k, color: j ? j.c : '#888', giro: o.giro, nombre: j ? j.nombre : '', flags: o.flags }); }
+      autos.push({ s: o.s0 + delta(o.s0, o.s1) * k, x: o.x0 + (o.x1 - o.x0) * k, color: j ? j.c : '#888', modelo: j ? j.m : 'f1', giro: o.giro, nombre: j ? j.nombre : '', flags: o.flags }); }
     const objs = [];
     for (const [id, cs, cx] of cajas) if (!cajasOff.has(id)) objs.push({ s: cs, x: cx, tipo: 'caja' });
     for (const [cs, cx, tom] of cervezas) if (!tom) objs.push({ s: cs, x: cx, tipo: 'cerveza' });
@@ -259,7 +263,7 @@ function bucle(ahora) {
     shake = Math.max(0, shake - 0.05);
     const sx = shake ? (Math.random() - .5) * W * 0.02 * shake : 0, sy = shake ? (Math.random() - .5) * H * 0.02 * shake : 0;
     ctx.save(); ctx.translate(sx, sy);
-    R.dibujar(ctx, W, H, { s, x, v, giro: derrapeT ? derrapeLado : giro, color, flags, fx: { fuera: fueraAhora && fase === 'carrera', rebufo: rebufoT > 0.5, derrape: derrapeT > 1.5 ? 2 : derrapeT > 0.7 ? 1 : derrapeT > 0 ? 0.5 : 0 } }, autos, objs);
+    R.dibujar(ctx, W, H, { s, x, v, giro: derrapeT ? derrapeLado : giro, color, modelo, flags, fx: { fuera: fueraAhora && fase === 'carrera', rebufo: rebufoT > 0.5, derrape: derrapeT > 1.5 ? 2 : derrapeT > 0.7 ? 1 : derrapeT > 0 ? 0.5 : 0 } }, autos, objs);
     ctx.restore();
     dibujarMini();
     hud();

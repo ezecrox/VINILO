@@ -10,42 +10,151 @@
   // ---------- sprites ----------
   const autos = new Map();
   const aclarar = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
-  function auto(color, giro) {
-    const k = color + giro; if (autos.has(k)) return autos.get(k);
+  // Modelos de auto (los mismos que valida el servidor en KartPistas.MODELOS)
+  const LISTA_MODELOS = (KP.MODELOS || []).map((m) => m.id);
+  const rr = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
+  function rueda(g, x0, y0, w, h, llanta = '#f5c232', lado = 'izq') {
+    g.fillStyle = '#161616'; rr(g, x0, y0, w, h, Math.min(6, w / 4)); g.fill();
+    g.fillStyle = '#2c2c2c'; for (let y = y0 + 4; y < y0 + h - 3; y += 6) g.fillRect(x0 + 3, y, w - 6, 2);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x0 + 4, y0 + 2, Math.max(2, w / 7), h - 4);
+    if (llanta) { g.fillStyle = llanta; g.fillRect(x0 + (lado === 'izq' ? w - 4 : 0), y0 + h * .28, 4, h * .42); }
+  }
+  const degrade = (g, y0, y1, color) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, aclarar(color, .35)); gr.addColorStop(.5, color); gr.addColorStop(1, aclarar(color, -.35)); return gr; };
+  const cajaPizza = (g, cx, y, w) => { g.fillStyle = '#e8c48a'; g.beginPath(); g.moveTo(cx - w / 2, y); g.lineTo(cx + w / 2, y); g.lineTo(cx + w / 2 - 4, y - 12); g.lineTo(cx - w / 2 + 4, y - 12); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#c8281e'; g.font = 'bold 7px sans-serif'; g.textAlign = 'center'; g.fillText('PIZZA', cx, y - 3); };
+
+  const DIBUJOS = {
+    // F1 de delivery (el de siempre): pontones, caja de pizza arriba y alerón DELIVERY
+    f1(g, color, t) {
+        // sombra
+        g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(80, 90, 74, 6, 0, 0, 7); g.fill();
+        // ruedas traseras con dibujo y brillo
+        for (const rx of [6, 120]) { const x0 = rx - t * .3;
+          g.fillStyle = '#161616'; g.beginPath(); g.roundRect ? g.roundRect(x0, 48, 34, 42, 6) : g.rect(x0, 48, 34, 42); g.fill();
+          g.fillStyle = '#2c2c2c'; for (let y = 52; y < 88; y += 6) g.fillRect(x0 + 3, y, 28, 2);
+          g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x0 + 4, 50, 5, 38);
+          g.fillStyle = '#f5c232'; g.fillRect(x0 + (rx < 60 ? 30 : 0), 60, 4, 18); }
+        // difusor
+        g.fillStyle = '#222'; g.beginPath(); g.moveTo(40 + t, 84); g.lineTo(120 + t, 84); g.lineTo(114 + t, 92); g.lineTo(46 + t, 92); g.closePath(); g.fill();
+        g.fillStyle = '#444'; for (let x = 52; x < 112; x += 10) g.fillRect(x + t, 85, 3, 6);
+        // pontones y motor con degradé
+        const gr = g.createLinearGradient(0, 46, 0, 84); gr.addColorStop(0, aclarar(color, .35)); gr.addColorStop(.5, color); gr.addColorStop(1, aclarar(color, -.35));
+        g.fillStyle = gr; g.beginPath(); g.moveTo(36 + t, 84); g.lineTo(40 + t, 58); g.quadraticCurveTo(44 + t, 46, 60 + t, 46); g.lineTo(100 + t, 46); g.quadraticCurveTo(116 + t, 46, 120 + t, 58); g.lineTo(124 + t, 84); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(48 + t, 50, 64, 3);
+        g.fillStyle = '#fff'; g.fillRect(44 + t, 64, 72, 5); g.fillStyle = color; g.font = 'bold 7px sans-serif'; g.textAlign = 'center'; g.fillText('VINILO · GALPÓN', 80 + t, 69);
+        g.fillStyle = '#141010'; g.fillRect(70 + t, 72, 20, 12); g.fillStyle = '#ff3324'; g.fillRect(74 + t, 75, 12, 5);   // luz de lluvia
+        // escapes
+        g.fillStyle = '#555'; g.beginPath(); g.arc(64 + t, 80, 3, 0, 7); g.arc(96 + t, 80, 3, 0, 7); g.fill();
+        // caja de pizza arriba (delivery)
+        g.fillStyle = '#e8c48a'; g.beginPath(); g.moveTo(52 + t, 46); g.lineTo(108 + t, 46); g.lineTo(101 + t, 28); g.lineTo(59 + t, 28); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#d6ad6c'; g.fillRect(59 + t, 28, 42, 4);
+        g.fillStyle = '#c8281e'; g.font = 'bold 9px sans-serif'; g.fillText('🍕 PIZZA', 80 + t, 42);
+        // halo y casco
+        g.strokeStyle = '#2a2a2a'; g.lineWidth = 3; g.beginPath(); g.arc(80 + t * 1.2, 30, 13, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = '#141010';
+        g.fillStyle = '#f6ede3'; g.beginPath(); g.arc(80 + t * 1.2, 27, 9, Math.PI, 0); g.fill(); g.stroke(); g.fillStyle = color; g.fillRect(71 + t * 1.2, 23, 18, 4);
+        // alerón trasero
+        g.fillStyle = '#141010'; g.fillRect(24 + t * .6, 6, 112, 16); g.fillRect(30 + t * .6, 22, 5, 26); g.fillRect(125 + t * .6, 22, 5, 26);
+        g.fillStyle = color; g.fillRect(28 + t * .6, 9, 104, 9); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(28 + t * .6, 9, 104, 2);
+        g.fillStyle = '#fff'; g.font = `11px ${FUENTE}`; g.fillText('DELIVERY', 80 + t * .6, 18);
+        g.fillStyle = '#f5c232'; g.fillRect(24 + t * .6, 6, 6, 16); g.fillRect(130 + t * .6, 6, 6, 16);
+    },
+    // F1 de los 70: neumáticos enormes, toma de aire alta, motor a la vista y alerón sobre un mástil
+    'f1-clasico'(g, color, t) {
+      g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(80, 91, 76, 6, 0, 0, 7); g.fill();
+      rueda(g, 2 - t * .3, 38, 40, 52, '#ddd', 'izq'); rueda(g, 118 - t * .3, 38, 40, 52, '#ddd', 'der');
+      g.fillStyle = '#3a3a3a'; g.fillRect(44 + t, 70, 72, 14); g.fillStyle = '#7d7d7d'; for (let x = 50; x < 112; x += 12) g.fillRect(x + t, 72, 6, 10);
+      g.strokeStyle = '#9a9a9a'; g.lineWidth = 4; g.beginPath(); g.moveTo(66 + t, 84); g.quadraticCurveTo(60 + t, 92, 52 + t, 88); g.moveTo(94 + t, 84); g.quadraticCurveTo(100 + t, 92, 108 + t, 88); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = '#141010';
+      g.fillStyle = degrade(g, 46, 72, color); rr(g, 58 + t, 46, 44, 28, 10); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.fillRect(58 + t, 58, 44, 5); g.fillStyle = color; g.font = 'bold 5px sans-serif'; g.textAlign = 'center'; g.fillText('VINILO', 80 + t, 62.5);
+      g.fillStyle = degrade(g, 24, 50, color); g.beginPath(); g.moveTo(66 + t * 1.1, 50); g.lineTo(70 + t * 1.1, 26); g.lineTo(90 + t * 1.1, 26); g.lineTo(94 + t * 1.1, 50); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#141010'; rr(g, 73 + t * 1.1, 29, 14, 9, 3); g.fill();
+      g.fillStyle = '#ff3324'; g.fillRect(74 + t, 76, 12, 5);
+      g.fillStyle = '#141010'; g.fillRect(77 + t * .7, 14, 6, 14);
+      g.fillStyle = color; g.fillRect(22 + t * .6, 4, 116, 12); g.strokeRect(22 + t * .6, 4, 116, 12); g.fillStyle = '#fff'; g.font = `9px ${FUENTE}`; g.fillText('DELIVERY 1975', 80 + t * .6, 13.5);
+      cajaPizza(g, 80 + t, 46, 26);
+    },
+    // F1 moderno, bajo y ancho, con aleta de tiburón y halo
+    'f1-flecha'(g, color, t, liv) {
+      const c2 = (liv && liv.c2) || '#141010', c3 = (liv && liv.c3) || '#f5c232';
+      g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(80, 90, 78, 6, 0, 0, 7); g.fill();
+      rueda(g, 4 - t * .3, 54, 34, 36, c3, 'izq'); rueda(g, 122 - t * .3, 54, 34, 36, c3, 'der');
+      g.fillStyle = '#1d1d1d'; g.beginPath(); g.moveTo(36 + t, 82); g.lineTo(124 + t, 82); g.lineTo(116 + t, 92); g.lineTo(44 + t, 92); g.closePath(); g.fill();
+      g.fillStyle = '#555'; for (let x = 50; x < 112; x += 8) g.fillRect(x + t, 84, 2, 7);
+      g.fillStyle = degrade(g, 56, 84, color); g.beginPath(); g.moveTo(34 + t, 84); g.lineTo(42 + t, 62); g.quadraticCurveTo(50 + t, 54, 66 + t, 54); g.lineTo(94 + t, 54); g.quadraticCurveTo(110 + t, 54, 118 + t, 62); g.lineTo(126 + t, 84); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = c2; g.fillRect(40 + t, 72, 80, 6);
+      g.fillStyle = degrade(g, 30, 60, color); g.beginPath(); g.moveTo(72 + t, 58); g.lineTo(76 + t, 30); g.lineTo(84 + t, 30); g.lineTo(88 + t, 58); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = c3; g.fillRect(76 + t, 34, 8, 4);
+      g.strokeStyle = '#2a2a2a'; g.lineWidth = 3; g.beginPath(); g.arc(80 + t * 1.2, 42, 12, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = '#141010';
+      g.fillStyle = '#f6ede3'; g.beginPath(); g.arc(80 + t * 1.2, 40, 8, Math.PI, 0); g.fill(); g.stroke(); g.fillStyle = c3; g.fillRect(72 + t * 1.2, 36, 16, 3);
+      g.fillStyle = '#141010'; g.fillRect(70 + t, 74, 20, 10); g.fillStyle = '#ff3324'; g.fillRect(74 + t, 77, 12, 4);
+      g.fillStyle = c2; g.fillRect(14 + t * .6, 6, 8, 46); g.fillRect(138 + t * .6, 6, 8, 46);
+      g.fillStyle = color; g.fillRect(20 + t * .6, 8, 120, 10); g.fillStyle = c2; g.fillRect(20 + t * .6, 20, 120, 6); g.strokeRect(20 + t * .6, 8, 120, 18);
+      g.fillStyle = c3; g.fillRect(14 + t * .6, 6, 8, 6); g.fillRect(138 + t * .6, 6, 8, 6);
+      g.fillStyle = '#fff'; g.font = `9px ${FUENTE}`; g.textAlign = 'center'; g.fillText((liv && liv.txt) || 'VINILO RACING', 80 + t * .6, 17);
+    },
+    // Horno napolitano con ruedas: cúpula de ladrillos, chimenea y la boca con fuego
+    horno(g, color, t) {
+      g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(80, 90, 72, 6, 0, 0, 7); g.fill();
+      rueda(g, 10 - t * .3, 62, 30, 28, '#ddd', 'izq'); rueda(g, 120 - t * .3, 62, 30, 28, '#ddd', 'der');
+      g.fillStyle = '#7a4a2a'; g.fillRect(16 + t, 64, 128, 14); g.strokeRect(16 + t, 64, 128, 14); g.fillStyle = '#5a321b'; for (let x = 22; x < 140; x += 14) g.fillRect(x + t, 66, 2, 10);
+      g.fillStyle = '#9a9a9a'; g.fillRect(96 + t * 1.1, 8, 12, 24); g.strokeRect(96 + t * 1.1, 8, 12, 24); g.fillStyle = '#6e6e6e'; g.fillRect(94 + t * 1.1, 6, 16, 4);
+      g.fillStyle = 'rgba(210,210,210,.7)'; g.beginPath(); g.arc(103 + t * 1.1, 5, 5, 0, 7); g.arc(111 + t * 1.1, 3, 4, 0, 7); g.fill();
+      g.fillStyle = '#b4482b'; g.beginPath(); g.moveTo(24 + t, 66); g.bezierCurveTo(24 + t, 12, 136 + t, 12, 136 + t, 66); g.closePath(); g.fill(); g.stroke();
+      g.save(); g.clip(); g.strokeStyle = 'rgba(80,20,10,.45)'; g.lineWidth = 1; for (let y = 22; y < 66; y += 7) { g.beginPath(); g.moveTo(0, y); g.lineTo(160, y); g.stroke(); for (let x = (y / 7) % 2 ? 24 : 31; x < 140; x += 14) { g.beginPath(); g.moveTo(x + t, y); g.lineTo(x + t, y + 7); g.stroke(); } } g.restore();
+      g.strokeStyle = '#141010'; g.lineWidth = 1.6;
+      g.fillStyle = color; g.fillRect(24 + t, 58, 112, 6);
+      g.fillStyle = '#1c0a05'; g.beginPath(); g.moveTo(60 + t, 58); g.lineTo(60 + t, 44); g.quadraticCurveTo(80 + t, 26, 100 + t, 44); g.lineTo(100 + t, 58); g.closePath(); g.fill();
+      g.strokeStyle = '#e7d2b8'; g.lineWidth = 3; g.stroke(); g.lineWidth = 1.6; g.strokeStyle = '#141010';
+      const gr = g.createRadialGradient(80 + t, 58, 2, 80 + t, 54, 18); gr.addColorStop(0, '#fff2a0'); gr.addColorStop(.5, '#ff8a1f'); gr.addColorStop(1, 'rgba(200,40,30,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(80 + t, 54, 18, 10, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#e7d2b8'; rr(g, 60 + t, 66, 40, 10, 3); g.fill(); g.fillStyle = '#7d2c16'; g.font = `8px ${FUENTE}`; g.textAlign = 'center'; g.fillText('VINILO', 80 + t, 74);
+      g.fillStyle = '#ff3324'; g.fillRect(18 + t, 70, 6, 5); g.fillRect(136 + t, 70, 6, 5);
+    },
+    // Torino de los 70: ancho y bajo, cola fastback, faros traseros en franja y paragolpes cromado
+    torino(g, color, t) {
+      g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(80, 90, 76, 6, 0, 0, 7); g.fill();
+      rueda(g, 12 - t * .2, 68, 24, 22, '#cfcfcf', 'izq'); rueda(g, 124 - t * .2, 68, 24, 22, '#cfcfcf', 'der');
+      g.fillStyle = degrade(g, 22, 50, color); g.beginPath(); g.moveTo(26 + t * 1.1, 50); g.lineTo(42 + t * 1.1, 20); g.quadraticCurveTo(80 + t * 1.1, 14, 118 + t * 1.1, 20); g.lineTo(134 + t * 1.1, 50); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#26313a'; g.beginPath(); g.moveTo(40 + t * 1.1, 46); g.lineTo(50 + t * 1.1, 26); g.quadraticCurveTo(80 + t * 1.1, 21, 110 + t * 1.1, 26); g.lineTo(120 + t * 1.1, 46); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(54 + t * 1.1, 28); g.lineTo(66 + t * 1.1, 26); g.lineTo(56 + t * 1.1, 44); g.lineTo(46 + t * 1.1, 44); g.closePath(); g.fill();
+      g.fillStyle = degrade(g, 46, 82, color); rr(g, 6 + t, 46, 148, 36, 8); g.fill(); g.stroke();
+      g.fillStyle = '#7a0f0b'; g.fillRect(10 + t, 54, 140, 10); g.fillStyle = '#ff3a2a'; for (const x of [12, 30, 112, 130]) g.fillRect(x + t, 55, 16, 8); g.fillStyle = '#ffb000'; g.fillRect(48 + t, 55, 8, 8); g.fillRect(104 + t, 55, 8, 8);
+      g.fillStyle = '#fff'; g.fillRect(66 + t, 66, 28, 10); g.strokeRect(66 + t, 66, 28, 10); g.fillStyle = '#141010'; g.font = 'bold 7px sans-serif'; g.textAlign = 'center'; g.fillText('VNL 380', 80 + t, 74);
+      g.fillStyle = '#d9dde2'; rr(g, 2 + t, 78, 156, 6, 3); g.fill(); g.stroke();
+      g.fillStyle = '#555'; g.beginPath(); g.arc(30 + t, 86, 3, 0, 7); g.arc(38 + t, 86, 3, 0, 7); g.fill();
+      cajaPizza(g, 80 + t * 1.1, 20, 30);
+    },
+    // Fiat 600 (fitito): chiquito y redondo, tapa del motor con rejillas y luces redondas
+    fitito(g, color, t) {
+      g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(80, 90, 60, 6, 0, 0, 7); g.fill();
+      rueda(g, 26 - t * .2, 70, 20, 20, '#cfcfcf', 'izq'); rueda(g, 114 - t * .2, 70, 20, 20, '#cfcfcf', 'der');
+      g.fillStyle = degrade(g, 20, 84, color); g.beginPath(); g.moveTo(28 + t, 84); g.lineTo(28 + t, 46); g.bezierCurveTo(28 + t, 18, 132 + t, 18, 132 + t, 46); g.lineTo(132 + t, 84); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#26313a'; rr(g, 52 + t * 1.1, 26, 56, 16, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(58 + t * 1.1, 28, 8, 12);
+      g.fillStyle = aclarar(color, -.15); rr(g, 54 + t, 48, 52, 28, 6); g.fill(); g.stroke();
+      g.fillStyle = '#141010'; for (let y = 52; y < 72; y += 5) g.fillRect(60 + t, y, 40, 2);
+      g.fillStyle = '#ff3a2a'; for (const x of [40, 120]) { g.beginPath(); g.arc(x + t, 56, 5, 0, 7); g.fill(); g.stroke(); }
+      g.fillStyle = '#fff'; g.fillRect(70 + t, 76, 20, 6); g.fillStyle = '#141010'; g.font = 'bold 5px sans-serif'; g.textAlign = 'center'; g.fillText('600', 80 + t, 81);
+      g.fillStyle = '#d9dde2'; g.fillRect(26 + t, 82, 108, 3);
+      g.fillStyle = '#555'; g.fillRect(36 + t, 84, 8, 3);
+      g.fillStyle = '#3a3a3a'; g.fillRect(52 + t * 1.1, 18, 56, 3);
+      cajaPizza(g, 80 + t * 1.1, 18, 34);
+    },
+  };
+  // decoraciones especiales sobre una base
+  const ESPECIAL = {
+    colapinto: { base: 'f1-flecha', color: '#1f5fe0', c2: '#ff4fa3', c3: '#7fc8ff', txt: '43 · ARG' },
+  };
+  function auto(color, giro, modelo) {
+    const md = LISTA_MODELOS.includes(modelo) ? modelo : 'f1';
+    const k = color + giro + md; if (autos.has(k)) return autos.get(k);
     const c = lienzo(320, 192, (g) => {
       g.scale(2, 2); g.lineJoin = 'round'; g.lineWidth = 1.6; g.strokeStyle = '#141010';
       const t = giro * 6;                                        // al doblar, la carrocería se corre un poco
-      // sombra
-      g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(80, 90, 74, 6, 0, 0, 7); g.fill();
-      // ruedas traseras con dibujo y brillo
-      for (const rx of [6, 120]) { const x0 = rx - t * .3;
-        g.fillStyle = '#161616'; g.beginPath(); g.roundRect ? g.roundRect(x0, 48, 34, 42, 6) : g.rect(x0, 48, 34, 42); g.fill();
-        g.fillStyle = '#2c2c2c'; for (let y = 52; y < 88; y += 6) g.fillRect(x0 + 3, y, 28, 2);
-        g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x0 + 4, 50, 5, 38);
-        g.fillStyle = '#f5c232'; g.fillRect(x0 + (rx < 60 ? 30 : 0), 60, 4, 18); }
-      // difusor
-      g.fillStyle = '#222'; g.beginPath(); g.moveTo(40 + t, 84); g.lineTo(120 + t, 84); g.lineTo(114 + t, 92); g.lineTo(46 + t, 92); g.closePath(); g.fill();
-      g.fillStyle = '#444'; for (let x = 52; x < 112; x += 10) g.fillRect(x + t, 85, 3, 6);
-      // pontones y motor con degradé
-      const gr = g.createLinearGradient(0, 46, 0, 84); gr.addColorStop(0, aclarar(color, .35)); gr.addColorStop(.5, color); gr.addColorStop(1, aclarar(color, -.35));
-      g.fillStyle = gr; g.beginPath(); g.moveTo(36 + t, 84); g.lineTo(40 + t, 58); g.quadraticCurveTo(44 + t, 46, 60 + t, 46); g.lineTo(100 + t, 46); g.quadraticCurveTo(116 + t, 46, 120 + t, 58); g.lineTo(124 + t, 84); g.closePath(); g.fill(); g.stroke();
-      g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(48 + t, 50, 64, 3);
-      g.fillStyle = '#fff'; g.fillRect(44 + t, 64, 72, 5); g.fillStyle = color; g.font = 'bold 7px sans-serif'; g.textAlign = 'center'; g.fillText('VINILO · GALPÓN', 80 + t, 69);
-      g.fillStyle = '#141010'; g.fillRect(70 + t, 72, 20, 12); g.fillStyle = '#ff3324'; g.fillRect(74 + t, 75, 12, 5);   // luz de lluvia
-      // escapes
-      g.fillStyle = '#555'; g.beginPath(); g.arc(64 + t, 80, 3, 0, 7); g.arc(96 + t, 80, 3, 0, 7); g.fill();
-      // caja de pizza arriba (delivery)
-      g.fillStyle = '#e8c48a'; g.beginPath(); g.moveTo(52 + t, 46); g.lineTo(108 + t, 46); g.lineTo(101 + t, 28); g.lineTo(59 + t, 28); g.closePath(); g.fill(); g.stroke();
-      g.fillStyle = '#d6ad6c'; g.fillRect(59 + t, 28, 42, 4);
-      g.fillStyle = '#c8281e'; g.font = 'bold 9px sans-serif'; g.fillText('🍕 PIZZA', 80 + t, 42);
-      // halo y casco
-      g.strokeStyle = '#2a2a2a'; g.lineWidth = 3; g.beginPath(); g.arc(80 + t * 1.2, 30, 13, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = '#141010';
-      g.fillStyle = '#f6ede3'; g.beginPath(); g.arc(80 + t * 1.2, 27, 9, Math.PI, 0); g.fill(); g.stroke(); g.fillStyle = color; g.fillRect(71 + t * 1.2, 23, 18, 4);
-      // alerón trasero
-      g.fillStyle = '#141010'; g.fillRect(24 + t * .6, 6, 112, 16); g.fillRect(30 + t * .6, 22, 5, 26); g.fillRect(125 + t * .6, 22, 5, 26);
-      g.fillStyle = color; g.fillRect(28 + t * .6, 9, 104, 9); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(28 + t * .6, 9, 104, 2);
-      g.fillStyle = '#fff'; g.font = `11px ${FUENTE}`; g.fillText('DELIVERY', 80 + t * .6, 18);
-      g.fillStyle = '#f5c232'; g.fillRect(24 + t * .6, 6, 6, 16); g.fillRect(130 + t * .6, 6, 6, 16);
+      const esp = ESPECIAL[md];
+      if (esp) {
+        DIBUJOS[esp.base](g, esp.color, t, esp);
+        // franja celeste y blanca en la tapa del motor
+        g.fillStyle = '#7fc8ff'; g.fillRect(77 + t, 40, 2, 16); g.fillStyle = '#fff'; g.fillRect(79 + t, 40, 2, 16); g.fillStyle = '#7fc8ff'; g.fillRect(81 + t, 40, 2, 16);
+      } else (DIBUJOS[md] || DIBUJOS.f1)(g, color, t);
     });
     autos.set(k, c); return c;
   }
@@ -204,7 +313,7 @@
           const pct = (((a.s % L) + L) % L - i * SEG) / SEG, sc = pr.s1 + (pr.s2 - pr.s1) * pct, sx = pr.x1 + (pr.x2 - pr.x1) * pct, sy = pr.y1 + (pr.y2 - pr.y1) * pct;
           if (!(sc > 0)) continue;
           const giro = a.flags & 2 ? (Math.floor(performance.now() / 90) % 3) - 1 : a.giro || 0;
-          const r = sprite(auto(a.color, giro), ANCHO.auto, sc, sx + sc * a.x * ANCHO_PISTA * W / 2, sy, pr.clip);
+          const r = sprite(auto(a.color, giro, a.modelo), ANCHO.auto, sc, sx + sc * a.x * ANCHO_PISTA * W / 2, sy, pr.clip);
           if (a.flags & 4 && r.w > 6) { const ll = SP.llama, lw = r.w * .22; for (const fx of [.4, .6]) g.drawImage(ll, r.x + r.w * fx - lw / 2, r.y + r.h * .8, lw, lw * .9 * (1 + Math.random() * .4)); }
           if (a.flags & 1 && r.w > 4) { g.strokeStyle = 'rgba(120,200,255,.8)'; g.lineWidth = Math.max(1, r.w / 40); g.beginPath(); g.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w * .65, r.h * .8, 0, 0, 7); g.stroke(); }
           if (a.nombre && opc.nombres !== false && r.w > 18 && r.y + r.h < pr.clip) { g.font = `bold ${Math.max(9, Math.min(15, r.w / 6))}px sans-serif`; g.textAlign = 'center'; const tw = g.measureText(a.nombre).width; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(r.x + r.w / 2 - tw / 2 - 4, r.y - 16, tw + 8, 14); g.fillStyle = '#fff'; g.fillText(a.nombre, r.x + r.w / 2, r.y - 5); }
@@ -222,7 +331,7 @@
       if (cam.color) {
         const rebote = (Math.random() - .5) * 2 * Math.min(1, (cam.v || 0) / KP.MAX_VEL) * (H / 300);
         const giro = cam.flags & 2 ? (Math.floor(performance.now() / 70) % 3) - 1 : cam.giro || 0;
-        const img = auto(cam.color, giro), w = W * 0.3, h = w * img.height / img.width, x2 = W / 2 - w / 2 + (cam.flags & 2 ? Math.sin(performance.now() / 50) * w * .1 : 0), y2 = H - h - H * 0.03 + rebote;
+        const img = auto(cam.color, giro, cam.modelo), w = W * 0.3, h = w * img.height / img.width, x2 = W / 2 - w / 2 + (cam.flags & 2 ? Math.sin(performance.now() / 50) * w * .1 : 0), y2 = H - h - H * 0.03 + rebote;
         if (cam.flags & 4) { const ll = SP.llama, lw = w * .25; for (const fx of [.38, .62]) g.drawImage(ll, x2 + w * fx - lw / 2, y2 + h * .72, lw, lw * ll.height / ll.width * (1 + Math.random() * .4)); }
         // partículas: polvo en el pasto, chispas del derrape, humo del trompo
         const ps = parts, dtp = Math.min(0.05, (ahoraP - (tPart || ahoraP)) / 1000); tPart = ahoraP;
