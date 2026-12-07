@@ -82,8 +82,10 @@ async function leerCuenta(get, desde, hasta) {
         if (a.canceled === true || a.cancelled === true) continue;
         const monto = num(pick(a, 'amount', 'total')); if (!monto) continue;
         const sid = relId(p, 'sale'); let f;
+        // con relación de venta: un cobro sin venta es un gasto o un cobro de cuenta corriente, no una venta del día
+        if (!sid && p.relationships && ('sale' in p.relationships || 'expense' in p.relationships)) { diag.sin_venta++; continue; }
         if (sid && ventas.has(sid)) { const fv = ventas.get(sid); if (fv === null) { diag.venta_anulada_o_abierta++; continue; } if (fv === 'fuera') { diag.venta_fuera_de_rango++; continue; } f = fv; diag.con_venta++; }
-        else { const t = new Date(pick(a, 'paidAt', 'createdAt')); if (Number.isNaN(t.getTime()) || t < desde || t >= hasta) continue; if (sid) { diag.venta_fuera_de_rango++; continue; } f = jornada(t); diag.sin_venta++; }
+        else { const t = new Date(pick(a, 'paidAt', 'createdAt')); if (Number.isNaN(t.getTime()) || t < desde || t >= hasta) continue; if (sid) { diag.venta_fuera_de_rango++; continue; } f = jornada(t); diag.por_fecha = (diag.por_fecha || 0) + 1; }
         const mid = relId(p, 'paymentMethod'); const medio = (mid && medios.get(mid)) || (mid ? `Medio ${mid}` : 'Sin medio');
         const k = f + '|' + medio; const x = pagos.get(k) || { monto: 0, cobros: 0 }; x.monto += monto; x.cobros++; pagos.set(k, x); leidos++;
       }
