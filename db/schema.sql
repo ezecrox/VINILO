@@ -1454,3 +1454,8 @@ CREATE TABLE IF NOT EXISTS ventas_imp_log (
   resultado   JSONB,
   creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- tipo de cobro elegido a mano para un medio de pago de Fudo (si no, se deduce del nombre)
+CREATE TABLE IF NOT EXISTS ventas_medios_tipo (
+  medio  VARCHAR(60) PRIMARY KEY,
+  tipo   VARCHAR(16) NOT NULL
+);

@@ -4536,7 +4536,7 @@
       <div class="toolbar vs-top">
         <div class="vs-sem"><button class="btn sec sm" id="vs-ant" aria-label="Semana anterior">◀</button><b id="vs-lbl">…</b><button class="btn sec sm" id="vs-sig" aria-label="Semana siguiente">▶</button><button class="btn sec sm" id="vs-hoy">Esta semana</button></div>
         <div class="vs-loc" id="vs-loc"></div>
-        <span class="spacer"></span><button class="btn sm" id="vs-imp">⬇ Importar ventas</button>
+        <span class="spacer"></span><button class="btn sec sm" id="vs-med">⚙ Medios de pago</button><button class="btn sm" id="vs-imp">⬇ Importar ventas</button>
       </div>
       <p class="muted vs-ult" id="vs-ult"></p>
       <div class="co-tiles vs-tiles" id="vs-tiles"></div>
@@ -4672,6 +4672,18 @@
       };
     }
 
+    async function medios() {
+      let M; try { M = await api('/api/ventas-semana/medios'); } catch (err) { return toast(err.message, true); }
+      const m = modal(`<h2>⚙ Medios de pago y tipo de cobro</h2>
+        <p class="sub" style="margin-top:-6px">Cada medio de pago de Fudo se agrupa solo en un tipo de cobro según su nombre. Si alguno quedó mal (por ejemplo un posnet o un nombre con error de tipeo), elegí acá su tipo: se aplica a todas las semanas.</p>
+        ${M.medios.length ? `<div class="tbl-wrap"><table class="vs-tbl"><thead><tr><th>Medio de pago</th><th class="num">Importado</th><th>Tipo de cobro</th></tr></thead><tbody>${M.medios.map((x, i) => `<tr><td>${esc(x.medio)}</td><td class="num">${pesos(x.monto)}</td>
+          <td><select data-i="${i}">${M.tipos.map((t) => `<option value="${t.k}" ${(x.fijo || x.auto) === t.k ? 'selected' : ''}>${esc(t.lbl)}${!x.fijo && x.auto === t.k ? ' (automático)' : ''}</option>`).join('')}</select>${x.fijo ? ' <button class="btn ghost sm" data-r="' + i + '" title="Volver al automático">↺</button>' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hay ventas importadas.</p>'}
+        <div class="form-actions"><button class="btn sec" data-close>Listo</button></div>`, { wide: true });
+      $$('select[data-i]', m).forEach((sel) => (sel.onchange = async () => { const x = M.medios[Number(sel.dataset.i)];
+        try { await api('/api/ventas-semana/medios', { method: 'PUT', body: { medio: x.medio, tipo: sel.value } }); toast(`${x.medio}: ${sel.selectedOptions[0].textContent.replace(' (automático)', '')}`); cargar(); } catch (err) { toast(err.message, true); } }));
+      $$('button[data-r]', m).forEach((b) => (b.onclick = async () => { const x = M.medios[Number(b.dataset.r)]; try { await api('/api/ventas-semana/medios', { method: 'PUT', body: { medio: x.medio, tipo: null } }); await cargar(); closeModal(); medios(); } catch (err) { toast(err.message, true); } }));
+    }
+    $('#vs-med').onclick = medios;
     $('#vs-ant').onclick = () => { lunes = vsSumar(lunes, -7); cargar(); };
     $('#vs-sig').onclick = () => { lunes = vsSumar(lunes, 7); cargar(); };
     $('#vs-hoy').onclick = () => { lunes = null; cargar(); };

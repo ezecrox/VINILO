@@ -18,8 +18,8 @@ function tipoDe(nombre) {
   if (/debito|debit|maestro|electron/.test(n)) return 'DEBITO';
   if (/credito|credit|visa|master|amex|american|naranja|cabal|diners|tarjeta/.test(n)) return 'CREDITO';
   if (/pedidos ?ya|rappi|glovo|uber|didi/.test(n)) return 'APPS';
-  if (/\bqr\b|mercado ?pago|\bmp\b|modo|uala|cuenta dni|billetera|naranja x|personal pay/.test(n)) return 'QR';
-  if (/transfer|cbu|cvu|alias|deposito/.test(n)) return 'TRANSFERENCIA';
+  if (/\bqr\b|mercado ?pago|m\.? ?pago|\bmp\b|modo|uala|cuenta dni|billetera|naranja x|personal pay/.test(n)) return 'QR';
+  if (/tra[n]?sf|cbu|cvu|alias|deposito/.test(n)) return 'TRANSFERENCIA';
   if (/cuenta corriente|cta\.? ?cte|fiado|a cuenta/.test(n)) return 'CUENTA_CORRIENTE';
   return 'OTRO';
 }
@@ -52,38 +52,45 @@ async function paginar(get, path, params, desde, maxPag = 80) {
 }
 
 async function leerCuenta(get, desde, hasta) {
+  // ventas cerradas del período: tickets y total por día, y a qué día corresponde cada venta
+  const dias = new Map(), ventas = new Map();   // fecha -> { tickets, total } · id venta -> fecha | null (anulada/abierta)
+  const desdeV = new Date(desde.getTime() - 2 * 86400e3);  // las ventas se leen con 2 días de margen (cobros de mesas abiertas antes)
+  for (const pg of await paginar(get, '/sales', {}, desdeV)) for (const s of pg.data) {
+    const a = s.attributes || {}; const estado = String(pick(a, 'saleState', 'state', 'status') || '').toUpperCase();
+    const t = new Date(pick(a, 'closedAt', 'createdAt')); if (Number.isNaN(t.getTime())) continue;
+    if (!/CLOSE/.test(estado)) { ventas.set(String(s.id), null); continue; }
+    if (t < desde || t >= hasta) { ventas.set(String(s.id), 'fuera'); continue; }
+    const f = jornada(t); ventas.set(String(s.id), f);
+    const x = dias.get(f) || { tickets: 0, total: 0 }; x.tickets++; x.total += num(pick(a, 'total', 'totalAmount', 'amount')); dias.set(f, x);
+  }
   // nombres de los medios de pago
   const medios = new Map();
   try { for (const pg of await paginar(get, '/payment-methods', {}, new Date(0), 5)) for (const m of pg.data) medios.set(String(m.id), pick(m.attributes || {}, 'name', 'description') || `Medio ${m.id}`); } catch (_) { /* se usan los incluidos */ }
-  // cobros
+  // cobros: cada uno va al día de su venta (si la venta está anulada o abierta no cuenta)
   const pagos = new Map();   // fecha|medio -> { monto, cobros }
+  const diag = { atributos: null, relaciones: null, con_venta: 0, sin_venta: 0, venta_anulada_o_abierta: 0, venta_fuera_de_rango: 0 };
   let leidos = 0, conPagos = true;
   try {
     let paginas;
-    try { paginas = await paginar(get, '/payments', { include: 'paymentMethod' }, desde); }
-    catch (e) { if (/HTTP 400/.test(e.message)) paginas = await paginar(get, '/payments', {}, desde); else throw e; }
+    try { paginas = await paginar(get, '/payments', { include: 'paymentMethod' }, new Date(desde.getTime() - 86400e3)); }
+    catch (e) { if (/HTTP 400/.test(e.message)) paginas = await paginar(get, '/payments', {}, new Date(desde.getTime() - 86400e3)); else throw e; }
     for (const pg of paginas) {
       for (const inc of pg.included) if (/payment.?method/i.test(inc.type || '')) medios.set(String(inc.id), pick(inc.attributes || {}, 'name') || medios.get(String(inc.id)));
       for (const p of pg.data) {
         const a = p.attributes || {};
+        if (!diag.atributos) { diag.atributos = Object.keys(a); diag.relaciones = Object.keys(p.relationships || {}); }
         if (a.canceled === true || a.cancelled === true) continue;
-        const t = new Date(pick(a, 'paidAt', 'createdAt')); if (Number.isNaN(t.getTime()) || t < desde || t >= hasta) continue;
         const monto = num(pick(a, 'amount', 'total')); if (!monto) continue;
+        const sid = relId(p, 'sale'); let f;
+        if (sid && ventas.has(sid)) { const fv = ventas.get(sid); if (fv === null) { diag.venta_anulada_o_abierta++; continue; } if (fv === 'fuera') { diag.venta_fuera_de_rango++; continue; } f = fv; diag.con_venta++; }
+        else { const t = new Date(pick(a, 'paidAt', 'createdAt')); if (Number.isNaN(t.getTime()) || t < desde || t >= hasta) continue; if (sid) { diag.venta_fuera_de_rango++; continue; } f = jornada(t); diag.sin_venta++; }
         const mid = relId(p, 'paymentMethod'); const medio = (mid && medios.get(mid)) || (mid ? `Medio ${mid}` : 'Sin medio');
-        const k = jornada(t) + '|' + medio; const x = pagos.get(k) || { monto: 0, cobros: 0 }; x.monto += monto; x.cobros++; pagos.set(k, x); leidos++;
+        const k = f + '|' + medio; const x = pagos.get(k) || { monto: 0, cobros: 0 }; x.monto += monto; x.cobros++; pagos.set(k, x); leidos++;
       }
     }
   } catch (e) { if (/HTTP 40[34]/.test(e.message)) conPagos = false; else throw e; }
-  // ventas cerradas: tickets y total del día (y el total si Fudo no deja leer los cobros)
-  const dias = new Map();   // fecha -> { tickets, total }
-  for (const pg of await paginar(get, '/sales', {}, desde)) for (const s of pg.data) {
-    const a = s.attributes || {}; const estado = String(pick(a, 'saleState', 'state', 'status') || '').toUpperCase();
-    if (!/CLOSE/.test(estado)) continue;
-    const t = new Date(pick(a, 'closedAt', 'createdAt')); if (Number.isNaN(t.getTime()) || t < desde || t >= hasta) continue;
-    const f = jornada(t); const x = dias.get(f) || { tickets: 0, total: 0 }; x.tickets++; x.total += num(pick(a, 'total', 'totalAmount', 'amount')); dias.set(f, x);
-  }
   if (!conPagos) for (const [f, d] of dias) pagos.set(f + '|Sin detalle de cobro', { monto: d.total, cobros: d.tickets });
-  return { pagos, dias, leidos, conPagos };
+  return { pagos, dias, leidos, conPagos, diag };
 }
 
 module.exports = function registrarVentasSemana({ route, query, tx, fail, permitir, toInt, str }) {
@@ -109,7 +116,8 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
       try {
         const r = await leerCuenta(c.get, inicioDe(desdeF), inicioDe(sumarDias(hastaF, 1)));
         await guardar(suc, 'FUDO', desdeF, hastaF, r.pagos, r.dias);
-        out.push({ cuenta: c.nombre, sucursal_id: suc, cobros: r.leidos, dias: r.dias.size, total: Math.round([...r.pagos.values()].reduce((a, x) => a + x.monto, 0)), sin_detalle: !r.conPagos });
+        out.push({ cuenta: c.nombre, sucursal_id: suc, cobros: r.leidos, dias: r.dias.size, total: Math.round([...r.pagos.values()].reduce((a, x) => a + x.monto, 0)), ventas: Math.round([...r.dias.values()].reduce((a, x) => a + x.total, 0)), sin_detalle: !r.conPagos, diag: r.diag });
+        console.log(`Ventas importadas ${c.nombre} ${desdeF} a ${hastaF}:`, JSON.stringify(out[out.length - 1]));
       } catch (e) { out.push({ cuenta: c.nombre, sucursal_id: suc, error: e.message }); }
     }
     await query('INSERT INTO ventas_imp_log (desde, hasta, origen, usuario_id, resultado) VALUES ($1,$2,$3,$4,$5)', [desdeF, hastaF, origen, usuario || null, JSON.stringify(out)]);
@@ -128,6 +136,9 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
         AND p.creado_en >= $1 AND p.creado_en < $2 GROUP BY 1,2,3,4`, [inicioDe(desde8).toISOString(), inicioDe(sumarDias(domingo, 1)).toISOString(), lista]);
     const { rows: appD } = await query(`SELECT to_char((cerrada_en AT TIME ZONE '${TZ}') - interval '${CORTE_H} hours', 'YYYY-MM-DD') AS fecha, sucursal_id, COUNT(*)::int AS tickets
       FROM pos_ventas WHERE estado = 'CERRADA' AND sucursal_id = ANY(string_to_array($3, ',')::int[]) AND cerrada_en >= $1 AND cerrada_en < $2 GROUP BY 1,2`, [inicioDe(desde8).toISOString(), inicioDe(sumarDias(domingo, 1)).toISOString(), lista]).catch(() => ({ rows: [] }));
+    const { rows: ovr } = await query('SELECT medio, tipo FROM ventas_medios_tipo').catch(() => ({ rows: [] }));
+    const tipoFijo = new Map(ovr.map((o) => [o.medio, o.tipo]));
+    for (const r of imp) if (tipoFijo.has(r.medio)) r.tipo = tipoFijo.get(r.medio);
     for (const r of [...imp, ...impD, ...app, ...appD]) { r.sucursal_id = Number(r.sucursal_id); if ('monto' in r) r.monto = num(r.monto); if ('tickets' in r) r.tickets = num(r.tickets); if ('total' in r) r.total = num(r.total); }
     // por día y local se usa una sola fuente: Fudo (o CSV) si hay datos importados, si no la app
     const fuenteDe = new Map();
@@ -165,6 +176,22 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     if (desdeF > hastaF) fail(400, 'La fecha desde tiene que ser anterior a la fecha hasta');
     if ((Date.parse(hastaF) - Date.parse(desdeF)) / 86400e3 > 120) fail(400, 'Importá de a 120 días como máximo');
     return { desde: desdeF, hasta: hastaF, cuentas: await importarFudo(desdeF, hastaF, user.id) };
+  });
+
+  // Medios de pago importados y su tipo de cobro (se puede corregir a mano)
+  route('GET', '/api/ventas-semana/medios', async ({ user }) => {
+    permitir(user, 'ventasSemana');
+    const { rows } = await query(`SELECT c.medio, MAX(c.tipo) AS auto, t.tipo AS fijo, SUM(c.monto)::float AS monto, MAX(c.fecha)::text AS ultimo
+      FROM ventas_imp_cobros c LEFT JOIN ventas_medios_tipo t ON t.medio = c.medio GROUP BY c.medio, t.tipo ORDER BY SUM(c.monto) DESC`);
+    return { tipos: TIPOS, medios: rows.map((r) => ({ medio: r.medio, auto: tipoDe(r.medio), fijo: r.fijo || null, monto: num(r.monto), ultimo: r.ultimo })) };
+  });
+  route('PUT', '/api/ventas-semana/medios', async ({ user, body }) => {
+    permitir(user, 'ventasSemana');
+    const medio = String(body.medio || '').slice(0, 60); if (!medio) fail(400, 'Falta el medio de pago');
+    if (!body.tipo) { await query('DELETE FROM ventas_medios_tipo WHERE medio = $1', [medio]); return { ok: true }; }
+    if (!TIPOS.some((t) => t.k === body.tipo)) fail(400, 'Tipo de cobro inválido');
+    await query('INSERT INTO ventas_medios_tipo (medio, tipo) VALUES ($1,$2) ON CONFLICT (medio) DO UPDATE SET tipo = EXCLUDED.tipo', [medio, body.tipo]);
+    return { ok: true };
   });
 
   // Importación desde un archivo CSV (por ejemplo el reporte de cobros exportado de Fudo): fecha, medio de pago y monto
