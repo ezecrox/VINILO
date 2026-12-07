@@ -1140,6 +1140,7 @@ const categoriasMod = require('./src/categorias')({ route, query, tx, fail, perm
 require('./src/costos')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/canillas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/reservas')({ route, query, tx, fail, permitir, toInt, str });
+require('./src/ventas_semana')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });
 require('./src/reseteo')({ route, query, tx, fail, verifyPassword });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });

@@ -1425,3 +1425,32 @@ CREATE TABLE IF NOT EXISTS reservas (
   actualizado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS reservas_suc_fecha_idx ON reservas (sucursal_id, fecha, hora);
+
+-- ===== Tablero semanal de ventas: cobros importados de Fudo (o de un CSV) por día, local y medio de pago =====
+CREATE TABLE IF NOT EXISTS ventas_imp_cobros (
+  fecha        DATE NOT NULL,                 -- jornada (arranca a las 6 h)
+  sucursal_id  INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  fuente       VARCHAR(8) NOT NULL CHECK (fuente IN ('FUDO','CSV')),
+  medio        VARCHAR(60) NOT NULL,          -- nombre del medio de pago tal como viene
+  tipo         VARCHAR(16) NOT NULL,          -- tipo de cobro normalizado (Efectivo, Débito, Crédito, QR…)
+  monto        NUMERIC(14,2) NOT NULL,
+  cobros       INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (fecha, sucursal_id, fuente, medio)
+);
+CREATE TABLE IF NOT EXISTS ventas_imp_dias (
+  fecha        DATE NOT NULL,
+  sucursal_id  INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  fuente       VARCHAR(8) NOT NULL CHECK (fuente IN ('FUDO','CSV')),
+  tickets      INT NOT NULL DEFAULT 0,
+  total        NUMERIC(14,2) NOT NULL DEFAULT 0,
+  PRIMARY KEY (fecha, sucursal_id, fuente)
+);
+CREATE TABLE IF NOT EXISTS ventas_imp_log (
+  id          SERIAL PRIMARY KEY,
+  desde       DATE NOT NULL,
+  hasta       DATE NOT NULL,
+  origen      VARCHAR(8) NOT NULL,            -- MANUAL · AUTO · CSV
+  usuario_id  INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  resultado   JSONB,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -250,6 +250,7 @@
     caja: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M7 9V5h10v4"/><path d="M3 15h18"/><circle cx="12" cy="18" r="1"/>',
     cuentas: '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/><circle cx="17" cy="17" r="3" fill="currentColor" stroke="none" opacity=".25"/>',
     ventas: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    'ventas-semana': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 18v-3M11 18v-5M15 18v-2M19 18v-4" stroke-width="2.2"/>',
     'pos-config': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
   };
   const icono = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k] || ''}</svg>`;
@@ -269,6 +270,7 @@
     { id: 'caja', lbl: 'Caja', ok: () => puede('posCaja') },
     { id: 'cuentas', lbl: 'Cuentas corrientes', ok: () => puede('posCuentas') },
     { id: 'ventas', lbl: 'Ventas y reportes', ok: () => puede('posReportes') },
+    { id: 'ventas-semana', lbl: 'Tablero semanal de ventas', ok: () => puede('ventasSemana') },
     { id: 'reservas', lbl: 'Reservas', ok: () => puede('reservas') },
     { id: 'cartas', lbl: 'Cartas', ok: () => puede('posConfig') },
     { id: 'canillas', lbl: 'Canillas', ok: () => puede('canillas') },
@@ -323,7 +325,7 @@
   const DESC = {
     tablero: 'Ventas, mesas y comensales del día en vivo', avisos: 'Mensajes para el equipo en el panel', panel: 'Tus tareas y pendientes del día', stock: 'Cuánto hay de cada producto en cada almacén',
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
-    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes',
+    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
@@ -396,11 +398,11 @@
   const VIEWS = {};
   // Áreas del inicio: agrupan los módulos para no mostrar todo junto
   const AREAS = [
-    { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Salón, mostrador, delivery, caja y facturación', mods: ['salon', 'mostrador', 'delivery', 'online', 'reservas', 'cocina', 'cartas', 'canillas', 'caja', 'cuentas', 'ventas', 'presupuestos', 'pos-config'] },
+    { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Salón, mostrador, delivery, caja y facturación', mods: ['salon', 'mostrador', 'delivery', 'online', 'reservas', 'cocina', 'cartas', 'canillas', 'caja', 'cuentas', 'ventas', 'ventas-semana', 'presupuestos', 'pos-config'] },
     { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Productos, almacenes, stock, transferencias y notas de pedido', mods: ['stock', 'productos', 'costos', 'almacenes', 'pedidos', 'transferencia', 'recepcion', 'consumo', 'consumos-fudo', 'produccion', 'conteo', 'ajuste', 'stock-texto', 'movimientos'] },
     { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Pedidos a proveedores y sus datos', mods: ['compras', 'proveedores'] },
     { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Turnos, horas, solicitudes y checklists', mods: ['mis-solicitudes', 'mis-horas', 'mis-consumos', 'checklist', 'programacion', 'horas', 'solicitudes', 'consumos-personal'] },
-    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo y avisos para el equipo', mods: ['tablero', 'avisos'] },
+    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo, ventas por semana y avisos para el equipo', mods: ['tablero', 'ventas-semana', 'avisos'] },
     { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', mods: ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts'] },
     { id: 'config', lbl: 'Configuración', ico: 'usuarios', desc: 'Sucursales, usuarios, notificaciones y ayuda', mods: ['sucursales', 'usuarios', 'notificaciones', 'reseteo', 'manuales'] },
   ];
@@ -4517,6 +4519,167 @@
   const pctCo = (v) => (v == null ? '—' : `${Number(v).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %`);
   const semaforo = (pct, obj) => (pct == null ? '' : pct <= obj ? 'ok' : pct <= obj * 1.15 ? 'med' : 'mal');
   const ORIGEN_LBL = { FICHA: 'Ficha', RECETA: 'Receta', FIJO: 'Fijo', CANILLA: 'Barril', INGREDIENTE: '' };
+
+  // ---------- Tablero semanal de ventas: los dos locales por día y tipo de cobro ----------
+  // Colores por tipo de cobro: orden fijo (el color sigue al tipo aunque falten otros)
+  const VS_COL = { EFECTIVO: '#257de0', DEBITO: '#f47230', CREDITO: '#00b894', QR: '#f2a600', TRANSFERENCIA: '#ee7fac', APPS: '#008a17', CUENTA_CORRIENTE: '#6a4ce2', OTRO: '#ec4647' };
+  const VS_DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const VS_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const vsDia = (f) => `${Number(f.slice(8))} ${VS_MES[Number(f.slice(5, 7)) - 1]}`;
+  const vsSumar = (f, n) => new Date(Date.parse(f + 'T12:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
+  VIEWS['ventas-semana'] = async (main) => {
+    const CK = 'vinilo_vsem';
+    let pref = {}; try { pref = JSON.parse(localStorage.getItem(CK) || '{}') || {}; } catch (_) { /* nada */ }
+    let lunes = null, local = pref.local || 'todos', D = null;
+    main.innerHTML = `<h1>Tablero semanal de ventas</h1>
+      <p class="sub">Lo cobrado en los dos locales por día y por tipo de cobro, de lunes a domingo. La jornada arranca a las 6 h: lo de la madrugada cuenta para el día anterior.</p>
+      <div class="toolbar vs-top">
+        <div class="vs-sem"><button class="btn sec sm" id="vs-ant" aria-label="Semana anterior">◀</button><b id="vs-lbl">…</b><button class="btn sec sm" id="vs-sig" aria-label="Semana siguiente">▶</button><button class="btn sec sm" id="vs-hoy">Esta semana</button></div>
+        <div class="vs-loc" id="vs-loc"></div>
+        <span class="spacer"></span><button class="btn sm" id="vs-imp">⬇ Importar ventas</button>
+      </div>
+      <p class="muted vs-ult" id="vs-ult"></p>
+      <div class="co-tiles vs-tiles" id="vs-tiles"></div>
+      <div class="card mt vs-card"><div class="vs-cab"><h3>Por día y tipo de cobro</h3><div class="vs-ley" id="vs-ley"></div></div><div id="vs-graf" class="vs-graf"></div></div>
+      <div class="vs-2">
+        <div class="card mt vs-card"><h3>Participación de cada tipo de cobro</h3><div id="vs-part"></div></div>
+        <div class="card mt vs-card"><h3>Últimas 8 semanas</h3><div id="vs-tend"></div></div>
+      </div>
+      <div class="card mt vs-card"><h3>Detalle por día</h3><div id="vs-tabla"></div></div>
+      <div class="card mt vs-card" id="vs-loc-card"><h3>Por local</h3><div id="vs-tabla-loc"></div></div>
+      <div class="vs-tip" id="vs-tip" role="tooltip" hidden></div>`;
+    const guardarPref = () => { try { localStorage.setItem(CK, JSON.stringify({ local })); } catch (_) { /* nada */ } };
+    const tip = $('#vs-tip');
+    const verTip = (e, html) => { tip.innerHTML = html; tip.hidden = false; const r = tip.getBoundingClientRect(); let x = e.clientX + 14, y = e.clientY + 14; if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14; if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14; tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
+    const ocultarTip = () => { tip.hidden = true; };
+
+    async function cargar() {
+      try { D = await api('/api/ventas-semana' + (lunes ? `?semana=${lunes}` : '')); } catch (err) { $('#vs-graf').innerHTML = `<div class="bv-vacio">⚠️ ${esc(err.message)}</div>`; return; }
+      lunes = D.lunes;
+      if (local !== 'todos' && !D.sucursales.some((x) => x.id === Number(local))) local = 'todos';
+      pintar();
+    }
+    const sucsSel = () => (local === 'todos' ? D.sucursales : D.sucursales.filter((x) => x.id === Number(local)));
+    // suma de los locales elegidos para un día
+    function diaDe(d) { const o = { tipos: {}, total: 0, tickets: 0, fuentes: new Set() }; for (const sx of sucsSel()) { const c = d.porSuc[sx.id]; if (!c) continue; o.total += c.total; o.tickets += c.tickets; o.fuentes.add(c.fuente); for (const [k, v] of Object.entries(c.tipos)) o.tipos[k] = (o.tipos[k] || 0) + v; } return o; }
+
+    function pintar() {
+      const logo = (n) => `<img src="${/galp/i.test(n) ? '/logo.png' : '/gato.png'}" alt="">`;
+      $('#vs-lbl').textContent = `${vsDia(D.lunes)} al ${vsDia(D.domingo)} ${D.domingo.slice(0, 4)}`;
+      $('#vs-sig').disabled = D.lunes >= vsSumar(D.hoy, -((new Date(D.hoy + 'T12:00:00Z').getUTCDay() + 6) % 7));
+      $('#vs-loc').innerHTML = (D.sucursales.length > 1 ? [`<button data-l="todos" class="${local === 'todos' ? 'on' : ''}">Los dos locales</button>`] : []).concat(D.sucursales.map((x) => `<button data-l="${x.id}" class="${String(local) === String(x.id) || D.sucursales.length === 1 ? 'on' : ''}">${logo(x.nombre)}${esc(x.nombre)}</button>`)).join('');
+      $$('#vs-loc button').forEach((b) => (b.onclick = () => { local = b.dataset.l; guardarPref(); pintar(); }));
+      const u = D.ultima; $('#vs-ult').innerHTML = u ? `Última importación: ${new Date(u.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })} · ${u.origen === 'AUTO' ? 'automática' : u.origen === 'CSV' ? 'desde archivo' : 'manual' + (u.usuario ? ' de ' + esc(u.usuario) : '')} (${vsDia(u.desde)} al ${vsDia(u.hasta)})${(u.resultado || []).some((r) => r.error) ? ' · <span class="vs-err">⚠️ ' + esc((u.resultado.find((r) => r.error) || {}).cuenta || '') + ': ' + esc((u.resultado.find((r) => r.error) || {}).error || '') + '</span>' : ''}` : 'Todavía no se importaron ventas de Fudo: tocá <b>Importar ventas</b>. Mientras tanto se ve lo cobrado en la app.';
+      const dias = D.dias.map((d) => ({ ...d, x: diaDe(d) }));
+      const total = dias.reduce((a, d) => a + d.x.total, 0), tickets = dias.reduce((a, d) => a + d.x.tickets, 0);
+      const totalConTk = dias.reduce((a, d) => a + (d.x.tickets ? d.x.total : 0), 0);
+      // semana anterior: de la tendencia
+      const tendLocal = D.tendencia.map((w) => ({ lunes: w.lunes, total: sucsSel().reduce((a, sx) => a + ((w.porSuc[sx.id] || {}).total || 0), 0), tickets: sucsSel().reduce((a, sx) => a + ((w.porSuc[sx.id] || {}).tickets || 0), 0) }));
+      const ant = tendLocal[tendLocal.length - 2] || { total: 0 };
+      const varP = ant.total ? (total - ant.total) / ant.total * 100 : null;
+      const mejor = dias.reduce((b, d) => (d.x.total > b.x.total ? d : b), dias[0]);
+      const delta = (v) => (v == null ? '' : `<em class="${v >= 0 ? 'sube' : 'baja'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v).toLocaleString('es-AR', { maximumFractionDigits: 1 })}% vs semana anterior</em>`);
+      $('#vs-tiles').innerHTML = `<div class="co-tile"><small>Total de la semana</small><b>${pesos(total)}</b>${delta(varP)}</div>
+        <div class="co-tile"><small>Tickets</small><b>${fmtN(tickets)}</b>${ant.tickets ? `<em class="neutro">${fmtN(ant.tickets)} la semana anterior</em>` : ''}</div>
+        <div class="co-tile"><small>Ticket promedio</small><b>${tickets ? pesos(totalConTk / tickets) : '—'}</b>${tickets && totalConTk < total * 0.98 ? '<em class="neutro">de los días con tickets</em>' : ''}</div>
+        <div class="co-tile"><small>Mejor día</small><b>${mejor && mejor.x.total ? `${VS_DIAS[dias.indexOf(mejor)]} ${vsDia(mejor.fecha)}` : '—'}</b>${mejor && mejor.x.total ? `<em class="neutro">${pesos(mejor.x.total)}</em>` : ''}</div>
+        ${local === 'todos' && D.sucursales.length > 1 ? D.sucursales.map((sx) => { const t = dias.reduce((a, d) => a + ((d.porSuc[sx.id] || {}).total || 0), 0); return `<div class="co-tile vs-tl">${logo(sx.nombre)}<div><small>${esc(sx.nombre)}</small><b>${pesos(t)}</b><em class="neutro">${total ? Math.round(t / total * 100) : 0}% del total</em></div></div>`; }).join('') : ''}`;
+      // tipos con datos en la semana, en el orden fijo
+      const porTipo = {}; for (const d of dias) for (const [k, v] of Object.entries(d.x.tipos)) porTipo[k] = (porTipo[k] || 0) + v;
+      const tipos = D.tipos.filter((t) => porTipo[t.k] > 0);
+      const lblT = (k) => (D.tipos.find((t) => t.k === k) || { lbl: k }).lbl;
+      $('#vs-ley').innerHTML = tipos.map((t) => `<span><i style="background:${VS_COL[t.k]}"></i>${esc(t.lbl)}</span>`).join('');
+      // gráfico de barras apiladas
+      const angosto = ($('#vs-graf').clientWidth || 760) < 560, W = angosto ? Math.max(320, $('#vs-graf').clientWidth) : 760, H = angosto ? 280 : 300, m = { l: angosto ? 44 : 64, r: 6, t: 26, b: 42 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+      const max = Math.max(1, ...dias.map((d) => d.x.total));
+      const paso = (() => { const crudo = max / 4, p10 = 10 ** Math.floor(Math.log10(crudo)); return [1, 2, 2.5, 5, 10].map((k) => k * p10).find((k) => k >= crudo); })();
+      const tope = Math.ceil(max / paso) * paso, Y = (v) => m.t + ph - v / tope * ph, bw = pw / 7 * 0.56;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" class="vs-svg" role="img" aria-label="Ventas por día y tipo de cobro">`;
+      for (let v = 0; v <= tope + 1; v += paso) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" class="${v ? 'vs-grid' : 'vs-base'}"/><text x="${m.l - 8}" y="${Y(v) + 4}" class="vs-ax" text-anchor="end">${angosto ? pesosK(v).replace('$ ', '') : pesosK(v)}</text>`;
+      dias.forEach((d, i) => {
+        const cx = m.l + pw / 7 * (i + 0.5), x0 = cx - bw / 2; let y = Y(0);
+        const segs = tipos.filter((t) => d.x.tipos[t.k] > 0);
+        segs.forEach((t, j) => { const v = d.x.tipos[t.k], h = v / tope * ph, ultimo = j === segs.length - 1, hh = Math.max(0, h - (ultimo ? 0 : 2));
+          const yy = y - h; const r = ultimo ? Math.min(4, hh / 2) : 0;
+          const path = r ? `M${x0},${yy + hh} V${yy + r} Q${x0},${yy} ${x0 + r},${yy} H${x0 + bw - r} Q${x0 + bw},${yy} ${x0 + bw},${yy + r} V${yy + hh} Z` : `M${x0},${yy + hh} V${yy} H${x0 + bw} V${yy + hh} Z`;
+          svg += `<path d="${path}" fill="${VS_COL[t.k]}" data-i="${i}" data-k="${t.k}" class="vs-seg"/>`; y = yy; });
+        if (d.x.total) svg += `<text x="${cx}" y="${Y(d.x.total) - 7}" text-anchor="middle" class="vs-tot">${angosto ? pesosK(d.x.total).replace('$ ', '') : pesosK(d.x.total)}</text>`;
+        svg += `<text x="${cx}" y="${H - m.b + 18}" text-anchor="middle" class="vs-ax vs-dia ${d.fecha === D.hoy ? 'hoy' : ''}">${angosto ? VS_DIAS[i] : VS_DIAS[i] + ' ' + Number(d.fecha.slice(8))}</text>`;
+        if (d.x.fuentes.size && !angosto) svg += `<text x="${cx}" y="${H - m.b + 33}" text-anchor="middle" class="vs-fte">${[...d.x.fuentes].map((f) => (f === 'FUDO' ? 'Fudo' : f === 'CSV' ? 'archivo' : 'app')).join(' + ')}</text>`;
+        svg += `<rect x="${cx - pw / 14}" y="${m.t}" width="${pw / 7}" height="${ph}" fill="transparent" data-i="${i}" class="vs-hit"/>`;
+      });
+      svg += '</svg>';
+      $('#vs-graf').innerHTML = total ? svg : '<div class="bv-vacio">No hay ventas en esta semana. Si es una semana pasada, importala de Fudo con <b>Importar ventas</b>.</div>';
+      $$('#vs-graf .vs-hit, #vs-graf .vs-seg').forEach((el) => {
+        el.addEventListener('mousemove', (e) => { const d = dias[Number(el.dataset.i)]; if (!d.x.total) return ocultarTip();
+          $$('#vs-graf .vs-seg').forEach((s2) => s2.classList.toggle('apagado', s2.dataset.i !== el.dataset.i));
+          verTip(e, `<b>${VS_DIAS[Number(el.dataset.i)]} ${vsDia(d.fecha)}</b>${tipos.filter((t) => d.x.tipos[t.k]).reverse().map((t) => `<div class="${el.dataset.k === t.k ? 'sel' : ''}"><i style="background:${VS_COL[t.k]}"></i>${esc(t.lbl)}<span>${pesos(d.x.tipos[t.k])} · ${Math.round(d.x.tipos[t.k] / d.x.total * 100)}%</span></div>`).join('')}<div class="tt"><i></i>Total<span>${pesos(d.x.total)} · ${fmtN(d.x.tickets)} tickets</span></div>`); });
+        el.addEventListener('mouseleave', () => { ocultarTip(); $$('#vs-graf .vs-seg').forEach((s2) => s2.classList.remove('apagado')); });
+      });
+      // participación por tipo
+      const orden = tipos.slice().sort((a, b) => porTipo[b.k] - porTipo[a.k]), maxT = Math.max(1, ...orden.map((t) => porTipo[t.k]));
+      $('#vs-part').innerHTML = orden.length ? `<div class="vs-hb">${orden.map((t) => `<div class="vs-hbf"><span class="n">${esc(t.lbl)}</span><span class="b"><i style="width:${porTipo[t.k] / maxT * 100}%;background:${VS_COL[t.k]}"></i></span><span class="v">${pesos(porTipo[t.k])} <small>${(porTipo[t.k] / total * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</small></span></div>`).join('')}</div>` : '<p class="muted">Sin datos.</p>';
+      // últimas 8 semanas (una serie por local elegido, en tinta: el color queda para los tipos de cobro)
+      const maxW = Math.max(1, ...tendLocal.map((w) => w.total));
+      $('#vs-tend').innerHTML = `<div class="vs-sem8">${tendLocal.map((w) => `<button class="vs-w ${w.lunes === D.lunes ? 'act' : ''}" data-l="${w.lunes}" title="Semana del ${vsDia(w.lunes)}: ${pesos(w.total)} · ${fmtN(w.tickets)} tickets"><span class="v">${w.total ? pesosK(w.total) : ''}</span><span class="b"><i style="height:${w.total / maxW * 100}%"></i></span><span class="l">${Number(w.lunes.slice(8))}/${Number(w.lunes.slice(5, 7))}</span></button>`).join('')}</div><p class="muted" style="margin:6px 0 0;font-size:.8rem">Tocá una semana para verla.</p>`;
+      $$('#vs-tend .vs-w').forEach((b) => (b.onclick = () => { lunes = b.dataset.l; cargar(); }));
+      // tabla por día
+      const fila = (nombre, x, cls = '') => `<tr class="${cls}"><td>${nombre}</td>${tipos.map((t) => `<td class="num">${x.tipos[t.k] ? pesos(x.tipos[t.k]) : '—'}</td>`).join('')}<td class="num"><b>${pesos(x.total)}</b></td><td class="num">${fmtN(x.tickets)}</td><td class="num">${x.tickets ? pesos(x.total / x.tickets) : '—'}</td></tr>`;
+      const tot = { tipos: porTipo, total, tickets };
+      $('#vs-tabla').innerHTML = `<div class="tbl-wrap"><table class="vs-tbl"><thead><tr><th>Día</th>${tipos.map((t) => `<th class="num"><i class="vs-sw" style="background:${VS_COL[t.k]}"></i>${esc(t.lbl)}</th>`).join('')}<th class="num">Total</th><th class="num">Tickets</th><th class="num">Ticket prom.</th></tr></thead>
+        <tbody>${dias.map((d, i) => fila(`${VS_DIAS[i]} ${vsDia(d.fecha)}`, d.x, d.fecha === D.hoy ? 'hoy' : '')).join('')}</tbody><tfoot>${fila('Semana', tot, 'tot')}</tfoot></table></div>`;
+      // por local
+      $('#vs-loc-card').hidden = !(local === 'todos' && D.sucursales.length > 1);
+      if (local === 'todos' && D.sucursales.length > 1) {
+        const tl = D.sucursales.map((sx) => dias.reduce((a, d) => a + ((d.porSuc[sx.id] || {}).total || 0), 0));
+        $('#vs-tabla-loc').innerHTML = `<div class="tbl-wrap"><table class="vs-tbl"><thead><tr><th>Día</th>${D.sucursales.map((sx) => `<th class="num">${esc(sx.nombre)}</th><th class="num">Tickets</th>`).join('')}<th class="num">Total</th></tr></thead>
+          <tbody>${dias.map((d, i) => `<tr class="${d.fecha === D.hoy ? 'hoy' : ''}"><td>${VS_DIAS[i]} ${vsDia(d.fecha)}</td>${D.sucursales.map((sx) => { const c = d.porSuc[sx.id]; return `<td class="num">${c ? pesos(c.total) : '—'}</td><td class="num">${c ? fmtN(c.tickets) : '—'}</td>`; }).join('')}<td class="num"><b>${pesos(d.x.total)}</b></td></tr>`).join('')}</tbody>
+          <tfoot><tr class="tot"><td>Semana</td>${D.sucursales.map((sx, k) => `<td class="num"><b>${pesos(tl[k])}</b></td><td class="num">${fmtN(dias.reduce((a, d) => a + ((d.porSuc[sx.id] || {}).tickets || 0), 0))}</td>`).join('')}<td class="num"><b>${pesos(total)}</b></td></tr></tfoot></table></div>`;
+      }
+    }
+
+    function importar() {
+      const hoy = D ? D.hoy : new Date().toISOString().slice(0, 10);
+      const m = modal(`<h2>⬇ Importar ventas</h2>
+        <div>
+          <h4 style="margin:0 0 6px">Desde Fudo (los dos locales)</h4>
+          <p class="muted" style="margin:0 0 10px">Trae los cobros de cada cuenta de Fudo${D && D.fudo.length ? ` (${D.fudo.map(esc).join(' y ')})` : ''} con su medio de pago, y los tickets de cada día. Si un día ya estaba importado, se reemplaza. Además se actualiza solo cada 6 horas con los últimos 3 días.</p>
+          <div class="row"><div class="f"><label>Desde</label><input type="date" id="vi-d" value="${vsSumar(D ? D.lunes : hoy, -21)}" max="${hoy}"></div><div class="f"><label>Hasta</label><input type="date" id="vi-h" value="${hoy}" max="${hoy}"></div>
+            <div class="f" style="align-self:flex-end"><button class="btn" id="vi-ok">Importar de Fudo</button></div></div>
+          <div id="vi-res" class="mt"></div>
+          <hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
+          <h4 style="margin:0 0 6px">Desde un archivo CSV</h4>
+          <p class="muted" style="margin:0 0 10px">Por ejemplo el reporte de cobros exportado de Fudo, guardado como CSV. Tiene que tener columnas de fecha, medio de pago y monto (una fila por cobro).</p>
+          <div class="row"><div class="f"><label>Local</label><select id="vi-suc">${(D ? D.sucursales : []).map((sx) => `<option value="${sx.id}">${esc(sx.nombre)}</option>`).join('')}</select></div>
+            <div class="f grow"><label>Archivo</label><input type="file" id="vi-f" accept=".csv,text/csv"></div></div>
+          <div id="vi-res2" class="mt"></div>
+        </div><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
+      $('#vi-ok', m).onclick = async () => {
+        const b = $('#vi-ok', m); b.disabled = true; b.textContent = 'Importando…'; $('#vi-res', m).innerHTML = '<p class="muted">Leyendo los cobros de Fudo… puede tardar un minuto.</p>';
+        try {
+          const r = await api('/api/ventas-semana/importar', { method: 'POST', body: { desde: $('#vi-d', m).value, hasta: $('#vi-h', m).value } });
+          $('#vi-res', m).innerHTML = `<div class="vs-impres">${r.cuentas.map((c) => c.error ? `<p class="vs-err">⚠️ <b>${esc(c.cuenta)}</b>: ${esc(c.error)}</p>` : `<p>✅ <b>${esc(c.cuenta)}</b>: ${fmtN(c.cobros)} cobros en ${c.dias} días · ${pesos(c.total)}${c.sin_detalle ? ' <span class="muted">(Fudo no dejó leer los medios de pago: se cargó el total por día)</span>' : ''}</p>`).join('')}</div>`;
+          toast('Ventas importadas'); cargar();
+        } catch (err) { $('#vi-res', m).innerHTML = `<p class="vs-err">⚠️ ${esc(err.message)}</p>`; }
+        b.disabled = false; b.textContent = 'Importar de Fudo';
+      };
+      $('#vi-f', m).onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return; $('#vi-res2', m).innerHTML = '<p class="muted">Leyendo el archivo…</p>';
+        try { const texto = await f.text(); const r = await api('/api/ventas-semana/csv', { method: 'POST', body: { sucursal_id: Number($('#vi-suc', m).value), texto } });
+          $('#vi-res2', m).innerHTML = `<p>✅ ${fmtN(r.filas)} cobros del ${vsDia(r.desde)} al ${vsDia(r.hasta)} · ${pesos(r.total)}${r.descartadas ? ` <span class="muted">(${r.descartadas} filas sin fecha o monto quedaron afuera)</span>` : ''}</p>`; toast('Archivo importado'); cargar(); }
+        catch (err) { $('#vi-res2', m).innerHTML = `<p class="vs-err">⚠️ ${esc(err.message)}</p>`; }
+        e.target.value = '';
+      };
+    }
+
+    $('#vs-ant').onclick = () => { lunes = vsSumar(lunes, -7); cargar(); };
+    $('#vs-sig').onclick = () => { lunes = vsSumar(lunes, 7); cargar(); };
+    $('#vs-hoy').onclick = () => { lunes = null; cargar(); };
+    $('#vs-imp').onclick = importar;
+    let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (D && location.hash.startsWith('#/ventas-semana') && $('#vs-graf')) pintar(); }, 200); });
+    await cargar();
+  };
+
   VIEWS.costos = async (main) => {
     const sucs = await sucursalesLista();
     const sucsVis = S.user.sucursales ? sucs.filter((x) => S.user.sucursales.includes(x.id)) : sucs;

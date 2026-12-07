@@ -12,6 +12,7 @@ const CATALOGO = [
   { grupo: 'Ventas (POS)', clave: 'posCocina', menu: 'Cocina / Barra', desc: 'Ver las comandas en la pantalla de cocina o barra y marcarlas como listas' },
   { grupo: 'Ventas (POS)', clave: 'posCuentas', menu: 'Cuentas corrientes', desc: 'Clientes, cuentas corrientes y cobro de saldos' },
   { grupo: 'Ventas (POS)', clave: 'posReportes', menu: 'Ventas y reportes', desc: 'Historial de ventas, comprobantes, cierres de caja y reportes' },
+  { grupo: 'Ventas (POS)', clave: 'ventasSemana', menu: 'Tablero semanal de ventas', desc: 'Ver las ventas de los dos locales por día y por tipo de cobro, semana a semana, e importarlas de Fudo o de un archivo' },
   { grupo: 'Ventas (POS)', clave: 'reservas', menu: 'Reservas', desc: 'Ver la agenda de reservas, confirmarlas, cancelarlas, marcar llegadas, asignar mesa y cargar reservas por teléfono' },
   { grupo: 'Ventas (POS)', clave: 'reservasConfig', menu: 'Reservas', desc: 'Configurar la página web (datos de los locales, horarios, carta) y los cupos y horarios de reservas', requiere: 'reservas' },
   { grupo: 'Ventas (POS)', clave: 'canillas', menu: 'Canillas', desc: 'Ver las canillas de cerveza, cargar barriles, cambiar el barril de una canilla y registrar mermas y mediciones' },

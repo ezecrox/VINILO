@@ -456,3 +456,16 @@ Carrera multijugador en primera persona (hasta 40 jugadores). Cada uno, desde el
 - **Reglas** (permiso *coinsConfig*): coins cada $X, compra mínima, validez de cupones, **niveles** por consumo de los últimos N días (multiplicador y % de descuento), **bonos** (bienvenida, cumpleaños ±3 días, primera visita a la otra sucursal, cada N visitas) y **promociones** por días/horario/sucursal/vigencia (se usa la mayor, combinada con el nivel).
 - **Premios:** producto, % o $ de descuento, costo en coins, nivel mínimo y sucursal. Al canjear se descuentan los coins y se genera un cupón; si vence sin usarse o se anula, los coins vuelven.
 - **Clientes / Resumen:** saldo, nivel y consumo de cada cliente; ajustes, anulaciones y cambio de PIN; métricas de 30 días.
+
+
+## Tablero semanal de ventas
+
+Ventas → **Tablero semanal de ventas** (también en Gestión; permiso `ventasSemana`). Muestra lo cobrado en los dos locales de **lunes a domingo**, por día y por **tipo de cobro**: Efectivo, Débito, Crédito, QR / Mercado Pago, Transferencia, Apps de delivery, Cuenta corriente y Otros. La jornada arranca a las 6 h: lo cobrado de madrugada cuenta para el día anterior.
+
+- **Arriba:** semana anterior/siguiente, "Esta semana" y filtro Los dos locales / Vinilo Bar / El Galpón.
+- **Tarjetas:** total de la semana con la variación contra la anterior, tickets, ticket promedio, mejor día y lo de cada local con su porcentaje.
+- **Gráficos:** barras apiladas por día y tipo de cobro (al pasar el mouse se ve el detalle con montos y %), participación de cada tipo y las últimas 8 semanas (tocando una barra se va a esa semana).
+- **Tablas:** detalle por día con cada tipo de cobro, total, tickets y ticket promedio, y otra por local.
+- **Importar ventas:** trae de **Fudo** (las dos cuentas) los cobros con su medio de pago (`/payments` + `/payment-methods`) y los tickets del día (`/sales`) para el rango elegido (hasta 120 días); los días ya importados se reemplazan. Se actualiza **solo cada 6 h** con los últimos 3 días. También acepta un **CSV** (fecha, medio de pago, monto) por local. El nombre de cada medio de pago se clasifica solo en su tipo de cobro (`src/ventas_semana.js`, `tipoDe`).
+- **Fuente por día:** para cada local y día se usa Fudo si hay datos importados (si no, el CSV) y, si no hay nada importado, lo cobrado en la app (POS). Así no se duplica nada mientras conviven Fudo y la app; debajo de cada barra dice de dónde salió.
+- Tablas `ventas_imp_cobros`, `ventas_imp_dias` y `ventas_imp_log` (se pueden borrar desde Reseteo de datos y volver a importar).
