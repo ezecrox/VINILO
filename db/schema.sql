@@ -1460,3 +1460,12 @@ CREATE TABLE IF NOT EXISTS ventas_medios_tipo (
   tipo   VARCHAR(16) NOT NULL
 );
 ALTER TABLE pos_mesas ADD COLUMN IF NOT EXISTS fudo_id VARCHAR(20);   -- mesa de Fudo de la que se copió (plano copiado de Fudo)
+
+-- Una vez (pedido del 9/12/2026): quitar la mesa «REDONDA/COM» del Galpón (BARRAS), que no está en Fudo.
+-- Tenía abierta una venta de prueba vacía (sin productos ni pagos) que se anula para poder quitarla.
+UPDATE pos_ventas SET estado = 'ANULADA', motivo_anulacion = 'Mesa REDONDA/COM quitada del plano (venta vacía)'
+  WHERE mesa_id = (SELECT id FROM pos_mesas WHERE id = 29 AND nombre = 'REDONDA/COM') AND estado IN ('ABIERTA','CUENTA')
+    AND NOT EXISTS (SELECT 1 FROM pos_venta_items i WHERE i.venta_id = pos_ventas.id) AND NOT EXISTS (SELECT 1 FROM pos_pagos p WHERE p.venta_id = pos_ventas.id);
+UPDATE pos_mesas SET activa = FALSE
+  WHERE id = 29 AND nombre = 'REDONDA/COM' AND activa
+    AND NOT EXISTS (SELECT 1 FROM pos_ventas v WHERE v.mesa_id = 29 AND v.estado IN ('ABIERTA','CUENTA'));
