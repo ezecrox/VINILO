@@ -1459,3 +1459,4 @@ CREATE TABLE IF NOT EXISTS ventas_medios_tipo (
   medio  VARCHAR(60) PRIMARY KEY,
   tipo   VARCHAR(16) NOT NULL
 );
+ALTER TABLE pos_mesas ADD COLUMN IF NOT EXISTS fudo_id VARCHAR(20);   -- mesa de Fudo de la que se copió (plano copiado de Fudo)

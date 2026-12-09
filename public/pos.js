@@ -99,10 +99,12 @@
         pal.innerHTML = `<div class="pp-g"><small>Mesas</small><button data-m="CUAD"><i class="ic-cuad"></i>Cuadrada</button><button data-m="RED"><i class="ic-red"></i>Redonda</button><button data-m="RECT"><i class="ic-rect"></i>Rectangular</button><button data-barra="1"><i class="ic-barra"></i>Barra con banquetas</button></div>
           <div class="pp-g"><small>Elementos</small>${Object.keys(TAM_EL).map((t) => `<button data-e="${t}"><i class="ic-${t.toLowerCase()}"></i>${ICON[t]}</button>`).join('')}</div>
           <div class="pp-g"><small>Salón «${esc(sector)}»</small><button data-s="nuevo">+ Nuevo salón</button><button data-s="ren">Renombrar</button><select data-s="alto" title="Largo del plano">${[[40, 'Plano ancho'], [56, 'Plano normal'], [75, 'Plano alto'], [100, 'Plano cuadrado'], [140, 'Plano muy alto']].map(([v, t]) => `<option value="${v}" ${v === salonAct().alto ? 'selected' : ''}>${t}</option>`).join('')}</select><button data-s="borrar" class="pp-del">Borrar salón</button></div>
+          <div class="pp-g"><small>Desde Fudo</small><button data-fudo="1">⇩ Copiar las mesas de Fudo</button></div>
           <p class="muted pp-ayuda">Arrastrá para mover · tirá de la esquina ◢ para cambiar el tamaño · tocá un elemento para editarlo, girarlo o borrarlo.</p>`;
         $$('[data-m]', pal).forEach((b) => (b.onclick = () => conCarga(b, async () => { const f = b.dataset.m; await C.api('/api/pos/mesas', { method: 'POST', body: { sucursal_id: P.suc, sector, forma: f, nombre: proximoNombre(), x: 44, y: 40, capacidad: f === 'RECT' ? 6 : f === 'RED' ? 4 : 4 } }); await cargar(); })));
         $$('[data-e]', pal).forEach((b) => (b.onclick = () => conCarga(b, async () => { const t = b.dataset.e, [w, h] = TAM_EL[t]; await C.api('/api/pos/plano', { method: 'POST', body: { sucursal_id: P.suc, sector, tipo: t, x: 35, y: 45, w, h, texto: t === 'TEXTO' ? 'Cocina' : t === 'BARRA' ? 'Barra' : null } }); await cargar(); })));
         $('[data-barra]', pal).onclick = () => nuevaBarra();
+        $('[data-fudo]', pal).onclick = () => copiarFudo();
         $('[data-s="nuevo"]', pal).onclick = async () => { const n = await pedir('Nuevo salón', { label: 'Nombre (ej.: Patio, Terraza, Planta alta)' }); if (n) conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'POST', body: { sucursal_id: P.suc, nombre: n } }); sector = n; localStorage.setItem('pos_sector', n); await cargar(); }); };
         $('[data-s="ren"]', pal).onclick = async () => { const n = await pedir('Renombrar salón', { valor: sector }); if (n && n !== sector) conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'PUT', body: { sucursal_id: P.suc, nombre: sector, nuevo: n } }); sector = n; localStorage.setItem('pos_sector', n); await cargar(); }); };
         $('[data-s="alto"]', pal).onchange = (e) => conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'PUT', body: { sucursal_id: P.suc, nombre: sector, alto: Number(e.target.value) } }); await cargar(); });
@@ -179,6 +181,26 @@
       $('#ee-gir', md).onclick = () => conCarga($('#ee-gir', md), async () => { await guardar({ w: $('#ee-h', md).value, h: $('#ee-w', md).value }); C.closeModal(); cargar(); });
       $('#ee-dup', md).onclick = () => conCarga($('#ee-dup', md), async () => { await C.api('/api/pos/plano', { method: 'POST', body: { ...e, sucursal_id: P.suc, x: Math.min(95, e.x + 3), y: Math.min(95, e.y + 5) } }); C.closeModal(); cargar(); });
       $('#ee-del', md).onclick = () => conCarga($('#ee-del', md), async () => { await C.api(`/api/pos/plano/${e.id}`, { method: 'DELETE' }); C.closeModal(); cargar(); });
+    }
+    // Copiar el plano de Fudo: primero muestra lo que va a quedar y después aplica
+    async function copiarFudo() {
+      let r; try { r = await C.api('/api/pos/plano/fudo', { method: 'POST', body: { sucursal_id: P.suc } }); } catch (err) { return C.toast(err.message, true); }
+      const mini = (s) => `<div class="cf-mini" style="--alto:${s.alto}">${s.dibujo.map((m) => `<span class="${m.f === 'RED' ? 'red' : ''}" style="left:${m.x}%;top:${m.y}%;--w:${m.w}">${esc(m.n)}</span>`).join('')}</div>`;
+      const md = C.modal(`<h2>⇩ Copiar las mesas de Fudo</h2>
+        <p class="sub" style="margin-top:-6px">Así está el salón en Fudo (${esc(r.cuenta)}). Al aplicar, el plano de la app queda igual: mismos salones, números, lugar y forma de cada mesa.</p>
+        <div class="cf-salas">${r.salones.map((s) => `<div class="cf-sala"><b>${esc(s.nombre)}</b> <small class="muted">${s.mesas} mesas${s.nuevo ? ' · salón nuevo' : ''}</small>${mini(s)}</div>`).join('')}</div>
+        <ul class="cf-res">
+          <li>✅ <b>${r.actualizadas}</b> mesas que ya estaban se acomodan como en Fudo (conservan su historial) y se crean <b>${r.nuevas}</b> nuevas.</li>
+          ${r.desactivadas.length ? `<li>➖ Se quitan ${r.desactivadas.length} mesas que no están en Fudo: ${esc(r.desactivadas.join(', '))}.</li>` : ''}
+          ${r.salones_borrar.length ? `<li>🗑️ Se borran los salones que no están en Fudo: ${r.salones_borrar.map((x) => `${esc(x.nombre)}${x.elementos ? ` (con ${x.elementos} elementos dibujados)` : ''}`).join(', ')}.</li>` : ''}
+          ${r.con_venta_abierta.length ? `<li>⚠️ Quedan como están porque tienen una venta abierta: ${esc(r.con_venta_abierta.join(', '))}. Cuando se cierren, volvé a copiar.</li>` : ''}
+        </ul>
+        ${r.elementos_en_salones_fudo ? `<label class="chk"><input type="checkbox" id="cf-el"> Borrar también las paredes, plantas y carteles que dibujaste en esos salones (${r.elementos_en_salones_fudo}). En Fudo no hay, y con las mesas en otro lugar pueden quedar desubicados.</label>` : ''}
+        <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="cf-ok">Copiar como en Fudo</button></div>`, { wide: true });
+      $('#cf-ok', md).onclick = () => conCarga($('#cf-ok', md), async () => {
+        const x = await C.api('/api/pos/plano/fudo', { method: 'POST', body: { sucursal_id: P.suc, aplicar: true, borrar_elementos: !!($('#cf-el', md) && $('#cf-el', md).checked) } });
+        C.closeModal(); C.toast(`Listo: ${x.salones.length} salones y ${x.nuevas + x.actualizadas} mesas como en Fudo`); sector = x.salones[0] ? x.salones[0].nombre : sector; localStorage.setItem('pos_sector', sector); await cargar();
+      });
     }
     function nuevaBarra() {
       const md = C.modal(`<h2>Barra con banquetas</h2><p class="muted">Cada banqueta funciona como una mesa (se le carga el pedido y se cobra aparte).</p>

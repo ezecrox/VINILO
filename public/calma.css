@@ -595,3 +595,10 @@ body.navidad .ini-area:hover { border-color: #e8b4b0; }
 @media (prefers-reduced-motion: reduce) { .xmas-luces i { animation: none; } }
 @media (max-width: 700px) { .xmas-banner { padding: 12px 14px; gap: 10px; } .xmas-arbol { font-size: 1.6rem; } .xmas-banner b { font-size: 1rem; } .xmas-banner p { font-size: .85rem; } }
 @media print { .xmas-nieve, .xmas-luces, .xmas-gorro, .xmas-banner { display: none !important; } }
+/* Copiar mesas de Fudo */
+.cf-salas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
+.cf-sala b { font-size: .92rem; }
+.cf-mini { position: relative; width: 100%; aspect-ratio: 100 / var(--alto); background: #f7f1e8; border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; overflow: hidden; container-type: inline-size; }
+.cf-mini span { position: absolute; width: calc(var(--w) * 1cqw); aspect-ratio: 1; background: #fff; border: 1.5px solid #8a7f74; border-radius: 3px; display: grid; place-items: center; font-size: clamp(7px, 3.2cqw, 11px); font-weight: 700; color: #3b3632; }
+.cf-mini span.red { border-radius: 50%; }
+.cf-res { margin: 8px 0 12px; padding-left: 18px; } .cf-res li { margin: 4px 0; }
