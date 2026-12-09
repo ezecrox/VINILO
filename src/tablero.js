@@ -203,6 +203,10 @@ async function diagnostico(cta) {
       mesa_atributos: t.data && t.data[0] ? Object.keys(t.data[0].attributes || {}) : t.error, mesa_relaciones: t.data && t.data[0] ? Object.keys(t.data[0].relationships || {}) : null,
       mesas: t.data ? t.data.length : null, incluidos: t.included ? [...new Set(t.included.map((i) => i.type))] : null,
     }));
+    // muestra del plano de Fudo (posición, forma y tamaño de las mesas y nombres de los salones)
+    const tt = await cta.get('/tables', { 'page[size]': 500, include: 'room' }).catch(() => null);
+    if (tt && tt.data) console.log(`Plano Fudo (${cta.nombre}):`, JSON.stringify({ salas: (tt.included || []).filter((i) => i.type === 'Room').map((r) => [r.id, r.attributes]),
+      mesas: tt.data.map((m) => [m.id, (m.relationships && m.relationships.room && m.relationships.room.data || {}).id, m.attributes]) }));
   } catch (e) { console.warn(`Tablero/Fudo diagnóstico (${cta.nombre}) falló:`, e.message); }
 }
 
