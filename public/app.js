@@ -177,7 +177,7 @@
       S.user = me.user; S.permisos = me.permisos;
       await cargarAlmacenes();
     } catch (_) { return renderLogin(); }
-    renderShell();
+    renderShell(); Navidad.montar();
     barraVerComo();
     if (!S.user.ver_como) montarVinilito();
     router();
@@ -191,7 +191,7 @@
       const me = await api('/api/me');
       if (JSON.stringify(me.permisos) === JSON.stringify(S.permisos)) return;
       S.user = me.user; S.permisos = me.permisos;
-      await cargarAlmacenes(); renderShell(); barraVerComo(); router();
+      await cargarAlmacenes(); renderShell(); Navidad.montar(); barraVerComo(); router();
     } catch (_) { /* sin conexión: se reintenta la próxima vez */ }
   });
 
@@ -338,6 +338,62 @@
   const pillHtml = (n) => `${n.pill ? '<span class="pill" id="pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill" id="pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill" id="pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill" id="pill-solg" hidden></span>' : ''}`;
   function navVisible() { return NAV.filter((n) => !n.ok || n.ok()).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)); }
   const salir = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (_) { /* igual salimos */ } logout(); };
+
+  // ---------- Modo Navidad: nieve, guirnalda de luces, gorro de Papá Noel y saludo en el inicio ----------
+  // Se prende solo del 1 de diciembre al 6 de enero; cada uno lo puede apagar o prender con el 🎄 del encabezado.
+  const Navidad = (() => {
+    const CLAVE = 'vinilo_navidad', JUEGOS = ['pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts', 'bolsa'];
+    const temporada = () => { const d = new Date(), m = d.getMonth(), dia = d.getDate(); return (m === 11) || (m === 0 && dia <= 6); };
+    const activo = () => { let v = null; try { v = localStorage.getItem(CLAVE); } catch (_) { /* nada */ } return v === '1' || (v !== '0' && temporada()); };
+    const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cv = null, raf = 0, copos = [], vistaActual = 'inicio';
+    function nieve() {
+      if (cv) return;
+      cv = document.createElement('canvas'); cv.className = 'xmas-nieve'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+      const g = cv.getContext('2d');
+      const medir = () => { cv.width = innerWidth; cv.height = innerHeight; const n = Math.round(Math.min(90, innerWidth / 16)); copos = Array.from({ length: n }, () => nuevo(true)); };
+      const nuevo = (cualquiera) => ({ x: Math.random() * innerWidth, y: cualquiera ? Math.random() * innerHeight : -10, r: 1 + Math.random() * 2.6, v: 0.35 + Math.random() * 0.9, f: Math.random() * 6.28, a: 0.45 + Math.random() * 0.45 });
+      medir(); window.addEventListener('resize', medir);
+      const paso = () => {
+        raf = requestAnimationFrame(paso);
+        if (document.hidden || cv.hidden) return;
+        g.clearRect(0, 0, cv.width, cv.height);
+        for (const c of copos) { c.y += c.v; c.f += 0.012; c.x += Math.sin(c.f) * 0.35; if (c.y > cv.height + 6) Object.assign(c, nuevo(false));
+          g.globalAlpha = c.a; g.fillStyle = '#b9cde6'; g.beginPath(); g.arc(c.x, c.y, c.r + 0.8, 0, 6.29); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(c.x, c.y, c.r, 0, 6.29); g.fill(); }
+        g.globalAlpha = 1;
+      };
+      if (quieto()) { cv.hidden = true; return; }
+      paso();
+    }
+    function sacarNieve() { if (!cv) return; cancelAnimationFrame(raf); cv.remove(); cv = null; }
+    function guirnalda() {
+      const hd = $('.hd'); if (!hd || $('.xmas-luces', hd)) return;
+      const n = Math.ceil(innerWidth / 34) + 2;
+      hd.insertAdjacentHTML('beforeend', `<div class="xmas-luces" aria-hidden="true"><svg preserveAspectRatio="none" viewBox="0 0 100 10"><path d="M0 2 Q 2.5 7 5 2 T 10 2 T 15 2 T 20 2 T 25 2 T 30 2 T 35 2 T 40 2 T 45 2 T 50 2 T 55 2 T 60 2 T 65 2 T 70 2 T 75 2 T 80 2 T 85 2 T 90 2 T 95 2 T 100 2" fill="none" stroke="#2b5d34" stroke-width=".5" vector-effect="non-scaling-stroke"/></svg>${Array.from({ length: n }, (_, i) => `<i style="left:${(i + 0.5) * 34}px;animation-delay:${(i % 5) * 0.37}s" class="c${i % 4}"></i>`).join('')}</div>`);
+      const gato = $('.hd-brand .logo-gato'); if (gato && !$('.xmas-gorro', gato)) gato.insertAdjacentHTML('beforeend', '<svg class="xmas-gorro" viewBox="0 0 40 34" aria-hidden="true"><path d="M5 26 C 9 10, 20 3, 31 6 C 27 9, 26 14, 33 22 Z" fill="#d42a26"/><path d="M31 6 C 29 8 28 12 33 22" fill="#b31d1a"/><rect x="2" y="23" width="32" height="8" rx="4" fill="#fff"/><circle cx="33" cy="6" r="4.5" fill="#fff"/></svg>');
+    }
+    function sacarGuirnalda() { $$('.xmas-luces, .xmas-gorro').forEach((x) => x.remove()); }
+    const faltan = (mes, dia) => { const h = new Date(); h.setHours(0, 0, 0, 0); let f = new Date(h.getFullYear(), mes, dia); if (f < h) f = new Date(h.getFullYear() + 1, mes, dia); return Math.round((f - h) / 864e5); };
+    function saludo(main) {
+      if (!main || $('.xmas-banner', main)) return;
+      const cab = $('.ini-cab', main); if (!cab) return;
+      const nav = faltan(11, 24), anio = faltan(0, 1);
+      const linea = nav === 0 ? '¡Hoy es Nochebuena! Que sea una gran noche en los dos locales.' : nav <= 31 && nav < anio ? `Faltan <b>${nav}</b> ${nav === 1 ? 'día' : 'días'} para Nochebuena y <b>${anio}</b> para Año Nuevo.` : anio === 0 ? '¡Feliz Año Nuevo!' : `Faltan <b>${anio}</b> ${anio === 1 ? 'día' : 'días'} para Año Nuevo.`;
+      cab.insertAdjacentHTML('afterend', `<div class="xmas-banner"><div class="xmas-arbol" aria-hidden="true">🎄</div><div><b>¡Felices fiestas, ${esc(String(S.user.nombre || '').split(' ')[0])}!</b><p>${linea} Gracias por todo este año 🍕🍺</p></div><button class="xmas-x" aria-label="Ocultar el saludo" title="Ocultar">✕</button></div>`);
+      $('.xmas-banner .xmas-x', main).onclick = (e) => { e.currentTarget.closest('.xmas-banner').remove(); try { sessionStorage.setItem('vinilo_navidad_saludo', '0'); } catch (_) { /* nada */ } };
+    }
+    function aplicar() {
+      const on = activo();
+      document.body.classList.toggle('navidad', on);
+      const b = $('#hd-xmas'); if (b) { b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Apagar el modo Navidad' : 'Prender el modo Navidad'; b.classList.toggle('on', on); }
+      if (on) { guirnalda(); nieve(); if (cv) cv.hidden = quieto() || JUEGOS.includes(vistaActual); } else { sacarNieve(); sacarGuirnalda(); $$('.xmas-banner').forEach((x) => x.remove()); }
+    }
+    return {
+      montar() { const b = $('#hd-xmas'); if (b) b.onclick = () => { const on = !activo(); try { localStorage.setItem(CLAVE, on ? '1' : '0'); } catch (_) { /* nada */ } aplicar(); if (on && vistaActual === 'inicio') saludo($('#main')); toast(on ? '🎄 Modo Navidad prendido' : 'Modo Navidad apagado'); }; aplicar(); },
+      vista(view, main) { vistaActual = view; if (cv) cv.hidden = quieto() || JUEGOS.includes(view); let oculto = false; try { oculto = sessionStorage.getItem('vinilo_navidad_saludo') === '0'; } catch (_) { /* nada */ } if (activo() && view === 'inicio' && !oculto) saludo(main); },
+    };
+  })();
+
   function renderShell() {
     const iniciales = String(S.user.nombre || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
     $('#app').innerHTML = `
@@ -345,6 +401,7 @@
         <a class="hd-brand" href="#/inicio" title="Inicio"><span class="logo-tile sm"><img src="/logo.png" alt="El Galpón"></span><span class="logo-gato sm"><img src="/gato.png" alt="Vinilo Bar"></span><b>VINILO</b></a>
         <nav class="hd-mod" id="hd-mod" aria-live="polite"></nav>
         <span class="hd-esp"></span>
+        <button class="hd-xmas" id="hd-xmas" title="Modo Navidad" aria-label="Modo Navidad" aria-pressed="false">🎄</button>
         <a class="hd-home" id="hd-home" href="#/inicio">${icono('panel')}<span>Inicio</span></a>
         <button class="hd-user" id="user-btn" aria-label="Mi cuenta"><i>${esc(iniciales)}</i><span><b>${esc(S.user.nombre)}</b><small>${esc(S.user.rol_nombre || ROL_LBL[S.user.rol] || S.user.rol)}${S.user.proveedor ? ' · ' + esc(S.user.proveedor) : ''}</small></span></button>
       </header>
@@ -468,6 +525,7 @@
     main.innerHTML = '<p class="muted">Cargando…</p>';
     try { await VIEWS[view](main); }
     catch (err) { main.innerHTML = `<div class="card"><b>Error:</b> ${esc(err.message)}</div>`; }
+    Navidad.vista(view, main);
     actualizarPill();
   }
   window.addEventListener('hashchange', router);
