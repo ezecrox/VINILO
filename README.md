@@ -478,3 +478,8 @@ Del 1 de diciembre al 6 de enero la app se viste sola de fiesta: nieve que cae (
 ## Copiar las mesas de Fudo
 
 En Salón → ✏️ Editar plano → **⇩ Copiar las mesas de Fudo** se trae el plano de la cuenta de Fudo de ese local (`src/plano_fudo.js`): los mismos salones, el número, el lugar, la forma (cuadrada o redonda) y el tamaño de cada mesa (Fudo las ubica en una grilla de columnas y filas). Antes de aplicar muestra cómo va a quedar cada salón y qué cambia. Las mesas que ya estaban se reubican y conservan su historial (se emparejan por la mesa de Fudo o por el número), las que no están en Fudo se quitan (salvo que tengan una venta abierta) y los salones que no están en Fudo se borran. Las paredes y elementos dibujados se pueden conservar o borrar.
+
+
+## Stock desde texto con dictado
+
+En Logística → **Stock desde texto** el botón **🎤 Dictar** usa el micrófono del celular o la compu (Web Speech API, español de Argentina): cada frase dicha queda en un renglón y diciendo "siguiente" (o "próximo", "nueva línea") se pasa al otro producto. Se entienden los números dichos en palabras ("tres kilos de harina", "veinticinco latas de coca", "doce y medio", "media docena de huevos", "mil quinientos gramos"). Al tocar **⏹ Terminar** busca los productos solo y muestra la propuesta para confirmar. Si el navegador no permite dictar, se puede usar el micrófono del teclado del celular sobre la lista.

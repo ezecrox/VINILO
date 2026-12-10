@@ -1001,13 +1001,43 @@
           <div class="f"><label>Almacén *</label><select id="st-alm">${optAlmacenes(guardado.alm || (S.almacenes.length === 1 ? S.almacenes[0].id : ''), { vacio: 'Seleccionar…' })}</select></div>
           <div class="f"><label>¿Qué querés hacer?</label><div class="st-ops" role="radiogroup">${OPS.map((o) => `<button type="button" role="radio" class="st-op ${o[0] === op ? 'on' : ''}" data-op="${o[0]}" aria-checked="${o[0] === op}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>
         </div>
-        <div class="f mt"><label for="st-txt">Lista (un producto por renglón)</label>
+        <div class="f mt"><div class="st-lbl"><label for="st-txt">Lista (un producto por renglón)</label><button type="button" class="btn sec sm st-mic" id="st-mic" aria-pressed="false">🎤 Dictar</button></div>
+          <div class="st-oye" id="st-oye" hidden><span class="st-pulso"></span><span id="st-oye-t">Escuchando… decí un producto y su cantidad, y «siguiente» para pasar al otro.</span></div>
           <textarea id="st-txt" rows="8" placeholder="harina 25 kg&#10;muzza x 10&#10;3 kg de cebolla&#10;fernet branca 6 | Fernet Branca 750 ml&#10;margherita: tomate, muzzarella y albahaca fresca">${esc(guardado.txt || '')}</textarea>
-          <div class="stock-hint">Sirve cualquier formato: "harina 25 kg", "muzza x 10", "3 kg de cebolla", "500 g azúcar". Si escribís gramos o mililitros se pasan a la unidad del producto. También podés separar con comas.${puede('productos') ? '<br>📝 <b>Descripción:</b> agregala después de <span class="code">|</span>, <span class="code">:</span> o <span class="code">-</span> (por ejemplo, "margherita: tomate, muzzarella y albahaca"). Se actualiza en el producto y en Fudo (GALPON y BAR). Si el renglón no tiene cantidad, solo se cambia la descripción.' : ''}</div></div>
+          <div class="stock-hint">🎤 <b>Dictando:</b> tocá <b>Dictar</b> y decí un producto por vez con su cantidad ("tres kilos de harina", "muzza diez", "media docena de huevos"); entre uno y otro hacé una pausa o decí "siguiente". Al terminar busca los productos solo.<br>Sirve cualquier formato: "harina 25 kg", "muzza x 10", "3 kg de cebolla", "500 g azúcar". Si escribís gramos o mililitros se pasan a la unidad del producto. También podés separar con comas.${puede('productos') ? '<br>📝 <b>Descripción:</b> agregala después de <span class="code">|</span>, <span class="code">:</span> o <span class="code">-</span> (por ejemplo, "margherita: tomate, muzzarella y albahaca"). Se actualiza en el producto y en Fudo (GALPON y BAR). Si el renglón no tiene cantidad, solo se cambia la descripción.' : ''}</div></div>
         <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="st-go">🔎 Buscar productos</button></div>
       </div>
       <div id="st-res"></div>`;
     $$('.st-op').forEach((b) => b.addEventListener('click', () => { op = b.dataset.op; $$('.st-op').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); if (L.length) pintar(); }));
+    // ---- Dictado por micrófono (Web Speech API): cada frase dicha queda en un renglón ----
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec = null, escuchando = false;
+    const SEP = /\s*\b(?:siguiente|pr[oó]ximo|otro rengl[oó]n|nueva l[ií]nea|punto y aparte|enter)\b[.,]?\s*/gi;
+    const agregarDictado = (t) => {
+      const partes = t.replace(SEP, '\n').split('\n').map((x) => x.replace(/[.]+$/, '').trim()).filter(Boolean);
+      if (!partes.length) return; const ta = $('#st-txt');
+      ta.value = (ta.value.replace(/\s+$/, '') ? ta.value.replace(/\s+$/, '') + '\n' : '') + partes.join('\n'); ta.scrollTop = ta.scrollHeight; recordar();
+    };
+    const pararDictado = (buscar) => {
+      escuchando = false; if (rec) try { rec.stop(); } catch (_) { /* ya parado */ }
+      const b = $('#st-mic'); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.textContent = '🎤 Dictar'; }
+      const o = $('#st-oye'); if (o) o.hidden = true;
+      if (buscar && $('#st-txt') && $('#st-txt').value.trim() && $('#st-alm').value) $('#st-go').click();
+    };
+    $('#st-mic').onclick = () => {
+      if (!SR) return toast('Este navegador no deja dictar acá. Tocá la lista y usá el micrófono del teclado del celular 🎤', true);
+      if (escuchando) return pararDictado(true);
+      rec = new SR(); rec.lang = 'es-AR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onresult = (e) => { let parcial = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) agregarDictado(r[0].transcript); else parcial += r[0].transcript; }
+        $('#st-oye-t').textContent = parcial ? `«${parcial}»` : 'Escuchando… decí «siguiente» para pasar al otro producto.'; };
+      rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Permití el uso del micrófono para dictar', true); pararDictado(false); } else if (e.error === 'audio-capture') { toast('No encontré un micrófono', true); pararDictado(false); } };
+      rec.onend = () => { if (escuchando) try { rec.start(); } catch (_) { pararDictado(false); } };   // el navegador corta solo después de un silencio
+      try { rec.start(); } catch (err) { return toast(err.message, true); }
+      escuchando = true; const b = $('#st-mic'); b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); b.textContent = '⏹ Terminar'; $('#st-oye').hidden = false;
+      $('#st-oye-t').textContent = 'Escuchando… decí un producto y su cantidad («tres kilos de harina»), y «siguiente» para pasar al otro.';
+    };
+    window.addEventListener('hashchange', () => { if (escuchando) pararDictado(false); }, { once: true });
     const recordar = () => { try { localStorage.setItem('vinilo_st_txt', JSON.stringify({ op, alm: $('#st-alm').value, txt: $('#st-txt').value })); } catch (_) { /* sin storage */ } };
     const CONF = { alta: ['Seguro', 'cf-alta'], media: ['Revisar', 'cf-media'], baja: ['Dudoso', 'cf-baja'], nada: ['Sin coincidencia', 'cf-nada'], manual: ['Elegido a mano', 'cf-alta'], nuevo: ['Nuevo', 'cf-nuevo'] };
     const puedeCrear = puede('productos');

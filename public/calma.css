@@ -602,3 +602,13 @@ body.navidad .ini-area:hover { border-color: #e8b4b0; }
 .cf-mini span { position: absolute; width: calc(var(--w) * 1cqw); aspect-ratio: 1; background: #fff; border: 1.5px solid #8a7f74; border-radius: 3px; display: grid; place-items: center; font-size: clamp(7px, 3.2cqw, 11px); font-weight: 700; color: #3b3632; }
 .cf-mini span.red { border-radius: 50%; }
 .cf-res { margin: 8px 0 12px; padding-left: 18px; } .cf-res li { margin: 4px 0; }
+
+/* Stock desde texto: dictado */
+.st-lbl { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; } .st-lbl label { margin: 0; }
+.st-mic.on { background: #c8281e; border-color: #c8281e; color: #fff; animation: stMic 1.4s ease-in-out infinite; }
+@keyframes stMic { 50% { box-shadow: 0 0 0 6px rgba(200,40,30,.18); } }
+.st-oye { display: flex; align-items: center; gap: 10px; background: #fff4f2; border: 1px solid #f3c7c2; color: #8a1d16; border-radius: 10px; padding: 8px 12px; margin: 0 0 8px; font-size: .9rem; }
+.st-pulso { width: 10px; height: 10px; border-radius: 50%; background: #c8281e; flex: none; animation: stPul 1s ease-in-out infinite; }
+@keyframes stPul { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .st-mic.on, .st-pulso { animation: none; } }
+.btn.sec.st-mic.on { background: #c8281e; border-color: #c8281e; color: #fff; }

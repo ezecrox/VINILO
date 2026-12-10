@@ -41,10 +41,38 @@ function nombreEscrito(resto) {
 }
 const UNIDAD_NUEVA = { kg: 'KG', kgs: 'KG', kilo: 'KG', kilos: 'KG', k: 'KG', g: 'G', gr: 'G', grs: 'G', gramo: 'G', gramos: 'G', l: 'LT', lt: 'LT', lts: 'LT', litro: 'LT', litros: 'LT', ml: 'ML', cc: 'ML', cm3: 'ML' };
 
+// Números dichos en palabras (dictado por micrófono): "tres kilos", "veinticinco", "doce y medio", "media docena"
+const UNI = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+  dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25,
+  veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29 };
+const DEC = { treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90 };
+const CEN = { cien: 100, ciento: 100, doscientos: 200, doscientas: 200, trescientos: 300, trescientas: 300, cuatrocientos: 400, cuatrocientas: 400, quinientos: 500, quinientas: 500,
+  seiscientos: 600, seiscientas: 600, setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900 };
+const esPalNum = (t) => t in UNI || t in DEC || t in CEN || t === 'mil';
+function palabrasANumeros(s) {
+  const tk = s.split(' '), out = [];
+  for (let i = 0; i < tk.length; i++) {
+    if (!esPalNum(tk[i]) || ((tk[i] === 'un' || tk[i] === 'una') && !(i + 1 < tk.length && /^(kg|kilo|kilos|caja|cajas|bolsa|bolsas|botella|botellas|lata|latas|docena|horma|paquete|litro|litros|unidad|balde|bidon|barril|pack|frasco|fardo|sobre)$/.test(tk[i + 1])))) { out.push(tk[i]); continue; }
+    let total = 0, parcial = 0, j = i;
+    for (; j < tk.length; j++) {
+      const t = tk[j];
+      if (t in UNI) parcial += UNI[t]; else if (t in DEC) parcial += DEC[t]; else if (t in CEN) parcial += CEN[t];
+      else if (t === 'mil') { total += (parcial || 1) * 1000; parcial = 0; }
+      else if (t === 'y' && j + 1 < tk.length && (tk[j + 1] in UNI) && parcial >= 30 && parcial % 10 === 0) continue;
+      else break;
+    }
+    let n = total + parcial;
+    if (tk[j] === 'y' && (tk[j + 1] === 'medio' || tk[j + 1] === 'media')) { n += 0.5; j += 2; }
+    out.push(String(n)); i = j - 1;
+  }
+  return out.join(' ');
+}
+
 /** Separa un renglón en nombre, cantidad y unidad escrita. */
 function partirRenglon(original) {
   let s = norm(original).replace(/(\d)([a-z])/g, '$1 $2').replace(/([a-z])(\d)/g, (m, a, b) => (a === 'x' ? `x ${b}` : `${a} ${b}`));
-  s = s.replace(/\bmedio\b/g, '0.5').replace(/\bmedia\b/g, '0.5').replace(/\buna?\b(?= (kg|kilo|caja|bolsa|botella|lata|docena|horma|paquete))/g, '1');
+  s = palabrasANumeros(s);
+  s = s.replace(/\bmedia docena\b/g, '6').replace(/\bmedio kilo\b/g, '0.5 kilo').replace(/\bmedio\b/g, '0.5').replace(/\bmedia\b/g, '0.5').replace(/\buna?\b(?= (kg|kilo|caja|bolsa|botella|lata|docena|horma|paquete))/g, '1');
   const tk = s.split(' ').filter(Boolean);
   let cant = null, unidad = null, envase = null, usado = new Set();
   // 1) número seguido de unidad o envase
