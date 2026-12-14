@@ -250,6 +250,7 @@
     caja: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M7 9V5h10v4"/><path d="M3 15h18"/><circle cx="12" cy="18" r="1"/>',
     cuentas: '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/><circle cx="17" cy="17" r="3" fill="currentColor" stroke="none" opacity=".25"/>',
     ventas: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    gastos: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h3"/><circle cx="17.5" cy="16.5" r="4" fill="var(--bg,#fff)"/><path d="M17.5 14.5v4M15.5 16.5h4"/>',
     'ventas-semana': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 18v-3M11 18v-5M15 18v-2M19 18v-4" stroke-width="2.2"/>',
     'pos-config': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
   };
@@ -280,6 +281,7 @@
     { id: 'compras', lbl: 'Mis pedidos', ok: () => puede('portalProveedor'), pillOc: true },
     { sec: 'Compras', ok: () => puede('compras') || puede('verCompras') || puede('proveedores') },
     { id: 'compras', lbl: 'Pedidos a proveedores', ok: () => puede('compras') || puede('verCompras'), pillOc: true },
+    { id: 'gastos', lbl: 'Cargar gastos', ok: () => puede('gastos') },
     { id: 'proveedores', lbl: 'Proveedores', ok: () => puede('proveedores') },
     { sec: 'Operaciones', ok: () => ['recibir', 'transferir', 'consumir', 'ajustar', 'contar', 'checklist', 'checklistConfig', 'producir', 'verMovimientos'].some(puede) },
     { id: 'recepcion', lbl: 'Recepción', ok: () => puede('recibir') },
@@ -327,7 +329,7 @@
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
     cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
-    proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
+    gastos: 'Foto del ticket o la factura y va directo a Fudo', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
@@ -457,9 +459,9 @@
   const AREAS = [
     { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Salón, mostrador, delivery, caja y facturación', mods: ['salon', 'mostrador', 'delivery', 'online', 'reservas', 'cocina', 'cartas', 'canillas', 'caja', 'cuentas', 'ventas', 'ventas-semana', 'presupuestos', 'pos-config'] },
     { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Productos, almacenes, stock, transferencias y notas de pedido', mods: ['stock', 'productos', 'costos', 'almacenes', 'pedidos', 'transferencia', 'recepcion', 'consumo', 'consumos-fudo', 'produccion', 'conteo', 'ajuste', 'stock-texto', 'movimientos'] },
-    { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Pedidos a proveedores y sus datos', mods: ['compras', 'proveedores'] },
+    { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Pedidos a proveedores, gastos y proveedores', mods: ['gastos', 'compras', 'proveedores'] },
     { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Turnos, horas, solicitudes y checklists', mods: ['mis-solicitudes', 'mis-horas', 'mis-consumos', 'checklist', 'programacion', 'horas', 'solicitudes', 'consumos-personal'] },
-    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo, ventas por semana y avisos para el equipo', mods: ['tablero', 'ventas-semana', 'avisos'] },
+    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo, ventas por semana y avisos para el equipo', mods: ['tablero', 'ventas-semana', 'gastos', 'avisos'] },
     { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', mods: ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts'] },
     { id: 'config', lbl: 'Configuración', ico: 'usuarios', desc: 'Sucursales, usuarios, notificaciones y ayuda', mods: ['sucursales', 'usuarios', 'notificaciones', 'reseteo', 'manuales'] },
   ];
@@ -4615,6 +4617,145 @@
   const VS_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const vsDia = (f) => `${Number(f.slice(8))} ${VS_MES[Number(f.slice(5, 7)) - 1]}`;
   const vsSumar = (f, n) => new Date(Date.parse(f + 'T12:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
+  // ---------- Cargar gastos con foto (van a Fudo) ----------
+  async function prepararFoto(file) {
+    let bmp = null;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) {
+      bmp = await new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => mal(new Error('No se pudo abrir la foto')); im.src = URL.createObjectURL(file); });
+    }
+    let qr = null;
+    if ('BarcodeDetector' in window) {
+      try { const det = new window.BarcodeDetector({ formats: ['qr_code'] }); const r = await det.detect(bmp); const x = r.find((c) => /afip|arca/i.test(c.rawValue)); qr = x ? x.rawValue : null; } catch (_) { /* sin QR */ }
+    }
+    const W = bmp.width, H = bmp.height, k = Math.min(1, 1600 / Math.max(W, H));
+    const cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return { imagen: cv.toDataURL('image/jpeg', 0.85), qr };
+  }
+  VIEWS.gastos = async (main) => {
+    const CK = 'vinilo_gastos';
+    let cuenta = null; try { cuenta = localStorage.getItem(CK); } catch (_) { /* nada */ }
+    let O = null, foto = null, leido = null;
+    main.innerHTML = `<h1>Cargar gastos</h1>
+      <p class="sub">Sacale una foto al ticket o a la factura: la app lee los datos, vos los revisás y el gasto se crea en Fudo con su categoría.</p>
+      <div class="toolbar"><div class="vs-loc" id="gf-loc"></div></div>
+      <div class="card gf-cap" id="gf-cap">
+        <div class="gf-btns">
+          <label class="btn gf-big"><span>📷 Sacar foto</span><input type="file" accept="image/*" capture="environment" id="gf-cam" hidden></label>
+          <label class="btn sec"><span>🖼 Elegir de la galería</span><input type="file" accept="image/*" id="gf-gal" hidden></label>
+          <button class="btn sec" id="gf-man">✍ Cargar sin foto</button>
+        </div>
+        <p class="muted gf-ayuda" id="gf-ayuda">Cargando datos de Fudo…</p>
+      </div>
+      <div id="gf-form"></div>
+      <div class="card mt"><h3>Últimos gastos cargados desde la app</h3><div id="gf-lista"><p class="muted">Cargando…</p></div></div>`;
+
+    async function cargarOpciones() {
+      $('#gf-ayuda').textContent = 'Cargando datos de Fudo…';
+      try { O = await api('/api/gastos/opciones' + (cuenta ? `?cuenta=${encodeURIComponent(cuenta)}` : '')); }
+      catch (err) { $('#gf-ayuda').innerHTML = `⚠️ ${esc(err.message)}`; return; }
+      cuenta = O.cuenta;
+      $('#gf-loc').innerHTML = O.cuentas.length > 1 ? O.cuentas.map((c) => `<button class="chip ${c.id === cuenta ? 'on' : ''}" data-cta="${c.id}">${esc(c.nombre)}</button>`).join('') : `<b>${esc(O.cuentas[0].nombre)}</b>`;
+      $$('[data-cta]').forEach((b) => (b.onclick = () => { cuenta = b.dataset.cta; try { localStorage.setItem(CK, cuenta); } catch (_) { /* nada */ } $('#gf-form').innerHTML = ''; cargarOpciones(); }));
+      $('#gf-ayuda').innerHTML = O.ia
+        ? 'La app lee cualquier ticket, factura o remito. Revisá los datos antes de crear el gasto.'
+        : 'La app lee el QR de las facturas electrónicas (fecha, CUIT, número y total). Los tickets sin QR se completan a mano: para que también los lea, falta activar la lectura con IA (<code>ANTHROPIC_API_KEY</code> en Render).';
+    }
+    async function cargarLista() {
+      let L; try { L = await api('/api/gastos?limite=30'); } catch (err) { $('#gf-lista').innerHTML = `<p class="muted">⚠️ ${esc(err.message)}</p>`; return; }
+      $('#gf-lista').innerHTML = L.length ? `<div class="tbl-wrap"><table class="vs-tbl gf-tbl"><thead><tr><th>Fecha</th><th>Local</th><th>Proveedor</th><th>Categoría</th><th class="num">Monto</th><th>Fudo</th><th>Cargó</th><th></th></tr></thead><tbody>${L.map((g) => `<tr>
+        <td>${fmtDia(g.fecha)}</td><td>${esc(g.cuenta_nombre)}</td><td>${esc(g.proveedor || '—')}${g.comprobante ? `<div class="muted gf-chico">${esc(g.comprobante)}</div>` : ''}</td><td>${esc(g.categoria || '')}</td>
+        <td class="num"><b>$ ${Number(g.monto).toLocaleString('es-AR', { minimumFractionDigits: g.monto % 1 ? 2 : 0, maximumFractionDigits: 2 })}</b><div class="muted gf-chico">${g.pagado ? esc(g.medio || 'Pagado') : 'A pagar'}</div></td><td>#${esc(g.fudo_id || '')}</td><td class="muted">${esc(g.creado_por || '')}</td>
+        <td>${g.con_foto ? `<button class="btn sec sm" data-foto="${g.id}">📷 Ver</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="muted">Todavía no se cargaron gastos desde la app.</p>';
+      $$('[data-foto]').forEach((b) => (b.onclick = async () => { try { const r = await api(`/api/gastos/${b.dataset.foto}/foto`); modal(`<img src="${r.imagen}" alt="Foto del comprobante" class="gf-foto-big"><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true }); } catch (err) { toast(err.message, true); } }));
+    }
+
+    async function conFoto(file) {
+      if (!file || !O) return;
+      $('#gf-form').innerHTML = '<div class="card mt gf-leyendo"><div class="gf-spin"></div><b>Leyendo el comprobante…</b><p class="muted">Puede tardar unos segundos.</p></div>';
+      $('#gf-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try {
+        foto = await prepararFoto(file);
+        const r = await api('/api/gastos/leer', { method: 'POST', body: { cuenta, imagen: foto.imagen, qr: foto.qr } });
+        leido = r; formulario(r);
+      } catch (err) { toast(err.message, true); leido = null; formulario(null); }
+    }
+    $('#gf-cam').onchange = (e) => { conFoto(e.target.files[0]); e.target.value = ''; };
+    $('#gf-gal').onchange = (e) => { conFoto(e.target.files[0]); e.target.value = ''; };
+    $('#gf-man').onclick = () => { if (!O) return; foto = null; leido = null; formulario(null); };
+
+    function formulario(r) {
+      const d = (r && r.datos) || {}, sg = (r && r.sugerido) || {};
+      const efectivo = O.medios.find((m) => m.kind === 'CASH' || /^efectivo$/i.test(m.nombre));
+      const medioSel = sg.medio_id || (efectivo && efectivo.id) || '';
+      const provLeido = d.proveedor && !sg.proveedor_id;
+      const fuente = r && r.fuente && r.fuente.length ? `Leído ${r.fuente.map((f) => (f === 'QR' ? 'del QR de ARCA' : 'con IA')).join(' y ')}${d.confianza ? ` · confianza ${esc(d.confianza)}` : ''}` : (foto ? 'Sin datos leídos: completalos a mano' : 'Carga manual');
+      const opt = (lista, sel, vacio) => `${vacio ? `<option value="">${vacio}</option>` : ''}${lista.map((x) => `<option value="${x.id}" ${String(sel) === x.id ? 'selected' : ''}>${esc(x.nombre)}${x.cuit ? ' · ' + x.cuit : ''}</option>`).join('')}`;
+      const catOpts = () => { const g = { 'GOODS-PURCHASES': 'Mercadería y compras', 'OPERATIONAL-EXPENSES': 'Gastos operativos', 'ADMINISTRATIVE-EXPENSES': 'Gastos administrativos' };
+        const grupos = {}; O.categorias.forEach((c) => { const k = g[c.financiera] || 'Otras'; (grupos[k] = grupos[k] || []).push(c); });
+        return '<option value="">Elegí la categoría…</option>' + Object.entries(grupos).map(([k, cs]) => `<optgroup label="${esc(k)}">${cs.map((c) => `<option value="${c.id}" ${sg.categoria_id === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</optgroup>`).join(''); };
+      const nomCuenta = (O.cuentas.find((c) => c.id === cuenta) || {}).nombre || '';
+      $('#gf-form').innerHTML = `<div class="card mt gf-card">
+        ${foto ? `<div class="gf-prev"><img src="${foto.imagen}" alt="Foto del comprobante" id="gf-img"><span class="muted gf-chico">Tocá la foto para verla grande</span></div>` : ''}
+        <div class="gf-campos">
+          <div class="gf-cab"><h3>Nuevo gasto en Fudo · ${esc(nomCuenta)}</h3><span class="gf-fuente ${r && r.fuente && r.fuente.length ? 'ok' : ''}">${fuente}</span></div>
+          ${r && r.aviso ? `<div class="gf-aviso">⚠️ ${esc(r.aviso)}</div>` : ''}
+          ${d.notas ? `<div class="gf-aviso suave">📝 ${esc(d.notas)}</div>` : ''}
+          <div class="gf-grid">
+            <div class="f gf-ancho"><label>Proveedor</label><select id="gf-prov">${opt(O.proveedores, sg.proveedor_id, provLeido ? `— No está en Fudo: ${esc(d.proveedor)} —` : '— Sin proveedor —')}</select>
+              ${provLeido ? `<span class="muted gf-chico">Leído: <b>${esc(d.proveedor)}</b>${d.cuit ? ' · CUIT ' + esc(d.cuit) : ''}. No coincide con ningún proveedor de Fudo: queda en la descripción.</span>` : ''}</div>
+            <div class="f"><label>Fecha</label><input type="date" id="gf-fecha" value="${esc(d.fecha || O.hoy)}" max="${O.hoy}"></div>
+            <div class="f"><label>Total</label><input type="number" id="gf-monto" min="0" step="0.01" inputmode="decimal" value="${d.total || ''}" placeholder="0,00"></div>
+            <div class="f"><label>N° de comprobante</label><input id="gf-nro" maxlength="45" value="${esc(d.numero || '')}" placeholder="${esc(d.tipo || 'Opcional')}"></div>
+            <div class="f gf-ancho"><label>Categoría</label><select id="gf-cat">${catOpts()}</select>
+              ${sg.categoria_de === 'historial' ? '<span class="muted gf-chico">La misma del último gasto de este proveedor en Fudo</span>' : sg.categoria_de === 'ia' ? '<span class="muted gf-chico">Sugerida por la IA según lo que se compró</span>' : ''}</div>
+            <div class="f gf-ancho"><label>Estado</label><div class="gf-seg"><button type="button" class="on" data-pag="1">✅ Pagado</button><button type="button" data-pag="0">🕓 A pagar</button></div></div>
+            <div class="f" id="gf-medio-f"><label>Pagado con</label><select id="gf-medio">${opt(O.medios, medioSel, 'Elegí…')}</select></div>
+            <div class="f" id="gf-vence-f" hidden><label>Vence</label><input type="date" id="gf-vence" value="${esc(d.vencimiento || '')}"></div>
+            ${O.cajas.length ? `<div class="f" id="gf-caja-f"><label>¿Sale de una caja?</label><select id="gf-caja"><option value="">No sale de caja</option>${O.cajas.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></div>` : ''}
+            <div class="f gf-ancho"><label>Descripción</label><input id="gf-desc" maxlength="200" value="${esc(d.descripcion || '')}" placeholder="Qué se compró"></div>
+          </div>
+          ${d.items && d.items.length ? `<details class="gf-items"><summary>${d.items.length} ítem${d.items.length > 1 ? 's' : ''} leído${d.items.length > 1 ? 's' : ''}</summary><table class="vs-tbl"><tbody>${d.items.map((it) => `<tr><td>${esc(it.detalle || '')}</td><td class="num">${it.importe != null ? pesos(it.importe) : ''}</td></tr>`).join('')}</tbody></table></details>` : ''}
+          <div class="form-actions"><button class="btn sec" id="gf-cancel">Cancelar</button><button class="btn" id="gf-ok">Crear gasto en Fudo</button></div>
+        </div></div>`;
+      let pagado = true;
+      $$('[data-pag]').forEach((b) => (b.onclick = () => { pagado = b.dataset.pag === '1'; $$('[data-pag]').forEach((x) => x.classList.toggle('on', x === b));
+        $('#gf-medio-f').hidden = !pagado; $('#gf-vence-f').hidden = pagado; if ($('#gf-caja-f')) $('#gf-caja-f').hidden = !pagado; }));
+      if (d.vencimiento && d.vencimiento > (d.fecha || O.hoy)) $('[data-pag="0"]').click();
+      // pagado en efectivo: por defecto sale de la primera caja (se puede cambiar)
+      const cajaSegunMedio = () => { if (!$('#gf-caja')) return; const m = O.medios.find((x) => x.id === $('#gf-medio').value); $('#gf-caja').value = m && (m.kind === 'CASH' || /efectivo/i.test(m.nombre)) ? O.cajas[0].id : ''; };
+      $('#gf-medio').onchange = cajaSegunMedio; cajaSegunMedio();
+      if ($('#gf-img')) $('#gf-img').onclick = () => modal(`<img src="${foto.imagen}" alt="Foto del comprobante" class="gf-foto-big"><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
+      $('#gf-cancel').onclick = () => { $('#gf-form').innerHTML = ''; foto = null; leido = null; };
+      const crear = async (forzar) => {
+        const b = $('#gf-ok'); const cuerpo = {
+          cuenta, fecha: $('#gf-fecha').value, monto: Number($('#gf-monto').value), numero: $('#gf-nro').value.trim(), categoria_id: $('#gf-cat').value,
+          proveedor_id: $('#gf-prov').value || null, proveedor_texto: provLeido && !$('#gf-prov').value ? d.proveedor : null, cuit: d.cuit || null,
+          pagado, medio_id: pagado ? $('#gf-medio').value || null : null, vence: pagado ? null : $('#gf-vence').value || null,
+          caja_id: pagado && $('#gf-caja') ? $('#gf-caja').value || null : null, descripcion: $('#gf-desc').value.trim(),
+          imagen: foto ? foto.imagen : null, leido: leido ? leido.datos : null, forzar: !!forzar };
+        if (!(cuerpo.monto > 0)) { toast('Falta el total', true); $('#gf-monto').focus(); return; }
+        if (!cuerpo.categoria_id) { toast('Elegí la categoría', true); $('#gf-cat').focus(); return; }
+        if (pagado && !cuerpo.medio_id) { toast('Elegí con qué se pagó', true); return; }
+        b.disabled = true; b.textContent = 'Creando en Fudo…';
+        try {
+          const res = await api('/api/gastos', { method: 'POST', body: cuerpo });
+          toast(`✅ Gasto #${res.fudo_id} creado en Fudo (${res.cuenta})`);
+          $('#gf-form').innerHTML = ''; foto = null; leido = null; cargarLista();
+        } catch (err) {
+          b.disabled = false; b.textContent = 'Crear gasto en Fudo';
+          if (/¿Lo cargás igual\?/.test(err.message)) {
+            const md = modal(`<h2>¿Gasto repetido?</h2><p>${esc(err.message)}</p><div class="form-actions"><button class="btn sec" data-close>No, cancelar</button><button class="btn" id="gf-igual">Cargarlo igual</button></div>`);
+            $('#gf-igual', md).onclick = () => { closeModal(); crear(true); };
+          } else toast(err.message, true);
+        }
+      };
+      $('#gf-ok').onclick = () => crear(false);
+    }
+    await cargarOpciones();
+    cargarLista();
+  };
   VIEWS['ventas-semana'] = async (main) => {
     const CK = 'vinilo_vsem';
     let pref = {}; try { pref = JSON.parse(localStorage.getItem(CK) || '{}') || {}; } catch (_) { /* nada */ }

@@ -1490,3 +1490,27 @@ CREATE TABLE IF NOT EXISTS ventas_pe_config (
   sucursal_id  INT PRIMARY KEY REFERENCES sucursales(id) ON DELETE CASCADE,
   fijos_extra  NUMERIC(14,2) NOT NULL DEFAULT 0
 );
+
+-- Gastos cargados desde la app con la foto del comprobante (se crean en Fudo con POST /expenses)
+CREATE TABLE IF NOT EXISTS gastos_foto (
+  id            SERIAL PRIMARY KEY,
+  cuenta        VARCHAR(10) NOT NULL,          -- cuenta de Fudo: galpon | bar
+  sucursal_id   INT REFERENCES sucursales(id),
+  fudo_id       VARCHAR(20),
+  fecha         DATE NOT NULL,
+  monto         NUMERIC(14,2) NOT NULL,
+  proveedor_id  VARCHAR(20),                   -- id del proveedor en Fudo
+  proveedor     VARCHAR(150),
+  comprobante   VARCHAR(45),
+  categoria     VARCHAR(120),
+  medio         VARCHAR(80),
+  descripcion   VARCHAR(255),
+  pagado        BOOLEAN NOT NULL DEFAULT true,
+  estado        VARCHAR(20) NOT NULL DEFAULT 'CREADO',
+  datos         JSONB,
+  mime          VARCHAR(40),
+  foto          BYTEA,
+  creado_por    INT REFERENCES usuarios(id),
+  creado_en     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_gastos_foto_cuenta ON gastos_foto (cuenta, id DESC);

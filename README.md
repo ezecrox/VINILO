@@ -486,3 +486,13 @@ En Salón → ✏️ Editar plano → **⇩ Copiar las mesas de Fudo** se trae e
 ## Stock desde texto con dictado
 
 En Logística → **Stock desde texto** el botón **🎤 Dictar** usa el micrófono del celular o la compu (Web Speech API, español de Argentina): cada frase dicha queda en un renglón y diciendo "siguiente" (o "próximo", "nueva línea") se pasa al otro producto. Se entienden los números dichos en palabras ("tres kilos de harina", "veinticinco latas de coca", "doce y medio", "media docena de huevos", "mil quinientos gramos"). Al tocar **⏹ Terminar** busca los productos solo y muestra la propuesta para confirmar. Si el navegador no permite dictar, se puede usar el micrófono del teclado del celular sobre la lista.
+
+## Cargar gastos con foto (van a Fudo)
+
+Menú **Compras → Cargar gastos** (permiso *Cargar gastos*). Se elige el local, se saca una foto del ticket o la factura y la app arma el gasto:
+
+- **QR de ARCA:** en las facturas electrónicas el celular lee el QR (Chrome en Android) y trae fecha, CUIT, número y total exactos.
+- **Lectura con IA** (si está cargada `ANTHROPIC_API_KEY` en Render; modelo `GASTOS_MODEL`, por defecto `claude-sonnet-5-5`): lee cualquier ticket, factura o remito, los ítems, y sugiere categoría y medio de pago.
+- El proveedor se busca en Fudo por CUIT o por nombre, y la categoría se toma del último gasto de ese proveedor en Fudo.
+- Se revisa todo y **Crear gasto en Fudo** lo da de alta con `POST /expenses` (categoría, proveedor, medio de pago, pagado o a pagar con vencimiento, y si sale de una caja). Antes avisa si ya está cargado (en la app o en Fudo, mismo proveedor y día con el mismo monto o número).
+- La foto queda guardada en la app (tabla `gastos_foto`) y el gasto se suma enseguida al punto de equilibrio del tablero semanal.

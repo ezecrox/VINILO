@@ -28,6 +28,7 @@ const CATALOGO = [
   { grupo: 'General', clave: 'atenderPedido', menu: 'Notas de pedido', desc: 'Atender o rechazar notas de pedido (genera la transferencia)', requiere: 'verPedidos' },
   { grupo: 'Compras', clave: 'verCompras', menu: 'Pedidos a proveedores', desc: 'Ver pedidos a proveedores' },
   { grupo: 'Compras', clave: 'compras', menu: 'Pedidos a proveedores', desc: 'Crear, confirmar, cerrar y anular pedidos a proveedores', requiere: 'verCompras' },
+  { grupo: 'Compras', clave: 'gastos', menu: 'Cargar gastos', desc: 'Cargar gastos con una foto del ticket o la factura: la app lee los datos y crea el gasto en Fudo' },
   { grupo: 'Compras', clave: 'proveedores', menu: 'Proveedores', desc: 'Alta y edición de proveedores' },
   { grupo: 'Operaciones', clave: 'recibir', menu: 'Recepción', desc: 'Recibir mercadería (también la de pedidos a proveedores)' },
   { grupo: 'Operaciones', clave: 'transferir', menu: 'Transferencia', desc: 'Transferir entre almacenes' },
