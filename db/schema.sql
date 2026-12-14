@@ -1469,3 +1469,24 @@ UPDATE pos_ventas SET estado = 'ANULADA', motivo_anulacion = 'Mesa REDONDA/COM q
 UPDATE pos_mesas SET activa = FALSE
   WHERE id = 29 AND nombre = 'REDONDA/COM' AND activa
     AND NOT EXISTS (SELECT 1 FROM pos_ventas v WHERE v.mesa_id = 29 AND v.estado IN ('ABIERTA','CUENTA'));
+
+-- ===== Punto de equilibrio: gastos importados de Fudo por día y categoría =====
+CREATE TABLE IF NOT EXISTS ventas_imp_gastos (
+  fecha        DATE NOT NULL,
+  sucursal_id  INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
+  categoria    VARCHAR(80) NOT NULL,        -- categoría de gasto de Fudo (con la categoría madre: "Compras y proveedores › Verdulería")
+  financiera   VARCHAR(40),                 -- categoría financiera de Fudo (GOODS-PURCHASES, OPERATIONAL-EXPENSES…)
+  monto        NUMERIC(14,2) NOT NULL,
+  gastos       INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (fecha, sucursal_id, categoria)
+);
+-- cómo cuenta cada categoría de gasto en el punto de equilibrio (si no, se deduce de la categoría financiera)
+CREATE TABLE IF NOT EXISTS ventas_gasto_tipo (
+  categoria  VARCHAR(80) PRIMARY KEY,
+  tipo       VARCHAR(10) NOT NULL CHECK (tipo IN ('VARIABLE','FIJO','NO'))
+);
+-- gastos fijos mensuales que no se cargan en Fudo (alquiler pagado por banco, contador…), por local
+CREATE TABLE IF NOT EXISTS ventas_pe_config (
+  sucursal_id  INT PRIMARY KEY REFERENCES sucursales(id) ON DELETE CASCADE,
+  fijos_extra  NUMERIC(14,2) NOT NULL DEFAULT 0
+);

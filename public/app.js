@@ -4629,6 +4629,8 @@
       <p class="muted vs-ult" id="vs-ult"></p>
       <div class="co-tiles vs-tiles" id="vs-tiles"></div>
       <div class="card mt vs-card"><div class="vs-cab"><h3>Por día y tipo de cobro</h3><div class="vs-ley" id="vs-ley"></div></div><div id="vs-graf" class="vs-graf"></div></div>
+      <div class="card mt vs-card"><div class="vs-cab"><div><h3>Índice Vinilo</h3><p class="muted vs-nota">Como un índice de bolsa: cada semana vale sus ventas contra el promedio de las últimas 26 semanas (base 100).</p></div><div class="vs-ley" id="vs-ix-ley"></div></div><div id="vs-ix"></div></div>
+      <div class="card mt vs-card"><div class="vs-cab"><div><h3>Punto de equilibrio</h3><p class="muted vs-nota">Cuánto hay que vender por mes para cubrir los gastos, con los últimos 6 meses de ventas y gastos de Fudo.</p></div><button class="btn sec sm" id="vs-pe-cfg">⚙ Gastos</button></div><div id="vs-pe"></div></div>
       <div class="vs-2">
         <div class="card mt vs-card"><h3>Participación de cada tipo de cobro</h3><div id="vs-part"></div></div>
         <div class="card mt vs-card"><h3>Últimas 8 semanas</h3><div id="vs-tend"></div></div>
@@ -4717,6 +4719,7 @@
       $('#vs-tabla').innerHTML = `<div class="tbl-wrap"><table class="vs-tbl"><thead><tr><th>Día</th>${tipos.map((t) => `<th class="num"><i class="vs-sw" style="background:${VS_COL[t.k]}"></i>${esc(t.lbl)}</th>`).join('')}<th class="num">Total</th><th class="num">Tickets</th><th class="num">Ticket prom.</th></tr></thead>
         <tbody>${dias.map((d, i) => fila(`${VS_DIAS[i]} ${vsDia(d.fecha)}`, d.x, d.fecha === D.hoy ? 'hoy' : '')).join('')}</tbody><tfoot>${fila('Semana', tot, 'tot')}</tfoot></table></div>`;
       // por local
+      pintarIndice(); pintarEquilibrio();
       $('#vs-loc-card').hidden = !(local === 'todos' && D.sucursales.length > 1);
       if (local === 'todos' && D.sucursales.length > 1) {
         const tl = D.sucursales.map((sx) => dias.reduce((a, d) => a + ((d.porSuc[sx.id] || {}).total || 0), 0));
@@ -4726,6 +4729,107 @@
       }
     }
 
+    // ---------- Índice Vinilo (tipo bolsa) ----------
+    const fmtIx = (v) => v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    function pintarIndice() {
+      const el = $('#vs-ix'); if (!D.indice) { el.innerHTML = ''; return; }
+      const serie = D.indice.map((w) => { const t = sucsSel().reduce((a, sx) => a + (w.porSuc[sx.id] || 0), 0); return { ...w, total: t, ventas7: w.en_curso ? t / w.dias * 7 : t }; });
+      const completas = serie.filter((w) => !w.en_curso), conDatos = completas.filter((w) => w.total > 0);
+      if (conDatos.length < 3) { el.innerHTML = '<div class="bv-vacio">Hacen falta al menos 3 semanas con ventas importadas. Los últimos 6 meses se traen solos de Fudo; si recién se actualizó la app, volvé en unos minutos.</div>'; $('#vs-ix-ley').innerHTML = ''; return; }
+      const primera = serie.findIndex((w) => w.total > 0), vis = serie.slice(primera);
+      const base = conDatos.reduce((a, w) => a + w.total, 0) / conDatos.length;
+      vis.forEach((w) => { w.ix = w.ventas7 / base * 100; });
+      vis.forEach((w, i) => { const v = vis.slice(Math.max(0, i - 3), i + 1).filter((x) => !x.en_curso); w.mm = v.length === 4 ? v.reduce((a, x) => a + x.ix, 0) / 4 : null; });
+      if (vis[vis.length - 1].en_curso && !(vis[vis.length - 1].total > 0)) vis.pop();
+      const ult = [...vis].reverse().find((w) => !w.en_curso), ant = vis[vis.indexOf(ult) - 1], cur = vis[vis.length - 1].en_curso ? vis[vis.length - 1] : null;
+      const var1 = ant ? (ult.ix - ant.ix) / ant.ix * 100 : null;
+      const cIx = vis.filter((w) => !w.en_curso), mx = cIx.reduce((a, w) => (w.ix > a.ix ? w : a)), mn = cIx.reduce((a, w) => (w.ix < a.ix ? w : a));
+      const sube = var1 == null || var1 >= 0;
+      $('#vs-ix-ley').innerHTML = '<span><i style="background:#1d3b53"></i>Índice semanal</span><span><i class="vs-ley-dash"></i>Promedio móvil 4 semanas</span>';
+      const angosto = (el.clientWidth || 760) < 560, W = angosto ? Math.max(320, el.clientWidth) : 760, H = 250, m = { l: angosto ? 34 : 44, r: angosto ? 40 : 58, t: 16, b: 30 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+      const vals = vis.map((w) => w.ix).concat(vis.map((w) => w.mm).filter((x) => x != null)), lo = Math.floor(Math.min(90, ...vals) / 10) * 10, hi = Math.ceil(Math.max(110, ...vals) / 10) * 10;
+      const X = (i) => m.l + (vis.length === 1 ? pw / 2 : i / (vis.length - 1) * pw), Y = (v) => m.t + ph - (v - lo) / (hi - lo) * ph;
+      const paso = hi - lo > 80 ? 20 : 10;
+      let g = `<svg viewBox="0 0 ${W} ${H}" class="vs-svg" role="img" aria-label="Índice Vinilo semanal">`;
+      for (let v = lo; v <= hi; v += paso) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 100 ? 'vs-base100' : 'vs-grid'}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" class="vs-ax">${v}</text>`;
+      g += `<text x="${W - m.r + 4}" y="${Y(100) + 4}" class="vs-ax vs-b100">base</text>`;
+      const nComp = vis.filter((w) => !w.en_curso).length;
+      const pts = vis.slice(0, nComp).map((w, i) => `${X(i)},${Y(w.ix)}`);
+      g += `<path d="M${X(0)},${Y(lo)} L${pts.join(' L')} L${X(nComp - 1)},${Y(lo)} Z" class="vs-ix-area"/>`;
+      g += `<path d="M${pts.join(' L')}" class="vs-ix-linea"/>`;
+      if (cur) g += `<path d="M${X(nComp - 1)},${Y(ult.ix)} L${X(vis.length - 1)},${Y(cur.ix)}" class="vs-ix-linea vs-ix-proy"/><circle cx="${X(vis.length - 1)}" cy="${Y(cur.ix)}" r="4" class="vs-ix-proyp"/>`;
+      const mmPts = vis.map((w, i) => (w.mm == null ? null : `${X(i)},${Y(w.mm)}`)).filter(Boolean);
+      if (mmPts.length > 1) g += `<path d="M${mmPts.join(' L')}" class="vs-ix-mm"/>`;
+      // máximo, mínimo y último
+      const iMx = vis.indexOf(mx), iMn = vis.indexOf(mn), iU = vis.indexOf(ult);
+      g += `<circle cx="${X(iMx)}" cy="${Y(mx.ix)}" r="3.5" class="vs-ix-pt"/><text x="${X(iMx)}" y="${Y(mx.ix) - 9}" text-anchor="middle" class="vs-ax">máx ${fmtIx(mx.ix)}</text>`;
+      g += `<circle cx="${X(iMn)}" cy="${Y(mn.ix)}" r="3.5" class="vs-ix-pt"/><text x="${X(iMn)}" y="${Y(mn.ix) + 17}" text-anchor="middle" class="vs-ax">mín ${fmtIx(mn.ix)}</text>`;
+      g += `<circle cx="${X(iU)}" cy="${Y(ult.ix)}" r="5" class="vs-ix-ult"/>`;
+      const cadaN = angosto ? 6 : 4; vis.forEach((w, i) => { if (i % cadaN === 0 || (i === vis.length - 1 && i % cadaN >= cadaN / 2)) g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" class="vs-ax">${Number(w.lunes.slice(8))}/${Number(w.lunes.slice(5, 7))}</text>`; if (w.lunes === D.lunes) g += `<line x1="${X(i)}" x2="${X(i)}" y1="${m.t}" y2="${m.t + ph}" class="vs-ix-sel"/>`; });
+      vis.forEach((w, i) => { g += `<rect x="${X(i) - pw / vis.length / 2}" y="${m.t}" width="${pw / vis.length}" height="${ph}" fill="transparent" data-w="${i}" class="vs-ix-hit"/>`; });
+      g += '</svg>';
+      el.innerHTML = `<div class="vs-tick"><div class="vs-tick-v"><small>ÍNDICE VINILO · semana del ${vsDia(ult.lunes)}</small><b>${fmtIx(ult.ix)}</b><em class="${sube ? 'sube' : 'baja'}">${var1 == null ? '' : `${sube ? '▲' : '▼'} ${fmtIx(Math.abs(var1))}% vs semana anterior`}</em></div>
+        <div class="vs-tick-d"><span>Máx. 6 meses <b>${fmtIx(mx.ix)}</b></span><span>Mín. 6 meses <b>${fmtIx(mn.ix)}</b></span><span>Prom. móvil 4 sem. <b>${ult.mm != null ? fmtIx(ult.mm) : '—'}</b></span>${cur ? `<span>Semana en curso <b>${fmtIx(cur.ix)}</b> <small>(proyectada, ${cur.dias} ${cur.dias === 1 ? 'día' : 'días'})</small></span>` : ''}<span>Base 100 = <b>${pesos(base)}</b> por semana</span></div></div>${g}`;
+      $$('#vs-ix .vs-ix-hit').forEach((r) => { r.addEventListener('mousemove', (e) => { const w = vis[Number(r.dataset.w)], prev = vis[Number(r.dataset.w) - 1];
+        verTip(e, `<b>Semana del ${vsDia(w.lunes)}${w.en_curso ? ' (en curso)' : ''}</b><div>Índice<span>${fmtIx(w.ix)}</span></div><div>Ventas<span>${pesos(w.total)}${w.en_curso ? ` en ${w.dias} días` : ''}</span></div>${prev ? `<div>Vs. semana anterior<span>${w.ix >= prev.ix ? '▲' : '▼'} ${fmtIx(Math.abs((w.ix - prev.ix) / prev.ix * 100))}%</span></div>` : ''}${w.mm != null ? `<div>Prom. móvil 4 sem.<span>${fmtIx(w.mm)}</span></div>` : ''}`); });
+        r.addEventListener('mouseleave', ocultarTip); r.addEventListener('click', () => { lunes = vis[Number(r.dataset.w)].lunes; cargar(); }); });
+    }
+
+    // ---------- Punto de equilibrio (6 meses) ----------
+    const VS_MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const mesNom = (m, corto) => { const n = VS_MESL[Number(m.slice(5, 7)) - 1]; return corto ? n.slice(0, 3) : n; };
+    function pintarEquilibrio() {
+      const el = $('#vs-pe'), E = D.equilibrio; if (!E) { el.innerHTML = ''; return; }
+      const sel = sucsSel();
+      const meses = E.meses.map((mm) => { const o = { ...mm, ventas: 0, variable: 0, fijo: 0, dias_con_ventas: 0 }; for (const sx of sel) { const p = mm.porSuc[sx.id]; if (p) { o.ventas += p.ventas; o.variable += p.variable; o.fijo += p.fijo; o.dias_con_ventas += p.dias_con_ventas; } } return o; });
+      const extra = sel.reduce((a, sx) => a + (E.fijos_extra[sx.id] || 0), 0);
+      const comp = meses.filter((mm) => !mm.en_curso && mm.ventas > 0), conGastos = comp.filter((mm) => mm.variable + mm.fijo > 0);
+      if (!comp.length) { el.innerHTML = '<div class="bv-vacio">Todavía no hay un mes completo con ventas importadas. Los últimos 6 meses se traen solos de Fudo al actualizar la app.</div>'; return; }
+      if (!conGastos.length) { el.innerHTML = '<div class="bv-vacio">Todavía no hay gastos de Fudo importados para calcular el punto de equilibrio. Se traen solos junto con las ventas (también con ⬇ Importar ventas).</div>'; return; }
+      const ventas6 = conGastos.reduce((a, mm) => a + mm.ventas, 0), var6 = conGastos.reduce((a, mm) => a + mm.variable, 0);
+      const ratio = ventas6 ? var6 / ventas6 : 0, fijosMes = conGastos.reduce((a, mm) => a + mm.fijo, 0) / conGastos.length + extra;
+      const margen = 1 - ratio, pe = margen > 0 ? fijosMes / margen : null;
+      const promVentas = comp.reduce((a, mm) => a + mm.ventas, 0) / comp.length;
+      const cur = meses.find((mm) => mm.en_curso); if (cur) cur.proy = cur.ventas / cur.dias_corridos * cur.dias_mes;
+      const filas = meses.filter((mm) => mm.ventas > 0 || mm.en_curso);
+      el.innerHTML = `<div class="co-tiles vs-tiles vs-pe-t">
+          <div class="co-tile"><small>Punto de equilibrio</small><b>${pe ? pesos(pe) : '—'}</b><em class="neutro">${pe ? `por mes · ${pesos(pe / 30)} por día` : 'el costo variable supera las ventas'}</em></div>
+          <div class="co-tile"><small>Venta promedio por mes</small><b>${pesos(promVentas)}</b>${pe ? `<em class="${promVentas >= pe ? 'sube' : 'baja'}">${promVentas >= pe ? '▲' : '▼'} ${Math.abs(Math.round((promVentas - pe) / pe * 100))}% ${promVentas >= pe ? 'arriba' : 'abajo'} del equilibrio</em>` : ''}</div>
+          <div class="co-tile"><small>Gastos fijos por mes</small><b>${pesos(fijosMes)}</b>${extra ? `<em class="neutro">incluye ${pesos(extra)} fuera de Fudo</em>` : '<em class="neutro">según Fudo</em>'}</div>
+          <div class="co-tile"><small>Mercadería (costo variable)</small><b>${Math.round(ratio * 100)}%</b><em class="neutro">de las ventas · margen ${Math.round(margen * 100)}%</em></div></div>
+        <div id="vs-pe-g" class="mt"></div>
+        <div class="tbl-wrap mt"><table class="vs-tbl"><thead><tr><th>Mes</th><th class="num">Ventas</th><th class="num">Mercadería</th><th class="num">Gastos fijos</th><th class="num">Resultado</th><th class="num">Vs. equilibrio</th></tr></thead><tbody>
+        ${filas.map((mm) => { const v = mm.en_curso ? mm.proy : mm.ventas, fij = mm.en_curso ? fijosMes : mm.fijo + extra, vari = mm.en_curso ? v * ratio : mm.variable, res = v - vari - fij;
+          return `<tr class="${mm.en_curso ? 'hoy' : ''}"><td>${mesNom(mm.mes)} ${mm.mes.slice(0, 4)}${mm.en_curso ? ` <small class="muted">(en curso, proyectado con ${mm.dias_corridos} días)</small>` : ''}</td><td class="num">${pesos(v)}</td><td class="num">${pesos(vari)}</td><td class="num">${pesos(fij)}</td>
+            <td class="num ${res >= 0 ? 'vs-pos' : 'vs-neg'}"><b>${res >= 0 ? '' : '−'}${pesos(Math.abs(res))}</b></td><td class="num">${pe ? `${v >= pe ? '✅ +' : '⚠️ −'}${Math.abs(Math.round((v - pe) / pe * 100))}%` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+        <p class="muted vs-nota">Mercadería = gastos de Fudo de compras (categoría financiera de compras); gastos fijos = el resto (sueldos, servicios, alquiler…) más lo que cargues en ⚙ Gastos. El mes en curso se proyecta con los días que van.</p>`;
+      // gráfico: ventas por mes contra la línea de equilibrio
+      const g = $('#vs-pe-g'), angosto = (g.clientWidth || 760) < 560, W = angosto ? Math.max(320, g.clientWidth) : 760, H = 230, m = { l: angosto ? 44 : 64, r: 10, t: 22, b: 30 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+      const vals = filas.map((mm) => (mm.en_curso ? mm.proy : mm.ventas)); const max = Math.max(pe || 0, ...vals) * 1.1;
+      const paso = (() => { const crudo = max / 4, p10 = 10 ** Math.floor(Math.log10(crudo)); return [1, 2, 2.5, 5, 10].map((k) => k * p10).find((k) => k >= crudo); })();
+      const tope = Math.ceil(max / paso) * paso, Y = (v) => m.t + ph - v / tope * ph, bw = Math.min(64, pw / filas.length * 0.56);
+      let svg = `<svg viewBox="0 0 ${W} ${H}" class="vs-svg" role="img" aria-label="Ventas por mes y punto de equilibrio">`;
+      for (let v = 0; v <= tope + 1; v += paso) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" class="${v ? 'vs-grid' : 'vs-base'}"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" class="vs-ax">${angosto ? pesosK(v).replace('$ ', '') : pesosK(v)}</text>`;
+      filas.forEach((mm, i) => { const cx = m.l + pw / filas.length * (i + 0.5), v = mm.en_curso ? mm.proy : mm.ventas, y = Y(v), h = Y(0) - y, r = Math.min(4, h / 2);
+        svg += `<path d="M${cx - bw / 2},${Y(0)} V${y + r} Q${cx - bw / 2},${y} ${cx - bw / 2 + r},${y} H${cx + bw / 2 - r} Q${cx + bw / 2},${y} ${cx + bw / 2},${y + r} V${Y(0)} Z" class="vs-pe-bar ${mm.en_curso ? 'proy' : ''}"/>`;
+        if (pe) svg += `<text x="${cx}" y="${y - 6}" text-anchor="middle" class="vs-tot">${v >= pe ? '+' : '−'}${Math.abs(Math.round((v - pe) / pe * 100))}%</text>`;
+        svg += `<text x="${cx}" y="${H - 9}" text-anchor="middle" class="vs-ax">${mesNom(mm.mes, true)}${mm.en_curso ? '*' : ''}</text>`; });
+      if (pe) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(pe)}" y2="${Y(pe)}" class="vs-pe-linea"/><text x="${m.l + 6}" y="${Y(pe) - 7}" class="vs-pe-lbl">Equilibrio ${pesosK(pe)}</text>`;
+      g.innerHTML = svg + '</svg>';
+    }
+    async function configGastos() {
+      const E = D.equilibrio; const TIPOS_G = [['VARIABLE', 'Mercadería (variable)'], ['FIJO', 'Gasto fijo'], ['NO', 'No cuenta']];
+      const md = modal(`<h2>⚙ Gastos para el punto de equilibrio</h2>
+        <p class="sub" style="margin-top:-6px">Las categorías de gastos de Fudo de los últimos 6 meses. La mercadería cuenta como costo variable y el resto como gasto fijo; las inversiones y retiros no cuentan. Cambiá las que no correspondan.</p>
+        <h4 style="margin:4px 0 6px">Gastos fijos que no se cargan en Fudo (por mes)</h4>
+        <div class="row">${D.sucursales.map((sx) => `<div class="f"><label>${esc(sx.nombre)}</label><input type="number" min="0" step="1000" data-fx="${sx.id}" value="${Math.round(E.fijos_extra[sx.id] || 0)}" placeholder="Alquiler, contador, impuestos…"></div>`).join('')}<div class="f" style="align-self:flex-end"><button class="btn sec" id="pe-fx">Guardar</button></div></div>
+        <h4 style="margin:16px 0 6px">Categorías de Fudo</h4>
+        ${E.categorias.length ? `<div class="tbl-wrap"><table class="vs-tbl"><thead><tr><th>Categoría</th><th class="num">6 meses</th><th>Cuenta como</th></tr></thead><tbody>${E.categorias.map((c, i) => `<tr><td>${esc(c.categoria)}</td><td class="num">${pesos(c.monto)}</td><td><select data-gc="${i}">${TIPOS_G.map(([k, l]) => `<option value="${k}" ${(c.fijo || c.auto) === k ? 'selected' : ''}>${l}${!c.fijo && c.auto === k ? ' (automático)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hay gastos importados.</p>'}
+        <div class="form-actions"><button class="btn sec" data-close>Listo</button></div>`, { wide: true });
+      $$('select[data-gc]', md).forEach((sel) => (sel.onchange = async () => { const c = E.categorias[Number(sel.dataset.gc)];
+        try { await api('/api/ventas-semana/equilibrio', { method: 'PUT', body: { categoria: c.categoria, tipo: sel.value } }); toast('Guardado'); cargar(); } catch (err) { toast(err.message, true); } }));
+      $('#pe-fx', md).onclick = async () => { try { for (const inp of $$('[data-fx]', md)) await api('/api/ventas-semana/equilibrio', { method: 'PUT', body: { sucursal_id: Number(inp.dataset.fx), fijos_extra: Number(inp.value) || 0 } }); toast('Gastos fijos guardados'); cargar(); } catch (err) { toast(err.message, true); } };
+    }
     function importar() {
       const hoy = D ? D.hoy : new Date().toISOString().slice(0, 10);
       const m = modal(`<h2>⬇ Importar ventas</h2>
@@ -4772,6 +4876,7 @@
       $$('button[data-r]', m).forEach((b) => (b.onclick = async () => { const x = M.medios[Number(b.dataset.r)]; try { await api('/api/ventas-semana/medios', { method: 'PUT', body: { medio: x.medio, tipo: null } }); await cargar(); closeModal(); medios(); } catch (err) { toast(err.message, true); } }));
     }
     $('#vs-med').onclick = medios;
+    $('#vs-pe-cfg').onclick = () => { if (D) configGastos(); };
     $('#vs-ant').onclick = () => { lunes = vsSumar(lunes, -7); cargar(); };
     $('#vs-sig').onclick = () => { lunes = vsSumar(lunes, 7); cargar(); };
     $('#vs-hoy').onclick = () => { lunes = null; cargar(); };

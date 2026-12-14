@@ -612,3 +612,23 @@ body.navidad .ini-area:hover { border-color: #e8b4b0; }
 @keyframes stPul { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .st-mic.on, .st-pulso { animation: none; } }
 .btn.sec.st-mic.on { background: #c8281e; border-color: #c8281e; color: #fff; }
+
+/* Índice Vinilo y punto de equilibrio */
+.vs-nota { font-size: .8rem; margin: -4px 0 8px; }
+.vs-tick { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: flex-end; margin: 4px 0 10px; }
+.vs-tick-v small { display: block; font-size: .72rem; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.vs-tick-v b { font-size: 2.3rem; line-height: 1.05; font-variant-numeric: tabular-nums; margin-right: 10px; }
+.vs-tick-v em { font-style: normal; font-weight: 700; font-size: .95rem; } .vs-tick-v em.sube { color: #1b7a3a; } .vs-tick-v em.baja { color: #b3261e; }
+.vs-tick-d { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .82rem; color: var(--muted); } .vs-tick-d b { color: var(--ink, #222); font-variant-numeric: tabular-nums; }
+.vs-ix-area { fill: rgba(29,59,83,.08); } .vs-ix-linea { fill: none; stroke: #1d3b53; stroke-width: 2; stroke-linejoin: round; }
+.vs-ix-proy { stroke-dasharray: 4 4; } .vs-ix-proyp { fill: #fff; stroke: #1d3b53; stroke-width: 2; }
+.vs-ix-mm { fill: none; stroke: #9a9188; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.vs-ix-pt { fill: #fff; stroke: #1d3b53; stroke-width: 1.5; } .vs-ix-ult { fill: #1d3b53; stroke: #fff; stroke-width: 2; }
+.vs-base100 { stroke: #9a9188; stroke-width: 1; stroke-dasharray: 2 3; } .vs-b100 { font-size: 10.5px; }
+.vs-ix-sel { stroke: var(--side); stroke-width: 1; stroke-dasharray: 3 3; opacity: .6; } .vs-ix-hit { cursor: pointer; }
+.vs-ley-dash { display: inline-block; width: 16px; height: 0; border-top: 2px dashed #9a9188; margin-right: 6px; vertical-align: 3px; }
+.vs-pe-bar { fill: #1d3b53; } .vs-pe-bar.proy { fill: rgba(29,59,83,.35); stroke: #1d3b53; stroke-width: 1; stroke-dasharray: 3 3; }
+.vs-pe-linea { stroke: #c8281e; stroke-width: 2; stroke-dasharray: 7 4; } .vs-pe-lbl { fill: #c8281e; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.vs-pos { color: #1b7a3a; } .vs-neg { color: #b3261e; }
+@media (max-width: 700px) { .vs-tick-v b { font-size: 1.9rem; } }
+@media (max-width: 700px) { .vs-tiles .co-tile b { white-space: nowrap; font-size: 1.05rem !important; } .vs-pe-t { grid-template-columns: 1fr 1fr; } }

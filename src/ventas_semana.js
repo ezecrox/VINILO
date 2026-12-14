@@ -95,6 +95,30 @@ async function leerCuenta(get, desde, hasta) {
   return { pagos, dias, leidos, conPagos, diag };
 }
 
+// ---------- gastos de Fudo (para el punto de equilibrio) ----------
+async function leerGastos(get, desdeF, hastaF) {
+  const cats = new Map();   // id -> { nombre, financiera, madre }
+  for (const pg of await paginar(get, '/expense-categories', { 'fields[expenseCategory]': 'name,financialCategory,parentCategory,active' }, new Date(0), 5))
+    for (const c of pg.data) { const a = c.attributes || {}; cats.set(String(c.id), { nombre: String(a.name || `Categoría ${c.id}`), financiera: a.financialCategory || null, madre: relId(c, 'parentCategory') }); }
+  const nombreCat = (id) => { const c = cats.get(id); if (!c) return { nombre: 'Sin categoría', financiera: null }; const m = c.madre && cats.get(c.madre);
+    return { nombre: (m ? `${m.nombre} › ${c.nombre}` : c.nombre).slice(0, 80), financiera: c.financiera || (m && m.financiera) || null }; };
+  let paginas;
+  const params = (conRel) => ({ 'fields[expense]': conRel ? 'amount,canceled,createdAt,date,description,expenseCategory' : 'amount,canceled,createdAt,date,description' });
+  try { paginas = await paginar(get, '/expenses', params(true), inicioDe(sumarDias(desdeF, -40))); }
+  catch (e) { if (/HTTP 400/.test(e.message)) paginas = await paginar(get, '/expenses', params(false), inicioDe(sumarDias(desdeF, -40))); else throw e; }
+  const out = new Map(); let leidos = 0;   // fecha|categoria -> { monto, gastos, financiera }
+  for (const pg of paginas) for (const x of pg.data) {
+    const a = x.attributes || {}; if (a.canceled === true) continue;
+    const f = String(a.date || '').slice(0, 10) || (a.createdAt ? jornada(a.createdAt) : ''); if (!fechaOk(f) || f < desdeF || f > hastaF) continue;
+    const monto = num(a.amount); if (!monto) continue;
+    const c = nombreCat(relId(x, 'expenseCategory'));
+    const k = f + '|' + c.nombre; const v = out.get(k) || { monto: 0, gastos: 0, financiera: c.financiera }; v.monto += monto; v.gastos++; out.set(k, v); leidos++;
+  }
+  return { gastos: out, leidos };
+}
+// tipo por defecto de una categoría de gasto: la mercadería es variable; inversiones y retiros no cuentan; el resto es fijo
+const tipoGasto = (cat, fin) => (/GOODS|PURCHASE|MERCADER|COST/i.test(fin || '') ? 'VARIABLE' : /INVEST|CAPEX|WITHDRAW|DIVIDEND|RETIRO/i.test(fin || '') || /inversi[oó]n|retiro de socio|retiros? socios?|dividend/i.test(sinAcento(cat)) ? 'NO' : 'FIJO');
+
 module.exports = function registrarVentasSemana({ route, query, tx, fail, permitir, toInt, str }) {
   const pool = { query };
 
@@ -118,7 +142,16 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
       try {
         const r = await leerCuenta(c.get, inicioDe(desdeF), inicioDe(sumarDias(hastaF, 1)));
         await guardar(suc, 'FUDO', desdeF, hastaF, r.pagos, r.dias);
-        out.push({ cuenta: c.nombre, sucursal_id: suc, cobros: r.leidos, dias: r.dias.size, total: Math.round([...r.pagos.values()].reduce((a, x) => a + x.monto, 0)), ventas: Math.round([...r.dias.values()].reduce((a, x) => a + x.total, 0)), sin_detalle: !r.conPagos, diag: r.diag });
+        let gastosInfo = null;
+        try {
+          const g = await leerGastos(c.get, desdeF, hastaF);
+          await tx(async (db) => {
+            await db.query('DELETE FROM ventas_imp_gastos WHERE sucursal_id = $1 AND fecha BETWEEN $2 AND $3', [suc, desdeF, hastaF]);
+            for (const [k, v] of g.gastos) await db.query('INSERT INTO ventas_imp_gastos (fecha, sucursal_id, categoria, financiera, monto, gastos) VALUES ($1,$2,$3,$4,$5,$6)', [k.slice(0, 10), suc, k.slice(11), v.financiera, Math.round(v.monto * 100) / 100, v.gastos]);
+          });
+          gastosInfo = { gastos: g.leidos, total: Math.round([...g.gastos.values()].reduce((a2, x) => a2 + x.monto, 0)) };
+        } catch (e) { gastosInfo = { error: e.message }; }
+        out.push({ cuenta: c.nombre, sucursal_id: suc, cobros: r.leidos, dias: r.dias.size, total: Math.round([...r.pagos.values()].reduce((a, x) => a + x.monto, 0)), ventas: Math.round([...r.dias.values()].reduce((a, x) => a + x.total, 0)), sin_detalle: !r.conPagos, diag: r.diag, gastos: gastosInfo });
         console.log(`Ventas importadas ${c.nombre} ${desdeF} a ${hastaF}:`, JSON.stringify(out[out.length - 1]));
       } catch (e) { out.push({ cuenta: c.nombre, sucursal_id: suc, error: e.message }); }
     }
@@ -128,16 +161,18 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
 
   // ---------- semana ----------
   async function semana(lunes, sucs) {
-    const domingo = sumarDias(lunes, 6), desde8 = sumarDias(lunes, -7 * 7), lista = sucs.join(',');
+    const domingo = sumarDias(lunes, 6), lista = sucs.join(','), hoy = hoyBA();
+    const mesIni = (() => { const d = new Date(hoy.slice(0, 7) + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 6); return d.toISOString().slice(0, 10); })();
+    const desde8 = [sumarDias(lunes, -7 * 26), mesIni].sort()[0], hasta8 = [domingo, hoy].sort()[1];
     const { rows: imp } = await query(`SELECT fecha::text AS fecha, sucursal_id, fuente, tipo, medio, SUM(monto)::float AS monto FROM ventas_imp_cobros
-      WHERE fecha BETWEEN $1 AND $2 AND sucursal_id = ANY(string_to_array($3, ',')::int[]) GROUP BY 1,2,3,4,5`, [desde8, domingo, lista]);
-    const { rows: impD } = await query("SELECT fecha::text AS fecha, sucursal_id, fuente, tickets, total::float AS total FROM ventas_imp_dias WHERE fecha BETWEEN $1 AND $2 AND sucursal_id = ANY(string_to_array($3, ',')::int[])", [desde8, domingo, lista]);
+      WHERE fecha BETWEEN $1 AND $2 AND sucursal_id = ANY(string_to_array($3, ',')::int[]) GROUP BY 1,2,3,4,5`, [desde8, hasta8, lista]);
+    const { rows: impD } = await query("SELECT fecha::text AS fecha, sucursal_id, fuente, tickets, total::float AS total FROM ventas_imp_dias WHERE fecha BETWEEN $1 AND $2 AND sucursal_id = ANY(string_to_array($3, ',')::int[])", [desde8, hasta8, lista]);
     // cobros de la app (POS), por jornada
     const { rows: app } = await query(`SELECT to_char((p.creado_en AT TIME ZONE '${TZ}') - interval '${CORTE_H} hours', 'YYYY-MM-DD') AS fecha, p.sucursal_id, m.tipo, m.nombre AS medio, SUM(p.monto - p.vuelto)::float AS monto
       FROM pos_pagos p JOIN pos_medios m ON m.id = p.medio_id WHERE NOT p.anulado AND p.tipo = 'VENTA' AND p.sucursal_id = ANY(string_to_array($3, ',')::int[])
-        AND p.creado_en >= $1 AND p.creado_en < $2 GROUP BY 1,2,3,4`, [inicioDe(desde8).toISOString(), inicioDe(sumarDias(domingo, 1)).toISOString(), lista]);
+        AND p.creado_en >= $1 AND p.creado_en < $2 GROUP BY 1,2,3,4`, [inicioDe(desde8).toISOString(), inicioDe(sumarDias(hasta8, 1)).toISOString(), lista]);
     const { rows: appD } = await query(`SELECT to_char((cerrada_en AT TIME ZONE '${TZ}') - interval '${CORTE_H} hours', 'YYYY-MM-DD') AS fecha, sucursal_id, COUNT(*)::int AS tickets
-      FROM pos_ventas WHERE estado = 'CERRADA' AND sucursal_id = ANY(string_to_array($3, ',')::int[]) AND cerrada_en >= $1 AND cerrada_en < $2 GROUP BY 1,2`, [inicioDe(desde8).toISOString(), inicioDe(sumarDias(domingo, 1)).toISOString(), lista]).catch(() => ({ rows: [] }));
+      FROM pos_ventas WHERE estado = 'CERRADA' AND sucursal_id = ANY(string_to_array($3, ',')::int[]) AND cerrada_en >= $1 AND cerrada_en < $2 GROUP BY 1,2`, [inicioDe(desde8).toISOString(), inicioDe(sumarDias(hasta8, 1)).toISOString(), lista]).catch(() => ({ rows: [] }));
     const { rows: ovr } = await query('SELECT medio, tipo FROM ventas_medios_tipo').catch(() => ({ rows: [] }));
     const tipoFijo = new Map(ovr.map((o) => [o.medio, o.tipo]));
     for (const r of imp) if (tipoFijo.has(r.medio)) r.tipo = tipoFijo.get(r.medio);
@@ -153,7 +188,33 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     for (const r of appD) { if (fuenteDe.has(r.fecha + '|' + r.sucursal_id)) continue; celda(r.fecha, r.sucursal_id).tickets += r.tickets; }
     const dias = []; for (let i = 0; i < 7; i++) { const f = sumarDias(lunes, i); const porSuc = {}; for (const s of sucs) { const c = celdas.get(f + '|' + s); if (c) porSuc[s] = c; } dias.push({ fecha: f, porSuc }); }
     const tendencia = []; for (let w = 7; w >= 0; w--) { const l = sumarDias(lunes, -7 * w), porSuc = {}; for (const s of sucs) { let t = 0, tk = 0; for (let i = 0; i < 7; i++) { const c = celdas.get(sumarDias(l, i) + '|' + s); if (c) { t += c.total; tk += c.tickets; } } porSuc[s] = { total: Math.round(t), tickets: tk }; } tendencia.push({ lunes: l, porSuc }); }
-    return { dias, tendencia };
+    // ---- índice tipo bolsa: 26 semanas completas + la semana en curso, por local ----
+    const lunesHoy = lunesDe(hoy);
+    const indice = []; for (let w = 26; w >= 0; w--) { const l = sumarDias(lunesHoy, -7 * w), porSuc = {}; for (const s2 of sucs) { let t = 0; for (let i = 0; i < 7; i++) { const c = celdas.get(sumarDias(l, i) + '|' + s2); if (c) t += c.total; } porSuc[s2] = Math.round(t); }
+      const diasCorridos = l === lunesHoy ? Math.max(1, Math.round((Date.parse(hoy) - Date.parse(l)) / 864e5)) : 7;   // la semana en curso se cuenta hasta ayer
+      indice.push({ lunes: l, porSuc, dias: diasCorridos, en_curso: l === lunesHoy }); }
+    // ---- punto de equilibrio: 6 meses completos + el mes en curso ----
+    const { rows: gas } = await query(`SELECT to_char(fecha, 'YYYY-MM') AS mes, sucursal_id, categoria, MAX(financiera) AS financiera, SUM(monto)::float AS monto FROM ventas_imp_gastos
+      WHERE fecha >= $1 AND sucursal_id = ANY(string_to_array($2, ',')::int[]) GROUP BY 1,2,3`, [mesIni, lista]).catch(() => ({ rows: [] }));
+    const { rows: gtipo } = await query('SELECT categoria, tipo FROM ventas_gasto_tipo').catch(() => ({ rows: [] }));
+    const tipoFijoG = new Map(gtipo.map((g) => [g.categoria, g.tipo]));
+    const { rows: cfg } = await query("SELECT sucursal_id, fijos_extra::float AS fijos_extra FROM ventas_pe_config WHERE sucursal_id = ANY(string_to_array($1, ',')::int[])", [lista]).catch(() => ({ rows: [] }));
+    const meses = []; { const d = new Date(mesIni + 'T12:00:00Z'); for (let k = 0; k < 7; k++) { meses.push(d.toISOString().slice(0, 7)); d.setUTCMonth(d.getUTCMonth() + 1); } }
+    const mesesOut = meses.map((m) => {
+      const porSuc = {};
+      for (const s2 of sucs) {
+        let ventas = 0, diasCon = 0; for (const [k, c] of celdas) if (k.startsWith(m) && k.endsWith('|' + s2)) { ventas += c.total; if (c.total) diasCon++; }
+        const o = { ventas: Math.round(ventas), dias_con_ventas: diasCon, variable: 0, fijo: 0, no: 0 };
+        for (const g of gas) if (g.mes === m && Number(g.sucursal_id) === s2) { const t = tipoFijoG.get(g.categoria) || tipoGasto(g.categoria, g.financiera); o[t === 'VARIABLE' ? 'variable' : t === 'FIJO' ? 'fijo' : 'no'] += num(g.monto); }
+        o.variable = Math.round(o.variable); o.fijo = Math.round(o.fijo); o.no = Math.round(o.no); porSuc[s2] = o;
+      }
+      const dm = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+      return { mes: m, dias_mes: dm, en_curso: m === hoy.slice(0, 7), dias_corridos: m === hoy.slice(0, 7) ? Math.max(1, Number(hoy.slice(8)) - 1) : dm, porSuc };
+    });
+    const categorias = [...new Set(gas.map((g) => g.categoria))].map((c) => { const g = gas.find((x) => x.categoria === c); const auto = tipoGasto(c, g.financiera);
+      return { categoria: c, financiera: g.financiera, auto, fijo: tipoFijoG.get(c) || null, monto: Math.round(gas.filter((x) => x.categoria === c).reduce((a2, x) => a2 + num(x.monto), 0)) }; }).sort((a2, b2) => b2.monto - a2.monto);
+    const equilibrio = { meses: mesesOut, categorias, fijos_extra: Object.fromEntries(sucs.map((s2) => [s2, num((cfg.find((c) => Number(c.sucursal_id) === s2) || {}).fijos_extra)])) };
+    return { dias, tendencia, indice, equilibrio };
   }
 
   async function sucursalesDe(user) {
@@ -196,6 +257,22 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     return { ok: true };
   });
 
+  // Punto de equilibrio: tipo de cada categoría de gasto y gastos fijos que no están en Fudo
+  route('PUT', '/api/ventas-semana/equilibrio', async ({ user, body }) => {
+    permitir(user, 'ventasSemana');
+    if (body.categoria !== undefined) {
+      const cat = String(body.categoria || '').slice(0, 80); if (!cat) fail(400, 'Falta la categoría');
+      if (!body.tipo) await query('DELETE FROM ventas_gasto_tipo WHERE categoria = $1', [cat]);
+      else { if (!['VARIABLE', 'FIJO', 'NO'].includes(body.tipo)) fail(400, 'Tipo inválido'); await query('INSERT INTO ventas_gasto_tipo (categoria, tipo) VALUES ($1,$2) ON CONFLICT (categoria) DO UPDATE SET tipo = EXCLUDED.tipo', [cat, body.tipo]); }
+    }
+    if (body.sucursal_id !== undefined) {
+      const suc = toInt(body.sucursal_id); const sucs = await sucursalesDe(user); if (!sucs.some((x) => x.id === suc)) fail(400, 'Local inválido');
+      const v = Math.max(0, Math.min(1e11, Number(body.fijos_extra) || 0));
+      await query('INSERT INTO ventas_pe_config (sucursal_id, fijos_extra) VALUES ($1,$2) ON CONFLICT (sucursal_id) DO UPDATE SET fijos_extra = EXCLUDED.fijos_extra', [suc, v]);
+    }
+    return { ok: true };
+  });
+
   // Importación desde un archivo CSV (por ejemplo el reporte de cobros exportado de Fudo): fecha, medio de pago y monto
   route('POST', '/api/ventas-semana/csv', async ({ user, body }) => {
     permitir(user, 'ventasSemana');
@@ -226,11 +303,20 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     return { desde: desdeF, hasta: hastaF, filas: leidas, descartadas: malas, total: Math.round([...pagos.values()].reduce((a, x) => a + x.monto, 0)) };
   });
 
+  // Al arrancar: si faltan datos de los últimos 6 meses (ventas o gastos), se traen de Fudo en tramos
+  async function completarSemestre() {
+    const h = hoyBA(), desde = sumarDias(h, -200);
+    const { rows } = await query('SELECT (SELECT MIN(fecha)::text FROM ventas_imp_cobros) AS v, (SELECT MIN(fecha)::text FROM ventas_imp_gastos) AS g');
+    const v = rows[0] && rows[0].v, g = rows[0] && rows[0].g;
+    if (v && v <= sumarDias(desde, 7) && g && g <= sumarDias(desde, 7)) return;
+    for (let d = desde; d <= h; d = sumarDias(d, 100)) { const hasta = [sumarDias(d, 99), h].sort()[0]; await importarFudo(d, hasta, null, 'AUTO'); }
+    console.log('Ventas y gastos: últimos 6 meses completados desde Fudo');
+  }
   // Importación automática: cada 6 h, los últimos 3 días (si Fudo está configurado)
   const minutos = Number(process.env.FUDO_SYNC_MINUTES ?? 30);
   if (minutos > 0 && fudo.cuentasTablero().length) {
     const correr = () => { const h = hoyBA(); importarFudo(sumarDias(h, -2), h, null, 'AUTO').catch((e) => console.error('Importación de ventas:', e.message)); };
-    setTimeout(correr, 90e3); setInterval(correr, 6 * 3600e3);
+    setTimeout(() => completarSemestre().catch((e) => console.error('Completar 6 meses:', e.message)).finally(correr), 90e3); setInterval(correr, 6 * 3600e3);
   }
 };
 module.exports.tipoDe = tipoDe;
