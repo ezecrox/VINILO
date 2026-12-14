@@ -203,11 +203,11 @@ async function diagnostico(cta) {
       mesa_atributos: t.data && t.data[0] ? Object.keys(t.data[0].attributes || {}) : t.error, mesa_relaciones: t.data && t.data[0] ? Object.keys(t.data[0].relationships || {}) : null,
       mesas: t.data ? t.data.length : null, incluidos: t.included ? [...new Set(t.included.map((i) => i.type))] : null,
     }));
-    // muestra de gastos de Fudo (para el punto de equilibrio)
-    for (const [path, q] of [['/expenses', { 'fields[expense]': 'zzz' }], ['/expenses', { 'fields[expense]': 'amount,date,description,createdAt,expenseCategory', include: 'expenseCategory', 'fields[expenseCategory]': 'name,financialCategory,parentCategory' }], ['/expense-categories', { 'fields[expenseCategory]': 'name,financialCategory,parentCategory,active' }]]) {
-      const ex = await cta.get(path, { 'page[size]': 50, ...q }).catch((e) => ({ error: e.message }));
-      console.log(`Gastos Fudo ${path} (${cta.nombre}):`, JSON.stringify(ex.error ? ex : { n: (ex.data || []).length, ej: (ex.data || []).slice(0, 5), incluidos: (ex.included || []).slice(0, 40).map((x) => [x.id, x.attributes]) }).slice(0, 6000));
-    }
+    // muestra de un gasto completo (relaciones) para cargar gastos desde una foto
+    const ex = await cta.get('/expenses', { 'page[size]': 3, sort: '-id', 'fields[expense]': 'amount,canceled,createdAt,date,description,dueDate,paymentDate,receiptNumber,status,useInCashCount,expenseCategory,provider,paymentMethod,cashRegister,user,receiptType' }).catch((e) => ({ error: e.message }));
+    console.log(`Gasto Fudo ejemplo (${cta.nombre}):`, JSON.stringify(ex.error ? ex : (ex.data || []).slice(0, 2)).slice(0, 3000));
+    const pm = await cta.get('/payment-methods', { 'page[size]': 50 }).catch((e) => ({ error: e.message }));
+    console.log(`Medios de pago Fudo (${cta.nombre}):`, JSON.stringify(pm.error ? pm : (pm.data || []).map((m) => [m.id, m.attributes])).slice(0, 2500));
     // muestra del plano de Fudo (posición, forma y tamaño de las mesas y nombres de los salones)
     const tt = await cta.get('/tables', { 'page[size]': 500, include: 'room' }).catch(() => null);
     if (tt && tt.data) console.log(`Plano Fudo (${cta.nombre}):`, JSON.stringify({ salas: (tt.included || []).filter((i) => i.type === 'Room').map((r) => [r.id, r.attributes]),
@@ -215,7 +215,23 @@ async function diagnostico(cta) {
   } catch (e) { console.warn(`Tablero/Fudo diagnóstico (${cta.nombre}) falló:`, e.message); }
 }
 
+// Diagnóstico: esquema oficial de Fudo para crear gastos (POST /expenses) y si hay clave de IA para leer fotos
+async function diagnosticoSpec() {
+  try {
+    const res = await fetch('https://api.fu.do/v1alpha1/openapi.yml', { signal: AbortSignal.timeout(30000) });
+    const y = await res.text();
+    console.log('Fudo spec:', res.status, y.length, 'IA para fotos:', !!process.env.ANTHROPIC_API_KEY);
+    const trozos = [];
+    const buscar = (re, largo) => { let m; const r = new RegExp(re, 'g'); while ((m = r.exec(y)) && trozos.length < 12) trozos.push(y.slice(m.index, m.index + largo)); };
+    buscar('\\n  /expenses:', 6000);
+    buscar('\\n  /expense-payments:', 2500);
+    buscar('\\n    (Expense|ExpenseCreate|ExpenseCreateRequest|ExpenseInput|NewExpense|ExpensePayment)[A-Za-z]*:', 5000);
+    trozos.forEach((t, i) => { for (let k = 0; k < t.length; k += 1800) console.log(`Fudo spec ${i}.${k / 1800}:`, JSON.stringify(t.slice(k, k + 1800))); });
+  } catch (e) { console.warn('Fudo spec falló:', e.message); }
+}
+
 module.exports = function registrarTablero({ route, query, fail, permitir }) {
+  setTimeout(diagnosticoSpec, 5000);
   setTimeout(() => fudo.cuentasTablero().forEach((c, i) => setTimeout(() => diagnostico(c), i * 3000)), 8000);
   const cuenta = async (q, user) => { if (!fudo.cuentasTablero().length) fail(400, 'Fudo no está configurado: cargá FUDO_API_KEY y FUDO_API_SECRET.');
     const cs = await fudo.cuentasDeUsuario({ query }, user); if (!cs.length) fail(403, 'Tu sucursal no tiene una cuenta de Fudo asociada');
