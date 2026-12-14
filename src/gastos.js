@@ -3,6 +3,7 @@
 // y crea el gasto en la cuenta de Fudo del local (POST /expenses). La foto queda guardada en la app.
 const fudo = require('./fudo');
 const { tipoDe } = require('./ventas_semana');
+const { interpretarTicket } = require('./ticket_texto');
 
 const IA_URL = process.env.ANTHROPIC_API_URL || 'https://api.anthropic.com/v1/messages';
 const IA_MODELO = process.env.GASTOS_MODEL || 'claude-sonnet-5-5';
@@ -173,8 +174,15 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     if (m && iaDisponible()) {
       if (!MIMES.includes(m[1])) fail(400, 'Formato de imagen no soportado');
       try { ia = await leerConIA(m[2], m[1], cat); } catch (e) { aviso = 'No se pudo leer la foto con IA: ' + e.message; console.warn('Gastos IA:', e.message); }
-    } else if (!iaDisponible() && !qr) aviso = 'Esta foto no tiene un QR de ARCA legible y la lectura con IA no está activada: completá los datos a mano.';
+    }
+    // sin IA (o si falló): se interpreta el texto que leyó el celular
+    let txt = null;
+    const texto = String(body.texto || '').slice(0, 20000);
+    if (!ia && texto.trim()) { txt = interpretarTicket(texto, { categorias: cat.categorias, proveedores: cat.proveedores, hoy: hoyAR() }); }
+    if (!ia && !txt && !qr && !aviso) aviso = 'No se pudo leer el comprobante: completá los datos a mano.';
+    if (txt && !txt.total && !qr) aviso = 'No se encontró el total en el ticket: revisá los datos y completá lo que falte.';
     if (ia && ia.es_comprobante === false) aviso = 'La foto no parece un comprobante. Revisá los datos.';
+    if (!ia && txt) ia = txt;
     const d = { ...(ia || {}) };
     if (qr) { for (const k of ['fecha', 'cuit', 'numero', 'tipo', 'total']) if (qr[k]) d[k] = qr[k];
       if (qr.nota_credito) aviso = 'Es una nota de crédito: Fudo no acepta gastos negativos, cargala como corresponda en Fudo.';
@@ -189,9 +197,9 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
       proveedor_id: prov ? prov.id : null,
       categoria_id: valido(cat.categorias, hist && hist.categoria_id) || valido(cat.categorias, d.categoria_id),
       medio_id: valido(cat.medios, d.medio_id) || medioPorTexto(cat.medios, d.medio_pago) || valido(cat.medios, hist && hist.medio_id),
-      categoria_de: hist && valido(cat.categorias, hist.categoria_id) ? 'historial' : (d.categoria_id ? 'ia' : null),
+      categoria_de: hist && valido(cat.categorias, hist.categoria_id) ? 'historial' : (d.categoria_id ? (txt ? 'texto' : 'ia') : null),
     };
-    return { fuente: [qr && 'QR', ia && 'IA'].filter(Boolean), datos: {
+    return { fuente: [qr && 'QR', txt ? 'TEXTO' : ia && 'IA'].filter(Boolean), datos: {
       proveedor: d.proveedor || null, cuit: d.cuit ? soloDig(d.cuit) : null, tipo: d.tipo || null, numero: d.numero ? String(d.numero).slice(0, 45) : null,
       fecha: fechaOk(d.fecha) ? d.fecha : null, vencimiento: fechaOk(d.vencimiento) ? d.vencimiento : null, total: Number(d.total) > 0 ? Math.round(Number(d.total) * 100) / 100 : null,
       medio_pago: d.medio_pago || null, items: Array.isArray(d.items) ? d.items.slice(0, 15) : [], descripcion: d.descripcion ? String(d.descripcion).slice(0, 120) : null,

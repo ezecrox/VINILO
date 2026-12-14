@@ -4630,7 +4630,29 @@
     const W = bmp.width, H = bmp.height, k = Math.min(1, 1600 / Math.max(W, H));
     const cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
     const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
-    return { imagen: cv.toDataURL('image/jpeg', 0.85), qr };
+    // copia para el lector de texto: más resolución, en gris y con más contraste
+    const k2 = Math.min(1, 2200 / Math.max(W, H)), cv2 = document.createElement('canvas'); cv2.width = Math.round(W * k2); cv2.height = Math.round(H * k2);
+    const c2 = cv2.getContext('2d'); c2.filter = 'grayscale(1) contrast(1.35) brightness(1.05)'; c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv2.width, cv2.height); c2.drawImage(bmp, 0, 0, cv2.width, cv2.height);
+    return { imagen: cv.toDataURL('image/jpeg', 0.85), ocr: cv2, qr };
+  }
+  // Lector de texto en el celular (Tesseract, en español): se carga la primera vez que se usa
+  let tessWorker = null, tessCargando = null;
+  function lectorTexto() {
+    if (tessWorker) return Promise.resolve(tessWorker);
+    if (tessCargando) return tessCargando;
+    tessCargando = (async () => {
+      if (!window.Tesseract) await new Promise((ok, mal) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = () => mal(new Error('No se pudo cargar el lector de texto (¿hay internet?)')); document.head.appendChild(sc); });
+      const w = await window.Tesseract.createWorker('spa', 1, { logger: (m) => { if (lectorTexto.progreso) lectorTexto.progreso(m); } });
+      await w.setParameters({ preserve_interword_spaces: '1' });
+      tessWorker = w; return w;
+    })().finally(() => { tessCargando = null; });
+    return tessCargando;
+  }
+  async function leerTexto(imgParaOcr, progreso) {
+    lectorTexto.progreso = progreso;
+    const w = await lectorTexto();
+    const { data } = await w.recognize(imgParaOcr);
+    return data.text || '';
   }
   VIEWS.gastos = async (main) => {
     const CK = 'vinilo_gastos';
@@ -4658,8 +4680,8 @@
       $('#gf-loc').innerHTML = O.cuentas.length > 1 ? O.cuentas.map((c) => `<button class="chip ${c.id === cuenta ? 'on' : ''}" data-cta="${c.id}">${esc(c.nombre)}</button>`).join('') : `<b>${esc(O.cuentas[0].nombre)}</b>`;
       $$('[data-cta]').forEach((b) => (b.onclick = () => { cuenta = b.dataset.cta; try { localStorage.setItem(CK, cuenta); } catch (_) { /* nada */ } $('#gf-form').innerHTML = ''; cargarOpciones(); }));
       $('#gf-ayuda').innerHTML = O.ia
-        ? 'La app lee cualquier ticket, factura o remito. Revisá los datos antes de crear el gasto.'
-        : 'La app lee el QR de las facturas electrónicas (fecha, CUIT, número y total). Los tickets sin QR se completan a mano: para que también los lea, falta activar la lectura con IA (<code>ANTHROPIC_API_KEY</code> en Render).';
+        ? 'La app lee cualquier ticket, factura o remito con IA. Revisá los datos antes de crear el gasto.'
+        : 'La app lee lo que dice el ticket (comercio, CUIT, fecha, número, total, forma de pago y lo que se compró) y en las facturas electrónicas también el QR de ARCA. Sacá la foto derecha, con buena luz y el ticket entero.';
     }
     async function cargarLista() {
       let L; try { L = await api('/api/gastos?limite=30'); } catch (err) { $('#gf-lista').innerHTML = `<p class="muted">⚠️ ${esc(err.message)}</p>`; return; }
@@ -4677,7 +4699,18 @@
       $('#gf-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
       try {
         foto = await prepararFoto(file);
-        const r = await api('/api/gastos/leer', { method: 'POST', body: { cuenta, imagen: foto.imagen, qr: foto.qr } });
+        let texto = null;
+        if (!O.ia) {
+          const est = $('#gf-form .gf-leyendo b'), sub = $('#gf-form .gf-leyendo p');
+          try {
+            texto = await leerTexto(foto.ocr, (m) => {
+              if (!est) return;
+              if (m.status === 'recognizing text') { est.textContent = `Leyendo el ticket… ${Math.round((m.progress || 0) * 100)}%`; sub.textContent = 'Interpretando lo que dice.'; }
+              else if (/load|download|initializ/i.test(m.status || '')) { est.textContent = 'Preparando el lector…'; sub.textContent = 'La primera vez descarga el idioma español (unos segundos).'; }
+            });
+          } catch (e) { toast(e.message, true); }
+        }
+        const r = await api('/api/gastos/leer', { method: 'POST', body: { cuenta, imagen: O.ia ? foto.imagen : null, qr: foto.qr, texto } });
         leido = r; formulario(r);
       } catch (err) { toast(err.message, true); leido = null; formulario(null); }
     }
@@ -4690,7 +4723,7 @@
       const efectivo = O.medios.find((m) => m.kind === 'CASH' || /^efectivo$/i.test(m.nombre));
       const medioSel = sg.medio_id || (efectivo && efectivo.id) || '';
       const provLeido = d.proveedor && !sg.proveedor_id;
-      const fuente = r && r.fuente && r.fuente.length ? `Leído ${r.fuente.map((f) => (f === 'QR' ? 'del QR de ARCA' : 'con IA')).join(' y ')}${d.confianza ? ` · confianza ${esc(d.confianza)}` : ''}` : (foto ? 'Sin datos leídos: completalos a mano' : 'Carga manual');
+      const fuente = r && r.fuente && r.fuente.length ? `Leído ${r.fuente.map((f) => (f === 'QR' ? 'del QR de ARCA' : f === 'TEXTO' ? 'del ticket' : 'con IA')).join(' y ')}${d.confianza ? ` · confianza ${esc(d.confianza)}` : ''}` : (foto ? 'Sin datos leídos: completalos a mano' : 'Carga manual');
       const opt = (lista, sel, vacio) => `${vacio ? `<option value="">${vacio}</option>` : ''}${lista.map((x) => `<option value="${x.id}" ${String(sel) === x.id ? 'selected' : ''}>${esc(x.nombre)}${x.cuit ? ' · ' + x.cuit : ''}</option>`).join('')}`;
       const catOpts = () => { const g = { 'GOODS-PURCHASES': 'Mercadería y compras', 'OPERATIONAL-EXPENSES': 'Gastos operativos', 'ADMINISTRATIVE-EXPENSES': 'Gastos administrativos' };
         const grupos = {}; O.categorias.forEach((c) => { const k = g[c.financiera] || 'Otras'; (grupos[k] = grupos[k] || []).push(c); });
@@ -4709,7 +4742,7 @@
             <div class="f"><label>Total</label><input type="number" id="gf-monto" min="0" step="0.01" inputmode="decimal" value="${d.total || ''}" placeholder="0,00"></div>
             <div class="f"><label>N° de comprobante</label><input id="gf-nro" maxlength="45" value="${esc(d.numero || '')}" placeholder="${esc(d.tipo || 'Opcional')}"></div>
             <div class="f gf-ancho"><label>Categoría</label><select id="gf-cat">${catOpts()}</select>
-              ${sg.categoria_de === 'historial' ? '<span class="muted gf-chico">La misma del último gasto de este proveedor en Fudo</span>' : sg.categoria_de === 'ia' ? '<span class="muted gf-chico">Sugerida por la IA según lo que se compró</span>' : ''}</div>
+              ${sg.categoria_de === 'historial' ? '<span class="muted gf-chico">La misma del último gasto de este proveedor en Fudo</span>' : sg.categoria_de === 'ia' ? '<span class="muted gf-chico">Sugerida por la IA según lo que se compró</span>' : sg.categoria_de === 'texto' ? '<span class="muted gf-chico">Sugerida según lo que dice el ticket</span>' : ''}</div>
             <div class="f gf-ancho"><label>Estado</label><div class="gf-seg"><button type="button" class="on" data-pag="1">✅ Pagado</button><button type="button" data-pag="0">🕓 A pagar</button></div></div>
             <div class="f" id="gf-medio-f"><label>Pagado con</label><select id="gf-medio">${opt(O.medios, medioSel, 'Elegí…')}</select></div>
             <div class="f" id="gf-vence-f" hidden><label>Vence</label><input type="date" id="gf-vence" value="${esc(d.vencimiento || '')}"></div>
@@ -4722,7 +4755,7 @@
       let pagado = true;
       $$('[data-pag]').forEach((b) => (b.onclick = () => { pagado = b.dataset.pag === '1'; $$('[data-pag]').forEach((x) => x.classList.toggle('on', x === b));
         $('#gf-medio-f').hidden = !pagado; $('#gf-vence-f').hidden = pagado; if ($('#gf-caja-f')) $('#gf-caja-f').hidden = !pagado; }));
-      if (d.vencimiento && d.vencimiento > (d.fecha || O.hoy)) $('[data-pag="0"]').click();
+      if ((d.vencimiento && d.vencimiento > (d.fecha || O.hoy)) || /cuenta corriente|cta\.? ?cte/i.test(d.medio_pago || '')) $('[data-pag="0"]').click();
       // pagado en efectivo: por defecto sale de la primera caja (se puede cambiar)
       const cajaSegunMedio = () => { if (!$('#gf-caja')) return; const m = O.medios.find((x) => x.id === $('#gf-medio').value); $('#gf-caja').value = m && (m.kind === 'CASH' || /efectivo/i.test(m.nombre)) ? O.cajas[0].id : ''; };
       $('#gf-medio').onchange = cajaSegunMedio; cajaSegunMedio();

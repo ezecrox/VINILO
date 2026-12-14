@@ -492,6 +492,7 @@ En Logística → **Stock desde texto** el botón **🎤 Dictar** usa el micróf
 Menú **Compras → Cargar gastos** (permiso *Cargar gastos*). Se elige el local, se saca una foto del ticket o la factura y la app arma el gasto:
 
 - **QR de ARCA:** en las facturas electrónicas el celular lee el QR (Chrome en Android) y trae fecha, CUIT, número y total exactos.
+- **Lectura del ticket sin IA:** el celular lee el texto de la foto (Tesseract en español, se descarga la primera vez) y la app lo interpreta (`src/ticket_texto.js`): comercio, CUIT, tipo y número, fecha, vencimiento, total, forma de pago, ítems y una categoría sugerida por lo que se compró.
 - **Lectura con IA** (si está cargada `ANTHROPIC_API_KEY` en Render; modelo `GASTOS_MODEL`, por defecto `claude-sonnet-5-5`): lee cualquier ticket, factura o remito, los ítems, y sugiere categoría y medio de pago.
 - El proveedor se busca en Fudo por CUIT o por nombre, y la categoría se toma del último gasto de ese proveedor en Fudo.
 - Se revisa todo y **Crear gasto en Fudo** lo da de alta con `POST /expenses` (categoría, proveedor, medio de pago, pagado o a pagar con vencimiento, y si sale de una caja). Antes avisa si ya está cargado (en la app o en Fudo, mismo proveedor y día con el mismo monto o número).
