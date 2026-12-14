@@ -203,6 +203,11 @@ async function diagnostico(cta) {
       mesa_atributos: t.data && t.data[0] ? Object.keys(t.data[0].attributes || {}) : t.error, mesa_relaciones: t.data && t.data[0] ? Object.keys(t.data[0].relationships || {}) : null,
       mesas: t.data ? t.data.length : null, incluidos: t.included ? [...new Set(t.included.map((i) => i.type))] : null,
     }));
+    // muestra de gastos de Fudo (para el punto de equilibrio)
+    for (const path of ['/expenses', '/expense-categories']) {
+      const ex = await cta.get(path, { 'page[size]': 500, ...(path === '/expenses' ? { sort: '-createdAt', include: 'expenseCategory' } : {}) }).catch((e) => ({ error: e.message }));
+      console.log(`Gastos Fudo ${path} (${cta.nombre}):`, JSON.stringify(ex.error ? ex : { n: (ex.data || []).length, ej: (ex.data || []).slice(0, 4), incluidos: (ex.included || []).slice(0, 30).map((i) => [i.type, i.id, i.attributes]) }).slice(0, 6000));
+    }
     // muestra del plano de Fudo (posición, forma y tamaño de las mesas y nombres de los salones)
     const tt = await cta.get('/tables', { 'page[size]': 500, include: 'room' }).catch(() => null);
     if (tt && tt.data) console.log(`Plano Fudo (${cta.nombre}):`, JSON.stringify({ salas: (tt.included || []).filter((i) => i.type === 'Room').map((r) => [r.id, r.attributes]),
