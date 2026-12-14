@@ -221,12 +221,17 @@ async function diagnosticoSpec() {
     const res = await fetch('https://api.fu.do/v1alpha1/openapi.yml', { signal: AbortSignal.timeout(30000) });
     const y = await res.text();
     console.log('Fudo spec:', res.status, y.length, 'IA para fotos:', !!process.env.ANTHROPIC_API_KEY);
+    const ops = [...y.matchAll(/operationId: (\w*[Ee]xpense\w*|\w*[Rr]eceipt\w*|\w*[Pp]rovider\w*)/g)].map((m) => m[1]);
+    console.log('Fudo spec ops:', JSON.stringify(ops));
     const trozos = [];
-    const buscar = (re, largo) => { let m; const r = new RegExp(re, 'g'); while ((m = r.exec(y)) && trozos.length < 12) trozos.push(y.slice(m.index, m.index + largo)); };
-    buscar('\\n  /expenses:', 6000);
-    buscar('\\n  /expense-payments:', 2500);
-    buscar('\\n    (Expense|ExpenseCreate|ExpenseCreateRequest|ExpenseInput|NewExpense|ExpensePayment)[A-Za-z]*:', 5000);
-    trozos.forEach((t, i) => { for (let k = 0; k < t.length; k += 1800) console.log(`Fudo spec ${i}.${k / 1800}:`, JSON.stringify(t.slice(k, k + 1800))); });
+    for (const op of ['createExpense', 'updateExpense', 'createExpensePayment']) {
+      const i = y.indexOf('operationId: ' + op); if (i < 0) continue;
+      const t = y.slice(i, i + 9000); trozos.push(t);
+      for (const ref of new Set([...t.matchAll(/\$ref: ['"]?#\/components\/schemas\/(\w+)/g)].map((m) => m[1]))) {
+        const k = y.indexOf('\n    ' + ref + ':\n'); if (k >= 0) trozos.push(y.slice(k, k + 5000));
+      }
+    }
+    trozos.slice(0, 8).forEach((t, i) => { for (let k = 0; k < Math.min(t.length, 9000); k += 1800) console.log(`Fudo spec ${i}.${k / 1800}:`, JSON.stringify(t.slice(k, k + 1800))); });
   } catch (e) { console.warn('Fudo spec falló:', e.message); }
 }
 
