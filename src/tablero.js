@@ -203,9 +203,6 @@ async function diagnostico(cta) {
       mesa_atributos: t.data && t.data[0] ? Object.keys(t.data[0].attributes || {}) : t.error, mesa_relaciones: t.data && t.data[0] ? Object.keys(t.data[0].relationships || {}) : null,
       mesas: t.data ? t.data.length : null, incluidos: t.included ? [...new Set(t.included.map((i) => i.type))] : null,
     }));
-    // diagnóstico (temporal): pagos de gastos impagos, para la cuenta corriente de proveedores
-    const ccp = await cta.get('/expenses', { 'page[size]': 3, 'filter[status]': 'eq.UNPAID', include: 'payments', 'fields[expense]': 'amount,status,date,dueDate,paymentDate,provider,payments' }).catch((e) => ({ error: e.message }));
-    console.log(`Cta cte proveedores Fudo (${cta.nombre}):`, JSON.stringify(ccp.error ? ccp : { data: (ccp.data || []).map((x) => [x.id, x.attributes, x.relationships && x.relationships.payments]), included: (ccp.included || []).slice(0, 4) }).slice(0, 2500));
     // muestra del plano de Fudo (posición, forma y tamaño de las mesas y nombres de los salones)
     const tt = await cta.get('/tables', { 'page[size]': 500, include: 'room' }).catch(() => null);
     if (tt && tt.data) console.log(`Plano Fudo (${cta.nombre}):`, JSON.stringify({ salas: (tt.included || []).filter((i) => i.type === 'Room').map((r) => [r.id, r.attributes]),

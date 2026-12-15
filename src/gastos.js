@@ -60,7 +60,10 @@ async function todoConIncluidos(get, path, extra = {}, maxPag = 30) {
   return { data, included };
 }
 // Gastos con lo pagado de cada uno (pagos parciales incluidos). Si Fudo no acepta include, se usa el estado.
-async function gastosConPagos(c, filtros) {
+// En Fudo un gasto "a pagar" lleva un pago con el medio Cuenta corriente: ese no es un pago, es la deuda
+const esCtaCte = (m) => !!m && (m.kind === 'HOUSE-ACCOUNT' || m.code === 'house-account' || /cta\.?\s*cte|cuenta\s*corriente/i.test(m.nombre || ''));
+async function gastosConPagos(c, filtros, medios = []) {
+  const ctaCte = new Set(medios.filter(esCtaCte).map((m) => m.id));
   const campos = 'amount,canceled,date,description,dueDate,paymentDate,receiptNumber,status,expenseCategory,provider,paymentMethod,payments';
   let r, conPagos = true;
   try { r = await todoConIncluidos(c.get, '/expenses', { ...filtros, 'fields[expense]': campos, include: 'payments' }); }
@@ -76,7 +79,7 @@ async function gastosConPagos(c, filtros) {
   return r.data.filter((x) => !(x.attributes || {}).canceled).map((x) => {
     const a = x.attributes || {}, monto = Number(a.amount) || 0;
     const rel = x.relationships && x.relationships.payments && x.relationships.payments.data;
-    const ps = (Array.isArray(rel) ? rel : []).map((p) => pagos.get(String(p.id))).filter((p) => p && !p.anulado);
+    const ps = (Array.isArray(rel) ? rel : []).map((p) => pagos.get(String(p.id))).filter((p) => p && !p.anulado && !ctaCte.has(p.medio_id));
     const pagado = conPagos && ps.length ? Math.min(monto, ps.reduce((t, p) => t + p.monto, 0)) : (a.status === 'UNPAID' ? 0 : monto);
     return { fudo_id: String(x.id), fecha: a.date, monto, pagado, saldo: Math.max(0, Math.round((monto - pagado) * 100) / 100), estado: a.status || null,
       vence: a.dueDate || (a.status === 'UNPAID' ? a.paymentDate : null) || null, comprobante: a.receiptNumber || null, descripcion: a.description || '',
@@ -102,7 +105,7 @@ async function catalogo(c) {
       .map((x) => ({ id: String(x.id), nombre: nombreCat(x), financiera: x.attributes.financialCategory || null, madre: madres.has(String(x.id)) }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
     medios: medios.filter((x) => (x.attributes || {}).active !== false && !/fudo_?pay/i.test((x.attributes || {}).code || ''))
-      .map((x) => ({ id: String(x.id), nombre: String(x.attributes.name || ''), kind: x.attributes.kind || null })),
+      .map((x) => ({ id: String(x.id), nombre: String(x.attributes.name || ''), kind: x.attributes.kind || null, code: x.attributes.code || null })),
     proveedores: provs.filter((x) => (x.attributes || {}).active !== false && x.attributes && x.attributes.name)
       .map((x) => ({ id: String(x.id), nombre: String(x.attributes.name).trim(), cuit: soloDig(x.attributes.fiscalNumber) || null }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
@@ -427,7 +430,7 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     let impagos, recientes;
     try {
       [impagos, recientes] = await Promise.all([
-        gastosConPagos(c, { 'filter[status]': 'eq.UNPAID' }),
+        gastosConPagos(c, { 'filter[status]': 'eq.UNPAID' }, cat.medios),
         todo(c.get, '/expenses', { 'filter[date]': `and(gte.${desde90},lte.${hoy})`, 'fields[expense]': 'amount,canceled,date,provider' }, 30),
       ]);
     } catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
@@ -466,8 +469,8 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     let gastos, impagos;
     try {
       [gastos, impagos] = await Promise.all([
-        gastosConPagos(c, { 'filter[providerId]': `eq.${pid}`, 'filter[date]': `and(gte.${desde},lte.${hoy})` }),
-        gastosConPagos(c, { 'filter[providerId]': `eq.${pid}`, 'filter[status]': 'eq.UNPAID' }),
+        gastosConPagos(c, { 'filter[providerId]': `eq.${pid}`, 'filter[date]': `and(gte.${desde},lte.${hoy})` }, cat.medios),
+        gastosConPagos(c, { 'filter[providerId]': `eq.${pid}`, 'filter[status]': 'eq.UNPAID' }, cat.medios),
       ]);
     } catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
     const catN = new Map(cat.categorias.map((x) => [x.id, x.nombre])), medN = new Map(cat.medios.map((x) => [x.id, x.nombre]));
@@ -479,7 +482,7 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     for (const g of gastos) {
       movs.push({ fecha: g.fecha, tipo: 'COMPRA', detalle: [g.comprobante, catN.get(g.categoria_id), g.descripcion].filter(Boolean).join(' · '), debe: g.monto, haber: 0, fudo_id: g.fudo_id, app_id: deApp.get(g.fudo_id) || null });
       if (g.pagos.length) g.pagos.forEach((p) => movs.push({ fecha: p.fecha || g.fecha, tipo: 'PAGO', detalle: [medN.get(p.medio_id), g.comprobante ? `de ${g.comprobante}` : null].filter(Boolean).join(' · '), debe: 0, haber: p.monto, fudo_id: g.fudo_id }));
-      else if (g.pagado > 0) movs.push({ fecha: g.fecha, tipo: 'PAGO', detalle: [medN.get(g.medio_id) || 'Pagado', g.comprobante ? `de ${g.comprobante}` : null].filter(Boolean).join(' · '), debe: 0, haber: g.pagado, fudo_id: g.fudo_id });
+      else if (g.pagado > 0 && !esCtaCte(cat.medios.find((m) => m.id === g.medio_id))) movs.push({ fecha: g.fecha, tipo: 'PAGO', detalle: [medN.get(g.medio_id) || 'Pagado', g.comprobante ? `de ${g.comprobante}` : null].filter(Boolean).join(' · '), debe: 0, haber: g.pagado, fudo_id: g.fudo_id });
     }
     movs.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.tipo === 'COMPRA' ? -1 : 1));
     // saldo al inicio del período = impagos de antes del período
