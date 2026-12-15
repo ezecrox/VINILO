@@ -846,10 +846,10 @@ route('GET', '/api/movimientos/:id', async ({ user, params }) => {
 async function cargarPedidos(whereSql, params) {
   const { rows } = await query(
     `SELECT pe.id, pe.estado, pe.observacion, pe.motivo_rechazo, pe.creado_en, pe.atendido_en,
-            pe.origen_id, pe.destino_id, pe.solicitante_id,
-            o.nombre AS origen, d.nombre AS destino, s.nombre AS solicitante, a.nombre AS atendido_por
+            pe.origen_id, pe.destino_id, pe.solicitante_id, pe.etapa, pe.etapa_en,
+            o.nombre AS origen, d.nombre AS destino, s.nombre AS solicitante, a.nombre AS atendido_por, ea.nombre AS etapa_por
      FROM pedidos pe JOIN almacenes o ON o.id = pe.origen_id JOIN almacenes d ON d.id = pe.destino_id
-     JOIN usuarios s ON s.id = pe.solicitante_id LEFT JOIN usuarios a ON a.id = pe.atendido_por
+     JOIN usuarios s ON s.id = pe.solicitante_id LEFT JOIN usuarios a ON a.id = pe.atendido_por LEFT JOIN usuarios ea ON ea.id = pe.etapa_por
      ${whereSql} ORDER BY (pe.estado = 'PENDIENTE') DESC, pe.creado_en DESC LIMIT 300`, params);
   if (!rows.length) return [];
   const ids = rows.map((r) => Number(r.id));
@@ -954,6 +954,20 @@ route('POST', '/api/pedidos/:id/rechazar', async ({ user, body, params }) => {
     if (!veAlmacen(user, pe.origen_id) && !veAlmacen(user, pe.destino_id)) fail(403, 'No tenés acceso a los almacenes de este pedido');
     await client.query("UPDATE pedidos SET estado = 'RECHAZADO', motivo_rechazo = $2, atendido_por = $3, atendido_en = now() WHERE id = $1",
       [id, str(body.motivo, 500), user.id]);
+    return { ok: true };
+  });
+});
+
+// Etapa de una nota de pedido pendiente (tablero Kanban): en preparación o en camino
+route('POST', '/api/pedidos/:id/etapa', async ({ user, body, params }) => {
+  permitir(user, 'atenderPedido');
+  const id = toInt(params.id);
+  const etapa = body.etapa == null || body.etapa === '' ? null : String(body.etapa);
+  if (etapa && !['PREPARANDO', 'EN_CAMINO'].includes(etapa)) fail(400, 'Etapa inválida');
+  return tx(async (client) => {
+    const pe = await pedidoPendiente(client, id);
+    if (!veAlmacen(user, pe.origen_id) && !veAlmacen(user, pe.destino_id)) fail(403, 'No tenés acceso a los almacenes de este pedido');
+    await client.query('UPDATE pedidos SET etapa = $2, etapa_en = now(), etapa_por = $3 WHERE id = $1', [id, etapa, user.id]);
     return { ok: true };
   });
 });
@@ -1142,6 +1156,7 @@ require('./src/canillas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/reservas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/ventas_semana')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/gastos')({ route, query, fail, permitir, toInt, str });
+require('./src/kanban')({ route, query, fail, toInt, str });
 require('./src/plano_fudo')({ route, query, tx, fail, permitir, toInt });
 require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });
 require('./src/reseteo')({ route, query, tx, fail, verifyPassword });

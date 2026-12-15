@@ -124,7 +124,7 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
     if (est === 'ABIERTAS') where.push("oc.estado IN ('BORRADOR','CONFIRMADA','PARCIAL')");
     else if (est) add('oc.estado = ?', est);
     const { rows } = await query(
-      `SELECT oc.id, oc.estado, oc.fecha_entrega, oc.creado_en, oc.confirmado_en, oc.proveedor_id, p.nombre AS proveedor, a.nombre AS almacen,
+      `SELECT oc.id, oc.estado, oc.fecha_entrega, oc.creado_en, oc.confirmado_en, oc.cerrado_en, oc.proveedor_id, p.nombre AS proveedor, a.nombre AS almacen,
               (SELECT count(*)::int FROM oc_items i WHERE i.oc_id = oc.id) AS items,
               (SELECT coalesce(sum(i.cantidad),0)::int FROM oc_items i WHERE i.oc_id = oc.id) AS pedido,
               (SELECT coalesce(sum(i.cantidad_recibida),0)::int FROM oc_items i WHERE i.oc_id = oc.id) AS recibido,

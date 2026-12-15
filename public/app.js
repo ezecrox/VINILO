@@ -198,6 +198,7 @@
   // ---------- Navegación ----------
   const ICON_PATHS = {
     panel: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    kanban: '<rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="9.5" y="3" width="5" height="12" rx="1.5"/><rect x="16" y="3" width="5" height="8" rx="1.5"/>',
     stock: '<path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
     pedidos: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h3"/>',
     compras: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/>',
@@ -280,6 +281,7 @@
     { id: 'pedidos', lbl: 'Notas de pedido', ok: () => puede('verPedidos'), pill: true },
     { id: 'compras', lbl: 'Mis pedidos', ok: () => puede('portalProveedor'), pillOc: true },
     { sec: 'Compras', ok: () => puede('compras') || puede('verCompras') || puede('proveedores') },
+    { id: 'kanban', lbl: 'Tablero de logística', ok: () => ['verPedidos', 'compras', 'verCompras'].some(puede) },
     { id: 'compras', lbl: 'Pedidos a proveedores', ok: () => puede('compras') || puede('verCompras'), pillOc: true },
     { id: 'gastos', lbl: 'Gastos', ok: () => puede('gastos') || puede('gastosBorrador'), pillGs: true },
     { id: 'proveedores', lbl: 'Proveedores', ok: () => puede('proveedores') },
@@ -329,7 +331,7 @@
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
     cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
-    gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
+    gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
@@ -463,7 +465,7 @@
   // Áreas del inicio: agrupan los módulos para no mostrar todo junto
   const AREAS = [
     { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Salón, mostrador, delivery, caja y facturación', mods: ['salon', 'mostrador', 'delivery', 'online', 'reservas', 'cocina', 'cartas', 'canillas', 'caja', 'cuentas', 'ventas', 'ventas-semana', 'presupuestos', 'pos-config'] },
-    { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Productos, almacenes, stock, transferencias y notas de pedido', mods: ['stock', 'productos', 'costos', 'almacenes', 'pedidos', 'transferencia', 'recepcion', 'consumo', 'consumos-fudo', 'produccion', 'conteo', 'ajuste', 'stock-texto', 'movimientos'] },
+    { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Productos, almacenes, stock, transferencias y notas de pedido', mods: ['kanban', 'stock', 'productos', 'costos', 'almacenes', 'pedidos', 'transferencia', 'recepcion', 'consumo', 'consumos-fudo', 'produccion', 'conteo', 'ajuste', 'stock-texto', 'movimientos'] },
     { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Pedidos a proveedores, gastos y proveedores', mods: ['gastos', 'compras', 'proveedores'] },
     { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Turnos, horas, solicitudes y checklists', mods: ['mis-solicitudes', 'mis-horas', 'mis-consumos', 'checklist', 'programacion', 'horas', 'solicitudes', 'consumos-personal'] },
     { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo, ventas por semana y avisos para el equipo', mods: ['tablero', 'ventas-semana', 'gastos', 'avisos'] },
@@ -493,7 +495,7 @@
     main.innerHTML = `<div class="ini">
       <div class="ini-cab"><div><h1>${saludo}, ${esc(String(S.user.nombre || '').split(' ')[0])}</h1><p class="sub">${hoy.charAt(0).toUpperCase() + hoy.slice(1)} · ¿Qué querés hacer?</p></div>
         <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
-      <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : `#/inicio?a=${x.id}`}">
+      <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : x.id === 'logistica' && x.items.some((n) => n.id === 'kanban') ? '#/kanban' : `#/inicio?a=${x.id}`}">
         <span class="ini-ico">${icono(x.ico)}</span><span class="ini-txt"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></span>
         ${x.items.map(pillHtml).join('')}</a>`).join('')}</div>
       <div class="ini-grid" id="ini-res" hidden>${todos.map(({ n, x }) => tarjetaMod(n, x)).join('')}</div>
@@ -4622,6 +4624,210 @@
   const VS_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const vsDia = (f) => `${Number(f.slice(8))} ${VS_MES[Number(f.slice(5, 7)) - 1]}`;
   const vsSumar = (f, n) => new Date(Date.parse(f + 'T12:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
+  // ---------- Logística: tablero Kanban (notas de pedido, compras y tareas) ----------
+  const KB_COLS = [['PENDIENTE', 'Pendiente', '#8a8f98'], ['PREPARANDO', 'En preparación', '#f2a600'], ['EN_CAMINO', 'En camino', '#257de0'], ['HECHO', 'Listo', '#1f9d55']];
+  const KB_COL_NOM = Object.fromEntries(KB_COLS.map(([k, n]) => [k, n]));
+  VIEWS.kanban = async (main) => {
+    const verPed = puede('verPedidos'), verOc = puede('compras') || puede('verCompras');
+    const F = (() => { try { return JSON.parse(localStorage.getItem('vinilo_kb') || '{}'); } catch (_) { return {}; } })();
+    F.tipo = F.tipo || 'TODO'; F.alm = F.alm || ''; F.q = '';
+    const guardarF = () => { try { localStorage.setItem('vinilo_kb', JSON.stringify({ tipo: F.tipo, alm: F.alm, mias: F.mias })); } catch (_) { /* nada */ } };
+    const otros = (areasVisibles().find((x) => x.id === 'logistica') || { items: [] }).items.filter((n) => n.id !== 'kanban');
+    main.innerHTML = `<div class="kb-cab"><div><h1>Logística</h1><p class="sub">Arrastrá las tarjetas entre columnas (en el celular, con <b>Pasar a…</b>). Notas de pedido, compras a proveedores y tareas, todo junto.</p></div>
+        <div class="kb-nuevo">${puede('crearPedido') ? '<a class="btn sec sm" href="#/pedidos">+ Nota de pedido</a>' : ''}${puede('compras') ? '<a class="btn sec sm" href="#/compras">+ Compra</a>' : ''}<button class="btn sm" id="kb-nt">+ Tarea</button></div></div>
+      ${otros.length ? `<div class="kb-mods">${otros.map((n) => `<a href="#/${n.id}" class="kb-mod">${icono(n.id)}<span>${esc(n.lbl)}</span>${pillHtml(n)}</a>`).join('')}</div>` : ''}
+      <div class="kb-filtros">
+        <div class="vs-loc kb-tipos">${[['TODO', 'Todo'], verPed && ['PED', '📦 Notas de pedido'], verOc && ['OC', '🚚 Compras'], ['TAR', '📝 Tareas']].filter(Boolean).map(([k, l]) => `<button class="chip ${F.tipo === k ? 'on' : ''}" data-tipo="${k}">${l}</button>`).join('')}</div>
+        <select id="kb-alm" aria-label="Almacén"><option value="">Todos los almacenes</option></select>
+        <label class="check kb-mias"><input type="checkbox" id="kb-mias" ${F.mias ? 'checked' : ''}> Solo lo mío</label>
+        <input id="kb-q" placeholder="Buscar…" aria-label="Buscar">
+      </div>
+      <div class="kb-tablero" id="kb-tab"><div class="card"><p class="muted">Cargando…</p></div></div>`;
+    let D = { pedidos: [], ocs: [], tareas: [] }, aux = null, arrastrando = null;
+    const yo = Number(S.user.id);
+    const hace = (t) => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 60 ? `hace ${Math.max(1, m)} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+    const hoy = new Date().toISOString().slice(0, 10);
+    const reciente = (t) => t && Date.now() - new Date(t) < 7 * 864e5;
+    const colPed = (p) => (p.estado === 'COMPLETADO' ? 'HECHO' : p.etapa || 'PENDIENTE');
+    const colOc = (o) => (o.estado === 'BORRADOR' ? 'PENDIENTE' : ['CONFIRMADA', 'PARCIAL'].includes(o.estado) ? 'EN_CAMINO' : 'HECHO');
+
+    async function cargarDatos() {
+      const [pe, oc, ta] = await Promise.all([
+        verPed ? api('/api/pedidos').catch(() => []) : [],
+        verOc ? api('/api/oc').catch(() => []) : [],
+        api('/api/kanban/tareas').catch(() => []),
+      ]);
+      D = { pedidos: pe.filter((p) => p.estado === 'PENDIENTE' || (p.estado === 'COMPLETADO' && reciente(p.atendido_en))),
+        ocs: oc.filter((o) => ['BORRADOR', 'CONFIRMADA', 'PARCIAL'].includes(o.estado) || (['RECIBIDA', 'CERRADA'].includes(o.estado) && reciente(o.cerrado_en))), tareas: ta };
+      if (!aux) { try { aux = await api('/api/kanban/datos'); } catch (_) { aux = { usuarios: [], almacenes: [] }; }
+        $('#kb-alm').innerHTML = '<option value="">Todos los almacenes</option>' + aux.almacenes.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('');
+        $('#kb-alm').value = F.alm || ''; }
+    }
+    function tarjetas() {
+      const q = sinAcento(F.q || ''), alm = Number(F.alm) || null, T = [];
+      const ok = (txt) => !q || sinAcento(txt).includes(q);
+      if (F.tipo === 'TODO' || F.tipo === 'PED') D.pedidos.forEach((p) => {
+        if (alm && p.origen_id !== alm && p.destino_id !== alm) return;
+        if (F.mias && p.solicitante_id !== yo) return;
+        if (!ok(`${p.id} ${p.origen} ${p.destino} ${p.solicitante} ${p.observacion || ''} ${p.items.map((i) => i.nombre).join(' ')}`)) return;
+        T.push({ tipo: 'PED', id: p.id, col: colPed(p), fecha: p.creado_en, x: p });
+      });
+      if (F.tipo === 'TODO' || F.tipo === 'OC') D.ocs.forEach((o) => {
+        if (alm && aux && aux.almacenes.find((a) => a.id === alm) && o.almacen !== aux.almacenes.find((a) => a.id === alm).nombre) return;
+        if (F.mias) return;
+        if (!ok(`${o.id} ${o.proveedor} ${o.almacen}`)) return;
+        T.push({ tipo: 'OC', id: o.id, col: colOc(o), fecha: o.fecha_entrega || o.creado_en, x: o });
+      });
+      if (F.tipo === 'TODO' || F.tipo === 'TAR') D.tareas.forEach((t) => {
+        if (alm && t.almacen_id !== alm) return;
+        if (F.mias && t.responsable_id !== yo) return;
+        if (!ok(`${t.titulo} ${t.detalle || ''} ${t.responsable || ''} ${t.almacen || ''}`)) return;
+        T.push({ tipo: 'TAR', id: t.id, col: t.columna, fecha: t.vence || t.creado_en, x: t });
+      });
+      const peso = (c) => (c.tipo === 'TAR' && c.x.urgente ? 0 : 1);
+      return T.sort((a, b) => peso(a) - peso(b) || String(a.fecha).localeCompare(String(b.fecha)));
+    }
+    function htmlTarjeta(c) {
+      const x = c.x, k = `${c.tipo}-${c.id}`;
+      let cab = '', cuerpo = '', pie = '';
+      if (c.tipo === 'PED') {
+        const its = x.items.slice(0, 3).map((i) => `${fmtN(i.cantidad)} ${esc(i.nombre)}`).join(' · ') + (x.items.length > 3 ? ` · +${x.items.length - 3}` : '');
+        const falta = x.estado === 'PENDIENTE' && x.items.some((i) => i.disponible_origen < i.cantidad);
+        cab = `<span class="kb-tag ped">📦 Nota de pedido #${x.id}</span>${falta ? '<span class="kb-tag mal" title="Falta stock en el origen">sin stock</span>' : ''}`;
+        cuerpo = `<b>${esc(x.origen)} → ${esc(x.destino)}</b><span class="kb-its">${its}</span>`;
+        pie = `<span>${esc(x.solicitante)} · ${hace(x.creado_en)}</span>${x.etapa_por && x.estado === 'PENDIENTE' && x.etapa ? `<span title="Movió">${esc(x.etapa_por)}</span>` : x.atendido_por ? `<span>✓ ${esc(x.atendido_por)}</span>` : ''}`;
+      } else if (c.tipo === 'OC') {
+        const tarde = x.fecha_entrega && x.fecha_entrega < hoy && ['CONFIRMADA', 'PARCIAL'].includes(x.estado);
+        cab = `<span class="kb-tag oc">🚚 Compra #${x.id}</span><span class="kb-tag ${x.estado === 'PARCIAL' ? 'av' : ''}">${esc(OC_EST[x.estado] || x.estado)}</span>`;
+        cuerpo = `<b>${esc(x.proveedor)}</b><span class="kb-its">Entregar en ${esc(x.almacen)} · ${x.items} producto${x.items === 1 ? '' : 's'}${x.estado === 'PARCIAL' ? ` · faltan ${fmtN(x.pendiente)} u.` : ''}</span>`;
+        pie = `<span class="${tarde ? 'kb-tarde' : ''}">${x.fecha_entrega ? `${tarde ? '⚠️ ' : '📅 '}Entrega ${fmtDia(x.fecha_entrega)}` : 'Sin fecha de entrega'}</span>${x.archivos ? `<span>📎 ${x.archivos}</span>` : ''}`;
+      } else {
+        const tarde = x.vence && x.vence < hoy && x.columna !== 'HECHO';
+        cab = `<span class="kb-tag tar">📝 Tarea</span>${x.urgente ? '<span class="kb-tag mal">Urgente</span>' : ''}`;
+        cuerpo = `<b>${esc(x.titulo)}</b>${x.detalle ? `<span class="kb-its">${esc(x.detalle)}</span>` : ''}`;
+        pie = `<span>${x.responsable ? `👤 ${esc(x.responsable)}` : '<span class="muted">Sin asignar</span>'}${x.almacen ? ` · ${esc(x.almacen)}` : ''}</span>${x.vence ? `<span class="${tarde ? 'kb-tarde' : ''}">${tarde ? '⚠️ ' : '📅 '}${fmtDia(x.vence)}</span>` : ''}`;
+      }
+      return `<div class="kb-card kb-${c.tipo.toLowerCase()} ${c.col === 'HECHO' ? 'listo' : ''}" draggable="true" data-k="${k}" tabindex="0">
+        <div class="kb-card-cab">${cab}<button class="kb-mover" data-mover="${k}" title="Pasar a…" aria-label="Pasar a otra columna">⇄</button></div>
+        <div class="kb-card-c">${cuerpo}</div><div class="kb-card-pie">${pie}</div></div>`;
+    }
+    function pintar() {
+      const T = tarjetas();
+      $('#kb-tab').innerHTML = KB_COLS.map(([col, nom, color]) => { const cs = T.filter((c) => c.col === col);
+        return `<section class="kb-col" data-col="${col}" style="--kb-c:${color}"><header><b>${nom}${col === 'HECHO' ? ' <small>(últimos 7 días)</small>' : ''}</b><span class="kb-n">${cs.length}</span></header>
+          <div class="kb-lista">${cs.map(htmlTarjeta).join('') || `<div class="kb-vacio">${col === 'PENDIENTE' ? 'Nada pendiente 🎉' : 'Soltá acá una tarjeta'}</div>`}</div>
+          ${col === 'PENDIENTE' ? '<button class="kb-add" data-add="PENDIENTE">+ Tarea</button>' : ''}</section>`; }).join('');
+      const porK = new Map(T.map((c) => [`${c.tipo}-${c.id}`, c]));
+      $$('#kb-tab .kb-card').forEach((el) => {
+        const c = porK.get(el.dataset.k);
+        el.ondragstart = (e) => { arrastrando = c; el.classList.add('arr'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', el.dataset.k); } catch (_) { /* nada */ } };
+        el.ondragend = () => { arrastrando = null; el.classList.remove('arr'); $$('.kb-col').forEach((x) => x.classList.remove('sobre', 'no')); };
+        el.onclick = (e) => { if (e.target.closest('[data-mover]')) return; abrir(c); };
+        el.onkeydown = (e) => { if (e.key === 'Enter') abrir(c); };
+      });
+      $$('#kb-tab [data-mover]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menuMover(porK.get(b.dataset.mover)); }));
+      $$('#kb-tab .kb-col').forEach((colEl) => {
+        const col = colEl.dataset.col;
+        colEl.ondragover = (e) => { if (!arrastrando) return; e.preventDefault(); const v = destinoValido(arrastrando, col); colEl.classList.toggle('sobre', v === true); colEl.classList.toggle('no', v !== true); };
+        colEl.ondragleave = (e) => { if (!colEl.contains(e.relatedTarget)) colEl.classList.remove('sobre', 'no'); };
+        colEl.ondrop = (e) => { e.preventDefault(); colEl.classList.remove('sobre', 'no'); const c = arrastrando; arrastrando = null; if (c) mover(c, col); };
+      });
+      $$('#kb-tab [data-add]').forEach((b) => (b.onclick = () => editarTarea(null, b.dataset.add)));
+    }
+    // true = se puede; texto = por qué no
+    function destinoValido(c, col) {
+      if (c.col === col) return 'Ya está en esa columna';
+      if (c.tipo === 'TAR') return true;
+      if (c.tipo === 'PED') {
+        if (c.col === 'HECHO') return 'Esta nota de pedido ya se entregó';
+        if (!puede('atenderPedido')) return 'No tenés permiso para atender notas de pedido';
+        return true;
+      }
+      if (!puede('compras')) return 'No tenés permiso de compras';
+      if (c.col === 'HECHO') return 'Esta compra ya se recibió';
+      if (col === 'PREPARANDO') return 'Las compras pasan de Pendiente a En camino cuando se confirman';
+      if (col === 'PENDIENTE') return 'Una compra confirmada no vuelve a borrador';
+      if (col === 'EN_CAMINO' && c.x.estado !== 'BORRADOR') return 'Ya está en camino';
+      return true;
+    }
+    async function mover(c, col) {
+      const v = destinoValido(c, col); if (v !== true) { if (c.col !== col) toast(v, true); return; }
+      try {
+        if (c.tipo === 'TAR') {
+          c.x.columna = col; c.col = col; pintar();
+          await api(`/api/kanban/tareas/${c.id}`, { method: 'PUT', body: { columna: col } });
+          if (col === 'HECHO') toast(`✅ ${c.x.titulo}`);
+        } else if (c.tipo === 'PED') {
+          if (col === 'HECHO') { atenderPedido(c.x, recargar); return; }
+          c.x.etapa = col === 'PENDIENTE' ? null : col; c.x.etapa_por = S.user.nombre; pintar();
+          await api(`/api/pedidos/${c.id}/etapa`, { method: 'POST', body: { etapa: c.x.etapa } });
+          toast(`Nota de pedido #${c.id} → ${KB_COL_NOM[col]}`);
+        } else {
+          if (col === 'HECHO') { toast(`Registrá lo que llegó de la compra #${c.id}`); verOC(c.id, recargar); return; }
+          const md = modal(`<h2>Confirmar compra #${c.id}</h2><p>Se confirma el pedido a <b>${esc(c.x.proveedor)}</b> y queda <b>en camino</b>${c.x.fecha_entrega ? ` (entrega ${fmtDia(c.x.fecha_entrega)})` : ''}. El proveedor lo va a ver en su portal.</p><div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="kb-conf">Confirmar</button></div>`);
+          $('#kb-conf', md).onclick = async () => { try { await api(`/api/oc/${c.id}/confirmar`, { method: 'POST' }); closeModal(); toast(`Compra #${c.id} confirmada`); recargar(); } catch (err) { toast(err.message, true); } };
+          return;
+        }
+      } catch (err) { toast(err.message, true); }
+      recargar();
+    }
+    function menuMover(c) {
+      const md = modal(`<h2>Pasar a…</h2><p class="muted">${c.tipo === 'PED' ? `Nota de pedido #${c.id}` : c.tipo === 'OC' ? `Compra #${c.id}` : esc(c.x.titulo)}</p>
+        <div class="kb-menu">${KB_COLS.map(([col, nom, color]) => { const v = destinoValido(c, col);
+          return `<button class="kb-menu-op" data-col="${col}" style="--kb-c:${color}" ${v === true ? '' : 'disabled'}><b>${nom}</b>${v === true ? (c.tipo === 'PED' && col === 'HECHO' ? '<small>Se registra la transferencia</small>' : c.tipo === 'OC' && col === 'HECHO' ? '<small>Registrar lo recibido</small>' : c.tipo === 'OC' && col === 'EN_CAMINO' ? '<small>Confirmar la compra</small>' : '') : `<small>${esc(v)}</small>`}</button>`; }).join('')}</div>
+        <div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`);
+      $$('[data-col]', md).forEach((b) => (b.onclick = () => { closeModal(); mover(c, b.dataset.col); }));
+    }
+    function abrir(c) {
+      if (c.tipo === 'OC') return verOC(c.id, recargar);
+      if (c.tipo === 'TAR') return editarTarea(c.x);
+      const p = c.x;
+      const md = modal(`<h2>📦 Nota de pedido #${p.id}</h2><p><b>${esc(p.origen)} → ${esc(p.destino)}</b> · pidió ${esc(p.solicitante)} ${hace(p.creado_en)} · <span class="kb-tag">${KB_COL_NOM[colPed(p)]}</span></p>
+        ${p.observacion ? `<p class="kb-obs">“${esc(p.observacion)}”</p>` : ''}
+        <div class="tbl-wrap"><table><thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">${p.estado === 'COMPLETADO' ? 'Entregado' : 'Disponible en origen'}</th></tr></thead><tbody>
+        ${p.items.map((i) => `<tr><td>${esc(i.nombre)}</td><td class="num">${fmtN(i.cantidad)} ${esc(i.unidad || '')}</td><td class="num ${p.estado !== 'COMPLETADO' && i.disponible_origen < i.cantidad ? 'stock-hint bad' : ''}">${fmtN(p.estado === 'COMPLETADO' ? i.cantidad_entregada : i.disponible_origen)}</td></tr>`).join('')}</tbody></table></div>
+        <div class="form-actions">${p.estado === 'PENDIENTE' && puede('atenderPedido') ? '<button class="btn sec" id="kb-rech">Rechazar</button><span style="flex:1"></span><button class="btn sec" id="kb-mv">Pasar a…</button><button class="btn ok" id="kb-at">Entregar (transferencia)</button>' : '<button class="btn sec" data-close>Cerrar</button>'}</div>`, { wide: true });
+      if ($('#kb-at', md)) {
+        $('#kb-at', md).onclick = () => { closeModal(); atenderPedido(p, recargar); };
+        $('#kb-mv', md).onclick = () => { closeModal(); menuMover(c); };
+        $('#kb-rech', md).onclick = () => { closeModal(); rechazarPedido(p.id, recargar); };
+      }
+    }
+    function editarTarea(t, columna) {
+      const nueva = !t; t = t || { titulo: '', detalle: '', columna: columna || 'PENDIENTE', urgente: false, responsable_id: null, almacen_id: Number(F.alm) || null, vence: '' };
+      const md = modal(`<h2>${nueva ? 'Nueva tarea' : 'Tarea'}</h2>
+        <div class="f"><label>Qué hay que hacer</label><input id="kt-t" maxlength="140" value="${esc(t.titulo)}" placeholder="Ej.: Retirar barriles vacíos del Galpón"></div>
+        <div class="f mt"><label>Detalle <span class="muted">(opcional)</span></label><textarea id="kt-d" rows="3">${esc(t.detalle || '')}</textarea></div>
+        <div class="row mt"><div class="f"><label>Responsable</label><select id="kt-r"><option value="">Sin asignar</option>${(aux ? aux.usuarios : []).map((u) => `<option value="${u.id}" ${u.id === t.responsable_id ? 'selected' : ''}>${esc(u.nombre)}</option>`).join('')}</select></div>
+          <div class="f"><label>Para cuándo</label><input type="date" id="kt-v" value="${esc(t.vence || '')}"></div></div>
+        <div class="row mt"><div class="f"><label>Almacén / lugar</label><select id="kt-a"><option value="">—</option>${(aux ? aux.almacenes : []).map((a) => `<option value="${a.id}" ${a.id === t.almacen_id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></div>
+          <div class="f"><label>Columna</label><select id="kt-c">${KB_COLS.map(([k, n]) => `<option value="${k}" ${k === t.columna ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+        <label class="check mt"><input type="checkbox" id="kt-u" ${t.urgente ? 'checked' : ''}> Urgente (va arriba de todo)</label>
+        ${nueva ? '' : `<p class="muted gf-chico">Creada por ${esc(t.creado_por || '')} · ${fmtFecha(t.creado_en)}</p>`}
+        <div class="form-actions">${nueva ? '' : '<button class="btn sec" id="kt-x">🗑 Eliminar</button><span style="flex:1"></span>'}<button class="btn sec" data-close>Cancelar</button><button class="btn" id="kt-ok">${nueva ? 'Crear tarea' : 'Guardar'}</button></div>`);
+      setTimeout(() => $('#kt-t', md).focus(), 30);
+      $('#kt-ok', md).onclick = async () => {
+        const body = { titulo: $('#kt-t', md).value.trim(), detalle: $('#kt-d', md).value.trim(), responsable_id: $('#kt-r', md).value || null, vence: $('#kt-v', md).value || null,
+          almacen_id: $('#kt-a', md).value || null, columna: $('#kt-c', md).value, urgente: $('#kt-u', md).checked };
+        if (!body.titulo) { toast('Escribí qué hay que hacer', true); return; }
+        try { await api(nueva ? '/api/kanban/tareas' : `/api/kanban/tareas/${t.id}`, { method: nueva ? 'POST' : 'PUT', body }); closeModal(); toast(nueva ? '📝 Tarea creada' : 'Tarea guardada'); recargar(); }
+        catch (err) { toast(err.message, true); }
+      };
+      $('#kt-t', md).onkeydown = (e) => { if (e.key === 'Enter') $('#kt-ok', md).click(); };
+      if ($('#kt-x', md)) $('#kt-x', md).onclick = async () => { if (!confirm('¿Eliminar la tarea?')) return; try { await api(`/api/kanban/tareas/${t.id}`, { method: 'DELETE' }); closeModal(); recargar(); } catch (err) { toast(err.message, true); } };
+    }
+    async function recargar() { try { await cargarDatos(); } catch (err) { toast(err.message, true); } if ($('#kb-tab')) pintar(); }
+
+    $$('[data-tipo]').forEach((b) => (b.onclick = () => { F.tipo = b.dataset.tipo; $$('[data-tipo]').forEach((x) => x.classList.toggle('on', x === b)); guardarF(); pintar(); }));
+    $('#kb-alm').onchange = (e) => { F.alm = e.target.value; guardarF(); pintar(); };
+    $('#kb-mias').onchange = (e) => { F.mias = e.target.checked; guardarF(); pintar(); };
+    let tq; $('#kb-q').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { F.q = e.target.value.trim(); pintar(); }, 200); };
+    $('#kb-nt').onclick = () => editarTarea(null);
+    await recargar();
+    // se actualiza solo cada minuto mientras está abierto (si no se está arrastrando ni hay un modal abierto)
+    const iv = setInterval(() => { if (!document.getElementById('kb-tab')) return clearInterval(iv); if (!arrastrando && !document.querySelector('.modal-bg, .modal.open') && document.visibilityState === 'visible') recargar(); }, 60000);
+  };
+
   // ---------- Cargar gastos con foto (van a Fudo) ----------
   async function prepararFoto(file, { ocr = true } = {}) {
     let bmp = null;

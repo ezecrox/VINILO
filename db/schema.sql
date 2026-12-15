@@ -1526,3 +1526,24 @@ ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS enviado_en TIMESTAMPTZ;
 ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS anulado_por INT REFERENCES usuarios(id);
 ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS anulado_en TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_gastos_foto_estado ON gastos_foto (estado, cuenta);
+
+-- Tablero Kanban de logística: etapas de las notas de pedido y tareas libres
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS etapa VARCHAR(20);
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS etapa_en TIMESTAMPTZ;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS etapa_por INT REFERENCES usuarios(id);
+CREATE TABLE IF NOT EXISTS logistica_tareas (
+  id             SERIAL PRIMARY KEY,
+  titulo         VARCHAR(140) NOT NULL,
+  detalle        TEXT,
+  columna        VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE' CHECK (columna IN ('PENDIENTE','PREPARANDO','EN_CAMINO','HECHO')),
+  urgente        BOOLEAN NOT NULL DEFAULT false,
+  responsable_id INT REFERENCES usuarios(id),
+  almacen_id     INT REFERENCES almacenes(id),
+  vence          DATE,
+  orden          INT NOT NULL DEFAULT 0,
+  creado_por     INT REFERENCES usuarios(id),
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  movido_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  hecho_en       TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_log_tareas_col ON logistica_tareas (columna, hecho_en);

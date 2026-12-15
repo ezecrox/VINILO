@@ -500,3 +500,13 @@ Menú **Compras → Gastos**. Dos permisos: *Gastos* (todo) y *Fotos de tickets*
 - **Cuentas corrientes:** lo que se les debe a los proveedores según Fudo (gastos *a pagar*, descontando pagos a cuenta): total, vencido, lo que vence en 7 días, antigüedad (0–30, 31–60, 61–90, +90 días) y saldo por proveedor (con CSV). Tocando un proveedor: comprobantes impagos con vencimiento y movimientos (compras y pagos) con saldo. Los pagos se registran en Fudo.
 - **Resumen del mes:** todos los gastos de Fudo del local (cargados desde la app o desde Fudo): total, mercadería, a pagar, por categoría, proveedor y medio de pago, y la lista completa.
 - Antes de crear avisa si ya está cargado (en la app o en Fudo, mismo proveedor y día con el mismo monto o número). Las fotos quedan en la tabla `gastos_foto` y el gasto se suma enseguida al punto de equilibrio del tablero semanal.
+
+## Logística: tablero Kanban
+
+Tocando **Logística** en el inicio se abre el tablero (módulo `kanban`; arriba quedan los accesos al resto de los módulos de logística). Cuatro columnas — **Pendiente → En preparación → En camino → Listo** (lo terminado de los últimos 7 días) — con tres tipos de tarjeta:
+
+- **📦 Notas de pedido** entre almacenes: se mueven por las etapas (columna `etapa` de `pedidos`, ruta `POST /api/pedidos/:id/etapa`); al pasarlas a **Listo** se abre la entrega, que registra la transferencia como siempre. Marca "sin stock" si falta en el origen.
+- **🚚 Compras a proveedores:** borrador en Pendiente; al pasarla a **En camino** se confirma; al pasarla a **Listo** se abre para registrar lo recibido. Marca las entregas atrasadas.
+- **📝 Tareas libres** (`logistica_tareas`): título, detalle, responsable, fecha, almacén y urgente; se mueven libremente.
+
+En la compu se arrastran; en el celular, con el botón **⇄ Pasar a…**. Filtros por tipo, almacén, "solo lo mío" y búsqueda. Se actualiza solo cada minuto.
