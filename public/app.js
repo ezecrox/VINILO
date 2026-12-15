@@ -4682,7 +4682,7 @@
     let nbUlt = 0;
     function pintarTabs(nb) {
       if (nb == null) nb = nbUlt; else nbUlt = nb;
-      const T = completo ? [['nuevo', '📷 Nuevo'], ['borradores', `📥 Borradores${nb ? ` <span class="pill">${nb}</span>` : ''}`], ['cargados', '✅ Cargados'], ['resumen', '📊 Resumen del mes']]
+      const T = completo ? [['nuevo', '📷 Nuevo'], ['borradores', `📥 Borradores${nb ? ` <span class="pill">${nb}</span>` : ''}`], ['cargados', '✅ Cargados'], ['cc', '🧾 Cuentas corrientes'], ['resumen', '📊 Resumen del mes']]
         : [['nuevo', '📷 Subir foto'], ['borradores', `📥 Mis fotos${nb ? ` <span class="pill">${nb}</span>` : ''}`]];
       $('#gf-tabs').innerHTML = T.map(([k, l]) => `<a href="#" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</a>`).join('');
       $$('#gf-tabs [data-tab]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); tab = b.dataset.tab; mostrar(); }));
@@ -4941,6 +4941,69 @@
       pedir();
     }
 
+    // ---------- Cuentas corrientes de proveedores ----------
+    async function vistaCC() {
+      $('#gf-body').innerHTML = '<div class="card"><p class="muted">Leyendo las cuentas corrientes en Fudo…</p></div>';
+      let R; try { R = await api(`/api/gastos/proveedores?cuenta=${encodeURIComponent(cuenta)}`); } catch (err) { $('#gf-body').innerHTML = `<div class="card"><p>⚠️ ${esc(err.message)}</p></div>`; return; }
+      const TR = ['0 a 30 días', '31 a 60', '61 a 90', 'Más de 90'];
+      const tramosTot = R.tramos.reduce((t, x) => t + x, 0) || 1;
+      $('#gf-body').innerHTML = `<div class="gf-tiles">
+          <div class="gf-tile"><span>Le debemos a proveedores</span><b>${pesos(R.total)}</b><small>${R.proveedores.length} proveedor${R.proveedores.length === 1 ? '' : 'es'} con saldo</small></div>
+          <div class="gf-tile ${R.vencido ? 'gf-t-mal' : ''}"><span>Vencido</span><b>${pesos(R.vencido)}</b><small>${R.total ? Math.round((R.vencido / R.total) * 100) : 0}% de la deuda</small></div>
+          <div class="gf-tile"><span>Vence en 7 días</span><b>${pesos(R.vence_7)}</b><small>hasta el ${fmtDia(new Date(Date.parse(R.hoy) + 7 * 864e5).toISOString().slice(0, 10))}</small></div>
+          <div class="gf-tile"><span>Antigüedad de la deuda</span><div class="gf-antig" title="${TR.map((t, i) => `${t}: ${pesos(R.tramos[i])}`).join(' · ')}">${R.tramos.map((v, i) => `<i class="t${i}" style="flex:${v / tramosTot}"></i>`).join('')}</div>
+            <small class="gf-antig-ley">${TR.map((t, i) => `<span><i class="t${i}"></i>${t} ${Math.round((R.tramos[i] / tramosTot) * 100)}%</span>`).join('')}</small></div>
+        </div>
+        <div class="card mt"><div class="gf-cab"><h3>Saldo por proveedor · ${esc(R.cuenta_nombre)}</h3><div class="gf-cc-acc"><input id="gf-ccq" class="gf-rq" placeholder="Buscar proveedor…"><button class="btn sec sm" id="gf-cccsv">⬇ CSV</button></div></div>
+          ${R.proveedores.length ? `<div class="tbl-wrap"><table class="vs-tbl gf-tbl gf-cc"><thead><tr><th>Proveedor</th><th class="num">Saldo</th><th class="num">Vencido</th><th class="num gf-oc">0–30</th><th class="num gf-oc">31–60</th><th class="num gf-oc">61–90</th><th class="num gf-oc">+90</th><th class="gf-oc">Próx. vto.</th><th class="num gf-oc">Compras 90 d</th></tr></thead><tbody id="gf-ccb"></tbody>
+            <tfoot><tr><td><b>Total</b></td><td class="num"><b>${pesos(R.total)}</b></td><td class="num"><b>${pesos(R.vencido)}</b></td>${R.tramos.map((v) => `<td class="num gf-oc">${pesos(v)}</td>`).join('')}<td class="gf-oc"></td><td class="gf-oc"></td></tr></tfoot></table></div>`
+            : '<div class="gf-vacio">🎉 No hay deudas con proveedores en Fudo.</div>'}
+          <p class="muted gf-chico">Sale de los gastos de Fudo que están <b>a pagar</b> (con lo pagado a cuenta descontado). Los pagos se registran en Fudo.</p></div>`;
+      const filas = (q) => {
+        const L = R.proveedores.filter((o) => !q || String(o.proveedor).toLowerCase().includes(q) || String(o.cuit || '').includes(q));
+        $('#gf-ccb').innerHTML = L.map((o) => `<tr class="gf-cc-f" data-pv="${esc(o.proveedor_id || '')}">
+          <td><b>${esc(o.proveedor)}</b>${o.proveedor_id ? ' <span class="gf-ir">›</span>' : ''}<div class="muted gf-chico">${o.comprobantes} comp.<span class="gf-oc"> · el más viejo de hace ${o.dias} día${o.dias === 1 ? '' : 's'}</span></div></td>
+          <td class="num"><b>${pesos(o.saldo)}</b></td><td class="num ${o.vencido ? 'gf-rojo' : 'muted'}">${o.vencido ? pesos(o.vencido) : '—'}</td>
+          ${o.tramos.map((v) => `<td class="num gf-oc ${v ? '' : 'muted'}">${v ? pesos(v) : '—'}</td>`).join('')}
+          <td class="gf-oc">${o.proximo_vto ? fmtDia(o.proximo_vto) : '—'}</td><td class="num gf-oc muted">${pesos(o.compras_90)}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin resultados</td></tr>';
+        $$('#gf-ccb [data-pv]').forEach((tr) => { if (tr.dataset.pv) tr.onclick = () => cuentaProveedor(tr.dataset.pv); });
+      };
+      if (R.proveedores.length) {
+        filas(''); $('#gf-ccq').oninput = (e) => filas(e.target.value.trim().toLowerCase());
+        $('#gf-cccsv').onclick = () => {
+          const n = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+          const csv = [['Proveedor', 'CUIT', 'Saldo', 'Vencido', '0-30', '31-60', '61-90', '+90', 'Comprobantes', 'Próximo vencimiento', 'Compras 90 días'].join(';'),
+            ...R.proveedores.map((o) => [`"${String(o.proveedor).replace(/"/g, '""')}"`, o.cuit || '', n(o.saldo), n(o.vencido), ...o.tramos.map(n), o.comprobantes, o.proximo_vto ? fmtDia(o.proximo_vto) : '', n(o.compras_90)].join(';'))].join('\n');
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `cuentas-corrientes-${cuenta}-${R.hoy}.csv`; a.click();
+        };
+      } else $('#gf-cccsv').hidden = true;
+    }
+    async function cuentaProveedor(pid, meses = 12) {
+      const md = modal('<p class="muted">Leyendo la cuenta corriente…</p>', { wide: true });
+      let C; try { C = await api(`/api/gastos/proveedores/${encodeURIComponent(pid)}?cuenta=${encodeURIComponent(cuenta)}&meses=${meses}`); } catch (err) { md.innerHTML = `<p>⚠️ ${esc(err.message)}</p><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`; $$('[data-close]', md).forEach((b) => (b.onclick = closeModal)); return; }
+      md.innerHTML = `<div class="gf-cab gf-cc-cab"><h2>🧾 ${esc(C.proveedor.nombre)}</h2><span class="muted">${C.proveedor.cuit ? 'CUIT ' + esc(C.proveedor.cuit) + ' · ' : ''}${esc(nomCuenta(cuenta))}</span></div>
+        <div class="gf-tiles gf-tiles-3">
+          <div class="gf-tile"><span>Saldo a pagar</span><b>${pesos(C.saldo)}</b><small>${C.impagos.length} comprobante${C.impagos.length === 1 ? '' : 's'}</small></div>
+          <div class="gf-tile ${C.vencido ? 'gf-t-mal' : ''}"><span>Vencido</span><b>${pesos(C.vencido)}</b><small>${C.impagos.filter((g) => g.vencido).length} vencido${C.impagos.filter((g) => g.vencido).length === 1 ? '' : 's'}</small></div>
+          <div class="gf-tile"><span>Compras ${C.meses} meses</span><b>${pesos(C.compras)}</b><small>pagado ${pesos(C.pagos)}</small></div>
+        </div>
+        <h3 class="mt">A pagar</h3>
+        ${C.impagos.length ? `<div class="tbl-wrap"><table class="vs-tbl gf-tbl"><thead><tr><th>Fecha</th><th class="gf-oc">Detalle</th><th class="num gf-oc">Monto</th><th class="num gf-oc">Pagado</th><th class="num">Saldo</th><th>Vence</th><th></th></tr></thead><tbody>${C.impagos.map((g) => `<tr>
+          <td>${fmtDia(g.fecha)}<div class="muted gf-chico">${esc(g.comprobante || '')} · hace ${g.dias} d</div></td><td class="gf-oc"><div class="gf-corta">${esc([g.categoria, g.descripcion].filter(Boolean).join(' · ') || '—')}</div></td>
+          <td class="num gf-oc">${pesos2(g.monto)}</td><td class="num gf-oc muted">${g.pagado ? pesos2(g.pagado) : '—'}</td><td class="num"><b>${pesos2(g.saldo)}</b></td>
+          <td class="${g.vencido ? 'gf-rojo' : ''}">${g.vence ? fmtDia(g.vence) : '—'}</td>
+          <td>${g.app_id ? `<button class="btn sec sm" data-ver="${g.app_id}">📷</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="gf-vacio">No se le debe nada.</div>'}
+        <div class="gf-cab mt"><h3>Movimientos</h3><select id="gf-ccm" class="gf-ccm">${[3, 6, 12, 24].map((m) => `<option value="${m}" ${m === C.meses ? 'selected' : ''}>Últimos ${m} meses</option>`).join('')}</select></div>
+        <div class="tbl-wrap gf-movs"><table class="vs-tbl gf-tbl"><thead><tr><th>Fecha</th><th>Movimiento</th><th class="num">Compra</th><th class="num">Pago</th><th class="num">Saldo</th></tr></thead><tbody>
+          ${C.movimientos.map((m) => `<tr><td>${fmtDia(m.fecha)}</td><td>${m.tipo === 'COMPRA' ? '🧾 Compra' : '💸 Pago'}<div class="muted gf-chico gf-corta">${esc(m.detalle || '')}</div></td>
+            <td class="num">${m.debe ? pesos2(m.debe) : ''}</td><td class="num gf-verde">${m.haber ? pesos2(m.haber) : ''}</td><td class="num"><b>${pesos2(m.saldo)}</b></td></tr>`).join('')}
+          <tr class="muted"><td>${fmtDia(C.desde)}</td><td>Saldo anterior</td><td></td><td></td><td class="num">${pesos2(C.saldo_inicial)}</td></tr></tbody></table></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`;
+      $$('[data-close]', md).forEach((b) => (b.onclick = closeModal));
+      $$('[data-ver]', md).forEach((x) => (x.onclick = () => verFotoGasto(x.dataset.ver)));
+      $('#gf-ccm', md).onchange = (e) => cuentaProveedor(pid, Number(e.target.value));
+    }
+
     // ---------- Resumen del mes (todos los gastos de Fudo) ----------
     let mesR = (O && O.hoy ? O.hoy : new Date().toISOString()).slice(0, 7);
     async function vistaResumen() {
@@ -4975,7 +5038,7 @@
 
     function mostrar() {
       pintarTabs(null);
-      if (tab === 'borradores') vistaBorradores(); else if (tab === 'cargados' && completo) vistaCargados(); else if (tab === 'resumen' && completo) vistaResumen(); else { tab = 'nuevo'; vistaNuevo(); }
+      if (tab === 'borradores') vistaBorradores(); else if (tab === 'cargados' && completo) vistaCargados(); else if (tab === 'resumen' && completo) vistaResumen(); else if (tab === 'cc' && completo) vistaCC(); else { tab = 'nuevo'; vistaNuevo(); }
     }
     if (!(await cargarOpciones())) return;
     mesR = O.hoy.slice(0, 7);

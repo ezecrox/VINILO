@@ -740,3 +740,32 @@ body.navidad .ini-area:hover { border-color: #e8b4b0; }
   .gf-tile b { font-size: 1.1rem; }
   .gf-tabs a { padding: 8px 10px; }
 }
+/* Cuentas corrientes de proveedores */
+.gf-tiles-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; margin-top: 10px; }
+.gf-t-mal b { color: #b3261e; }
+.gf-rojo { color: #b3261e; font-weight: 600; }
+.gf-verde { color: #1d6b34; }
+.gf-antig { display: flex; height: 14px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 8px 0 6px; background: #f1ede4; }
+.gf-antig i, .gf-antig-ley i { display: block; }
+.gf-antig .t0, .gf-antig-ley .t0 { background: #a9c3d8; }
+.gf-antig .t1, .gf-antig-ley .t1 { background: #6f95b5; }
+.gf-antig .t2, .gf-antig-ley .t2 { background: #3d6584; }
+.gf-antig .t3, .gf-antig-ley .t3 { background: #1d3b53; }
+.gf-antig-ley { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.gf-antig-ley span { display: inline-flex; align-items: center; gap: 4px; }
+.gf-antig-ley i { width: 9px; height: 9px; border-radius: 2px; }
+.gf-cc-acc { display: flex; gap: 8px; align-items: center; }
+.gf-cc-f { cursor: pointer; }
+.gf-cc-f:hover td { background: #faf7f0; }
+.gf-ir { color: var(--side); font-weight: 600; font-size: .88rem; white-space: nowrap; }
+.gf-cc tfoot td { border-top: 2px solid var(--line); }
+.gf-ccm { width: auto; }
+.gf-movs { max-height: 380px; overflow: auto; }
+@media (max-width: 760px) { .gf-tiles-3 { grid-template-columns: 1fr 1fr !important; } .gf-cc-acc { width: 100%; } .gf-cc-acc .gf-rq { flex: 1; max-width: none; } }
+.gf-cc-cab h2 { margin: 0; }
+.modal .gf-corta { max-width: 220px; }
+@media (max-width: 760px) { .gf-tiles-3 .gf-tile:last-child { grid-column: 1 / -1; } .gf-ir { display: none; } }
+.gf-cc td:first-child { white-space: normal; min-width: 150px; }
+.modal .gf-tbl td:first-child { white-space: normal; }
+.modal .gf-corta { max-width: 170px; }
+.modal .gf-tbl th, .modal .gf-tbl td { padding-left: 8px; padding-right: 8px; }

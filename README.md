@@ -497,5 +497,6 @@ Menú **Compras → Gastos**. Dos permisos: *Gastos* (todo) y *Fotos de tickets*
 - El proveedor se busca en Fudo por CUIT o por nombre, y la categoría se toma del último gasto de ese proveedor en Fudo.
 - **Borradores:** fotos subidas sin completar o formularios a medio cargar (💾 Guardar borrador). Se abren, se revisan y **Crear gasto en Fudo** (`POST /expenses`). El aviso del menú muestra cuántos hay.
 - **Cargados:** los gastos mandados desde la app, con filtros, foto y **Anular** (lo anula en Fudo).
+- **Cuentas corrientes:** lo que se les debe a los proveedores según Fudo (gastos *a pagar*, descontando pagos a cuenta): total, vencido, lo que vence en 7 días, antigüedad (0–30, 31–60, 61–90, +90 días) y saldo por proveedor (con CSV). Tocando un proveedor: comprobantes impagos con vencimiento y movimientos (compras y pagos) con saldo. Los pagos se registran en Fudo.
 - **Resumen del mes:** todos los gastos de Fudo del local (cargados desde la app o desde Fudo): total, mercadería, a pagar, por categoría, proveedor y medio de pago, y la lista completa.
 - Antes de crear avisa si ya está cargado (en la app o en Fudo, mismo proveedor y día con el mismo monto o número). Las fotos quedan en la tabla `gastos_foto` y el gasto se suma enseguida al punto de equilibrio del tablero semanal.

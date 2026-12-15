@@ -48,6 +48,43 @@ async function todo(get, path, extra = {}, maxPag = 20) {
   }
   return out;
 }
+// Igual que todo() pero junta también los "included" (los pagos de cada gasto)
+async function todoConIncluidos(get, path, extra = {}, maxPag = 30) {
+  const data = [], included = [];
+  for (let page = 1; page <= maxPag; page++) {
+    const d = await get(path, { 'page[size]': 100, 'page[number]': page, ...extra });
+    const lote = Array.isArray(d.data) ? d.data : []; data.push(...lote);
+    if (Array.isArray(d.included)) included.push(...d.included);
+    if (lote.length < 100) break;
+  }
+  return { data, included };
+}
+// Gastos con lo pagado de cada uno (pagos parciales incluidos). Si Fudo no acepta include, se usa el estado.
+async function gastosConPagos(c, filtros) {
+  const campos = 'amount,canceled,date,description,dueDate,paymentDate,receiptNumber,status,expenseCategory,provider,paymentMethod,payments';
+  let r, conPagos = true;
+  try { r = await todoConIncluidos(c.get, '/expenses', { ...filtros, 'fields[expense]': campos, include: 'payments' }); }
+  catch (e) {
+    if (!/HTTP 400/.test(e.message)) throw e;
+    conPagos = false; r = await todoConIncluidos(c.get, '/expenses', { ...filtros, 'fields[expense]': campos.replace(',payments', '') });
+  }
+  const pagos = new Map();
+  for (const x of r.included) {
+    if (!/payment/i.test(x.type || '')) continue; const a = x.attributes || {};
+    pagos.set(String(x.id), { monto: Number(a.amount) || 0, anulado: !!a.canceled, fecha: String(a.paidAt || a.paid_at || a.createdAt || a.created_at || '').slice(0, 10) || null, medio_id: relId(x, 'paymentMethod') });
+  }
+  return r.data.filter((x) => !(x.attributes || {}).canceled).map((x) => {
+    const a = x.attributes || {}, monto = Number(a.amount) || 0;
+    const rel = x.relationships && x.relationships.payments && x.relationships.payments.data;
+    const ps = (Array.isArray(rel) ? rel : []).map((p) => pagos.get(String(p.id))).filter((p) => p && !p.anulado);
+    const pagado = conPagos && ps.length ? Math.min(monto, ps.reduce((t, p) => t + p.monto, 0)) : (a.status === 'UNPAID' ? 0 : monto);
+    return { fudo_id: String(x.id), fecha: a.date, monto, pagado, saldo: Math.max(0, Math.round((monto - pagado) * 100) / 100), estado: a.status || null,
+      vence: a.dueDate || (a.status === 'UNPAID' ? a.paymentDate : null) || null, comprobante: a.receiptNumber || null, descripcion: a.description || '',
+      proveedor_id: relId(x, 'provider'), categoria_id: relId(x, 'expenseCategory'), medio_id: relId(x, 'paymentMethod'), pagos: ps };
+  });
+}
+const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+
 const cache = {};
 async function catalogo(c) {
   if (cache[c.id] && cache[c.id].t > Date.now() - 600000) return cache[c.id].v;
@@ -379,6 +416,79 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     const { rows } = await query("SELECT mime, encode(foto, 'base64') AS b64 FROM gastos_foto WHERE id = $1", [g.id]);
     if (!rows[0] || !rows[0].b64) fail(404, 'Este gasto no tiene foto');
     return { imagen: `data:${rows[0].mime};base64,${String(rows[0].b64).replace(/\s/g, '')}` };
+  });
+
+  // Cuentas corrientes de proveedores: lo que se les debe (gastos impagos de Fudo), vencimientos y antigüedad
+  route('GET', '/api/gastos/proveedores', async ({ user, url }) => {
+    permitir(user, 'gastos');
+    const c = await cuentaDe(user, url.searchParams.get('cuenta'));
+    const cat = await catalogo(c), hoy = hoyAR();
+    const desde90 = new Date(Date.parse(hoy) - 90 * 86400000).toISOString().slice(0, 10);
+    let impagos, recientes;
+    try {
+      [impagos, recientes] = await Promise.all([
+        gastosConPagos(c, { 'filter[status]': 'eq.UNPAID' }),
+        todo(c.get, '/expenses', { 'filter[date]': `and(gte.${desde90},lte.${hoy})`, 'fields[expense]': 'amount,canceled,date,provider' }, 30),
+      ]);
+    } catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
+    const provN = new Map(cat.proveedores.map((x) => [x.id, x]));
+    const compras90 = new Map();
+    recientes.filter((x) => !(x.attributes || {}).canceled).forEach((x) => { const k = relId(x, 'provider') || '—'; compras90.set(k, (compras90.get(k) || 0) + (Number(x.attributes.amount) || 0)); });
+    const porProv = new Map();
+    for (const g of impagos) {
+      if (!(g.saldo > 0)) continue;
+      const k = g.proveedor_id || '—';
+      const o = porProv.get(k) || { proveedor_id: g.proveedor_id, proveedor: g.proveedor_id ? (provN.get(g.proveedor_id) || {}).nombre || `Proveedor #${g.proveedor_id}` : 'Sin proveedor',
+        cuit: g.proveedor_id ? (provN.get(g.proveedor_id) || {}).cuit || null : null, saldo: 0, vencido: 0, vence_7: 0, comprobantes: 0, mas_antigua: null, proximo_vto: null, tramos: [0, 0, 0, 0] };
+      o.saldo += g.saldo; o.comprobantes += 1;
+      if (g.vence && g.vence < hoy) o.vencido += g.saldo;
+      else if (g.vence && diasEntre(hoy, g.vence) <= 7) o.vence_7 += g.saldo;
+      if (g.vence && g.vence >= hoy && (!o.proximo_vto || g.vence < o.proximo_vto)) o.proximo_vto = g.vence;
+      if (!o.mas_antigua || g.fecha < o.mas_antigua) o.mas_antigua = g.fecha;
+      const d = diasEntre(g.fecha, hoy); o.tramos[d <= 30 ? 0 : d <= 60 ? 1 : d <= 90 ? 2 : 3] += g.saldo;
+      porProv.set(k, o);
+    }
+    const lista = [...porProv.values()].map((o) => ({ ...o, dias: o.mas_antigua ? diasEntre(o.mas_antigua, hoy) : null, compras_90: compras90.get(o.proveedor_id || '—') || 0 }))
+      .sort((a, b) => b.saldo - a.saldo);
+    const sum = (k) => lista.reduce((t, o) => t + o[k], 0);
+    return { cuenta: c.id, cuenta_nombre: c.nombre, hoy, total: sum('saldo'), vencido: sum('vencido'), vence_7: sum('vence_7'), proveedores: lista,
+      tramos: [0, 1, 2, 3].map((i) => lista.reduce((t, o) => t + o.tramos[i], 0)) };
+  });
+
+  // Cuenta corriente de un proveedor: impagos y movimientos (compras y pagos) de los últimos 12 meses
+  route('GET', '/api/gastos/proveedores/:id', async ({ user, url, params }) => {
+    permitir(user, 'gastos');
+    const c = await cuentaDe(user, url.searchParams.get('cuenta'));
+    const cat = await catalogo(c), hoy = hoyAR();
+    const pid = String(params.id).replace(/\D/g, ''); if (!pid) fail(400, 'Proveedor inválido');
+    const meses = Math.min(Math.max(toInt(url.searchParams.get('meses')) || 12, 1), 36);
+    const desde = new Date(Date.parse(hoy) - meses * 30.5 * 86400000).toISOString().slice(0, 10);
+    let gastos, impagos;
+    try {
+      [gastos, impagos] = await Promise.all([
+        gastosConPagos(c, { 'filter[providerId]': `eq.${pid}`, 'filter[date]': `and(gte.${desde},lte.${hoy})` }),
+        gastosConPagos(c, { 'filter[providerId]': `eq.${pid}`, 'filter[status]': 'eq.UNPAID' }),
+      ]);
+    } catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
+    const catN = new Map(cat.categorias.map((x) => [x.id, x.nombre])), medN = new Map(cat.medios.map((x) => [x.id, x.nombre]));
+    const { rows: app } = await query('SELECT fudo_id, id FROM gastos_foto WHERE cuenta = $1 AND fudo_id IS NOT NULL', [c.id]);
+    const deApp = new Map(app.map((r) => [String(r.fudo_id), Number(r.id)]));
+    const prov = cat.proveedores.find((x) => x.id === pid) || { id: pid, nombre: `Proveedor #${pid}`, cuit: null };
+    // movimientos: cada gasto es un cargo; cada pago (o el gasto pagado en el momento) es un pago
+    const movs = [];
+    for (const g of gastos) {
+      movs.push({ fecha: g.fecha, tipo: 'COMPRA', detalle: [g.comprobante, catN.get(g.categoria_id), g.descripcion].filter(Boolean).join(' · '), debe: g.monto, haber: 0, fudo_id: g.fudo_id, app_id: deApp.get(g.fudo_id) || null });
+      if (g.pagos.length) g.pagos.forEach((p) => movs.push({ fecha: p.fecha || g.fecha, tipo: 'PAGO', detalle: [medN.get(p.medio_id), g.comprobante ? `de ${g.comprobante}` : null].filter(Boolean).join(' · '), debe: 0, haber: p.monto, fudo_id: g.fudo_id }));
+      else if (g.pagado > 0) movs.push({ fecha: g.fecha, tipo: 'PAGO', detalle: [medN.get(g.medio_id) || 'Pagado', g.comprobante ? `de ${g.comprobante}` : null].filter(Boolean).join(' · '), debe: 0, haber: g.pagado, fudo_id: g.fudo_id });
+    }
+    movs.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.tipo === 'COMPRA' ? -1 : 1));
+    // saldo al inicio del período = impagos de antes del período
+    const previo = impagos.filter((g) => g.fecha < desde).reduce((t, g) => t + g.saldo, 0);
+    let saldo = previo; movs.forEach((m) => { saldo += m.debe - m.haber; m.saldo = Math.round(saldo * 100) / 100; });
+    const imp = impagos.filter((g) => g.saldo > 0).sort((a, b) => (a.fecha < b.fecha ? -1 : 1)).map((g) => ({ fudo_id: g.fudo_id, fecha: g.fecha, comprobante: g.comprobante, descripcion: g.descripcion,
+      categoria: catN.get(g.categoria_id) || null, monto: g.monto, pagado: g.pagado, saldo: g.saldo, vence: g.vence, vencido: !!(g.vence && g.vence < hoy), dias: diasEntre(g.fecha, hoy), app_id: deApp.get(g.fudo_id) || null }));
+    return { proveedor: prov, hoy, desde, meses, saldo_inicial: previo, saldo: imp.reduce((t, g) => t + g.saldo, 0), vencido: imp.filter((g) => g.vencido).reduce((t, g) => t + g.saldo, 0),
+      compras: gastos.reduce((t, g) => t + g.monto, 0), pagos: movs.reduce((t, m) => t + m.haber, 0), impagos: imp, movimientos: movs.reverse() };
   });
 
   // Resumen del mes con todos los gastos de Fudo (cargados desde la app o desde Fudo)
