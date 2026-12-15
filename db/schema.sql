@@ -1514,3 +1514,15 @@ CREATE TABLE IF NOT EXISTS gastos_foto (
   creado_en     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_gastos_foto_cuenta ON gastos_foto (cuenta, id DESC);
+-- Gastos: borradores (solo la foto), anulación y miniatura para el listado
+ALTER TABLE gastos_foto ALTER COLUMN fecha DROP NOT NULL;
+ALTER TABLE gastos_foto ALTER COLUMN monto DROP NOT NULL;
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS form JSONB;
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS nota VARCHAR(200);
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS miniatura BYTEA;
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS actualizado_en TIMESTAMPTZ;
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS enviado_por INT REFERENCES usuarios(id);
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS enviado_en TIMESTAMPTZ;
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS anulado_por INT REFERENCES usuarios(id);
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS anulado_en TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_gastos_foto_estado ON gastos_foto (estado, cuenta);

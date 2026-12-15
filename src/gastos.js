@@ -148,6 +148,19 @@ async function duplicadoEnFudo(c, provId, fecha, monto, numero) {
 }
 
 module.exports = function registrarGastos({ route, query, fail, permitir, toInt, str }) {
+  const permitirAlguno = (user, ...acc) => { if (!acc.some((a) => user.permisos.includes(a))) fail(403, 'No tenés permiso para esta operación'); };
+  const cuentasIds = async (user) => (await fudo.cuentasDeUsuario({ query }, user)).map((x) => x.id);
+  const nombresCuentas = () => Object.fromEntries(fudo.cuentasTablero().map((x) => [x.id, x.nombre]));
+  const leerFoto = (img, max = MAX_FOTO) => { const m = /^data:(image\/[a-z]+);base64,(.+)$/.exec(String(img || '')); if (!m) return null;
+    if (!MIMES.includes(m[1])) fail(400, 'Formato de imagen no soportado'); if (m[2].length * 0.75 > max) fail(400, 'La foto es demasiado grande'); return { mime: m[1], b64: m[2] }; };
+  // un gasto de la app que el usuario puede ver
+  async function gastoDe(user, id) {
+    const { rows } = await query(`SELECT id, cuenta, estado, fudo_id, creado_por, fecha::text AS fecha, monto, categoria, sucursal_id FROM gastos_foto WHERE id = $1`, [toInt(id)]);
+    const g = rows[0]; if (!g) fail(404, 'No existe ese gasto');
+    if (!(await cuentasIds(user)).includes(g.cuenta)) fail(403, 'No podés ver este gasto');
+    if (!user.permisos.includes('gastos') && Number(g.creado_por) !== Number(user.id)) fail(403, 'Solo podés ver las fotos que subiste vos');
+    return g;
+  }
   const cuentaDe = async (user, id) => {
     if (!fudo.cuentasTablero().length) fail(400, 'Fudo no está configurado: cargá FUDO_API_KEY y FUDO_API_SECRET en Render.');
     const cs = await fudo.cuentasDeUsuario({ query }, user); if (!cs.length) fail(403, 'Tu sucursal no tiene una cuenta de Fudo asociada');
@@ -156,11 +169,13 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
 
   route('GET', '/api/gastos/opciones', async ({ user, url }) => {
     const q = { cuenta: url.searchParams.get('cuenta') };
-    permitir(user, 'gastos');
+    permitirAlguno(user, 'gastos', 'gastosBorrador');
     const cs = await fudo.cuentasDeUsuario({ query }, user);
     const c = await cuentaDe(user, q.cuenta);
-    let cat; try { cat = await catalogo(c); } catch (e) { fail(502, 'No se pudieron leer los datos de Fudo: ' + e.message); }
-    return { cuentas: cs.map((x) => ({ id: x.id, nombre: x.nombre })), cuenta: c.id, ...cat, ia: iaDisponible(), hoy: hoyAR() };
+    const completo = user.permisos.includes('gastos');
+    let cat = { categorias: [], medios: [], proveedores: [], cajas: [] };
+    if (completo) { try { cat = await catalogo(c); } catch (e) { fail(502, 'No se pudieron leer los datos de Fudo: ' + e.message); } }
+    return { cuentas: cs.map((x) => ({ id: x.id, nombre: x.nombre })), cuenta: c.id, ...cat, ia: iaDisponible(), hoy: hoyAR(), completo };
   });
 
   // Lee la foto: QR de ARCA (si el celular lo pudo leer) y la IA (si está configurada)
@@ -226,10 +241,11 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     if (!prov && body.proveedor_texto) desc = `${str(body.proveedor_texto, 80)}${body.cuit ? ' (CUIT ' + soloDig(body.cuit) + ')' : ''}${desc ? ' · ' + desc : ''}`;
     desc = desc.slice(0, 255);
 
-    // foto (opcional)
-    let foto = null, mime = null;
-    const m = /^data:(image\/[a-z]+);base64,(.+)$/.exec(String(body.imagen || ''));
-    if (m) { if (!MIMES.includes(m[1])) fail(400, 'Formato de imagen no soportado'); foto = m[2]; mime = m[1]; if (foto.length * 0.75 > MAX_FOTO) fail(400, 'La foto es demasiado grande'); }
+    // foto (opcional) y borrador del que sale
+    const f = leerFoto(body.imagen); const foto = f ? f.b64 : null, mime = f ? f.mime : null;
+    const mini = leerFoto(body.miniatura, 200000);
+    let borrador = null;
+    if (body.borrador_id) { borrador = await gastoDe(user, body.borrador_id); if (borrador.estado !== 'BORRADOR') fail(409, 'Ese borrador ya se mandó a Fudo'); }
 
     // duplicados: en la app y en Fudo
     if (!body.forzar) {
@@ -258,9 +274,16 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
       fail(502, `Fudo no aceptó el gasto (HTTP ${r.status})${r.status === 403 ? ': el usuario de Fudo de esta cuenta no tiene permiso para cargar gastos' : det ? ': ' + det : ''}`);
     }
     const fudoId = String(r.body.data.id), estado = (r.body.data.attributes || {}).status || null;
-    const { rows } = await query(`INSERT INTO gastos_foto (cuenta, sucursal_id, fudo_id, fecha, monto, proveedor_id, proveedor, comprobante, categoria, medio, descripcion, pagado, estado, datos, mime, foto, creado_por)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'CREADO',$13,$14,decode($15, 'base64'),$16) RETURNING id`,
-    [c.id, sucursal, fudoId, fecha, monto, prov ? prov.id : null, (prov ? prov.nombre : str(body.proveedor_texto, 150)) || null, numero, categoria.nombre, medio ? medio.nombre : null, desc || null, pagado, datos, mime, foto, user.id]);
+    const vals = [c.id, sucursal, fudoId, fecha, monto, prov ? prov.id : null, (prov ? prov.nombre : str(body.proveedor_texto, 150)) || null, numero, categoria.nombre, medio ? medio.nombre : null, desc || null, pagado, datos, mime, foto, user.id, mini ? mini.b64 : null];
+    let rows;
+    if (borrador) {
+      ({ rows } = await query(`UPDATE gastos_foto SET cuenta = $1, sucursal_id = $2, fudo_id = $3, fecha = $4, monto = $5, proveedor_id = $6, proveedor = $7, comprobante = $8, categoria = $9, medio = $10,
+          descripcion = $11, pagado = $12, estado = 'CREADO', datos = $13, mime = COALESCE($14, mime), foto = COALESCE(decode($15, 'base64'), foto), enviado_por = $16, enviado_en = now(), actualizado_en = now(),
+          miniatura = COALESCE(decode($17, 'base64'), miniatura) WHERE id = $18 RETURNING id`, [...vals, borrador.id]));
+    } else {
+      ({ rows } = await query(`INSERT INTO gastos_foto (cuenta, sucursal_id, fudo_id, fecha, monto, proveedor_id, proveedor, comprobante, categoria, medio, descripcion, pagado, estado, datos, mime, foto, creado_por, miniatura, enviado_por, enviado_en)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'CREADO',$13,$14,decode($15, 'base64'),$16,decode($17, 'base64'),$16,now()) RETURNING id`, vals));
+    }
     // que el punto de equilibrio lo vea enseguida (la importación automática lo reemplaza con lo de Fudo)
     if (sucursal) await query(`INSERT INTO ventas_imp_gastos (fecha, sucursal_id, categoria, financiera, monto, gastos) VALUES ($1,$2,$3,$4,$5,1)
       ON CONFLICT (fecha, sucursal_id, categoria) DO UPDATE SET monto = ventas_imp_gastos.monto + EXCLUDED.monto, gastos = ventas_imp_gastos.gastos + 1`,
@@ -268,25 +291,119 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     return { ok: true, id: Number(rows[0].id), fudo_id: fudoId, estado_fudo: estado, cuenta: c.nombre };
   });
 
+  // Listado: borradores, cargados y anulados, con filtros
   route('GET', '/api/gastos', async ({ user, url }) => {
-    const q = { limite: url.searchParams.get('limite') };
+    permitirAlguno(user, 'gastos', 'gastosBorrador');
+    const sp = url.searchParams, completo = user.permisos.includes('gastos');
+    const estado = ['BORRADOR', 'CREADO', 'ANULADO'].includes(sp.get('estado')) ? sp.get('estado') : null;
+    let cs = await cuentasIds(user); if (sp.get('cuenta') && cs.includes(sp.get('cuenta'))) cs = [sp.get('cuenta')];
+    const w = ['g.cuenta = ANY(string_to_array($1, \',\'))'], v = [cs.join(',')];
+    const add = (cond, val) => { v.push(val); w.push(cond.replace('?', '$' + v.length)); };
+    if (estado) add('g.estado = ?', estado);
+    if (!completo) add('g.creado_por = ?', user.id);
+    if (fechaOk(sp.get('desde'))) add('COALESCE(g.fecha, g.creado_en::date) >= ?', sp.get('desde'));
+    if (fechaOk(sp.get('hasta'))) add('COALESCE(g.fecha, g.creado_en::date) <= ?', sp.get('hasta'));
+    if (sp.get('q')) { v.push('%' + String(sp.get('q')).slice(0, 60) + '%'); const i = '$' + v.length; w.push(`(g.proveedor ILIKE ${i} OR g.descripcion ILIKE ${i} OR g.comprobante ILIKE ${i} OR g.categoria ILIKE ${i} OR g.nota ILIKE ${i})`); }
+    v.push(Math.min(toInt(sp.get('limite')) || 60, 300));
+    const { rows } = await query(`SELECT g.id, g.cuenta, g.estado, g.fudo_id, g.fecha::text AS fecha, g.monto, g.proveedor, g.comprobante, g.categoria, g.medio, g.descripcion, g.pagado, g.nota, g.form,
+        g.creado_en, g.creado_por AS creado_por_id, u.nombre AS creado_por, e.nombre AS enviado_por, g.enviado_en, (g.foto IS NOT NULL) AS con_foto, encode(g.miniatura, 'base64') AS mini
+      FROM gastos_foto g LEFT JOIN usuarios u ON u.id = g.creado_por LEFT JOIN usuarios e ON e.id = g.enviado_por
+      WHERE ${w.join(' AND ')} ORDER BY (g.estado = 'BORRADOR') DESC, g.id DESC LIMIT $${v.length}`, v);
+    const nombres = nombresCuentas(), b = (x) => x === true || x === 't';
+    return rows.map((r) => ({ ...r, id: Number(r.id), monto: r.monto == null ? null : Number(r.monto), cuenta_nombre: nombres[r.cuenta] || r.cuenta,
+      form: typeof r.form === 'string' ? JSON.parse(r.form) : r.form, pagado: b(r.pagado), con_foto: b(r.con_foto),
+      mini: r.mini ? `data:image/jpeg;base64,${String(r.mini).replace(/\s/g, '')}` : null, creado_por_id: Number(r.creado_por_id) }));
+  });
+
+  // Borradores pendientes (para el aviso del menú)
+  route('GET', '/api/gastos/pendientes', async ({ user }) => {
+    if (!user.permisos.includes('gastos')) return { borradores: 0 };
+    const { rows } = await query("SELECT count(*) AS n FROM gastos_foto WHERE estado = 'BORRADOR' AND cuenta = ANY(string_to_array($1, ','))", [(await cuentasIds(user)).join(',')]);
+    return { borradores: Number(rows[0].n) };
+  });
+
+  // Borrador: solo la foto (y una nota), o el formulario a medio completar
+  route('POST', '/api/gastos/borradores', async ({ user, body }) => {
+    permitirAlguno(user, 'gastos', 'gastosBorrador');
+    const c = await cuentaDe(user, body.cuenta);
+    const f = leerFoto(body.imagen), mini = leerFoto(body.miniatura, 200000);
+    if (!f && !body.form) fail(400, 'Falta la foto del comprobante');
+    const form = body.form && user.permisos.includes('gastos') ? JSON.stringify(body.form).slice(0, 20000) : null;
+    const sucursal = await fudo.sucursalDeCuenta({ query }, c.id);
+    const fm = body.form || {};
+    const { rows } = await query(`INSERT INTO gastos_foto (cuenta, sucursal_id, estado, fecha, monto, proveedor, comprobante, descripcion, nota, form, mime, foto, miniatura, creado_por)
+      VALUES ($1,$2,'BORRADOR',$3,$4,$5,$6,$7,$8,$9,$10,decode($11, 'base64'),decode($12, 'base64'),$13) RETURNING id`,
+    [c.id, sucursal, fechaOk(fm.fecha) ? fm.fecha : null, Number(fm.monto) > 0 ? Number(fm.monto) : null, str(fm.proveedor_nombre, 150) || null, str(fm.numero, 45) || null,
+      str(fm.descripcion, 255) || null, str(body.nota, 200) || null, form, f ? f.mime : null, f ? f.b64 : null, mini ? mini.b64 : null, user.id]);
+    return { ok: true, id: Number(rows[0].id) };
+  });
+
+  route('PUT', '/api/gastos/:id/borrador', async ({ user, params, body }) => {
+    permitirAlguno(user, 'gastos', 'gastosBorrador');
+    const g = await gastoDe(user, params.id); if (g.estado !== 'BORRADOR') fail(409, 'Este gasto ya no es un borrador');
+    const fm = body.form || null, f = leerFoto(body.imagen), mini = leerFoto(body.miniatura, 200000);
+    let cuenta = g.cuenta; if (body.cuenta && body.cuenta !== g.cuenta) cuenta = (await cuentaDe(user, body.cuenta)).id;
+    await query(`UPDATE gastos_foto SET cuenta = $2, sucursal_id = $3, nota = COALESCE($4, nota), form = COALESCE($5, form),
+        fecha = COALESCE($6, fecha), monto = COALESCE($7, monto), proveedor = COALESCE($8, proveedor), comprobante = COALESCE($9, comprobante), descripcion = COALESCE($10, descripcion),
+        mime = COALESCE($11, mime), foto = COALESCE(decode($12, 'base64'), foto), miniatura = COALESCE(decode($13, 'base64'), miniatura), actualizado_en = now() WHERE id = $1`,
+    [g.id, cuenta, await fudo.sucursalDeCuenta({ query }, cuenta), body.nota != null ? str(body.nota, 200) : null, fm && user.permisos.includes('gastos') ? JSON.stringify(fm).slice(0, 20000) : null,
+      fm && fechaOk(fm.fecha) ? fm.fecha : null, fm && Number(fm.monto) > 0 ? Number(fm.monto) : null, fm ? str(fm.proveedor_nombre, 150) || null : null, fm ? str(fm.numero, 45) || null : null,
+      fm ? str(fm.descripcion, 255) || null : null, f ? f.mime : null, f ? f.b64 : null, mini ? mini.b64 : null]);
+    return { ok: true };
+  });
+
+  route('DELETE', '/api/gastos/:id', async ({ user, params }) => {
+    permitirAlguno(user, 'gastos', 'gastosBorrador');
+    const g = await gastoDe(user, params.id); if (g.estado !== 'BORRADOR') fail(409, 'Solo se pueden borrar borradores. Un gasto cargado en Fudo se anula.');
+    await query('DELETE FROM gastos_foto WHERE id = $1', [g.id]);
+    return { ok: true };
+  });
+
+  // Anula en Fudo un gasto cargado desde la app
+  route('POST', '/api/gastos/:id/anular', async ({ user, params }) => {
     permitir(user, 'gastos');
-    const cs = (await fudo.cuentasDeUsuario({ query }, user)).map((x) => x.id);
-    const { rows } = await query(`SELECT g.id, g.cuenta, g.fudo_id, g.fecha::text AS fecha, g.monto, g.proveedor, g.comprobante, g.categoria, g.medio, g.descripcion, g.pagado,
-        g.creado_en, u.nombre AS creado_por, (g.foto IS NOT NULL) AS con_foto
-      FROM gastos_foto g LEFT JOIN usuarios u ON u.id = g.creado_por WHERE g.cuenta = ANY(string_to_array($1, ',')) ORDER BY g.id DESC LIMIT $2`,
-    [cs.join(','), Math.min(toInt(q.limite) || 30, 200)]);
-    const nombres = Object.fromEntries(fudo.cuentasTablero().map((x) => [x.id, x.nombre]));
-    return rows.map((r) => ({ ...r, id: Number(r.id), monto: Number(r.monto), cuenta_nombre: nombres[r.cuenta] || r.cuenta,
-      pagado: r.pagado === true || r.pagado === 't', con_foto: r.con_foto === true || r.con_foto === 't' }));
+    const g = await gastoDe(user, params.id); if (g.estado !== 'CREADO' || !g.fudo_id) fail(409, 'Este gasto no está cargado en Fudo');
+    const c = fudo.cuentasTablero().find((x) => x.id === g.cuenta); if (!c) fail(400, 'La cuenta de Fudo de este gasto no está configurada');
+    const enviar = c.get.enviar || fudo.fudoEnviar;
+    let r; try { r = await enviar('PATCH', `/expenses/${g.fudo_id}`, { data: { id: String(g.fudo_id), type: 'Expense', attributes: { canceled: true } } }); } catch (e) { fail(502, 'No se pudo conectar con Fudo: ' + e.message); }
+    if (!r.ok) fail(502, `Fudo no anuló el gasto (HTTP ${r.status})${r.status === 403 ? ': el usuario de Fudo no tiene permiso' : ''}`);
+    await query("UPDATE gastos_foto SET estado = 'ANULADO', anulado_por = $2, anulado_en = now() WHERE id = $1", [g.id, user.id]);
+    if (g.sucursal_id && g.fecha) await query('UPDATE ventas_imp_gastos SET monto = GREATEST(monto - $4, 0), gastos = GREATEST(gastos - 1, 0) WHERE fecha = $1 AND sucursal_id = $2 AND categoria = $3',
+      [g.fecha, g.sucursal_id, g.categoria, Number(g.monto)]).catch(() => {});
+    return { ok: true };
   });
 
   route('GET', '/api/gastos/:id/foto', async ({ user, params }) => {
-    permitir(user, 'gastos');
-    const { rows } = await query("SELECT cuenta, mime, encode(foto, 'base64') AS b64 FROM gastos_foto WHERE id = $1", [toInt(params.id)]);
+    permitirAlguno(user, 'gastos', 'gastosBorrador');
+    const g = await gastoDe(user, params.id);
+    const { rows } = await query("SELECT mime, encode(foto, 'base64') AS b64 FROM gastos_foto WHERE id = $1", [g.id]);
     if (!rows[0] || !rows[0].b64) fail(404, 'Este gasto no tiene foto');
-    const cs = (await fudo.cuentasDeUsuario({ query }, user)).map((x) => x.id); if (!cs.includes(rows[0].cuenta)) fail(403, 'No podés ver este gasto');
     return { imagen: `data:${rows[0].mime};base64,${String(rows[0].b64).replace(/\s/g, '')}` };
+  });
+
+  // Resumen del mes con todos los gastos de Fudo (cargados desde la app o desde Fudo)
+  route('GET', '/api/gastos/resumen', async ({ user, url }) => {
+    permitir(user, 'gastos');
+    const c = await cuentaDe(user, url.searchParams.get('cuenta'));
+    const mes = /^\d{4}-\d{2}$/.test(url.searchParams.get('mes') || '') ? url.searchParams.get('mes') : hoyAR().slice(0, 7);
+    const desde = mes + '-01', fin = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10);
+    const cat = await catalogo(c);
+    let lista;
+    try { lista = await todo(c.get, '/expenses', { 'filter[date]': `and(gte.${desde},lte.${fin})`, 'fields[expense]': 'amount,canceled,date,description,receiptNumber,status,dueDate,paymentDate,expenseCategory,provider,paymentMethod', sort: '-date' }, 30); }
+    catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
+    const catN = new Map(cat.categorias.map((x) => [x.id, x])), provN = new Map(cat.proveedores.map((x) => [x.id, x.nombre])), medN = new Map(cat.medios.map((x) => [x.id, x.nombre]));
+    const { rows: app } = await query("SELECT fudo_id, id FROM gastos_foto WHERE cuenta = $1 AND fudo_id IS NOT NULL", [c.id]);
+    const deApp = new Map(app.map((r) => [String(r.fudo_id), Number(r.id)]));
+    const gastos = lista.filter((x) => !(x.attributes || {}).canceled).map((x) => { const a = x.attributes || {}, cid = relId(x, 'expenseCategory'), ct = cid && catN.get(cid);
+      return { fudo_id: String(x.id), fecha: a.date, monto: Number(a.amount) || 0, descripcion: a.description || '', comprobante: a.receiptNumber || null, estado: a.status || null, vence: a.dueDate || a.paymentDate || null,
+        categoria: ct ? ct.nombre : 'Sin categoría', financiera: ct ? ct.financiera : null, proveedor: provN.get(relId(x, 'provider')) || null, medio: medN.get(relId(x, 'paymentMethod')) || null, app_id: deApp.get(String(x.id)) || null }; });
+    gastos.sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : Number(b.fudo_id) - Number(a.fudo_id)));
+    const agrupar = (k) => { const m = new Map(); gastos.forEach((g) => { const key = g[k] || '—'; const o = m.get(key) || { nombre: key, monto: 0, gastos: 0 }; o.monto += g.monto; o.gastos += 1; m.set(key, o); });
+      return [...m.values()].sort((a, b) => b.monto - a.monto); };
+    const total = gastos.reduce((t, g) => t + g.monto, 0), aPagar = gastos.filter((g) => g.estado === 'UNPAID').reduce((t, g) => t + g.monto, 0);
+    return { cuenta: c.id, cuenta_nombre: c.nombre, mes, desde, hasta: fin, total, a_pagar: aPagar, cantidad: gastos.length, desde_app: gastos.filter((g) => g.app_id).length,
+      mercaderia: gastos.filter((g) => g.financiera === 'GOODS-PURCHASES').reduce((t, g) => t + g.monto, 0),
+      por_categoria: agrupar('categoria'), por_proveedor: agrupar('proveedor').slice(0, 15), por_medio: agrupar('medio'), gastos };
   });
 };
 module.exports.leerQrArca = leerQrArca;

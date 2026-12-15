@@ -487,13 +487,15 @@ En Salón → ✏️ Editar plano → **⇩ Copiar las mesas de Fudo** se trae e
 
 En Logística → **Stock desde texto** el botón **🎤 Dictar** usa el micrófono del celular o la compu (Web Speech API, español de Argentina): cada frase dicha queda en un renglón y diciendo "siguiente" (o "próximo", "nueva línea") se pasa al otro producto. Se entienden los números dichos en palabras ("tres kilos de harina", "veinticinco latas de coca", "doce y medio", "media docena de huevos", "mil quinientos gramos"). Al tocar **⏹ Terminar** busca los productos solo y muestra la propuesta para confirmar. Si el navegador no permite dictar, se puede usar el micrófono del teclado del celular sobre la lista.
 
-## Cargar gastos con foto (van a Fudo)
+## Gastos (con foto, borradores y resumen; van a Fudo)
 
-Menú **Compras → Cargar gastos** (permiso *Cargar gastos*). Se elige el local, se saca una foto del ticket o la factura y la app arma el gasto:
+Menú **Compras → Gastos**. Dos permisos: *Gastos* (todo) y *Fotos de tickets* (solo subir fotos como borrador, por ejemplo para encargados o mozos).
 
-- **QR de ARCA:** en las facturas electrónicas el celular lee el QR (Chrome en Android) y trae fecha, CUIT, número y total exactos.
-- **Lectura del ticket sin IA:** el celular lee el texto de la foto (Tesseract en español, se descarga la primera vez) y la app lo interpreta (`src/ticket_texto.js`): comercio, CUIT, tipo y número, fecha, vencimiento, total, forma de pago, ítems y una categoría sugerida por lo que se compró.
-- **Lectura con IA** (si está cargada `ANTHROPIC_API_KEY` en Render; modelo `GASTOS_MODEL`, por defecto `claude-sonnet-5-5`): lee cualquier ticket, factura o remito, los ítems, y sugiere categoría y medio de pago.
+- **Nuevo:** se saca una foto del ticket o la factura y la app arma el gasto. Si no hay tiempo, **Guardar solo la foto (borrador)** (también varias fotos de la galería juntas, con una nota opcional).
+- **Lectura del ticket sin IA:** el celular lee el texto de la foto (Tesseract en español, se descarga la primera vez) y la app lo interpreta (`src/ticket_texto.js`): comercio, CUIT, tipo y número, fecha, vencimiento, total, forma de pago, ítems y una categoría sugerida por lo que se compró. En facturas electrónicas también lee el **QR de ARCA** (Chrome en Android).
+- **Lectura con IA** (si está cargada `ANTHROPIC_API_KEY` en Render; modelo `GASTOS_MODEL`, por defecto `claude-sonnet-5-5`): lee cualquier ticket, factura o remito.
 - El proveedor se busca en Fudo por CUIT o por nombre, y la categoría se toma del último gasto de ese proveedor en Fudo.
-- Se revisa todo y **Crear gasto en Fudo** lo da de alta con `POST /expenses` (categoría, proveedor, medio de pago, pagado o a pagar con vencimiento, y si sale de una caja). Antes avisa si ya está cargado (en la app o en Fudo, mismo proveedor y día con el mismo monto o número).
-- La foto queda guardada en la app (tabla `gastos_foto`) y el gasto se suma enseguida al punto de equilibrio del tablero semanal.
+- **Borradores:** fotos subidas sin completar o formularios a medio cargar (💾 Guardar borrador). Se abren, se revisan y **Crear gasto en Fudo** (`POST /expenses`). El aviso del menú muestra cuántos hay.
+- **Cargados:** los gastos mandados desde la app, con filtros, foto y **Anular** (lo anula en Fudo).
+- **Resumen del mes:** todos los gastos de Fudo del local (cargados desde la app o desde Fudo): total, mercadería, a pagar, por categoría, proveedor y medio de pago, y la lista completa.
+- Antes de crear avisa si ya está cargado (en la app o en Fudo, mismo proveedor y día con el mismo monto o número). Las fotos quedan en la tabla `gastos_foto` y el gasto se suma enseguida al punto de equilibrio del tablero semanal.

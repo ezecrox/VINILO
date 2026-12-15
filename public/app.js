@@ -281,7 +281,7 @@
     { id: 'compras', lbl: 'Mis pedidos', ok: () => puede('portalProveedor'), pillOc: true },
     { sec: 'Compras', ok: () => puede('compras') || puede('verCompras') || puede('proveedores') },
     { id: 'compras', lbl: 'Pedidos a proveedores', ok: () => puede('compras') || puede('verCompras'), pillOc: true },
-    { id: 'gastos', lbl: 'Cargar gastos', ok: () => puede('gastos') },
+    { id: 'gastos', lbl: 'Gastos', ok: () => puede('gastos') || puede('gastosBorrador'), pillGs: true },
     { id: 'proveedores', lbl: 'Proveedores', ok: () => puede('proveedores') },
     { sec: 'Operaciones', ok: () => ['recibir', 'transferir', 'consumir', 'ajustar', 'contar', 'checklist', 'checklistConfig', 'producir', 'verMovimientos'].some(puede) },
     { id: 'recepcion', lbl: 'Recepción', ok: () => puede('recibir') },
@@ -329,7 +329,7 @@
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
     cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
-    gastos: 'Foto del ticket o la factura y va directo a Fudo', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
+    gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
@@ -337,7 +337,7 @@
     reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
     hornos: 'Juego para la pantalla', laberinto: 'Juego para la pantalla', karts: 'Carreras con el celular', manuales: 'Cómo se usa cada parte',
   };
-  const pillHtml = (n) => `${n.pill ? '<span class="pill" id="pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill" id="pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill" id="pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill" id="pill-solg" hidden></span>' : ''}`;
+  const pillHtml = (n) => `${n.pill ? '<span class="pill" id="pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill" id="pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill" id="pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill" id="pill-solg" hidden></span>' : ''}${n.pillGs ? '<span class="pill" id="pill-gs" hidden></span>' : ''}`;
   function navVisible() { return NAV.filter((n) => !n.ok || n.ok()).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)); }
   const salir = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (_) { /* igual salimos */ } logout(); };
 
@@ -443,6 +443,11 @@
         const cf = await api('/api/consumos-fudo');
         const n = cf.importaciones.filter((i) => i.estado === 'BORRADOR').length;
         pillCf.textContent = n; pillCf.hidden = n === 0;
+      }
+      const pillGs = $('#pill-gs');
+      if (pillGs && puede('gastos')) {
+        const g = await api('/api/gastos/pendientes');
+        pillGs.textContent = g.borradores; pillGs.hidden = !g.borradores;
       }
       const pillOc = $('#pill-oc');
       if (pillOc) {
@@ -4618,7 +4623,7 @@
   const vsDia = (f) => `${Number(f.slice(8))} ${VS_MES[Number(f.slice(5, 7)) - 1]}`;
   const vsSumar = (f, n) => new Date(Date.parse(f + 'T12:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
   // ---------- Cargar gastos con foto (van a Fudo) ----------
-  async function prepararFoto(file) {
+  async function prepararFoto(file, { ocr = true } = {}) {
     let bmp = null;
     try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) {
       bmp = await new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => mal(new Error('No se pudo abrir la foto')); im.src = URL.createObjectURL(file); });
@@ -4630,10 +4635,14 @@
     const W = bmp.width, H = bmp.height, k = Math.min(1, 1600 / Math.max(W, H));
     const cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
     const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    const k3 = Math.min(1, 240 / Math.max(W, H)), cv3 = document.createElement('canvas'); cv3.width = Math.round(W * k3); cv3.height = Math.round(H * k3);
+    const c3 = cv3.getContext('2d'); c3.fillStyle = '#fff'; c3.fillRect(0, 0, cv3.width, cv3.height); c3.drawImage(bmp, 0, 0, cv3.width, cv3.height);
+    const mini = cv3.toDataURL('image/jpeg', 0.72);
+    if (!ocr) return { imagen: cv.toDataURL('image/jpeg', 0.85), mini, qr };
     // copia para el lector de texto: más resolución, en gris y con más contraste
     const k2 = Math.min(1, 2200 / Math.max(W, H)), cv2 = document.createElement('canvas'); cv2.width = Math.round(W * k2); cv2.height = Math.round(H * k2);
     const c2 = cv2.getContext('2d'); c2.filter = 'grayscale(1) contrast(1.35) brightness(1.05)'; c2.fillStyle = '#fff'; c2.fillRect(0, 0, cv2.width, cv2.height); c2.drawImage(bmp, 0, 0, cv2.width, cv2.height);
-    return { imagen: cv.toDataURL('image/jpeg', 0.85), ocr: cv2, qr };
+    return { imagen: cv.toDataURL('image/jpeg', 0.85), mini, ocr: cv2, qr };
   }
   // Lector de texto en el celular (Tesseract, en español): se carga la primera vez que se usa
   let tessWorker = null, tessCargando = null;
@@ -4654,120 +4663,193 @@
     const { data } = await w.recognize(imgParaOcr);
     return data.text || '';
   }
-  VIEWS.gastos = async (main) => {
+  const pesos2 = (n) => '$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const fechaHora = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const fotoModal = (src) => modal(`<img src="${src}" alt="Foto del comprobante" class="gf-foto-big"><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
+  async function verFotoGasto(id) { try { const r = await api(`/api/gastos/${id}/foto`); fotoModal(r.imagen); } catch (err) { toast(err.message, true); } }
+
+  VIEWS.gastos = async (main, params) => {
     const CK = 'vinilo_gastos';
     let cuenta = null; try { cuenta = localStorage.getItem(CK); } catch (_) { /* nada */ }
-    let O = null, foto = null, leido = null;
-    main.innerHTML = `<h1>Cargar gastos</h1>
-      <p class="sub">Sacale una foto al ticket o a la factura: la app lee los datos, vos los revisás y el gasto se crea en Fudo con su categoría.</p>
-      <div class="toolbar"><div class="vs-loc" id="gf-loc"></div></div>
-      <div class="card gf-cap" id="gf-cap">
-        <div class="gf-btns">
-          <label class="btn gf-big"><span>📷 Sacar foto</span><input type="file" accept="image/*" capture="environment" id="gf-cam" hidden></label>
-          <label class="btn sec"><span>🖼 Elegir de la galería</span><input type="file" accept="image/*" id="gf-gal" hidden></label>
-          <button class="btn sec" id="gf-man">✍ Cargar sin foto</button>
-        </div>
-        <p class="muted gf-ayuda" id="gf-ayuda">Cargando datos de Fudo…</p>
-      </div>
-      <div id="gf-form"></div>
-      <div class="card mt"><h3>Últimos gastos cargados desde la app</h3><div id="gf-lista"><p class="muted">Cargando…</p></div></div>`;
+    let O = null, tab = (params && params.tab) || 'nuevo';
+    const completo = puede('gastos');
+    main.innerHTML = `<h1>Gastos</h1>
+      <p class="sub">${completo ? 'Sacale una foto al ticket o a la factura y la app lo carga en Fudo. Si no hay tiempo, guardá solo la foto como borrador y completalo después.' : 'Sacale una foto al ticket o a la factura: queda como borrador y la administración lo completa y lo carga en Fudo.'}</p>
+      <div class="toolbar gf-top"><div class="vs-loc" id="gf-loc"></div></div>
+      <div class="tabs gf-tabs" id="gf-tabs"></div>
+      <div id="gf-body"></div>`;
 
+    let nbUlt = 0;
+    function pintarTabs(nb) {
+      if (nb == null) nb = nbUlt; else nbUlt = nb;
+      const T = completo ? [['nuevo', '📷 Nuevo'], ['borradores', `📥 Borradores${nb ? ` <span class="pill">${nb}</span>` : ''}`], ['cargados', '✅ Cargados'], ['resumen', '📊 Resumen del mes']]
+        : [['nuevo', '📷 Subir foto'], ['borradores', `📥 Mis fotos${nb ? ` <span class="pill">${nb}</span>` : ''}`]];
+      $('#gf-tabs').innerHTML = T.map(([k, l]) => `<a href="#" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</a>`).join('');
+      $$('#gf-tabs [data-tab]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); tab = b.dataset.tab; mostrar(); }));
+    }
+    async function contarBorradores() {
+      try { const L = await api('/api/gastos?estado=BORRADOR&limite=300'); pintarTabs(L.length); return L; } catch (_) { pintarTabs(0); return []; }
+    }
     async function cargarOpciones() {
-      $('#gf-ayuda').textContent = 'Cargando datos de Fudo…';
       try { O = await api('/api/gastos/opciones' + (cuenta ? `?cuenta=${encodeURIComponent(cuenta)}` : '')); }
-      catch (err) { $('#gf-ayuda').innerHTML = `⚠️ ${esc(err.message)}`; return; }
+      catch (err) { $('#gf-body').innerHTML = `<div class="card"><p>⚠️ ${esc(err.message)}</p></div>`; return false; }
       cuenta = O.cuenta;
       $('#gf-loc').innerHTML = O.cuentas.length > 1 ? O.cuentas.map((c) => `<button class="chip ${c.id === cuenta ? 'on' : ''}" data-cta="${c.id}">${esc(c.nombre)}</button>`).join('') : `<b>${esc(O.cuentas[0].nombre)}</b>`;
-      $$('[data-cta]').forEach((b) => (b.onclick = () => { cuenta = b.dataset.cta; try { localStorage.setItem(CK, cuenta); } catch (_) { /* nada */ } $('#gf-form').innerHTML = ''; cargarOpciones(); }));
-      $('#gf-ayuda').innerHTML = O.ia
-        ? 'La app lee cualquier ticket, factura o remito con IA. Revisá los datos antes de crear el gasto.'
-        : 'La app lee lo que dice el ticket (comercio, CUIT, fecha, número, total, forma de pago y lo que se compró) y en las facturas electrónicas también el QR de ARCA. Sacá la foto derecha, con buena luz y el ticket entero.';
+      $$('[data-cta]').forEach((b) => (b.onclick = async () => { cuenta = b.dataset.cta; try { localStorage.setItem(CK, cuenta); } catch (_) { /* nada */ } if (await cargarOpciones()) mostrar(); }));
+      return true;
     }
-    async function cargarLista() {
-      let L; try { L = await api('/api/gastos?limite=30'); } catch (err) { $('#gf-lista').innerHTML = `<p class="muted">⚠️ ${esc(err.message)}</p>`; return; }
-      $('#gf-lista').innerHTML = L.length ? `<div class="tbl-wrap"><table class="vs-tbl gf-tbl"><thead><tr><th>Fecha</th><th>Local</th><th>Proveedor</th><th>Categoría</th><th class="num">Monto</th><th>Fudo</th><th>Cargó</th><th></th></tr></thead><tbody>${L.map((g) => `<tr>
-        <td>${fmtDia(g.fecha)}</td><td>${esc(g.cuenta_nombre)}</td><td>${esc(g.proveedor || '—')}${g.comprobante ? `<div class="muted gf-chico">${esc(g.comprobante)}</div>` : ''}</td><td>${esc(g.categoria || '')}</td>
-        <td class="num"><b>$ ${Number(g.monto).toLocaleString('es-AR', { minimumFractionDigits: g.monto % 1 ? 2 : 0, maximumFractionDigits: 2 })}</b><div class="muted gf-chico">${g.pagado ? esc(g.medio || 'Pagado') : 'A pagar'}</div></td><td>#${esc(g.fudo_id || '')}</td><td class="muted">${esc(g.creado_por || '')}</td>
-        <td>${g.con_foto ? `<button class="btn sec sm" data-foto="${g.id}">📷 Ver</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
-        : '<p class="muted">Todavía no se cargaron gastos desde la app.</p>';
-      $$('[data-foto]').forEach((b) => (b.onclick = async () => { try { const r = await api(`/api/gastos/${b.dataset.foto}/foto`); modal(`<img src="${r.imagen}" alt="Foto del comprobante" class="gf-foto-big"><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true }); } catch (err) { toast(err.message, true); } }));
-    }
+    const nomCuenta = (id) => ((O.cuentas.find((c) => c.id === id) || {}).nombre || id);
 
-    async function conFoto(file) {
-      if (!file || !O) return;
-      $('#gf-form').innerHTML = '<div class="card mt gf-leyendo"><div class="gf-spin"></div><b>Leyendo el comprobante…</b><p class="muted">Puede tardar unos segundos.</p></div>';
-      $('#gf-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      try {
-        foto = await prepararFoto(file);
-        let texto = null;
-        if (!O.ia) {
-          const est = $('#gf-form .gf-leyendo b'), sub = $('#gf-form .gf-leyendo p');
-          try {
-            texto = await leerTexto(foto.ocr, (m) => {
-              if (!est) return;
-              if (m.status === 'recognizing text') { est.textContent = `Leyendo el ticket… ${Math.round((m.progress || 0) * 100)}%`; sub.textContent = 'Interpretando lo que dice.'; }
-              else if (/load|download|initializ/i.test(m.status || '')) { est.textContent = 'Preparando el lector…'; sub.textContent = 'La primera vez descarga el idioma español (unos segundos).'; }
-            });
-          } catch (e) { toast(e.message, true); }
+    // ---------- Nuevo ----------
+    function vistaNuevo() {
+      $('#gf-body').innerHTML = `<div class="card gf-cap">
+        ${completo ? `<div class="gf-btns">
+            <label class="btn gf-big"><span>📷 Sacar foto y cargar</span><input type="file" accept="image/*" capture="environment" id="gf-cam" hidden></label>
+            <label class="btn sec"><span>🖼 Elegir de la galería</span><input type="file" accept="image/*" id="gf-gal" hidden></label>
+            <button class="btn sec" id="gf-man">✍ Cargar sin foto</button>
+          </div>
+          <p class="muted gf-ayuda">${O.ia ? 'La app lee cualquier ticket, factura o remito con IA.' : 'La app lee lo que dice el ticket (comercio, CUIT, fecha, número, total, forma de pago y lo que se compró) y el QR de ARCA de las facturas electrónicas.'} Sacá la foto derecha, con buena luz y el ticket entero.</p>
+          <div class="gf-sep"><span>¿Sin tiempo ahora?</span></div>` : ''}
+        <div class="gf-rapido">
+          <div class="gf-btns">
+            <label class="btn ${completo ? 'sec' : 'gf-big'}"><span>📥 ${completo ? 'Guardar solo la foto (borrador)' : 'Sacar foto del ticket'}</span><input type="file" accept="image/*" capture="environment" id="gf-bcam" hidden></label>
+            <label class="btn sec"><span>🖼 Varias fotos de la galería</span><input type="file" accept="image/*" multiple id="gf-bgal" hidden></label>
+          </div>
+          <div class="f gf-nota"><label>Nota para quien lo complete <span class="muted">(opcional)</span></label><input id="gf-bnota" maxlength="200" placeholder="Ej.: pagado con la caja de la barra · falta pagar · hielo del viernes"></div>
+          <div id="gf-bres"></div>
+        </div>
+      </div>
+      <div id="gf-form"></div>`;
+      if (completo) {
+        $('#gf-cam').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; abrirConArchivo(f); };
+        $('#gf-gal').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; abrirConArchivo(f); };
+        $('#gf-man').onclick = () => formulario({ foto: null, r: null, borr: null });
+      }
+      const subir = async (files) => {
+        files = [...files].filter(Boolean); if (!files.length) return;
+        const res = $('#gf-bres'); const nota = $('#gf-bnota').value.trim(); let ok = 0;
+        for (const [i, f] of files.entries()) {
+          res.innerHTML = `<div class="gf-subiendo"><div class="gf-spin chico"></div>Guardando ${files.length > 1 ? `foto ${i + 1} de ${files.length}` : 'la foto'}…</div>`;
+          try { const ph = await prepararFoto(f, { ocr: false }); await api('/api/gastos/borradores', { method: 'POST', body: { cuenta, imagen: ph.imagen, miniatura: ph.mini, nota } }); ok++; }
+          catch (err) { toast(err.message, true); }
         }
-        const r = await api('/api/gastos/leer', { method: 'POST', body: { cuenta, imagen: O.ia ? foto.imagen : null, qr: foto.qr, texto } });
-        leido = r; formulario(r);
-      } catch (err) { toast(err.message, true); leido = null; formulario(null); }
+        res.innerHTML = ok ? `<div class="gf-listo">✅ ${ok === 1 ? 'Foto guardada' : `${ok} fotos guardadas`} como borrador en ${esc(nomCuenta(cuenta))}. ${completo ? '<a href="#" id="gf-ir-b">Ver borradores →</a>' : 'La administración lo completa y lo carga en Fudo.'}</div>` : '';
+        if (ok) { $('#gf-bnota').value = ''; toast(ok === 1 ? '📥 Foto guardada como borrador' : `📥 ${ok} fotos guardadas`); }
+        const ir = $('#gf-ir-b'); if (ir) ir.onclick = (e) => { e.preventDefault(); tab = 'borradores'; mostrar(); };
+        contarBorradores(); actualizarPill();
+      };
+      $('#gf-bcam').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; subir(fs); };
+      $('#gf-bgal').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; subir(fs); };
     }
-    $('#gf-cam').onchange = (e) => { conFoto(e.target.files[0]); e.target.value = ''; };
-    $('#gf-gal').onchange = (e) => { conFoto(e.target.files[0]); e.target.value = ''; };
-    $('#gf-man').onclick = () => { if (!O) return; foto = null; leido = null; formulario(null); };
 
-    function formulario(r) {
+    // lee la foto (QR + texto o IA) y abre el formulario
+    async function leer(ph) {
+      let texto = null;
+      if (!O.ia) {
+        const est = $('#gf-form .gf-leyendo b'), sub = $('#gf-form .gf-leyendo p');
+        try {
+          texto = await leerTexto(ph.ocr, (m) => {
+            if (!est) return;
+            if (m.status === 'recognizing text') { est.textContent = `Leyendo el ticket… ${Math.round((m.progress || 0) * 100)}%`; sub.textContent = 'Interpretando lo que dice.'; }
+            else if (/load|download|initializ/i.test(m.status || '')) { est.textContent = 'Preparando el lector…'; sub.textContent = 'La primera vez descarga el idioma español (unos segundos).'; }
+          });
+        } catch (e) { toast(e.message, true); }
+      }
+      return api('/api/gastos/leer', { method: 'POST', body: { cuenta, imagen: O.ia ? ph.imagen : null, qr: ph.qr, texto } });
+    }
+    const leyendo = () => { $('#gf-form').innerHTML = '<div class="card mt gf-leyendo"><div class="gf-spin"></div><b>Leyendo el comprobante…</b><p class="muted">Puede tardar unos segundos.</p></div>'; $('#gf-form').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    async function abrirConArchivo(file) {
+      if (!file) return; leyendo();
+      let ph = null, r = null;
+      try { ph = await prepararFoto(file); r = await leer(ph); } catch (err) { toast(err.message, true); }
+      formulario({ foto: ph, r, borr: null });
+    }
+    // completar un borrador
+    async function abrirBorrador(b) {
+      if (tab !== 'nuevo') { tab = 'nuevo'; pintarTabs(null); vistaNuevo(); }
+      if (b.cuenta !== cuenta) { cuenta = b.cuenta; await cargarOpciones(); vistaNuevo(); }
+      leyendo();
+      let ph = null, r = null;
+      try {
+        if (b.con_foto) { const { imagen } = await api(`/api/gastos/${b.id}/foto`); const blob = await (await fetch(imagen)).blob(); ph = await prepararFoto(blob); ph.guardada = true; }
+        if (!b.form && ph) r = await leer(ph);
+      } catch (err) { toast(err.message, true); }
+      formulario({ foto: ph, r, borr: b });
+    }
+
+    function formulario({ foto, r, borr }) {
+      const F = (borr && borr.form) || null;
       const d = (r && r.datos) || {}, sg = (r && r.sugerido) || {};
       const efectivo = O.medios.find((m) => m.kind === 'CASH' || /^efectivo$/i.test(m.nombre));
-      const medioSel = sg.medio_id || (efectivo && efectivo.id) || '';
-      const provLeido = d.proveedor && !sg.proveedor_id;
-      const fuente = r && r.fuente && r.fuente.length ? `Leído ${r.fuente.map((f) => (f === 'QR' ? 'del QR de ARCA' : f === 'TEXTO' ? 'del ticket' : 'con IA')).join(' y ')}${d.confianza ? ` · confianza ${esc(d.confianza)}` : ''}` : (foto ? 'Sin datos leídos: completalos a mano' : 'Carga manual');
+      const val = { proveedor_id: F ? F.proveedor_id : sg.proveedor_id, fecha: F ? F.fecha : d.fecha, monto: F ? F.monto : d.total, numero: F ? F.numero : d.numero,
+        categoria_id: F ? F.categoria_id : sg.categoria_id, medio_id: F ? F.medio_id : (sg.medio_id || (efectivo && efectivo.id)), pagado: F ? F.pagado !== false : null,
+        vence: F ? F.vence : d.vencimiento, caja_id: F ? F.caja_id : undefined, descripcion: F ? F.descripcion : d.descripcion,
+        proveedor_texto: F ? F.proveedor_texto : (d.proveedor && !sg.proveedor_id ? d.proveedor : null), cuit: F ? F.cuit : d.cuit };
+      const provLeido = val.proveedor_texto && !val.proveedor_id;
+      const fuente = F ? 'Borrador guardado' : r && r.fuente && r.fuente.length ? `Leído ${r.fuente.map((f) => (f === 'QR' ? 'del QR de ARCA' : f === 'TEXTO' ? 'del ticket' : 'con IA')).join(' y ')}${d.confianza ? ` · confianza ${esc(d.confianza)}` : ''}` : (foto ? 'Sin datos leídos: completalos a mano' : 'Carga manual');
       const opt = (lista, sel, vacio) => `${vacio ? `<option value="">${vacio}</option>` : ''}${lista.map((x) => `<option value="${x.id}" ${String(sel) === x.id ? 'selected' : ''}>${esc(x.nombre)}${x.cuit ? ' · ' + x.cuit : ''}</option>`).join('')}`;
       const catOpts = () => { const g = { 'GOODS-PURCHASES': 'Mercadería y compras', 'OPERATIONAL-EXPENSES': 'Gastos operativos', 'ADMINISTRATIVE-EXPENSES': 'Gastos administrativos' };
         const grupos = {}; O.categorias.forEach((c) => { const k = g[c.financiera] || 'Otras'; (grupos[k] = grupos[k] || []).push(c); });
-        return '<option value="">Elegí la categoría…</option>' + Object.entries(grupos).map(([k, cs]) => `<optgroup label="${esc(k)}">${cs.map((c) => `<option value="${c.id}" ${sg.categoria_id === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</optgroup>`).join(''); };
-      const nomCuenta = (O.cuentas.find((c) => c.id === cuenta) || {}).nombre || '';
+        return '<option value="">Elegí la categoría…</option>' + Object.entries(grupos).map(([k, cs]) => `<optgroup label="${esc(k)}">${cs.map((c) => `<option value="${c.id}" ${val.categoria_id === c.id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</optgroup>`).join(''); };
       $('#gf-form').innerHTML = `<div class="card mt gf-card">
         ${foto ? `<div class="gf-prev"><img src="${foto.imagen}" alt="Foto del comprobante" id="gf-img"><span class="muted gf-chico">Tocá la foto para verla grande</span></div>` : ''}
         <div class="gf-campos">
-          <div class="gf-cab"><h3>Nuevo gasto en Fudo · ${esc(nomCuenta)}</h3><span class="gf-fuente ${r && r.fuente && r.fuente.length ? 'ok' : ''}">${fuente}</span></div>
+          <div class="gf-cab"><h3>${borr ? 'Completar borrador' : 'Nuevo gasto'} · ${esc(nomCuenta(cuenta))}</h3><span class="gf-fuente ${r && r.fuente && r.fuente.length ? 'ok' : ''}">${fuente}</span></div>
+          ${borr ? `<div class="gf-aviso suave">📥 Foto subida por <b>${esc(borr.creado_por || '')}</b> el ${fechaHora(borr.creado_en)}${borr.nota ? ` · “${esc(borr.nota)}”` : ''}</div>` : ''}
           ${r && r.aviso ? `<div class="gf-aviso">⚠️ ${esc(r.aviso)}</div>` : ''}
           ${d.notas ? `<div class="gf-aviso suave">📝 ${esc(d.notas)}</div>` : ''}
           <div class="gf-grid">
-            <div class="f gf-ancho"><label>Proveedor</label><select id="gf-prov">${opt(O.proveedores, sg.proveedor_id, provLeido ? `— No está en Fudo: ${esc(d.proveedor)} —` : '— Sin proveedor —')}</select>
-              ${provLeido ? `<span class="muted gf-chico">Leído: <b>${esc(d.proveedor)}</b>${d.cuit ? ' · CUIT ' + esc(d.cuit) : ''}. No coincide con ningún proveedor de Fudo: queda en la descripción.</span>` : ''}</div>
-            <div class="f"><label>Fecha</label><input type="date" id="gf-fecha" value="${esc(d.fecha || O.hoy)}" max="${O.hoy}"></div>
-            <div class="f"><label>Total</label><input type="number" id="gf-monto" min="0" step="0.01" inputmode="decimal" value="${d.total || ''}" placeholder="0,00"></div>
-            <div class="f"><label>N° de comprobante</label><input id="gf-nro" maxlength="45" value="${esc(d.numero || '')}" placeholder="${esc(d.tipo || 'Opcional')}"></div>
+            <div class="f gf-ancho"><label>Proveedor</label><select id="gf-prov">${opt(O.proveedores, val.proveedor_id, provLeido ? `— No está en Fudo: ${esc(val.proveedor_texto)} —` : '— Sin proveedor —')}</select>
+              ${provLeido ? `<span class="muted gf-chico">Leído: <b>${esc(val.proveedor_texto)}</b>${val.cuit ? ' · CUIT ' + esc(val.cuit) : ''}. No coincide con ningún proveedor de Fudo: queda en la descripción.</span>` : ''}</div>
+            <div class="f"><label>Fecha</label><input type="date" id="gf-fecha" value="${esc(val.fecha || O.hoy)}" max="${O.hoy}"></div>
+            <div class="f"><label>Total</label><input type="number" id="gf-monto" min="0" step="0.01" inputmode="decimal" value="${val.monto || ''}" placeholder="0,00"></div>
+            <div class="f"><label>N° de comprobante</label><input id="gf-nro" maxlength="45" value="${esc(val.numero || '')}" placeholder="${esc(d.tipo || 'Opcional')}"></div>
             <div class="f gf-ancho"><label>Categoría</label><select id="gf-cat">${catOpts()}</select>
-              ${sg.categoria_de === 'historial' ? '<span class="muted gf-chico">La misma del último gasto de este proveedor en Fudo</span>' : sg.categoria_de === 'ia' ? '<span class="muted gf-chico">Sugerida por la IA según lo que se compró</span>' : sg.categoria_de === 'texto' ? '<span class="muted gf-chico">Sugerida según lo que dice el ticket</span>' : ''}</div>
+              ${!F && sg.categoria_de === 'historial' ? '<span class="muted gf-chico">La misma del último gasto de este proveedor en Fudo</span>' : !F && sg.categoria_de === 'ia' ? '<span class="muted gf-chico">Sugerida por la IA según lo que se compró</span>' : !F && sg.categoria_de === 'texto' ? '<span class="muted gf-chico">Sugerida según lo que dice el ticket</span>' : ''}</div>
             <div class="f gf-ancho"><label>Estado</label><div class="gf-seg"><button type="button" class="on" data-pag="1">✅ Pagado</button><button type="button" data-pag="0">🕓 A pagar</button></div></div>
-            <div class="f" id="gf-medio-f"><label>Pagado con</label><select id="gf-medio">${opt(O.medios, medioSel, 'Elegí…')}</select></div>
-            <div class="f" id="gf-vence-f" hidden><label>Vence</label><input type="date" id="gf-vence" value="${esc(d.vencimiento || '')}"></div>
+            <div class="f" id="gf-medio-f"><label>Pagado con</label><select id="gf-medio">${opt(O.medios, val.medio_id, 'Elegí…')}</select></div>
+            <div class="f" id="gf-vence-f" hidden><label>Vence</label><input type="date" id="gf-vence" value="${esc(val.vence || '')}"></div>
             ${O.cajas.length ? `<div class="f" id="gf-caja-f"><label>¿Sale de una caja?</label><select id="gf-caja"><option value="">No sale de caja</option>${O.cajas.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></div>` : ''}
-            <div class="f gf-ancho"><label>Descripción</label><input id="gf-desc" maxlength="200" value="${esc(d.descripcion || '')}" placeholder="Qué se compró"></div>
+            <div class="f gf-ancho"><label>Descripción</label><input id="gf-desc" maxlength="200" value="${esc(val.descripcion || '')}" placeholder="Qué se compró"></div>
           </div>
-          ${d.items && d.items.length ? `<details class="gf-items"><summary>${d.items.length} ítem${d.items.length > 1 ? 's' : ''} leído${d.items.length > 1 ? 's' : ''}</summary><table class="vs-tbl"><tbody>${d.items.map((it) => `<tr><td>${esc(it.detalle || '')}</td><td class="num">${it.importe != null ? pesos(it.importe) : ''}</td></tr>`).join('')}</tbody></table></details>` : ''}
-          <div class="form-actions"><button class="btn sec" id="gf-cancel">Cancelar</button><button class="btn" id="gf-ok">Crear gasto en Fudo</button></div>
+          ${d.items && d.items.length ? `<details class="gf-items"><summary>${d.items.length} ítem${d.items.length > 1 ? 's' : ''} leído${d.items.length > 1 ? 's' : ''}</summary><table class="vs-tbl"><tbody>${d.items.map((it) => `<tr><td>${esc(it.detalle || '')}</td><td class="num">${it.importe != null ? pesos2(it.importe) : ''}</td></tr>`).join('')}</tbody></table></details>` : ''}
+          <div class="form-actions gf-acc">
+            ${borr ? '<button class="btn sec" id="gf-del">🗑 Eliminar</button>' : '<button class="btn sec" id="gf-cancel">Cancelar</button>'}
+            <span class="gf-flex"></span>
+            <button class="btn sec" id="gf-guardar">💾 Guardar borrador</button>
+            <button class="btn" id="gf-ok">Crear gasto en Fudo</button>
+          </div>
         </div></div>`;
       let pagado = true;
       $$('[data-pag]').forEach((b) => (b.onclick = () => { pagado = b.dataset.pag === '1'; $$('[data-pag]').forEach((x) => x.classList.toggle('on', x === b));
         $('#gf-medio-f').hidden = !pagado; $('#gf-vence-f').hidden = pagado; if ($('#gf-caja-f')) $('#gf-caja-f').hidden = !pagado; }));
-      if ((d.vencimiento && d.vencimiento > (d.fecha || O.hoy)) || /cuenta corriente|cta\.? ?cte/i.test(d.medio_pago || '')) $('[data-pag="0"]').click();
-      // pagado en efectivo: por defecto sale de la primera caja (se puede cambiar)
+      const aPagar = val.pagado === false || (val.pagado == null && ((val.vence && val.vence > (val.fecha || O.hoy)) || /cuenta corriente|cta\.? ?cte/i.test(d.medio_pago || '')));
+      if (aPagar) $('[data-pag="0"]').click();
       const cajaSegunMedio = () => { if (!$('#gf-caja')) return; const m = O.medios.find((x) => x.id === $('#gf-medio').value); $('#gf-caja').value = m && (m.kind === 'CASH' || /efectivo/i.test(m.nombre)) ? O.cajas[0].id : ''; };
-      $('#gf-medio').onchange = cajaSegunMedio; cajaSegunMedio();
-      if ($('#gf-img')) $('#gf-img').onclick = () => modal(`<img src="${foto.imagen}" alt="Foto del comprobante" class="gf-foto-big"><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
-      $('#gf-cancel').onclick = () => { $('#gf-form').innerHTML = ''; foto = null; leido = null; };
-      const crear = async (forzar) => {
-        const b = $('#gf-ok'); const cuerpo = {
-          cuenta, fecha: $('#gf-fecha').value, monto: Number($('#gf-monto').value), numero: $('#gf-nro').value.trim(), categoria_id: $('#gf-cat').value,
-          proveedor_id: $('#gf-prov').value || null, proveedor_texto: provLeido && !$('#gf-prov').value ? d.proveedor : null, cuit: d.cuit || null,
+      $('#gf-medio').onchange = cajaSegunMedio;
+      if (val.caja_id !== undefined && $('#gf-caja')) $('#gf-caja').value = val.caja_id || ''; else cajaSegunMedio();
+      if ($('#gf-img')) $('#gf-img').onclick = () => fotoModal(foto.imagen);
+      const cerrar = () => { $('#gf-form').innerHTML = ''; };
+      if ($('#gf-cancel')) $('#gf-cancel').onclick = cerrar;
+      if ($('#gf-del')) $('#gf-del').onclick = () => borrarBorrador(borr, () => { cerrar(); contarBorradores(); actualizarPill(); });
+      const valores = () => {
+        const pv = $('#gf-prov').value, prov = O.proveedores.find((p) => p.id === pv);
+        return { cuenta, fecha: $('#gf-fecha').value, monto: Number($('#gf-monto').value) || null, numero: $('#gf-nro').value.trim(), categoria_id: $('#gf-cat').value,
+          proveedor_id: pv || null, proveedor_texto: provLeido && !pv ? val.proveedor_texto : null, proveedor_nombre: prov ? prov.nombre : (provLeido && !pv ? val.proveedor_texto : null), cuit: val.cuit || null,
           pagado, medio_id: pagado ? $('#gf-medio').value || null : null, vence: pagado ? null : $('#gf-vence').value || null,
-          caja_id: pagado && $('#gf-caja') ? $('#gf-caja').value || null : null, descripcion: $('#gf-desc').value.trim(),
-          imagen: foto ? foto.imagen : null, leido: leido ? leido.datos : null, forzar: !!forzar };
+          caja_id: pagado && $('#gf-caja') ? $('#gf-caja').value || null : null, descripcion: $('#gf-desc').value.trim() };
+      };
+      const fotoNueva = foto && !foto.guardada ? { imagen: foto.imagen, miniatura: foto.mini } : {};
+      $('#gf-guardar').onclick = async () => {
+        const b = $('#gf-guardar'); b.disabled = true;
+        try {
+          if (borr) await api(`/api/gastos/${borr.id}/borrador`, { method: 'PUT', body: { form: valores(), cuenta, ...fotoNueva } });
+          else await api('/api/gastos/borradores', { method: 'POST', body: { cuenta, form: valores(), ...fotoNueva } });
+          toast('💾 Borrador guardado'); cerrar(); contarBorradores(); actualizarPill();
+        } catch (err) { toast(err.message, true); b.disabled = false; }
+      };
+      const crear = async (forzar) => {
+        const b = $('#gf-ok'); const cuerpo = { ...valores(), ...fotoNueva, leido: r ? r.datos : null, forzar: !!forzar, borrador_id: borr ? borr.id : null };
         if (!(cuerpo.monto > 0)) { toast('Falta el total', true); $('#gf-monto').focus(); return; }
         if (!cuerpo.categoria_id) { toast('Elegí la categoría', true); $('#gf-cat').focus(); return; }
         if (pagado && !cuerpo.medio_id) { toast('Elegí con qué se pagó', true); return; }
@@ -4775,7 +4857,8 @@
         try {
           const res = await api('/api/gastos', { method: 'POST', body: cuerpo });
           toast(`✅ Gasto #${res.fudo_id} creado en Fudo (${res.cuenta})`);
-          $('#gf-form').innerHTML = ''; foto = null; leido = null; cargarLista();
+          cerrar(); contarBorradores(); actualizarPill();
+          if (borr) { tab = 'borradores'; mostrar(); }
         } catch (err) {
           b.disabled = false; b.textContent = 'Crear gasto en Fudo';
           if (/¿Lo cargás igual\?/.test(err.message)) {
@@ -4786,8 +4869,117 @@
       };
       $('#gf-ok').onclick = () => crear(false);
     }
-    await cargarOpciones();
-    cargarLista();
+
+    function borrarBorrador(b, despues) {
+      const md = modal(`<h2>🗑 Eliminar borrador</h2><p>Se borra la foto${b.nota ? ` (“${esc(b.nota)}”)` : ''} subida por ${esc(b.creado_por || '')}. No se puede deshacer.</p><div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn danger" id="gf-sidel">Eliminar</button></div>`);
+      $('#gf-sidel', md).onclick = async () => { try { await api(`/api/gastos/${b.id}`, { method: 'DELETE' }); closeModal(); toast('Borrador eliminado'); despues(); } catch (err) { toast(err.message, true); } };
+    }
+
+    // ---------- Borradores ----------
+    async function vistaBorradores() {
+      $('#gf-body').innerHTML = '<div class="card"><p class="muted">Cargando…</p></div>';
+      const L = await contarBorradores();
+      const datos = (b) => [b.proveedor, b.monto ? pesos2(b.monto) : null, b.fecha ? fmtDia(b.fecha) : null].filter(Boolean).join(' · ');
+      $('#gf-body').innerHTML = `<div class="card">
+        <div class="gf-cab"><h3>${completo ? 'Fotos por completar' : 'Las fotos que subiste'}</h3><span class="muted">${L.length ? `${L.length} borrador${L.length > 1 ? 'es' : ''}` : ''}</span></div>
+        <p class="muted gf-ayuda">${completo ? 'Tickets que se guardaron solo con la foto o a medio cargar. Abrí uno, revisá los datos y mandalo a Fudo.' : 'Cuando la administración los carga en Fudo, dejan de aparecer acá.'}</p>
+        ${L.length ? `<div class="gf-borrs">${L.map((b) => `<div class="gf-borr" data-b="${b.id}">
+            <button class="gf-mini" data-ver="${b.id}" ${b.mini ? '' : 'disabled'}>${b.mini ? `<img src="${b.mini}" alt="">` : '<span>Sin foto</span>'}</button>
+            <div class="gf-borr-txt">
+              <b>${esc(datos(b) || 'Solo la foto')}</b>
+              ${b.nota ? `<span class="gf-borr-nota">“${esc(b.nota)}”</span>` : ''}
+              <span class="muted gf-chico">${esc(b.cuenta_nombre)} · ${esc(b.creado_por || '')} · ${fechaHora(b.creado_en)}</span>
+              <div class="gf-borr-acc">${completo ? `<button class="btn sm" data-abrir="${b.id}">Completar y cargar →</button>` : ''}<button class="btn sec sm" data-del="${b.id}">🗑</button></div>
+            </div></div>`).join('')}</div>`
+          : `<div class="gf-vacio">📭 No hay borradores pendientes.${completo ? '' : ' <a href="#" id="gf-a-nuevo">Subir una foto</a>'}</div>`}
+      </div>`;
+      const porId = (id) => L.find((x) => x.id === Number(id));
+      $$('[data-ver]').forEach((x) => (x.onclick = () => verFotoGasto(x.dataset.ver)));
+      $$('[data-abrir]').forEach((x) => (x.onclick = () => abrirBorrador(porId(x.dataset.abrir))));
+      $$('[data-del]').forEach((x) => (x.onclick = () => borrarBorrador(porId(x.dataset.del), () => { vistaBorradores(); actualizarPill(); })));
+      if ($('#gf-a-nuevo')) $('#gf-a-nuevo').onclick = (e) => { e.preventDefault(); tab = 'nuevo'; mostrar(); };
+    }
+
+    // ---------- Cargados ----------
+    const filtros = { desde: '', hasta: '', q: '', estado: 'CREADO' };
+    async function vistaCargados() {
+      $('#gf-body').innerHTML = `<div class="card">
+        <div class="gf-filtros">
+          <div class="f"><label>Desde</label><input type="date" id="gf-fd" value="${filtros.desde}"></div>
+          <div class="f"><label>Hasta</label><input type="date" id="gf-fh" value="${filtros.hasta}"></div>
+          <div class="f gf-q"><label>Buscar</label><input id="gf-fq" value="${esc(filtros.q)}" placeholder="Proveedor, categoría, comprobante…"></div>
+          <div class="f"><label>Estado</label><select id="gf-fe"><option value="CREADO">Cargados en Fudo</option><option value="ANULADO">Anulados</option><option value="">Todos</option></select></div>
+        </div>
+        <div id="gf-cl"><p class="muted">Cargando…</p></div></div>`;
+      $('#gf-fe').value = filtros.estado;
+      const pedir = async () => {
+        const qs = new URLSearchParams({ limite: 300, cuenta }); if (filtros.estado) qs.set('estado', filtros.estado); else qs.set('estado', 'CREADO');
+        ['desde', 'hasta', 'q'].forEach((k) => filtros[k] && qs.set(k, filtros[k]));
+        let L; try { L = await api('/api/gastos?' + qs); if (!filtros.estado) { qs.set('estado', 'ANULADO'); L = L.concat(await api('/api/gastos?' + qs)).sort((a, b) => b.id - a.id); } }
+        catch (err) { $('#gf-cl').innerHTML = `<p>⚠️ ${esc(err.message)}</p>`; return; }
+        const tot = L.filter((g) => g.estado === 'CREADO').reduce((t, g) => t + (g.monto || 0), 0);
+        $('#gf-cl').innerHTML = L.length ? `<div class="gf-tot"><span>${L.length} gasto${L.length > 1 ? 's' : ''} de ${esc(nomCuenta(cuenta))}</span><b>${pesos2(tot)}</b></div>
+          <div class="tbl-wrap"><table class="vs-tbl gf-tbl"><thead><tr><th></th><th>Fecha</th><th>Proveedor</th><th class="gf-oc">Categoría</th><th class="num">Monto</th><th class="gf-oc">Fudo</th><th class="gf-oc">Cargó</th><th></th></tr></thead><tbody>${L.map((g) => `<tr class="${g.estado === 'ANULADO' ? 'gf-anulado' : ''}">
+            <td>${g.mini ? `<button class="gf-mini sm" data-ver="${g.id}"><img src="${g.mini}" alt=""></button>` : g.con_foto ? `<button class="btn sec sm" data-ver="${g.id}">📷</button>` : ''}</td>
+            <td>${fmtDia(g.fecha)}</td><td>${esc(g.proveedor || '—')}${g.comprobante ? `<div class="muted gf-chico">${esc(g.comprobante)}</div>` : ''}${g.descripcion ? `<div class="muted gf-chico gf-corta">${esc(g.descripcion)}</div>` : ''}<div class="muted gf-chico gf-solo-cel">${esc(g.categoria || '')}</div></td><td class="gf-oc">${esc(g.categoria || '')}</td>
+            <td class="num"><b>${pesos2(g.monto)}</b><div class="muted gf-chico">${g.estado === 'ANULADO' ? 'Anulado' : g.pagado ? esc(g.medio || 'Pagado') : 'A pagar'}</div></td><td class="gf-oc">#${esc(g.fudo_id || '')}</td>
+            <td class="muted gf-chico gf-oc">${esc(g.enviado_por || g.creado_por || '')}${g.enviado_por && g.creado_por && g.enviado_por !== g.creado_por ? `<br>📷 ${esc(g.creado_por)}` : ''}</td>
+            <td>${g.estado === 'CREADO' ? `<button class="btn sec sm" data-anular="${g.id}">Anular</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+          : '<div class="gf-vacio">No hay gastos cargados desde la app con estos filtros.</div>';
+        $$('#gf-cl [data-ver]').forEach((x) => (x.onclick = () => verFotoGasto(x.dataset.ver)));
+        $$('#gf-cl [data-anular]').forEach((x) => (x.onclick = () => {
+          const g = L.find((y) => y.id === Number(x.dataset.anular));
+          const md = modal(`<h2>Anular gasto en Fudo</h2><p>Se anula en Fudo el gasto #${esc(g.fudo_id)} de <b>${esc(g.proveedor || 'sin proveedor')}</b> por <b>${pesos2(g.monto)}</b> del ${fmtDia(g.fecha)}. La foto queda guardada.</p><div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn danger" id="gf-sian">Anular</button></div>`);
+          $('#gf-sian', md).onclick = async () => { try { await api(`/api/gastos/${g.id}/anular`, { method: 'POST' }); closeModal(); toast('Gasto anulado en Fudo'); pedir(); } catch (err) { toast(err.message, true); } };
+        }));
+      };
+      let tq = null;
+      $('#gf-fd').onchange = (e) => { filtros.desde = e.target.value; pedir(); };
+      $('#gf-fh').onchange = (e) => { filtros.hasta = e.target.value; pedir(); };
+      $('#gf-fe').onchange = (e) => { filtros.estado = e.target.value; pedir(); };
+      $('#gf-fq').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { filtros.q = e.target.value.trim(); pedir(); }, 300); };
+      pedir();
+    }
+
+    // ---------- Resumen del mes (todos los gastos de Fudo) ----------
+    let mesR = (O && O.hoy ? O.hoy : new Date().toISOString()).slice(0, 7);
+    async function vistaResumen() {
+      const nombreMes = (m) => { const s = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
+      const mover = (n) => { const d = new Date(Number(mesR.slice(0, 4)), Number(mesR.slice(5, 7)) - 1 + n, 1); mesR = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; vistaResumen(); };
+      $('#gf-body').innerHTML = `<div class="card gf-res-cab"><div class="gf-mes"><button class="btn sec sm" id="gf-mp">‹</button><b>${nombreMes(mesR)}</b><button class="btn sec sm" id="gf-mn" ${mesR >= O.hoy.slice(0, 7) ? 'disabled' : ''}>›</button></div>
+        <span class="muted gf-chico">Todos los gastos de Fudo de ${esc(nomCuenta(cuenta))}, cargados desde la app o desde Fudo</span></div><div id="gf-res"><div class="card mt"><p class="muted">Leyendo los gastos de Fudo…</p></div></div>`;
+      $('#gf-mp').onclick = () => mover(-1); $('#gf-mn').onclick = () => mover(1);
+      let R; try { R = await api(`/api/gastos/resumen?cuenta=${encodeURIComponent(cuenta)}&mes=${mesR}`); } catch (err) { $('#gf-res').innerHTML = `<div class="card mt"><p>⚠️ ${esc(err.message)}</p></div>`; return; }
+      const barras = (lista, max) => { const tope = Math.max(...lista.map((x) => x.monto), 1); return `<div class="gf-barras">${lista.slice(0, max).map((x) => `<div class="gf-barra" title="${esc(x.nombre)}: ${pesos2(x.monto)} (${x.gastos} gasto${x.gastos > 1 ? 's' : ''})">
+          <span class="gf-barra-n">${esc(String(x.nombre).split('›').pop().trim())}</span><span class="gf-barra-t"><i style="width:${Math.max(1.5, (x.monto / tope) * 100).toFixed(1)}%"></i></span><span class="gf-barra-v">${pesos(x.monto)}</span><span class="gf-barra-p muted">${R.total ? Math.round((x.monto / R.total) * 100) : 0}%</span></div>`).join('')}</div>`; };
+      $('#gf-res').innerHTML = `<div class="gf-tiles mt">
+          <div class="gf-tile"><span>Total del mes</span><b>${pesos(R.total)}</b><small>${R.cantidad} gasto${R.cantidad === 1 ? '' : 's'}</small></div>
+          <div class="gf-tile"><span>Mercadería</span><b>${pesos(R.mercaderia)}</b><small>${R.total ? Math.round((R.mercaderia / R.total) * 100) : 0}% del total</small></div>
+          <div class="gf-tile"><span>A pagar</span><b>${pesos(R.a_pagar)}</b><small>sin pagar todavía</small></div>
+          <div class="gf-tile"><span>Desde la app</span><b>${R.desde_app}</b><small>de ${R.cantidad} gastos</small></div>
+        </div>
+        ${R.cantidad ? `<div class="gf-res-2 mt">
+          <div class="card"><h3>Por categoría</h3>${barras(R.por_categoria, 12)}</div>
+          <div class="card"><h3>Por proveedor</h3>${barras(R.por_proveedor, 10)}<h3 class="mt">Por medio de pago</h3>${barras(R.por_medio, 8)}</div>
+        </div>
+        <div class="card mt"><div class="gf-cab"><h3>Todos los gastos</h3><input id="gf-rq" class="gf-rq" placeholder="Buscar…"></div>
+          <div class="tbl-wrap"><table class="vs-tbl gf-tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th class="gf-oc">Categoría</th><th class="gf-oc">Medio</th><th class="num">Monto</th><th></th></tr></thead><tbody id="gf-rb"></tbody></table></div></div>`
+          : '<div class="card mt"><div class="gf-vacio">No hay gastos en Fudo este mes.</div></div>'}`;
+      const filas = (q) => { const n = (s) => String(s || '').toLowerCase(); const L = R.gastos.filter((g) => !q || [g.proveedor, g.categoria, g.descripcion, g.medio, g.comprobante].some((x) => n(x).includes(q)));
+        $('#gf-rb').innerHTML = L.map((g) => `<tr><td>${fmtDia(g.fecha)}</td><td>${esc(g.proveedor || '—')}${g.descripcion ? `<div class="muted gf-chico gf-corta">${esc(g.descripcion)}</div>` : ''}<div class="muted gf-chico gf-solo-cel">${esc(g.categoria)}</div></td><td class="gf-oc">${esc(g.categoria)}</td>
+          <td class="gf-oc">${g.estado === 'UNPAID' ? `<span class="gf-apagar">A pagar${g.vence ? ' · ' + fmtDia(g.vence) : ''}</span>` : esc(g.medio || '')}</td><td class="num"><b>${pesos2(g.monto)}</b></td>
+          <td>${g.app_id ? `<button class="btn sec sm" data-ver="${g.app_id}" title="Cargado desde la app: ver foto">📷</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin resultados</td></tr>';
+        $$('#gf-rb [data-ver]').forEach((x) => (x.onclick = () => verFotoGasto(x.dataset.ver))); };
+      if (R.cantidad) { filas(''); $('#gf-rq').oninput = (e) => filas(e.target.value.trim().toLowerCase()); }
+    }
+
+    function mostrar() {
+      pintarTabs(null);
+      if (tab === 'borradores') vistaBorradores(); else if (tab === 'cargados' && completo) vistaCargados(); else if (tab === 'resumen' && completo) vistaResumen(); else { tab = 'nuevo'; vistaNuevo(); }
+    }
+    if (!(await cargarOpciones())) return;
+    mesR = O.hoy.slice(0, 7);
+    mostrar(); contarBorradores();
   };
   VIEWS['ventas-semana'] = async (main) => {
     const CK = 'vinilo_vsem';
