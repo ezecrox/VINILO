@@ -3127,7 +3127,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=13');
+      await cargarScript('/pos.js?v=14');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };

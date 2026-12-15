@@ -16,6 +16,8 @@ function fraseCantidad(c, nombre) {
   if (c < 1 && Math.abs(inv - Math.round(inv)) < 0.02 && NUM_TXT[Math.round(inv)]) return `1 ${nombre} cada ${NUM_TXT[Math.round(inv)]} comensales`;
   return `${Number.isInteger(c) ? c : c.toLocaleString('es-AR')} ${nombre} por persona`;
 }
+// Cantidad fija para todo el evento: "Torta de cumpleaños", "Pizza muzzarella (10 en total)"
+const fraseFija = (c, nombre) => (Math.abs(Number(c) - 1) < 1e-9 ? nombre : `${nombre} (${Number.isInteger(Number(c)) ? c : Number(c).toLocaleString('es-AR')} en total)`);
 const punto = (s) => (/[.!?…:)]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 
 /** Calcula costo por línea y precio por persona. precios: Map(producto_id → { nombre, precio }) */
@@ -33,12 +35,13 @@ function calcular(p, precios) {
       let unit = 0;
       if (tipo === 'PRODUCTO') unit = conPrecio[0] || 0;
       if (tipo === 'ELECCION' && conPrecio.length) unit = l.modo === 'MAXIMO' ? Math.max(...conPrecio) : conPrecio.reduce((a, b) => a + b, 0) / conPrecio.length;
-      let pp = unit * cant;
+      const fija = !!l.fija;
+      let pp = fija ? (unit * cant) / personas : unit * cant;
       if (tipo === 'TEXTO') pp = n(l.precio) + n(l.fijo) / personas;
       subtotal += pp;
       let texto = String(l.texto || '').trim();
-      if (tipo === 'PRODUCTO' && !texto) texto = fraseCantidad(cant, prods[0] ? prods[0].nombre || '' : '');
-      if (tipo === 'ELECCION') { const lista = prods.map((x) => x.nombre).filter(Boolean).join(' / '); texto = `${texto || (cant === 1 ? 'A elección' : fraseCantidad(cant, 'a elección'))}: ${lista}`; }
+      if (tipo === 'PRODUCTO' && !texto) texto = (fija ? fraseFija : fraseCantidad)(cant, prods[0] ? prods[0].nombre || '' : '');
+      if (tipo === 'ELECCION') { const lista = prods.map((x) => x.nombre).filter(Boolean).join(' / '); texto = `${texto || (fija ? (cant === 1 ? '1 a elección' : `${cant} a elección (en total)`) : cant === 1 ? 'A elección' : fraseCantidad(cant, 'a elección'))}: ${lista}`; }
       return { tipo, texto: texto ? punto(texto) : '', destacado: !!l.destacado, por_persona: r2(pp) };
     }),
   }));
@@ -69,7 +72,7 @@ module.exports = function registrarPresupuestos({ route, query, tx, fail, permit
       titulo: String(s.titulo || '').slice(0, 60),
       lineas: (Array.isArray(s.lineas) ? s.lineas : []).slice(0, 40).map((l) => ({
         tipo: ['PRODUCTO', 'ELECCION', 'TEXTO'].includes(l.tipo) ? l.tipo : 'TEXTO', productos: (Array.isArray(l.productos) ? l.productos : []).map(Number).filter(Number.isInteger).slice(0, 15),
-        cantidad: Math.max(0.01, Math.min(50, Number(l.cantidad) || 1)), texto: String(l.texto || '').slice(0, 300), modo: l.modo === 'MAXIMO' ? 'MAXIMO' : 'PROMEDIO',
+        fija: !!l.fija, cantidad: l.fija ? Math.max(1, Math.min(5000, Math.round((Number(l.cantidad) || 1) * 100) / 100)) : Math.max(0.01, Math.min(50, Number(l.cantidad) || 1)), texto: String(l.texto || '').slice(0, 300), modo: l.modo === 'MAXIMO' ? 'MAXIMO' : 'PROMEDIO',
         precio: Math.max(0, n(l.precio)), fijo: Math.max(0, n(l.fijo)), destacado: !!l.destacado })),
     }));
     return {

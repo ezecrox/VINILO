@@ -769,3 +769,4 @@ body.navidad .ini-area:hover { border-color: #e8b4b0; }
 .modal .gf-tbl td:first-child { white-space: normal; }
 .modal .gf-corta { max-width: 170px; }
 .modal .gf-tbl th, .modal .gf-tbl td { padding-left: 8px; padding-right: 8px; }
+.pr-cant-fija { border-color: var(--side); color: var(--side); font-weight: 600; }

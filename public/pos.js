@@ -841,7 +841,7 @@
         <div class="row"><div class="f w"><label>Cliente / nombre del presupuesto</label><input id="f-cliente" placeholder="Ej.: Charlie"></div><div class="f"><label>Contacto</label><input id="f-contacto" placeholder="Teléfono o email"></div></div>
         <div class="row" style="margin-top:10px"><div class="f"><label>Ocasión</label><input id="f-ocasion" placeholder="Ej.: Cumpleaños de 30"></div><div class="f"><label>Fecha</label><input id="f-fecha_evento" type="date"></div><div class="f s"><label>Hora</label><input id="f-hora" placeholder="21:00"></div><div class="f s"><label>Personas</label><input id="f-personas" type="number" min="1"></div></div>
         <div class="row" style="margin-top:10px"><div class="f"><label>Precios de</label><select id="f-sucursal_id">${sucs.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></div><div class="f"><label>Estado</label><select id="f-estado">${Object.entries(PRES_EST).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></div><div class="f s"><label>Validez (días)</label><input id="f-validez_dias" type="number" min="1"></div></div></div>
-      <div class="card"><h2>Menú por persona</h2><p class="muted" style="margin-top:-6px">Cada línea puede ser un producto del maestro, una elección entre varios productos o un texto libre. La cantidad es <b>por persona</b>.</p><div id="pr-secs"></div>
+      <div class="card"><h2>Menú por persona</h2><p class="muted" style="margin-top:-6px">Cada línea puede ser un producto del maestro, una elección entre varios productos o un texto libre. La cantidad es <b>por persona</b>, o una <b>cantidad fija</b> para todo el evento (ej.: 1 torta, 10 pizzas).</p><div id="pr-secs"></div>
         <div class="form-actions" style="justify-content:flex-start"><button class="btn sec" id="pr-addsec">+ Sección</button></div></div>
       <div class="card"><h2>Precio</h2><div id="pr-precio"></div>
         <div class="row" style="margin-top:12px"><div class="f s"><label>Ajuste %</label><input id="f-ajuste_pct" type="number" step="1" title="Margen (+) o descuento (−) sobre el costo calculado"></div><div class="f s"><label>Redondear a</label><select id="f-redondeo">${[1, 100, 500, 1000, 5000].map((r) => `<option value="${r}">${r === 1 ? 'Sin redondeo' : pesos(r)}</option>`).join('')}</select></div>
@@ -881,7 +881,11 @@
           const li = Number(ld.dataset.l), l = s.lineas[li];
           const pick = $('[data-pick]', ld); if (pick) pick.onclick = () => elegirProductos(l, l.tipo === 'ELECCION');
           $$('[data-qp]', ld).forEach((x) => (x.onclick = () => { l.productos = l.productos.filter((i) => i !== Number(x.dataset.qp)); pintarSecs(); programar(); }));
-          const cs = $('.pr-cant', ld); if (cs) cs.onchange = async () => { if (cs.value === 'otra') { const v = await pedir('Cantidad por persona', { tipo: 'number', valor: l.cantidad, label: 'Ej.: 0.5 = uno cada dos personas; 2 = dos por persona' }); if (v) l.cantidad = Number(v); } else l.cantidad = Number(cs.value); pintarSecs(); programar(); };
+          const cs = $('.pr-cant', ld); if (cs) cs.onchange = async () => {
+            if (cs.value === 'otra') { const v = await pedir('Cantidad por persona', { tipo: 'number', valor: l.fija ? 1 : l.cantidad, label: 'Ej.: 0.5 = uno cada dos personas; 2 = dos por persona' }); if (v) { l.cantidad = Number(v); l.fija = false; } }
+            else if (cs.value === 'fija') { const v = await pedir('Cantidad fija para todo el evento', { tipo: 'number', valor: l.fija ? l.cantidad : 1, label: 'No depende de cuántas personas vengan. Ej.: 1 torta, 10 pizzas, 3 champagnes' }); if (v && Number(v) > 0) { l.cantidad = Number(v); l.fija = true; } }
+            else if (cs.value !== 'fija-act') { l.cantidad = Number(cs.value); l.fija = false; }
+            pintarSecs(); programar(); };
           const md = $('.pr-modo', ld); if (md) md.onchange = () => { l.modo = md.value; programar(); };
           $$('.pr-num', ld).forEach((i) => (i.oninput = () => { l[i.dataset.k] = Number(i.value) || 0; programar(); }));
           $('.pr-texto', ld).oninput = (e) => { l.texto = e.target.value; programar(); };
@@ -891,7 +895,10 @@
         });
       });
     }
-    function cantSel(l) { const conocida = CANTS.some(([v]) => Math.abs(v - l.cantidad) < 1e-6); return `<select class="pr-cant">${CANTS.map(([v, t]) => `<option value="${v}" ${Math.abs(v - l.cantidad) < 1e-6 ? 'selected' : ''}>${t}</option>`).join('')}${conocida ? '' : `<option value="${l.cantidad}" selected>${cant(l.cantidad)} por persona</option>`}<option value="otra">Otra…</option></select>`; }
+    function cantSel(l) {
+      if (l.fija) return `<select class="pr-cant pr-cant-fija" title="Cantidad fija para todo el evento"><option value="fija-act" selected>${cant(l.cantidad)} en total (fijo)</option><option value="fija">Cambiar cantidad fija…</option>${CANTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}<option value="otra">Otra por persona…</option></select>`;
+      const conocida = CANTS.some(([v]) => Math.abs(v - l.cantidad) < 1e-6);
+      return `<select class="pr-cant">${CANTS.map(([v, t]) => `<option value="${v}" ${Math.abs(v - l.cantidad) < 1e-6 ? 'selected' : ''}>${t}</option>`).join('')}${conocida ? '' : `<option value="${l.cantidad}" selected>${cant(l.cantidad)} por persona</option>`}<option value="otra">Otra por persona…</option><option value="fija">Cantidad fija para el evento…</option></select>`; }
     function elegirProductos(l, multi) {
       const md = C.modal(`<h2>${multi ? 'Opciones a elección' : 'Elegí el producto'}</h2><input id="ep-q" placeholder="Buscar en el maestro de productos…" autocomplete="off"><div id="ep-l" class="ps-cli-l" style="max-height:420px"></div>
         <div class="form-actions"><button class="btn ghost" data-close>Cerrar</button>${multi ? '<button class="btn" id="ep-ok">Listo</button>' : ''}</div>`, { wide: true });
