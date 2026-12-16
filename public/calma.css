@@ -1007,7 +1007,7 @@ body.arbol-fijo .hd-menu { color: var(--accent, #c8281e); }
 .arb-pie a { display: flex; align-items: center; gap: 6px; color: var(--side); text-decoration: none; font-size: .9rem; }
 .arb-pie .ico { width: 16px; height: 16px; }
 .arb-todo { font-size: .8rem; color: var(--muted); }
-@media (max-width: 1179px) { .arb-pin { display: none; } }
+@media (max-width: 899px) { .arb-pin { display: none; } }
 body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !important; }
 /* Ventas por producto */
 .vp-top { align-items: flex-end; flex-wrap: wrap; gap: 10px; }
@@ -1036,3 +1036,11 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .vp-ds b { text-align: right; font-weight: 600; }
 .vp-tcab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .vp-tcab h3 { margin: 0; } .vp-tcab input { max-width: 240px; }
+/* Inicio: el mismo árbol del menú (cuando no está fijo a la derecha) */
+.ini-arbol { background: #fffdf9; border: 1px solid var(--line); border-radius: 18px; padding: 10px 12px; margin-bottom: 18px; box-shadow: var(--sombra); }
+.ini-arbol .arb-a > .arb-n { padding: 9px 8px; }
+.ini-arbol .arb ul ul > li:last-child::after, .ini-arbol .arb ul > li:last-child::after { background: #fffdf9; }
+@media (min-width: 900px) and (max-width: 1279px) { body.arbol-fijo { padding-right: 280px; } .arbol.fijo { width: 280px; } body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: 298px !important; } }
+.ini-arbol .arb-a > .arb-n > b { flex: 1 1 auto; min-width: 0; }
+.ini-arbol .arb-n { width: 100%; }
+.ini-areas.ini-arbol { display: block; }

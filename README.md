@@ -535,7 +535,8 @@ En la compu se arrastran; en el celular, con el botón **⇄ Pasar a…**. Filtr
 
 ### Menú en árbol a la derecha
 - El botón **☰ Menú** abre un árbol a la derecha: Área → Grupo → Módulo, con buscador y contadores.
-- En pantallas anchas (≥1180 px) queda **fijo** a la derecha (📌 para fijar/soltar; se recuerda por usuario en el navegador). Fijo, el acordeón del Inicio se oculta porque el árbol ya muestra todo.
+- En compu y tablet (≥900 px) queda **fijo** a la derecha. 📌 lo suelta o lo vuelve a fijar (se recuerda en el navegador); ✕ lo cierra solo por ahora y vuelve a aparecer al recargar.
+- En el Inicio, cuando el árbol no está fijo (celular o soltado), el menú del Inicio es el mismo árbol; si está fijo, el Inicio no repite el menú.
 - Se abre solo el camino del módulo actual y queda resaltado. En celular es un panel deslizable que se cierra al elegir.
 
 ### Salón: todos los planos en una pantalla

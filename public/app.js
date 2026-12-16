@@ -512,10 +512,10 @@
     }));
   }
   // Menú en árbol a la derecha: área → grupo → módulo. En la compu se puede dejar fijo (📌).
-  const ARB_K = 'vinilo_arbol', ARB_FIJO = 'vinilo_arbol_fijo';
+  const ARB_K = 'vinilo_arbol', ARB_FIJO = 'vinilo_arbol_fijo2';
   const arbAbiertos = () => { try { return new Set(JSON.parse(localStorage.getItem(ARB_K) || '[]')); } catch (_) { return new Set(); } };
   const arbFijoPref = () => { try { const v = localStorage.getItem(ARB_FIJO); return v === null ? true : v === '1'; } catch (_) { return true; } };
-  const arbAncho = () => window.matchMedia('(min-width: 1180px)').matches;
+  const arbAncho = () => window.matchMedia('(min-width: 900px)').matches;
   const moduloActual = () => (location.hash.replace(/^#\/?/, '') || 'inicio').split('?')[0];
   function arbolHTML(areas, abiertos, act) {
     const nodo = (k, cls, titulo, hijos, extra = '') => `<li class="arb-${cls} ${abiertos.has(k) ? 'open' : ''}" data-k="${esc(k)}"><button class="arb-n" aria-expanded="${abiertos.has(k)}"><span class="arb-fl" aria-hidden="true"></span>${titulo}${extra}</button><ul>${hijos}</ul></li>`;
@@ -531,15 +531,19 @@
     // abre el camino hasta el módulo actual
     areas.forEach((x) => x.grupos.forEach((g) => { if (g.items.some((n) => n.id === act)) { abiertos.add(x.id); abiertos.add(`${x.id}/${g.lbl}`); } }));
     $('#arb-l', el).innerHTML = arbolHTML(areas, abiertos, act);
+    activarRamas(el);
+    $$('.arb-h a', el).forEach((a) => (a.onclick = () => { if (!el.classList.contains('fijo')) setTimeout(cerrarMenuCascada, 0); }));
+    const q = $('#arb-q', el); if (q.value) filtrarArbol(q.value);
+    actualizarPill();
+  }
+  // Abrir y cerrar ramas (se recuerda cuáles quedaron abiertas)
+  function activarRamas(el) {
     $$('.arb-n', el).forEach((b) => (b.onclick = () => {
       const li = b.parentElement, abrir = !li.classList.contains('open');
       li.classList.toggle('open', abrir); b.setAttribute('aria-expanded', String(abrir));
       const set = arbAbiertos(); if (abrir) set.add(li.dataset.k); else set.delete(li.dataset.k);
       try { localStorage.setItem(ARB_K, JSON.stringify([...set])); } catch (_) { /* nada */ }
     }));
-    $$('.arb-h a', el).forEach((a) => (a.onclick = () => { if (!el.classList.contains('fijo')) setTimeout(cerrarMenuCascada, 0); }));
-    const q = $('#arb-q', el); if (q.value) filtrarArbol(q.value);
-    actualizarPill();
   }
   function filtrarArbol(txt) {
     const el = $('#arbol'), t = sinAcento(String(txt || '').trim());
@@ -564,7 +568,7 @@
     pintarArbol();
     const a = $('#arbol');
     $('#arb-fondo').onclick = cerrarMenuCascada;
-    $('#arb-x').onclick = () => { try { localStorage.setItem(ARB_FIJO, '0'); } catch (_) { /* nada */ } cerrarMenuCascada(true); };
+    $('#arb-x').onclick = () => cerrarMenuCascada(true);
     $('#arb-pin').onclick = () => {
       const f = !a.classList.contains('fijo'); a.classList.toggle('fijo', f); document.body.classList.toggle('arbol-fijo', f);
       $('#arb-pin').setAttribute('aria-pressed', String(f)); try { localStorage.setItem(ARB_FIJO, f ? '1' : '0'); } catch (_) { /* nada */ }
@@ -607,11 +611,11 @@
     main.innerHTML = `<div class="ini">
       <div class="ini-cab"><div><h1>${saludo}, ${esc(String(S.user.nombre || '').split(' ')[0])}</h1><p class="sub">${hoy.charAt(0).toUpperCase() + hoy.slice(1)} · ¿Qué querés hacer?</p></div>
         <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
-      <div class="cas ini-areas" id="ini-areas">${cascadaHTML(areas, casAbiertas())}</div>
+      <div class="ini-areas ini-arbol" id="ini-areas">${arbolHTML(areas, arbAbiertos(), '')}</div>
       <div class="ini-grid" id="ini-res" hidden>${todos.map(({ n, x }) => tarjetaMod(n, x)).join('')}</div>
       <p class="muted ini-vacio" id="ini-vacio" hidden>No hay módulos con ese nombre.</p>
       <div class="ini-panel" id="ini-panel"><p class="muted">Cargando pendientes…</p></div></div>`;
-    activarCascada($('#ini-areas'));
+    activarRamas($('#ini-areas'));
     VIEWS.panel($('#ini-panel'), true).catch((e) => { const el = $('#ini-panel'); if (el) el.innerHTML = `<p class="muted">No se pudieron cargar los pendientes: ${esc(e.message)}</p>`; });
     const q = $('#ini-q');
     q.oninput = () => {
