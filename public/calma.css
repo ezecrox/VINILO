@@ -887,3 +887,8 @@ body.navidad .ini-area:hover { border-color: #e8b4b0; }
 .fq-ubic-acc { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
 .fq-pie { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 @media (max-width: 700px) { .fq-modos, .fq-cfg-g { grid-template-columns: 1fr; } .fq-hora { font-size: 2.8rem; } }
+.man-video { display: block; width: 100%; max-height: 70vh; border-radius: 10px; background: #f8f2e8; }
+.man-dest { box-shadow: 0 0 0 3px var(--accent, #c8281e); }
+.man-acc { flex-wrap: wrap; }
+.fq-acc { flex-wrap: wrap; }
+@media (max-width: 600px) { .fq-acc .btn { flex: 1 1 100%; } }

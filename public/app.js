@@ -3545,6 +3545,7 @@
 
   // ---------- Manuales ----------
   const MANUALES = [
+    { id: 'fichar', titulo: 'Fichar con QR', para: 'Todo el personal y encargados', desc: 'Fichar la entrada y la salida escaneando el QR del local, ver tus horas, qué hacer si no se registra y cómo poner la pantalla o el QR impreso.', paginas: 8, video: { src: '/manuales/video-fichar.mp4', poster: '/manuales/video-fichar.jpg', dur: '55 s' }, ok: () => true },
     { id: 'empleado', titulo: 'Manual del Empleado', para: 'Todo el personal', desc: 'Ingresar a la app, pedir adelantos, vacaciones y licencias, seguir las solicitudes y ver las horas trabajadas.', paginas: 7, ok: () => true },
     { id: 'programador', titulo: 'Manual del Programador de días', para: 'Quien arma la programación', desc: 'Sucursales, asignación de empleados, grilla semanal, programar uno o varios días y copiar la semana.', paginas: 9, ok: () => puede('programacion') || puede('sucursales') },
     { id: 'conteo', titulo: 'Manual de Conteo de Inventario', para: 'Quien cuenta y quien aplica', desc: 'Crear un conteo, contar desde el celular entre varios, sumar, escanear códigos y revisar y aplicar las diferencias.', paginas: 7, ok: () => puede('contar') || puede('ajustar') },
@@ -3558,8 +3559,16 @@
       <div class="man-grid">${lista.map((m) => `<div class="card man-card">
         <a class="man-tapa" href="/manuales/manual-${m.id}.pdf" target="_blank" rel="noopener"><img src="/manuales/tapa-${m.id}.png" alt="Tapa del ${esc(m.titulo)}" loading="lazy"></a>
         <div class="man-info"><b>${esc(m.titulo)}</b><span class="badge">${esc(m.para)}</span><p>${esc(m.desc)}</p><small class="muted">PDF · ${m.paginas} páginas</small>
-          <div class="man-acc"><a class="btn sm" href="/manuales/manual-${m.id}.pdf" target="_blank" rel="noopener">Ver</a><a class="btn sm sec" href="/manuales/manual-${m.id}.pdf" download="Vinilo - ${esc(m.titulo)}.pdf">Descargar</a></div></div></div>`).join('')}</div>`;
+          <div class="man-acc">${m.video ? `<button class="btn sm" data-video="${m.id}">▶ Video · ${esc(m.video.dur)}</button>` : ''}<a class="btn sm ${m.video ? 'sec' : ''}" href="/manuales/manual-${m.id}.pdf" target="_blank" rel="noopener">${m.video ? 'Manual' : 'Ver'}</a><a class="btn sm sec" href="/manuales/manual-${m.id}.pdf" download="Vinilo - ${esc(m.titulo)}.pdf">Descargar</a></div></div></div>`).join('')}</div>`;
+    $$('[data-video]').forEach((b) => (b.onclick = () => verVideoManual(MANUALES.find((m) => m.id === b.dataset.video))));
+    const q = new URLSearchParams(location.hash.split('?')[1] || ''); const m = MANUALES.find((x) => x.id === q.get('m'));
+    if (m && m.video && q.get('video')) verVideoManual(m);
+    else if (m) { const el = $(`[data-video="${m.id}"]`) || $(`a[href="/manuales/manual-${m.id}.pdf"]`); if (el) { const c = el.closest('.man-card'); c.classList.add('man-dest'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
   };
+  function verVideoManual(m) {
+    modal(`<h2>▶ ${esc(m.titulo)}</h2><video class="man-video" src="${m.video.src}" poster="${m.video.poster}" controls autoplay playsinline preload="metadata"></video>
+      <div class="form-actions"><a class="btn sec" href="/manuales/manual-${m.id}.pdf" target="_blank" rel="noopener">📖 Abrir el manual</a><button class="btn" data-close>Cerrar</button></div>`, { wide: true });
+  }
 
   // ---------- Checklist de apertura y cierre ----------
   const CK_ICO = { APERTURA: '🌅', CIERRE: '🌙', OTRO: '📋' };
@@ -4155,7 +4164,7 @@
     const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     const hoy = new Date();
     let y = hoy.getFullYear(), m = hoy.getMonth(), vista = 'mes';
-    main.innerHTML = `<h1>Mis horas</h1><p class="sub">Tus días programados, tus fichadas del reloj y las horas trabajadas en cada jornada.</p>
+    main.innerHTML = `<h1>Mis horas</h1><p class="sub">Tus días programados, tus fichadas (del reloj o del QR del local) y las horas trabajadas en cada jornada. <a href="#/manuales?m=fichar&video=1">📱 ¿Cómo fichar con QR?</a></p>
       <div id="mh-prog"></div><h2 class="mt" style="margin-top:18px">Horas trabajadas</h2>
       <div class="toolbar">
         <div style="display:flex;gap:6px;align-items:center">
@@ -4219,7 +4228,7 @@
     const s = q.get('s'), t = q.get('t'), h = q.get('h');
     const ayuda = `<div class="card fq-ayuda"><div class="fq-ico">📱</div><h2>Fichá con el QR del local</h2>
       <p>Abrí la cámara del celular y apuntá al código de la <b>pantalla de fichaje</b> (o al QR pegado en el local). Tocá el link y queda registrada tu entrada o salida.</p>
-      ${puede('misHoras') ? '<a class="btn sec" href="#/mis-horas">Ver mis horas</a>' : ''}</div>`;
+      <div class="fq-acc"><a class="btn" href="#/manuales?m=fichar&video=1">▶ Ver el video (1 min)</a>${puede('misHoras') ? '<a class="btn sec" href="#/mis-horas">Ver mis horas</a>' : ''}</div><p class="muted gf-chico" style="margin-top:12px"><a href="/manuales/manual-fichar.pdf" target="_blank" rel="noopener">📖 Manual completo (PDF)</a></p></div>`;
     if (!s || !t || !h) { main.innerHTML = ayuda; return; }
     // que recargar la página no vuelva a fichar
     try { history.replaceState(null, '', '#/fichar'); } catch (_) { /* nada */ }
@@ -4260,7 +4269,7 @@
     const svgDe = async (t) => { const r = await fetch(`/api/fichar/qr.svg?t=${encodeURIComponent(t)}`, { headers: { Authorization: 'Bearer ' + S.token } }); return r.ok ? r.text() : ''; };
     const lindo = (n) => String(n || '').replace(/^VINILO\s+GALP[OÓ]N$/i, 'El Galpón').replace(/^VINILO BAR$/i, 'Vinilo Bar');
     md.innerHTML = `<h2>📱 Fichar con QR</h2>
-      <p class="muted">El personal ficha escaneando un código con su celular (con su usuario de la app). Las fichadas se suman a las del reloj y se ven en esta misma pantalla.</p>
+      <p class="muted">El personal ficha escaneando un código con su celular (con su usuario de la app). Las fichadas se suman a las del reloj y se ven en esta misma pantalla. <a href="#/manuales?m=fichar&video=1">▶ Video</a> · <a href="/manuales/manual-fichar.pdf" target="_blank" rel="noopener">📖 Manual</a> para compartir con el equipo.</p>
       <div class="fq-modos"><div><b>🖥️ Pantalla de fichaje</b> <span class="kb-tag ped">Recomendada</span><p class="muted gf-chico">Una tablet o compu del local muestra un QR que cambia cada 30 segundos: una foto del código no sirve para fichar desde otro lado.</p></div>
         <div><b>🖨️ QR impreso</b><p class="muted gf-chico">Para pegar en la pared. Con la ubicación del local cargada, solo se puede fichar estando ahí (GPS del celular).</p></div></div>
       ${C.sin_legajo ? `<p class="gf-aviso suave">ℹ️ ${C.sin_legajo} usuario${C.sin_legajo === 1 ? '' : 's'} no tiene${C.sin_legajo === 1 ? '' : 'n'} legajo: al fichar por primera vez se les asigna uno de la app (A + número).</p>` : ''}
