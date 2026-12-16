@@ -1198,6 +1198,7 @@ migrate()
     console.log(`Vinilo Almacén escuchando en puerto ${PORT}`);
     fudo.iniciarSincronizacionAutomatica(pool);
     crosschex.iniciarSincronizacionAutomatica(pool); push.iniciarProgramador();
+    setTimeout(() => require('./src/tarea_precios_galpon').correr(pool).catch((e) => console.error('Precios Galpón:', e.message)), 15000);
     setTimeout(pruebaPrecioFudo, 12000);
   }))
   .catch((err) => { console.error('Error al inicializar la base de datos:', err.message || err); process.exit(1); });
