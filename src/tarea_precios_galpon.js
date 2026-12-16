@@ -94,10 +94,10 @@ const CONFIRMADAS = [
   ['216', 8500, 'Cervezas · Peroni Nastro Azzurro 330 ml (alias «Peroni»)'],
 ];
 
-async function aplicar() {
+async function aplicar(lista = CONFIRMADAS) {
   const ps = new Map((await leerProductos()).map((p) => [p.id, p]));
   const out = [];
-  for (const [id, precio, renglon] of CONFIRMADAS) {
+  for (const [id, precio, renglon] of lista) {
     const p = ps.get(String(id));
     if (!p) { out.push({ id, renglon, estado: 'PENDIENTE', nota: 'La ficha ya no existe en Fudo' }); continue; }
     if (Number(p.precio) === Number(precio)) { out.push({ id, renglon, nombre: p.nombre, estado: 'YA_CORRECTO', precio }); continue; }
@@ -121,6 +121,7 @@ async function correr(pool) {
   await paso('precios_galpon_dic26_plan', () => plan(pool));
   await paso('precios_galpon_dic26_lista', async () => (await leerProductos()).map((p) => [p.id, p.nombre, p.categoria, p.precio, p.activo ? 1 : 0]));
   if (CONFIRMADAS.length) await paso('precios_galpon_dic26_aplicar', aplicar);
+  await paso('precios_galpon_dic26_aplicar2', () => aplicar([['213', 17500, 'Vinos · Andeluna 1300 Torrontés Dulce Natural («Andeluna 1300 Torrontes Dulce», única ficha Andeluna)']]));
 }
 
 module.exports = { correr };
