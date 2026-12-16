@@ -107,7 +107,7 @@ module.exports = function reservasFudo({ query }) {
     const { rows } = await query(`SELECT r.*, m.fudo_id AS mesa_fudo FROM reservas r LEFT JOIN pos_mesas m ON m.id = r.mesa_id WHERE r.id = $1`, [id]);
     const r = rows[0]; if (!r) return null;
     const c = await cuentaDeSucursal(r.sucursal_id); if (!c) return null;
-    const marcar = (err) => query(`UPDATE reservas SET fudo_pend = $2, fudo_error = $3, fudo_sync_en = CASE WHEN $3::text IS NULL THEN now() ELSE fudo_sync_en END WHERE id = $1`, [r.id, !!err, err ? String(err).slice(0, 300) : null]);
+    const marcar = (err) => query(`UPDATE reservas SET fudo_pend = $2, fudo_error = $3::text, fudo_sync_en = CASE WHEN $3::text IS NULL THEN now() ELSE fudo_sync_en END WHERE id = $1`, [r.id, !!err, err ? String(err).slice(0, 300) : null]);
     try {
       if (!r.fudo_id) {
         // a Fudo solo van las reservas confirmadas (o que ya llegaron), de ayer en adelante
