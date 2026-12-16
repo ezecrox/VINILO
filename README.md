@@ -528,3 +528,7 @@ En la compu se arrastran; en el celular, con el botón **⇄ Pasar a…**. Filtr
 - **QR impreso** (fijo, para la pared): si el local tiene la ubicación cargada ("📍 Estoy en el local: usar mi ubicación"), exige que el celular esté dentro del radio (GPS). Opcionalmente la ubicación se puede pedir también con la pantalla. "Cambiar códigos" invalida el QR impreso y el link de la pantalla.
 - Las fichadas van a la tabla `fichadas` (como las del reloj CrossChex, `device_sn = 'QR-<local>'`), por legajo: quien no tiene legajo recibe uno de la app (`A<id>`). La entrada o salida sale del orden de las fichadas de la jornada (mismo corte nocturno que el reloj). Dos escaneos en menos de 2 minutos cuentan como uno.
 - **Manual y video:** `public/manuales/manual-fichar.pdf` (8 páginas) y `public/manuales/video-fichar.mp4` (55 s), en **Configuración → Manuales** (botón ▶ Video) y enlazados desde Fichar, Mis horas y la configuración del QR. El servidor de archivos responde pedidos por partes (Range) para que los videos anden en iPhone.
+
+## Menú en cascada
+
+`AREAS` (en `public/app.js`) ordena los módulos en **área → grupo → módulo**. El inicio los muestra como acordeón (cada área se abre y muestra sus grupos; recuerda cuáles quedaron abiertas) y el botón **☰ Menú** del encabezado abre el mismo menú desde cualquier pantalla: en la compu, las áreas a la izquierda y sus grupos al costado al pasar el mouse; en el celular, como acordeón. Los avisos (pendientes) se ven en el área y en cada módulo.

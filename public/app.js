@@ -198,6 +198,7 @@
   // ---------- Navegación ----------
   const ICON_PATHS = {
     panel: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    fichar: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3M14 21h3M21 14v2"/>',
     kanban: '<rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="9.5" y="3" width="5" height="12" rx="1.5"/><rect x="16" y="3" width="5" height="8" rx="1.5"/>',
     stock: '<path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
     pedidos: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h3"/>',
@@ -332,7 +333,7 @@
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
     cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
-    gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
+    gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
@@ -340,7 +341,7 @@
     reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
     hornos: 'Juego para la pantalla', laberinto: 'Juego para la pantalla', karts: 'Carreras con el celular', manuales: 'Cómo se usa cada parte',
   };
-  const pillHtml = (n) => `${n.pill ? '<span class="pill" id="pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill" id="pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill" id="pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill" id="pill-solg" hidden></span>' : ''}${n.pillGs ? '<span class="pill" id="pill-gs" hidden></span>' : ''}`;
+  const pillHtml = (n) => `${n.pill ? '<span class="pill pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill pill-solg" hidden></span>' : ''}${n.pillGs ? '<span class="pill pill-gs" hidden></span>' : ''}`;
   function navVisible() { return NAV.filter((n) => !n.ok || n.ok()).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)); }
   const salir = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (_) { /* igual salimos */ } logout(); };
 
@@ -407,10 +408,12 @@
         <nav class="hd-mod" id="hd-mod" aria-live="polite"></nav>
         <span class="hd-esp"></span>
         <button class="hd-xmas" id="hd-xmas" title="Modo Navidad" aria-label="Modo Navidad" aria-pressed="false">🎄</button>
+        <button class="hd-home hd-menu" id="hd-menu" aria-haspopup="menu" aria-expanded="false" title="Menú"><span class="hd-ham" aria-hidden="true"><i></i><i></i><i></i></span><span>Menú</span></button>
         <a class="hd-home" id="hd-home" href="#/inicio">${icono('panel')}<span>Inicio</span></a>
         <button class="hd-user" id="user-btn" aria-label="Mi cuenta"><i>${esc(iniciales)}</i><span><b>${esc(S.user.nombre)}</b><small>${esc(S.user.rol_nombre || ROL_LBL[S.user.rol] || S.user.rol)}${S.user.proveedor ? ' · ' + esc(S.user.proveedor) : ''}</small></span></button>
       </header>
       <main id="main"></main>`;
+    $('#hd-menu').onclick = abrirMenuCascada;
     $('#user-btn').onclick = () => {
       const m = modal(`<h2>${esc(S.user.nombre)}</h2><p class="sub" style="margin-top:-6px">${esc(S.user.rol_nombre || S.user.rol)} · usuario <b>${esc(S.user.username)}</b></p>
         <div class="form-actions" style="justify-content:stretch;flex-direction:column;gap:10px">
@@ -429,64 +432,118 @@
 
 
   async function actualizarPill() {
+    const hay = (k) => !!document.querySelector('.pill-' + k);
+    const poner = (k, n) => document.querySelectorAll('.pill-' + k).forEach((p) => { p.textContent = n; p.hidden = !n; });
     try {
-      if (puede('verPedidos')) {
-        const pend = await api('/api/pedidos?estado=PENDIENTE');
-        const pill = $('#pill-ped');
-        if (pill) { pill.textContent = pend.length; pill.hidden = pend.length === 0; }
-      }
-      const pillSg = $('#pill-solg');
-      if (pillSg) {
-        const r = await api('/api/solicitudes?todas=1&estado=PENDIENTE');
-        const n = r.solicitudes.filter((x) => x.usuario_id !== S.user.id).length;
-        pillSg.textContent = n; pillSg.hidden = n === 0;
-      }
-      const pillCf = $('#pill-cf');
-      if (pillCf && puede('consumir')) {
-        const cf = await api('/api/consumos-fudo');
-        const n = cf.importaciones.filter((i) => i.estado === 'BORRADOR').length;
-        pillCf.textContent = n; pillCf.hidden = n === 0;
-      }
-      const pillGs = $('#pill-gs');
-      if (pillGs && puede('gastos')) {
-        const g = await api('/api/gastos/pendientes');
-        pillGs.textContent = g.borradores; pillGs.hidden = !g.borradores;
-      }
-      const pillOc = $('#pill-oc');
-      if (pillOc) {
+      if (hay('ped') && puede('verPedidos')) poner('ped', (await api('/api/pedidos?estado=PENDIENTE')).length);
+      if (hay('solg')) { const r = await api('/api/solicitudes?todas=1&estado=PENDIENTE'); poner('solg', r.solicitudes.filter((x) => x.usuario_id !== S.user.id).length); }
+      if (hay('cf') && puede('consumir')) { const cf = await api('/api/consumos-fudo'); poner('cf', cf.importaciones.filter((i) => i.estado === 'BORRADOR').length); }
+      if (hay('gs') && puede('gastos')) poner('gs', (await api('/api/gastos/pendientes')).borradores);
+      if (hay('oc')) {
         // Proveedor: pedidos confirmados por entregar · Receptor: por recibir · Compras: borradores por confirmar
         const ocs = await api('/api/oc?estado=ABIERTAS');
-        const n = ocs.filter((o) => (puede('compras') ? o.estado === 'BORRADOR' : ['CONFIRMADA', 'PARCIAL'].includes(o.estado))).length;
-        pillOc.textContent = n; pillOc.hidden = n === 0;
+        poner('oc', ocs.filter((o) => (puede('compras') ? o.estado === 'BORRADOR' : ['CONFIRMADA', 'PARCIAL'].includes(o.estado))).length);
       }
     } catch (_) { /* ignore */ }
   }
 
   const VIEWS = {};
   // Áreas del inicio: agrupan los módulos para no mostrar todo junto
+  // Áreas → grupos → módulos (el menú en cascada sale de acá)
   const AREAS = [
-    { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Salón, mostrador, delivery, caja y facturación', mods: ['salon', 'mostrador', 'delivery', 'online', 'reservas', 'cocina', 'cartas', 'canillas', 'caja', 'cuentas', 'ventas', 'ventas-semana', 'presupuestos', 'pos-config'] },
-    { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Productos, almacenes, stock, transferencias y notas de pedido', mods: ['kanban', 'stock', 'productos', 'costos', 'almacenes', 'pedidos', 'transferencia', 'recepcion', 'consumo', 'consumos-fudo', 'produccion', 'conteo', 'ajuste', 'stock-texto', 'movimientos'] },
-    { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Pedidos a proveedores, gastos y proveedores', mods: ['gastos', 'compras', 'proveedores'] },
-    { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Turnos, horas, solicitudes y checklists', mods: ['mis-solicitudes', 'mis-horas', 'mis-consumos', 'checklist', 'programacion', 'horas', 'solicitudes', 'consumos-personal'] },
-    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tablero en vivo, ventas por semana y avisos para el equipo', mods: ['tablero', 'ventas-semana', 'gastos', 'avisos'] },
-    { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', mods: ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts'] },
-    { id: 'config', lbl: 'Configuración', ico: 'usuarios', desc: 'Sucursales, usuarios, notificaciones y ayuda', mods: ['sucursales', 'usuarios', 'notificaciones', 'reseteo', 'manuales'] },
-  ];
+    { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Atención, reservas, caja y cartas', grupos: [
+      ['Atender', ['salon', 'mostrador', 'delivery', 'online', 'cocina']],
+      ['Reservas y eventos', ['reservas', 'presupuestos']],
+      ['Caja y cobros', ['caja', 'cuentas']],
+      ['Carta y canillas', ['cartas', 'canillas']],
+      ['Reportes y ajustes', ['ventas', 'pos-config']]] },
+    { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Tablero, stock, movimientos y productos', grupos: [
+      ['Tablero', ['kanban']],
+      ['Stock', ['stock', 'movimientos', 'conteo', 'ajuste', 'stock-texto']],
+      ['Mover mercadería', ['pedidos', 'transferencia', 'recepcion', 'consumo', 'produccion', 'consumos-fudo']],
+      ['Productos y almacenes', ['productos', 'costos', 'almacenes']]] },
+    { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Proveedores, pedidos y gastos', grupos: [
+      ['Proveedores', ['compras', 'proveedores']],
+      ['Gastos', ['gastos']]] },
+    { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Lo tuyo, el local y el equipo', grupos: [
+      ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos']],
+      ['En el local', ['checklist', 'programacion']],
+      ['El equipo', ['horas', 'solicitudes', 'consumos-personal']]] },
+    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tableros, ventas por semana y avisos', grupos: [
+      ['Tableros', ['tablero', 'ventas-semana']],
+      ['Comunicación', ['avisos']]] },
+    { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', grupos: [
+      ['Vinilo Coins', ['coins', 'bolsa']],
+      ['Juegos', ['pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts']]] },
+    { id: 'config', lbl: 'Configuración', ico: 'usuarios', desc: 'Usuarios, locales, avisos y ayuda', grupos: [
+      ['La empresa', ['sucursales', 'usuarios', 'notificaciones', 'reseteo']],
+      ['Ayuda', ['manuales']]] },
+  ].map((x) => ({ ...x, mods: x.grupos.flatMap(([, m]) => m) }));
   const areaDe = (id) => AREAS.find((x) => x.mods.includes(id));
   function areasVisibles() {
     const vis = NAV.filter((n) => n.id && (!n.ok || n.ok()));
-    return AREAS.map((x) => ({ ...x, items: x.mods.map((m) => vis.find((n) => n.id === m)).filter(Boolean) })).filter((x) => x.items.length);
+    const de = (ids) => ids.map((m) => vis.find((n) => n.id === m)).filter(Boolean);
+    return AREAS.map((x) => ({ ...x, items: de(x.mods), grupos: x.grupos.map(([lbl, ids]) => ({ lbl, items: de(ids) })).filter((g) => g.items.length) })).filter((x) => x.items.length);
   }
   const sinAcento = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const tarjetaMod = (n, area) => `<a class="ini-mod" href="#/${n.id}" data-t="${esc(sinAcento(n.lbl + ' ' + (DESC[n.id] || '') + ' ' + (area ? area.lbl : '')))}"><span class="ini-ico">${icono(n.id)}</span><span class="ini-txt"><b>${esc(n.lbl)}</b>${DESC[n.id] ? `<small>${esc(DESC[n.id])}</small>` : ''}</span>${pillHtml(n)}</a>`;
+  // Menú en cascada: área → grupo → módulo
+  const CAS_K = 'vinilo_cascada';
+  const casAbiertas = () => { try { return new Set(JSON.parse(localStorage.getItem(CAS_K) || '[]')); } catch (_) { return new Set(); } };
+  const casGuardar = (set) => { try { localStorage.setItem(CAS_K, JSON.stringify([...set])); } catch (_) { /* nada */ } };
+  const casMod = (n) => `<a class="cas-m" href="#/${n.id}"><span class="cas-mi">${icono(n.id)}</span><span class="cas-mt"><b>${esc(n.lbl)}</b>${DESC[n.id] ? `<small>${esc(DESC[n.id])}</small>` : ''}</span>${pillHtml(n)}</a>`;
+  function cascadaHTML(areas, abiertas, { compacta = false } = {}) {
+    return areas.map((x) => `<section class="cas-a ${abiertas.has(x.id) ? 'open' : ''}" data-area="${x.id}">
+      <button class="cas-h" aria-expanded="${abiertas.has(x.id)}"><span class="ini-ico">${icono(x.ico)}</span><span class="cas-ht"><b>${esc(x.lbl)}</b>${compacta ? '' : `<small>${esc(x.desc)}</small>`}</span>
+        <span class="cas-n">${x.items.length}</span>${x.items.map(pillHtml).join('')}<span class="cas-chev" aria-hidden="true">›</span></button>
+      <div class="cas-b">${x.grupos.map((g) => `<div class="cas-g">${x.grupos.length > 1 ? `<h4>${esc(g.lbl)}</h4>` : ''}<div class="cas-l">${g.items.map(casMod).join('')}</div></div>`).join('')}</div>
+    </section>`).join('');
+  }
+  function activarCascada(raiz, { unaSola = false, guardar = true } = {}) {
+    $$('.cas-h', raiz).forEach((b) => (b.onclick = () => {
+      const sec = b.closest('.cas-a'), abrir = !sec.classList.contains('open');
+      if (unaSola) $$('.cas-a.open', raiz).forEach((o) => { if (o !== sec) { o.classList.remove('open'); $('.cas-h', o).setAttribute('aria-expanded', 'false'); } });
+      sec.classList.toggle('open', abrir); b.setAttribute('aria-expanded', String(abrir));
+      if (guardar) { const set = new Set($$('.cas-a.open', raiz).map((o) => o.dataset.area)); casGuardar(set); }
+      if (abrir && unaSola) setTimeout(() => sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+    }));
+  }
+  // Menú del encabezado: en la compu, áreas a la izquierda y sus grupos al costado; en el celular, acordeón
+  function abrirMenuCascada() {
+    if ($('#cas-menu')) return cerrarMenuCascada();
+    const areas = areasVisibles(); if (!areas.length) return;
+    const actual = (location.hash.replace(/^#\/?/, '') || 'inicio').split('?')[0];
+    const areaAct = (areas.find((x) => x.mods.includes(actual)) || areas[0]).id;
+    const fondo = document.createElement('div'); fondo.id = 'cas-menu'; fondo.className = 'casm-fondo';
+    fondo.innerHTML = `<div class="casm" role="menu">
+      <div class="casm-izq">${areas.map((x) => `<button class="casm-a ${x.id === areaAct ? 'on' : ''}" data-a="${x.id}"><span class="ini-ico">${icono(x.ico)}</span><b>${esc(x.lbl)}</b>${x.items.map(pillHtml).join('')}<span class="cas-chev">›</span></button>`).join('')}
+        <a class="casm-ini" href="#/inicio">${icono('panel')}Ir al inicio</a></div>
+      <div class="casm-der" id="casm-der"></div>
+      <div class="casm-cel">${cascadaHTML(areas, new Set([areaAct]), { compacta: true })}</div>
+    </div>`;
+    document.body.appendChild(fondo);
+    const der = $('#casm-der');
+    const mostrar = (id) => { const x = areas.find((a) => a.id === id); $$('.casm-a', fondo).forEach((b) => b.classList.toggle('on', b.dataset.a === id));
+      der.innerHTML = `<div class="casm-tit"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></div>${x.grupos.map((g) => `<div class="cas-g">${x.grupos.length > 1 ? `<h4>${esc(g.lbl)}</h4>` : ''}<div class="cas-l">${g.items.map(casMod).join('')}</div></div>`).join('')}`; };
+    mostrar(areaAct);
+    $$('.casm-a', fondo).forEach((b) => { b.onmouseenter = () => mostrar(b.dataset.a); b.onclick = () => mostrar(b.dataset.a); b.onfocus = () => mostrar(b.dataset.a); });
+    activarCascada($('.casm-cel', fondo), { unaSola: true, guardar: false });
+    fondo.onclick = (e) => { if (e.target === fondo || e.target.closest('a')) cerrarMenuCascada(); };
+    document.addEventListener('keydown', escMenuCascada);
+    actualizarPill();
+    $('#hd-menu').setAttribute('aria-expanded', 'true');
+  }
+  function escMenuCascada(e) { if (e.key === 'Escape') cerrarMenuCascada(); }
+  function cerrarMenuCascada() { const m = $('#cas-menu'); if (m) m.remove(); document.removeEventListener('keydown', escMenuCascada); const b = $('#hd-menu'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  window.addEventListener('hashchange', cerrarMenuCascada);
+
   VIEWS.inicio = async (main) => {
     const areas = areasVisibles();
     const aid = (location.hash.match(/[?&]a=([\w-]+)/) || [])[1];
     const area = areas.find((x) => x.id === aid);
     if (area) {
       main.innerHTML = `<div class="ini"><div class="ini-cab"><div><a class="ini-volver" href="#/inicio">← Inicio</a><h1>${esc(area.lbl)}</h1><p class="sub">${esc(area.desc)}</p></div></div>
-        <div class="ini-grid" data-area="${area.id}">${area.items.map((n) => tarjetaMod(n, area)).join('')}</div></div>`;
+        ${area.grupos.map((g) => `<div class="ini-sec">${area.grupos.length > 1 ? `<h2>${esc(g.lbl)}</h2>` : ''}<div class="ini-grid" data-area="${area.id}">${g.items.map((n) => tarjetaMod(n, area)).join('')}</div></div>`).join('')}</div>`;
       return;
     }
     // Un área con un solo módulo abre el módulo directo
@@ -496,12 +553,11 @@
     main.innerHTML = `<div class="ini">
       <div class="ini-cab"><div><h1>${saludo}, ${esc(String(S.user.nombre || '').split(' ')[0])}</h1><p class="sub">${hoy.charAt(0).toUpperCase() + hoy.slice(1)} · ¿Qué querés hacer?</p></div>
         <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
-      <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : x.id === 'logistica' && x.items.some((n) => n.id === 'kanban') ? '#/kanban' : `#/inicio?a=${x.id}`}">
-        <span class="ini-ico">${icono(x.ico)}</span><span class="ini-txt"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></span>
-        ${x.items.map(pillHtml).join('')}</a>`).join('')}</div>
+      <div class="cas ini-areas" id="ini-areas">${cascadaHTML(areas, casAbiertas())}</div>
       <div class="ini-grid" id="ini-res" hidden>${todos.map(({ n, x }) => tarjetaMod(n, x)).join('')}</div>
       <p class="muted ini-vacio" id="ini-vacio" hidden>No hay módulos con ese nombre.</p>
       <div class="ini-panel" id="ini-panel"><p class="muted">Cargando pendientes…</p></div></div>`;
+    activarCascada($('#ini-areas'));
     VIEWS.panel($('#ini-panel'), true).catch((e) => { const el = $('#ini-panel'); if (el) el.innerHTML = `<p class="muted">No se pudieron cargar los pendientes: ${esc(e.message)}</p>`; });
     const q = $('#ini-q');
     q.oninput = () => {
