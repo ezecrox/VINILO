@@ -60,6 +60,8 @@ const minServicio = (cfg, hora) => { const d = aMin(cfg.res_desde), m = aMin(hor
 
 module.exports = function reservas({ route, query, tx, fail, permitir, toInt, str }) {
   const push = require('./push');
+  const rf = require('./reservas_fudo')({ query });
+  const aFudo = (id) => rf.despues(id).catch((e) => ({ error: e.message })); // manda a Fudo lo que cambió en la app
   const intentos = new Map();
   const limitar = (clave, max, ms) => { const t = Date.now(); const h = (intentos.get(clave) || []).filter((x) => t - x < ms); if (h.length >= max) fail(429, 'Demasiados intentos. Probá de nuevo en un rato.'); h.push(t); intentos.set(clave, h); };
   const ipDe = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 60);
@@ -159,6 +161,7 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'WEB',$13) RETURNING *`,
       [cfg.sucursal_id, token, tipo, fecha, hora, personas, nombre, celular, email, str(body.ocasion, 40), str(body.comentario, 500), estado, coinsId]);
     const fTxt = new Date(`${fecha}T12:00:00Z`).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+    if (estado === 'CONFIRMADA') aFudo(Number(rows[0].id));
     avisar(cfg.sucursal_id, tipo === 'EVENTO' ? '🎉 Consulta de evento' : estado === 'CONFIRMADA' ? '📅 Nueva reserva' : '📅 Reserva para confirmar',
       `${nombre} · ${personas} ${personas === 1 ? 'persona' : 'personas'} · ${fTxt} ${hora} · ${cfg.nombre}`);
     return salida(rows[0], cfg);
@@ -175,6 +178,7 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
     const { rows } = await query("UPDATE reservas SET estado = 'CANCELADA', cancelada_por = 'CLIENTE', actualizado_en = now() WHERE token = $1 AND estado IN ('PENDIENTE','CONFIRMADA') RETURNING *", [String(params.token).slice(0, 40)]);
     if (!rows[0]) fail(409, 'Esa reserva ya no se puede cancelar');
     const cfg = await local(rows[0].sucursal_id);
+    if (rows[0].fudo_id) aFudo(Number(rows[0].id));
     avisar(cfg.sucursal_id, '❌ Reserva cancelada', `${rows[0].nombre} canceló · ${hhmm(rows[0].hora)} · ${Number(rows[0].personas)} personas`);
     return salida(rows[0], cfg);
   }, { auth: false });
@@ -183,7 +187,8 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
   const sucOk = (user, suc) => { suc = Number(suc); if (!suc) fail(400, 'Elegí la sucursal'); if (user.sucursales && !user.sucursales.map(Number).includes(suc)) fail(403, 'No tenés acceso a esa sucursal'); return suc; };
   const sucursalesDe = async (user) => (await query('SELECT id, nombre FROM sucursales WHERE activo ORDER BY id')).rows.map((s) => ({ id: Number(s.id), nombre: s.nombre })).filter((s) => !user.sucursales || user.sucursales.map(Number).includes(s.id));
   const staff = (r) => ({ ...salida(r), celular: r.celular, email: r.email, origen: r.origen, mesa_id: r.mesa_id ? Number(r.mesa_id) : null, mesa: r.mesa || null, nota_interna: r.nota_interna,
-    coins: r.coins_codigo ? { codigo: r.coins_codigo, nivel: r.coins_nivel || null } : null, cancelada_por: r.cancelada_por, usuario: r.usuario || null, actualizado_en: r.actualizado_en });
+    coins: r.coins_codigo ? { codigo: r.coins_codigo, nivel: r.coins_nivel || null } : null, cancelada_por: r.cancelada_por, usuario: r.usuario || null, actualizado_en: r.actualizado_en,
+    fudo: r.fudo_id ? { id: r.fudo_id, pendiente: r.fudo_pend === true || r.fudo_pend === 't', error: r.fudo_error || null } : (r.fudo_error ? { id: null, pendiente: true, error: r.fudo_error } : null) });
 
   route('GET', '/api/reservas', async ({ user, url }) => {
     permitir(user, 'reservas');
@@ -202,7 +207,7 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
       sucursales: sucs, sucursal: suc, fecha, hoy: ahoraBA().fecha, config: cfg, pendientes: Number(pend[0].n),
       reservas: rows.map(staff), proximos: prox.map((x) => ({ fecha: String(x.fecha instanceof Date ? x.fecha.toISOString() : x.fecha).slice(0, 10), reservas: Number(x.n), personas: Number(x.p || 0), pendientes: Number(x.pend) })),
       mesas: mesas.map((m) => ({ id: Number(m.id), nombre: m.nombre, sector: m.sector, capacidad: Number(m.capacidad) })),
-      turnos: turnosDe(cfg).map(deMin),
+      turnos: turnosDe(cfg).map(deMin), fudo: await rf.estado(suc),
     };
   });
   route('POST', '/api/reservas', async ({ user, body }) => {
@@ -218,7 +223,25 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
       [suc, token, body.tipo === 'EVENTO' ? 'EVENTO' : 'MESA', fecha, hora, personas, nombre, String(body.celular || '').replace(/[^\d+]/g, '').slice(0, 20) || null, str(body.email, 120),
         str(body.ocasion, 40), str(body.comentario, 500), body.estado === 'PENDIENTE' ? 'PENDIENTE' : 'CONFIRMADA', ['TELEFONO', 'LOCAL', 'WHATSAPP'].includes(body.origen) ? body.origen : 'TELEFONO',
         toInt(body.mesa_id) || null, str(body.nota_interna, 500), user.id]);
-    return { id: Number(rows[0].id), token: rows[0].token };
+    return { id: Number(rows[0].id), token: rows[0].token, fudo: await aFudo(Number(rows[0].id)) };
+  });
+  // Traer ya de Fudo (y mandar lo pendiente)
+  route('POST', '/api/reservas/fudo', async ({ user, body }) => {
+    permitir(user, 'reservas');
+    const sucs = (await sucursalesDe(user)).map((x) => x.id);
+    const suc = toInt(body.sucursal_id);
+    return { resultado: await rf.sincronizar(suc ? [sucOk(user, suc)] : sucs) };
+  });
+  // Reservas de hoy de todos los locales del usuario (para el Panel)
+  route('GET', '/api/reservas/hoy', async ({ user }) => {
+    permitir(user, 'reservas');
+    const sucs = await sucursalesDe(user), hoy = ahoraBA().fecha;
+    const { rows } = await query(`SELECT r.*, m.nombre AS mesa, u.nombre AS usuario, cc.codigo AS coins_codigo FROM reservas r
+      LEFT JOIN pos_mesas m ON m.id = r.mesa_id LEFT JOIN usuarios u ON u.id = r.usuario_id LEFT JOIN coins_clientes cc ON cc.id = r.coins_cliente_id
+      WHERE r.fecha = $1 AND r.sucursal_id = ANY(string_to_array($2, ',')::int[]) ORDER BY r.hora, r.id`, [hoy, sucs.map((x) => x.id).join(',') || '0']);
+    const { rows: pend } = await query(`SELECT count(*) AS n FROM reservas WHERE estado = 'PENDIENTE' AND fecha >= $1 AND sucursal_id = ANY(string_to_array($2, ',')::int[])`, [hoy, sucs.map((x) => x.id).join(',') || '0']);
+    const fudoEst = {}; for (const x of sucs) fudoEst[x.id] = await rf.estado(x.id);
+    return { hoy, sucursales: sucs.map((x) => ({ ...x, fudo: fudoEst[x.id] })), pendientes: Number(pend[0].n), reservas: rows.map((r) => ({ ...staff(r), sucursal_id: Number(r.sucursal_id) })) };
   });
   // Configuración de la web y de las reservas de cada local
   route('GET', '/api/reservas/config', async ({ user, url }) => {
@@ -268,7 +291,9 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
     if (v('nombre') && !set.nombre) fail(400, 'Poné el nombre');
     const ks = Object.keys(set); if (!ks.length) return { ok: true };
     await query(`UPDATE reservas SET ${ks.map((k, i) => `${k} = $${i + 2}`).join(', ')}, actualizado_en = now() WHERE id = $1`, [r.id, ...ks.map((k) => set[k])]);
-    return { ok: true };
+    // a Fudo solo le importan fecha, hora, personas, estado y mesa
+    const fudo = ['estado', 'fecha', 'hora', 'personas', 'mesa_id'].some((k) => k in set) ? await aFudo(r.id) : null;
+    return { ok: true, fudo };
   });
 
 };

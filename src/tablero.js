@@ -210,28 +210,7 @@ async function diagnostico(cta) {
   } catch (e) { console.warn(`Tablero/Fudo diagnóstico (${cta.nombre}) falló:`, e.message); }
 }
 
-// Diagnóstico (temporal): reservas en la API de Fudo (no está en la documentación)
-async function diagnosticoReservas() {
-  for (const cta of fudo.cuentasTablero()) {
-    const enviar = cta.get.enviar || fudo.fudoEnviar;
-    const log = (et, x) => { const t = JSON.stringify(x); for (let k = 0; k < Math.min(t.length, 7200); k += 1800) console.log(`Fudo reservas2 ${et}.${k / 1800} (${cta.nombre}):`, t.slice(k, k + 1800)); };
-    try {
-      const r1 = await enviar('GET', '/reservations?page[size]=1&fields[reservation]=zzz');
-      log('campos', r1.body);
-      const det = JSON.stringify(r1.body); const m = /\^\(\(([^)]*)\)/.exec(det); const campos = m ? m[1].split('|') : [];
-      for (const f of ['date', 'status', 'state', 'createdAt', 'zzz']) { const r = await enviar('GET', `/reservations?page[size]=1&filter[${f}]=eq.zzz`); log('filtro ' + f, r.body); }
-      if (campos.length) {
-        const r2 = await cta.get('/reservations', { 'page[size]': 3, sort: '-id', 'fields[reservation]': campos.join(','), include: 'customer,assignedRoom,requestedRoom,tables.room' }).catch((e) => ({ error: e.message }));
-        log('datos', r2);
-      }
-      const r3 = await enviar('POST', '/reservations', { data: { type: 'Reservation', attributes: { date: '1900-01-01', partySize: -1 }, relationships: {} } });
-      log('post', r3.body);
-    } catch (e) { console.log('Fudo reservas2 ERR', e.message); }
-  }
-}
-
 module.exports = function registrarTablero({ route, query, fail, permitir }) {
-  setTimeout(diagnosticoReservas, 8000);
   setTimeout(() => fudo.cuentasTablero().forEach((c, i) => setTimeout(() => diagnostico(c), i * 3000)), 8000);
   const cuenta = async (q, user) => { if (!fudo.cuentasTablero().length) fail(400, 'Fudo no está configurado: cargá FUDO_API_KEY y FUDO_API_SECRET.');
     const cs = await fudo.cuentasDeUsuario({ query }, user); if (!cs.length) fail(403, 'Tu sucursal no tiene una cuenta de Fudo asociada');

@@ -727,6 +727,44 @@
         <div class="form-actions"><button class="btn" data-close>Cerrar</button></div>`); }));
   };
 
+  // ---------- Panel: reservas de hoy (de la app y de Fudo) ----------
+  const RV_EST = { PENDIENTE: 'Por confirmar', CONFIRMADA: 'Confirmada', CANCELADA: 'Cancelada', LLEGO: 'Llegó', NO_VINO: 'No vino' };
+  async function reservasHoyPanel(el, conFudo = true) {
+    let D; try { D = await api('/api/reservas/hoy'); } catch (_) { el.innerHTML = ''; return; }
+    if (!el.isConnected) return;
+    const lindo = (n) => String(n || '').replace(/^VINILO\s+GALP[OÓ]N$/i, 'El Galpón').replace(/^VINILO BAR$/i, 'Vinilo Bar');
+    const nomSuc = new Map(D.sucursales.map((x) => [x.id, lindo(x.nombre)]));
+    const varios = new Set(D.reservas.map((r) => r.sucursal_id)).size > 1 || D.sucursales.length > 1;
+    const act = D.reservas.filter((r) => ['PENDIENTE', 'CONFIRMADA', 'LLEGO'].includes(r.estado));
+    const pers = act.reduce((a, r) => a + r.personas, 0), llegaron = D.reservas.filter((r) => r.estado === 'LLEGO').length;
+    const ahora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
+    const prox = D.reservas.find((r) => ['PENDIENTE', 'CONFIRMADA'].includes(r.estado) && r.hora >= ahora);
+    const porLocal = D.sucursales.map((x) => ({ n: nomSuc.get(x.id), r: act.filter((r) => r.sucursal_id === x.id) })).filter((x) => x.r.length);
+    const conFudoAlguno = D.sucursales.some((x) => x.fudo && x.fudo.conectada);
+    el.innerHTML = `<section class="card ph-res">
+      <div class="ph-res-cab"><div><h2>📅 Reservas de hoy</h2>
+        <p class="muted">${act.length ? `<b>${act.length}</b> reserva${act.length === 1 ? '' : 's'} · <b>${pers}</b> personas${llegaron ? ` · ${llegaron} ya llegaron` : ''}${varios && porLocal.length ? ` · ${porLocal.map((x) => `${esc(x.n)}: ${x.r.reduce((a, r) => a + r.personas, 0)}`).join(' · ')}` : ''}` : 'No hay reservas para hoy.'}${conFudoAlguno ? ' · <span title="Incluye las reservas cargadas en Fudo">🔗 con Fudo</span>' : ''}</p></div>
+        <div class="ph-res-acc">${D.pendientes ? `<a class="rv-e PENDIENTE" href="#/reservas">${D.pendientes} por confirmar</a>` : ''}<a class="btn sm" href="#/reservas">Ver agenda →</a></div></div>
+      ${D.reservas.length ? `<div class="ph-res-l">${D.reservas.map((r) => `<div class="ph-rv ${r.estado} ${prox && prox.id === r.id ? 'prox' : ''}" data-rv="${r.id}">
+          <b class="ph-rv-h">${esc(r.hora)}</b>
+          <div class="ph-rv-c"><b>${esc(r.nombre)}</b> <span class="muted">· ${r.personas} pers.${r.mesa ? ` · 🪑 ${esc(r.mesa)}` : ''}${r.ocasion ? ` · 🎉 ${esc(r.ocasion)}` : ''}</span>
+            <div class="ph-rv-s">${varios ? `<span>${esc(nomSuc.get(r.sucursal_id) || '')}</span>` : ''}<span class="rv-e ${r.estado}">${RV_EST[r.estado] || r.estado}</span>${r.origen === 'FUDO' ? '<span class="rv-fudo">vía Fudo</span>' : r.fudo && r.fudo.error ? `<span class="rv-fudo err" title="${esc(r.fudo.error)}">⚠️ Fudo</span>` : r.fudo && r.fudo.id ? '<span class="rv-fudo" title="También en Fudo">🔗 Fudo</span>' : ''}${prox && prox.id === r.id ? '<span class="ph-rv-prox">Próxima</span>' : ''}</div></div>
+          <div class="ph-rv-acc">${r.estado === 'CONFIRMADA' ? '<button class="btn sm" data-e="LLEGO">Llegó</button><button class="btn ghost sm" data-e="NO_VINO">No vino</button>' : r.estado === 'PENDIENTE' ? '<button class="btn sm" data-e="CONFIRMADA">✓ Confirmar</button>' : ''}</div>
+        </div>`).join('')}</div>` : ''}
+    </section>`;
+    $$('.ph-rv [data-e]', el).forEach((b) => (b.onclick = async () => {
+      const id = Number(b.closest('[data-rv]').dataset.rv), r = D.reservas.find((x) => x.id === id);
+      b.disabled = true;
+      try {
+        const res = await api(`/api/reservas/${id}`, { method: 'PUT', body: { estado: b.dataset.e } });
+        toast(`${r.nombre}: ${RV_EST[b.dataset.e].toLowerCase()}`);
+        if (res && res.fudo && res.fudo.error) toast(`Guardado, pero Fudo no lo tomó: ${res.fudo.error}`, true);
+        reservasHoyPanel(el, false);
+      } catch (err) { toast(err.message, true); b.disabled = false; }
+    }));
+    // trae lo nuevo de Fudo en segundo plano y vuelve a pintar si hubo cambios
+    if (conFudo && conFudoAlguno) api('/api/reservas/fudo', { method: 'POST', body: {} }).then(({ resultado }) => { if (resultado.some((x) => x.nuevas || x.actualizadas || x.enviadas) && el.isConnected) reservasHoyPanel(el, false); }).catch(() => {});
+  }
   VIEWS.panel = async (main, emb = false) => {
     const d = await api('/api/dashboard');
     const tareas = d.tareas || [];
@@ -735,7 +773,7 @@
     let html = `${emb ? '<h2 class="ini-h2">Tus pendientes</h2>' : `<h1>Hola, ${esc(S.user.nombre.split(' ')[0])}</h1>`}
       <p class="sub">${esc(S.user.rol_nombre || ROL_LBL[S.user.rol] || S.user.rol)}${S.user.proveedor ? ' · ' + esc(S.user.proveedor) : ''} · ${new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}
       · ${total ? `<b>${total} ${total === 1 ? 'tarea pendiente' : 'tareas pendientes'}</b>` : 'sin tareas pendientes'}</p>`;
-    html += `<div id="panel-avisos"></div><div id="panel-push"></div><div id="panel-clima"></div>`;
+    html += `<div id="panel-avisos"></div><div id="panel-push"></div><div id="panel-clima"></div>${puede('reservas') ? '<div id="panel-res"></div>' : ''}`;
     if (puede('programacion')) html += `<div id="panel-cal"></div>`;
     html += tareas.length ? `<div class="tareas">${tareas.map((t) => `
       <section class="tarea pri-${t.prioridad}">
@@ -769,6 +807,7 @@
     avisosPanel($('#panel-avisos'));
     climaNoche($('#panel-clima'));
     bannerPush($('#panel-push'));
+    if ($('#panel-res')) reservasHoyPanel($('#panel-res'));
     if ($('#panel-cal')) calendarioHoyManiana($('#panel-cal'));
     if ($('#panel-prog')) misProximosDias($('#panel-prog'), { titulo: 'Tus próximos días de trabajo', dias: 7 });
     if ($('#panel-horas')) api('/api/horas/mias').then((h) => {
@@ -3129,7 +3168,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=14');
+      await cargarScript('/pos.js?v=15');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };

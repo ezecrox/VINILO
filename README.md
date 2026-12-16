@@ -510,3 +510,12 @@ Tocando **Logística** en el inicio se abre el tablero (módulo `kanban`; arriba
 - **📝 Tareas libres** (`logistica_tareas`): título, detalle, responsable, fecha, almacén y urgente; se mueven libremente.
 
 En la compu se arrastran; en el celular, con el botón **⇄ Pasar a…**. Filtros por tipo, almacén, "solo lo mío" y búsqueda. Se actualiza solo cada minuto.
+
+## Reservas conectadas con Fudo
+
+`src/reservas_fudo.js` usa la API de reservas de Fudo (`/reservations` y `/customers`; no figura en la documentación pública).
+
+- **Traer:** cada 5 minutos (y al abrir la agenda o el Panel) trae de Fudo las reservas de ayer a 60 días de cada local (incluidas las del portal de reservas de Fudo) y las guarda en `reservas` (`origen = 'FUDO'`, `fudo_id`). Los cambios de estado, horario, personas y mesa hechos en Fudo se copian a la app.
+- **Mandar:** lo que se carga o cambia en la app (reserva nueva, confirmar, llegó, no vino, cancelar, horario, personas, mesa) se manda a Fudo. Crea el cliente en Fudo si hace falta (o reutiliza el de reservas anteriores con el mismo celular). Las reservas de la web que esperan confirmación se mandan cuando se confirman (Fudo no tiene "por confirmar"). Si Fudo rechaza algo queda marcado ⚠️ y se reintenta en la próxima sincronización.
+- Estados: Confirmada ↔ CONFIRMED, Llegó ↔ SEATED (CLOSED también se ve como Llegó), Cancelada ↔ CANCELLED, No vino ↔ NO-SHOW.
+- **Panel:** bloque "Reservas de hoy" con todas las reservas del día de los locales del usuario, la próxima resaltada y botones Llegó / No vino / Confirmar.

@@ -250,9 +250,7 @@ async function calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc = () => ''
       add({ id: 'reservas-pend', prioridad: 'alta', titulo: 'Reservas para confirmar', cantidad: pendientes.length, link: '#/reservas', accion: 'Ver reservas',
         detalle: 'Llegaron por la web y esperan respuesta.',
         items: pendientes.slice(0, 6).map((r) => ({ texto: `${r.tipo === 'EVENTO' ? '🎉 ' : ''}${r.nombre} · ${Number(r.personas)} pers.`, sub: `${fd(r.fecha)} ${String(r.hora).slice(0, 5)} · ${r.local}`, link: '#/reservas' })) });
-      add({ id: 'reservas-hoy', prioridad: 'baja', titulo: 'Reservas de hoy', cantidad: hoy.length, link: '#/reservas', accion: 'Ver agenda',
-        detalle: `${hoy.reduce((a, r) => a + Number(r.personas), 0)} personas en total.`,
-        items: hoy.slice(0, 6).map((r) => ({ texto: `${String(r.hora).slice(0, 5)} · ${r.nombre}`, sub: `${Number(r.personas)} pers. · ${r.local}`, link: '#/reservas' })) });
+      // las reservas de hoy se ven en su propio bloque del Panel
     } catch (_) { /* tablas nuevas todavía sin crear */ }
   }
   // ---- Canillas de cerveza ----

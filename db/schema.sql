@@ -1547,3 +1547,12 @@ CREATE TABLE IF NOT EXISTS logistica_tareas (
   hecho_en       TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS idx_log_tareas_col ON logistica_tareas (columna, hecho_en);
+
+-- Reservas sincronizadas con Fudo
+ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_id VARCHAR(20);
+ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_cuenta VARCHAR(10);
+ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_cliente_id VARCHAR(20);
+ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_pend BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_sync_en TIMESTAMPTZ;
+ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_error VARCHAR(300);
+CREATE UNIQUE INDEX IF NOT EXISTS reservas_fudo_uq ON reservas (fudo_cuenta, fudo_id) WHERE fudo_id IS NOT NULL;

@@ -838,3 +838,24 @@ body.navidad .ini-area:hover { border-color: #e8b4b0; }
   .kb-filtros select { flex: 1; }
 }
 @media (max-width: 760px) { .kb-nuevo .btn { min-width: 0; padding-left: 8px; padding-right: 8px; } .kb-mias { font-size: .9rem; } }
+/* Reservas: Fudo y bloque del Panel */
+.rv-fudo { font-size: .72rem; font-weight: 700; border-radius: 99px; padding: 2px 8px; background: #e8f1fb; color: #1d5fa0; white-space: nowrap; }
+.rv-fudo.err { background: #fde8e7; color: #b3261e; }
+.rv-fudo.no { background: #f1ede4; color: #8a8374; font-weight: 600; }
+.ph-res { margin: 0 0 16px; }
+.ph-res-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.ph-res-cab h2 { margin: 0 0 2px; font-size: 1.15rem; }
+.ph-res-cab p { margin: 0; }
+.ph-res-acc { display: flex; gap: 8px; align-items: center; }
+.ph-res-acc .rv-e { text-decoration: none; padding: 5px 11px; font-size: .8rem; }
+.ph-res-l { display: flex; flex-direction: column; margin-top: 10px; border-top: 1px solid var(--line); max-height: 430px; overflow-y: auto; }
+.ph-rv { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+.ph-rv-h { font-size: 1.05rem; font-variant-numeric: tabular-nums; color: var(--side); }
+.ph-rv-c { min-width: 0; }
+.ph-rv-s { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; font-size: .78rem; align-items: center; }
+.ph-rv-acc { display: flex; gap: 6px; }
+.ph-rv.prox { background: #fff8e6; border-radius: 8px; }
+.ph-rv-prox { font-weight: 700; color: #8a5a00; }
+.ph-rv.CANCELADA, .ph-rv.NO_VINO { opacity: .5; }
+.ph-rv.CANCELADA .ph-rv-c > b { text-decoration: line-through; }
+@media (max-width: 600px) { .ph-rv { grid-template-columns: 46px 1fr; } .ph-rv-acc { grid-column: 2; } .ph-res-acc { width: 100%; justify-content: space-between; } }
