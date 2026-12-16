@@ -210,26 +210,19 @@ async function diagnostico(cta) {
   } catch (e) { console.warn(`Tablero/Fudo diagnóstico (${cta.nombre}) falló:`, e.message); }
 }
 
-// Diagnóstico (temporal): reservas en la API de Fudo
+// Diagnóstico (temporal): reservas en la API de Fudo (no está en la documentación)
 async function diagnosticoReservas() {
-  try {
-    const res = await fetch('https://api.fu.do/v1alpha1/openapi.yml', { signal: AbortSignal.timeout(30000) });
-    const y = await res.text();
-    const ops = [...y.matchAll(/operationId: (\w*(?:[Rr]eserv|[Bb]ook|[Cc]ustomer|[Tt]able|[Rr]oom)\w*)/g)].map((m) => m[1]);
-    const paths = [...y.matchAll(/\n  (\/[a-z-]*(?:reserv|book|customer)[a-z-/{}]*):/g)].map((m) => m[1]);
-    console.log('Fudo reservas spec:', JSON.stringify({ ops, paths }));
-    const trozos = [];
-    for (const op of ['createReservation', 'listReservations', 'updateReservation', 'createBooking', 'listBookings', 'createCustomer']) {
-      const i = y.indexOf('operationId: ' + op); if (i >= 0) trozos.push([op, y.slice(i, i + 9000)]);
-    }
-    trozos.forEach(([op, t]) => { for (let k = 0; k < t.length; k += 1800) console.log(`Fudo reservas ${op}.${k / 1800}:`, JSON.stringify(t.slice(k, k + 1800))); });
-    for (const cta of fudo.cuentasTablero()) {
-      for (const p of ['/reservations', '/bookings']) {
-        const r = await cta.get(p, { 'page[size]': 3, sort: '-id' }).catch((e) => ({ error: e.message }));
-        console.log(`Fudo reservas GET ${p} (${cta.nombre}):`, JSON.stringify(r.error ? r : { data: r.data, included: (r.included || []).slice(0, 2) }).slice(0, 2500));
-      }
-    }
-  } catch (e) { console.warn('Fudo reservas diag falló:', e.message); }
+  const corto = (x) => JSON.stringify(x).slice(0, 2400);
+  for (const cta of fudo.cuentasTablero()) {
+    const enviar = cta.get.enviar || fudo.fudoEnviar;
+    const pr = async (et, f) => { try { console.log(`Fudo reservas ${et} (${cta.nombre}):`, corto(await f())); } catch (e) { console.log(`Fudo reservas ${et} (${cta.nombre}) ERR:`, String(e.message).slice(0, 2400)); } };
+    await pr('campos', () => cta.get('/reservations', { 'page[size]': 1, 'fields[reservation]': 'zzz' }));
+    await pr('filtros', () => cta.get('/reservations', { 'page[size]': 1, 'filter[zzz]': 'eq.1' }));
+    await pr('una', () => cta.get('/reservations', { 'page[size]': 2, sort: '-id' }).then(async (d) => { const id = d.data && d.data[0] && d.data[0].id; return id ? cta.get(`/reservations/${id}`, {}) : d; }));
+    await pr('include', () => cta.get('/reservations', { 'page[size]': 2, sort: '-id', include: 'zzz' }));
+    await pr('post vacío', () => enviar('POST', '/reservations', { data: { type: 'Reservation', attributes: {} } }));
+    await pr('patch inexistente', () => enviar('PATCH', '/reservations/999999999', { data: { id: '999999999', type: 'Reservation', attributes: {} } }));
+  }
 }
 
 module.exports = function registrarTablero({ route, query, fail, permitir }) {
