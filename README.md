@@ -519,3 +519,11 @@ En la compu se arrastran; en el celular, con el botón **⇄ Pasar a…**. Filtr
 - **Mandar:** lo que se carga o cambia en la app (reserva nueva, confirmar, llegó, no vino, cancelar, horario, personas, mesa) se manda a Fudo. Crea el cliente en Fudo si hace falta (o reutiliza el de reservas anteriores con el mismo celular). Las reservas de la web que esperan confirmación se mandan cuando se confirman (Fudo no tiene "por confirmar"). Si Fudo rechaza algo queda marcado ⚠️ y se reintenta en la próxima sincronización.
 - Estados: Confirmada ↔ CONFIRMED, Llegó ↔ SEATED (CLOSED también se ve como Llegó), Cancelada ↔ CANCELLED, No vino ↔ NO-SHOW.
 - **Panel:** bloque "Reservas de hoy" con todas las reservas del día de los locales del usuario, la próxima resaltada y botones Llegó / No vino / Confirmar.
+
+## Fichar con QR
+
+`src/fichar_qr.js` · En **Horas del personal → 📱 Fichar con QR** se configura cada local:
+
+- **Pantalla de fichaje** (`/fichar-qr?k=…`, sin login): una tablet o compu del local muestra un QR que cambia cada 30 segundos y las últimas fichadas. El empleado lo escanea con la cámara del celular (logueado en la app) y queda registrada la entrada o la salida. Un QR vencido no sirve (una foto no alcanza para fichar desde otro lado).
+- **QR impreso** (fijo, para la pared): si el local tiene la ubicación cargada ("📍 Estoy en el local: usar mi ubicación"), exige que el celular esté dentro del radio (GPS). Opcionalmente la ubicación se puede pedir también con la pantalla. "Cambiar códigos" invalida el QR impreso y el link de la pantalla.
+- Las fichadas van a la tabla `fichadas` (como las del reloj CrossChex, `device_sn = 'QR-<local>'`), por legajo: quien no tiene legajo recibe uno de la app (`A<id>`). La entrada o salida sale del orden de las fichadas de la jornada (mismo corte nocturno que el reloj). Dos escaneos en menos de 2 minutos cuentan como uno.

@@ -73,6 +73,7 @@ function serveStatic(req, res, pathname) {
   if (pathname === '/pedir' || pathname === '/pedir/') file = path.join(PUBLIC_DIR, 'pedir.html'); // pedido online de clientes
   if (['/web', '/web/', '/reserva', '/reserva/', '/reservas', '/carta'].includes(pathname)) file = path.join(PUBLIC_DIR, 'web.html'); // página web para clientes
   if (pathname === '/canillas-tv' || pathname === '/canillas-tv/') file = path.join(PUBLIC_DIR, 'canillas-tv.html'); // pizarra de canillas para la TV
+  if (pathname === '/fichar-qr' || pathname === '/fichar-qr/') file = path.join(PUBLIC_DIR, 'fichar-qr.html'); // pantalla de fichaje con QR (tablet del local)
   if (pathname === '/coins' || pathname === '/coins/') file = path.join(PUBLIC_DIR, 'coins.html'); // portal de clientes de Vinilo Coins
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC_DIR, 'index.html');
   // Siempre revalidar: así cada publicación nueva llega al navegador sin tener que forzar la recarga
@@ -1064,6 +1065,7 @@ require('./src/programacion')({ route, query, tx, fail, permitir, permitirAlguno
 // ---------- CrossChex (reloj de asistencia) ----------
 const crosschex = require('./src/crosschex');
 crosschex({ route, query, fail, permitir, permitirAlguno, toInt, fechaOk, pool });
+require('./src/fichar_qr')({ route, query, fail, permitir, toInt, str });
 
 // ---------- Panel ----------
 route('GET', '/api/dashboard', async ({ user }) => {

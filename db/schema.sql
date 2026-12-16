@@ -1556,3 +1556,15 @@ ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_pend BOOLEAN NOT NULL DEFAULT
 ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_sync_en TIMESTAMPTZ;
 ALTER TABLE reservas ADD COLUMN IF NOT EXISTS fudo_error VARCHAR(300);
 CREATE UNIQUE INDEX IF NOT EXISTS reservas_fudo_uq ON reservas (fudo_cuenta, fudo_id) WHERE fudo_id IS NOT NULL;
+
+-- Fichar con QR: configuración de cada local (pantalla con QR que cambia y QR impreso con ubicación)
+CREATE TABLE IF NOT EXISTS fichar_locales (
+  sucursal_id      INT PRIMARY KEY REFERENCES sucursales(id),
+  clave_pantalla   VARCHAR(60) NOT NULL UNIQUE,
+  secreto          VARCHAR(80) NOT NULL,
+  lat              NUMERIC(10,7),
+  lng              NUMERIC(10,7),
+  radio_m          INT NOT NULL DEFAULT 150,
+  exigir_ubicacion BOOLEAN NOT NULL DEFAULT false,
+  activo           BOOLEAN NOT NULL DEFAULT true
+);

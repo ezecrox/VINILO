@@ -299,6 +299,7 @@
     { sec: 'Personal', ok: () => S.user.rol !== 'PROVEEDOR' },
     { id: 'mis-solicitudes', lbl: 'Mis solicitudes', ok: () => puede('solicitudes'), pillSol: true },
     { id: 'mis-horas', lbl: 'Mis horas', ok: () => puede('misHoras') },
+    { id: 'fichar', lbl: 'Fichar', ok: () => S.user.rol !== 'PROVEEDOR' && !puede('portalProveedor') },
     { id: 'mis-consumos', lbl: 'Mis consumos', ok: () => S.user.rol !== 'PROVEEDOR' },
     { id: 'consumos-personal', lbl: 'Consumo del personal', ok: () => S.user.rol === 'ADMIN' || puede('verHoras') || puede('usuarios') },
     { id: 'solicitudes', lbl: 'Solicitudes del personal', ok: () => puede('gestionarSolicitudes'), pillSolG: true },
@@ -4208,9 +4209,108 @@
     cargar();
   };
 
+  // ---------- Fichar con QR (el empleado escaneó el código del local) ----------
+  const ubicacion = () => new Promise((ok) => {
+    if (!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, precision: Math.round(p.coords.accuracy || 0) }), () => ok(null), { enableHighAccuracy: true, timeout: 9000, maximumAge: 30000 });
+  });
+  VIEWS.fichar = async (main) => {
+    const q = new URLSearchParams(location.hash.split('?')[1] || '');
+    const s = q.get('s'), t = q.get('t'), h = q.get('h');
+    const ayuda = `<div class="card fq-ayuda"><div class="fq-ico">📱</div><h2>Fichá con el QR del local</h2>
+      <p>Abrí la cámara del celular y apuntá al código de la <b>pantalla de fichaje</b> (o al QR pegado en el local). Tocá el link y queda registrada tu entrada o salida.</p>
+      ${puede('misHoras') ? '<a class="btn sec" href="#/mis-horas">Ver mis horas</a>' : ''}</div>`;
+    if (!s || !t || !h) { main.innerHTML = ayuda; return; }
+    // que recargar la página no vuelva a fichar
+    try { history.replaceState(null, '', '#/fichar'); } catch (_) { /* nada */ }
+    main.innerHTML = `<div class="card fq-res fq-cargando"><div class="gf-spin"></div><b>Registrando tu fichada…</b>${t === 'F' ? '<p class="muted">Permití la ubicación del celular si te la pide.</p>' : ''}</div>`;
+    const enviar = async (pos) => api('/api/fichar', { method: 'POST', body: { s, t, h, ...(pos || {}) } });
+    let r;
+    try {
+      r = await enviar(t === 'F' ? await ubicacion() : null);
+    } catch (err) {
+      if (/ubicaci/i.test(err.message) && t !== 'F') {
+        main.innerHTML = '<div class="card fq-res fq-cargando"><div class="gf-spin"></div><b>Este local pide la ubicación…</b><p class="muted">Permití la ubicación del celular.</p></div>';
+        try { r = await enviar(await ubicacion()); } catch (e2) { err = e2; }
+      }
+      if (!r) {
+        main.innerHTML = `<div class="card fq-res fq-mal"><div class="fq-ico">⚠️</div><h2>No se registró</h2><p>${esc(err.message)}</p>${/venci|válido/i.test(err.message) ? '<p class="muted">Volvé a escanear el código que está en la pantalla ahora.</p>' : ''}<a class="btn sec" href="#/inicio">Ir al inicio</a></div>`;
+        return;
+      }
+    }
+    const ent = r.tipo === 'ENTRADA', j = r.jornada;
+    const local = String(r.local).replace(/^VINILO\s+GALP[OÓ]N$/i, 'El Galpón').replace(/^VINILO BAR$/i, 'Vinilo Bar');
+    main.innerHTML = `<div class="card fq-res ${ent ? 'fq-ent' : 'fq-sal'}">
+        <div class="fq-ico">${ent ? '✅' : '👋'}</div>
+        <h2>${r.registrada ? (ent ? '¡Entrada registrada!' : '¡Salida registrada!') : 'Ya habías fichado'}</h2>
+        <div class="fq-hora">${esc(r.hora)}</div>
+        <p class="fq-loc">${esc(local)} · ${esc(S.user.nombre)}</p>
+        ${!r.registrada ? '<p class="muted">Fichaste hace menos de 2 minutos: no se registró de nuevo.</p>' : ent ? '<p>¡Buen turno! 🍕</p>' : '<p>¡Gracias por el turno! Que descanses.</p>'}
+        ${j && j.tramos.length ? `<div class="fq-jor"><b>Hoy</b>${j.tramos.map((x) => `<span>${esc(x.entrada)} → ${x.salida ? esc(x.salida) : '<i>en curso</i>'}</span>`).join('')}${j.minutos ? `<span class="fq-tot">${hm(j.minutos)} trabajadas</span>` : ''}</div>` : ''}
+        ${r.nuevo_legajo ? `<p class="muted gf-chico">Se te asignó el legajo ${esc(r.nuevo_legajo)} para calcular tus horas.</p>` : ''}
+        <div class="fq-acc">${puede('misHoras') ? '<a class="btn sec" href="#/mis-horas">Mis horas</a>' : ''}<a class="btn" href="#/inicio">Listo</a></div>
+      </div>`;
+    if (navigator.vibrate) navigator.vibrate(r.registrada ? [80, 60, 80] : 40);
+  };
+
+  // Configuración del fichaje con QR (desde Horas del personal)
+  async function configFicharQR() {
+    const md = modal('<h2>📱 Fichar con QR</h2><p class="muted">Cargando…</p>', { wide: true });
+    let C; try { C = await api('/api/fichar/config'); } catch (err) { md.innerHTML = `<p>⚠️ ${esc(err.message)}</p><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`; $$('[data-close]', md).forEach((b) => (b.onclick = closeModal)); return; }
+    const svgDe = async (t) => { const r = await fetch(`/api/fichar/qr.svg?t=${encodeURIComponent(t)}`, { headers: { Authorization: 'Bearer ' + S.token } }); return r.ok ? r.text() : ''; };
+    const lindo = (n) => String(n || '').replace(/^VINILO\s+GALP[OÓ]N$/i, 'El Galpón').replace(/^VINILO BAR$/i, 'Vinilo Bar');
+    md.innerHTML = `<h2>📱 Fichar con QR</h2>
+      <p class="muted">El personal ficha escaneando un código con su celular (con su usuario de la app). Las fichadas se suman a las del reloj y se ven en esta misma pantalla.</p>
+      <div class="fq-modos"><div><b>🖥️ Pantalla de fichaje</b> <span class="kb-tag ped">Recomendada</span><p class="muted gf-chico">Una tablet o compu del local muestra un QR que cambia cada 30 segundos: una foto del código no sirve para fichar desde otro lado.</p></div>
+        <div><b>🖨️ QR impreso</b><p class="muted gf-chico">Para pegar en la pared. Con la ubicación del local cargada, solo se puede fichar estando ahí (GPS del celular).</p></div></div>
+      ${C.sin_legajo ? `<p class="gf-aviso suave">ℹ️ ${C.sin_legajo} usuario${C.sin_legajo === 1 ? '' : 's'} no tiene${C.sin_legajo === 1 ? '' : 'n'} legajo: al fichar por primera vez se les asigna uno de la app (A + número).</p>` : ''}
+      ${C.locales.map((L) => `<section class="fq-loc-cfg" data-suc="${L.sucursal_id}">
+        <div class="gf-cab"><h3>${esc(lindo(L.nombre))}</h3><label class="check"><input type="checkbox" class="fq-act" ${L.activo ? 'checked' : ''}> Fichaje con QR activo</label></div>
+        <div class="fq-cfg-g">
+          <div><b>Pantalla de fichaje</b><p class="muted gf-chico">Abrí este link en la tablet del local y dejala prendida.</p>
+            <div class="fq-link"><input readonly value="${esc(L.pantalla)}"><button class="btn sec sm" data-cop="${esc(L.pantalla)}">Copiar</button><a class="btn sm" href="${esc(L.pantalla)}" target="_blank" rel="noopener">Abrir</a></div></div>
+          <div><b>QR impreso</b><p class="muted gf-chico">${L.lat != null ? `Exige estar a menos de ${L.radio_m} m del local.` : '<span class="kb-tarde">Sin ubicación cargada: se podría fichar desde cualquier lado.</span>'}</p>
+            <button class="btn sec sm" data-imp="${L.sucursal_id}">🖨️ Imprimir QR</button></div>
+          <div class="fq-ubic"><b>Ubicación del local</b>
+            <div class="row"><div class="f"><label>Latitud</label><input class="fq-lat" inputmode="decimal" value="${L.lat ?? ''}"></div><div class="f"><label>Longitud</label><input class="fq-lng" inputmode="decimal" value="${L.lng ?? ''}"></div><div class="f s"><label>Radio (m)</label><input class="fq-rad" type="number" min="30" max="2000" value="${L.radio_m}"></div></div>
+            <div class="fq-ubic-acc"><button class="btn ghost sm fq-aqui">📍 Estoy en el local: usar mi ubicación</button><label class="check"><input type="checkbox" class="fq-exi" ${L.exigir_ubicacion ? 'checked' : ''}> Pedir ubicación también con la pantalla</label></div></div>
+        </div>
+        <div class="fq-pie"><span class="muted gf-chico">${L.fichadas_24h} fichada${L.fichadas_24h === 1 ? '' : 's'} con QR en las últimas 24 h</span><span class="gf-flex"></span><button class="btn ghost sm fq-regen">Cambiar códigos</button><button class="btn sm fq-guardar">Guardar</button></div>
+      </section>`).join('')}
+      <div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`;
+    $$('[data-close]', md).forEach((b) => (b.onclick = closeModal));
+    $$('[data-cop]', md).forEach((b) => (b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.cop); toast('Link copiado'); }));
+    $$('.fq-loc-cfg', md).forEach((sec) => {
+      const suc = Number(sec.dataset.suc), L = C.locales.find((x) => x.sucursal_id === suc);
+      $('[data-imp]', sec).onclick = async () => {
+        const svg = await svgDe(L.fijo);
+        const w = window.open('', '_blank'); if (!w) { toast('Permití las ventanas emergentes para imprimir', true); return; }
+        w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Fichar · ${esc(lindo(L.nombre))}</title><style>body{font-family:Arial,sans-serif;text-align:center;padding:14mm;color:#1d3b53}svg{width:120mm;height:120mm}h1{font-size:34px;margin:0 0 4mm}h2{font-size:22px;margin:0 0 8mm;color:#555;font-weight:normal}p{font-size:18px}</style></head><body>
+          <h1>⏱️ Fichá tu entrada y salida</h1><h2>${esc(lindo(L.nombre))}</h2>${svg}<p>Abrí la cámara del celular, apuntá al código y tocá el link.<br>Tenés que estar logueado en la app${L.lat != null ? ' y en el local' : ''}.</p><script>setTimeout(()=>print(),300)<\/script></body></html>`);
+        w.document.close();
+      };
+      $('.fq-aqui', sec).onclick = async (e) => {
+        e.target.disabled = true; e.target.textContent = 'Buscando ubicación…';
+        const p = await ubicacion(); e.target.disabled = false; e.target.textContent = '📍 Estoy en el local: usar mi ubicación';
+        if (!p) { toast('No se pudo obtener la ubicación: permitila en el navegador', true); return; }
+        $('.fq-lat', sec).value = p.lat.toFixed(6); $('.fq-lng', sec).value = p.lng.toFixed(6);
+        toast(`Ubicación tomada (precisión ${p.precision} m). Tocá Guardar.`);
+      };
+      const guardar = async (regenerar) => {
+        try {
+          await api(`/api/fichar/config/${suc}`, { method: 'PUT', body: { lat: $('.fq-lat', sec).value.trim() || null, lng: $('.fq-lng', sec).value.trim() || null, radio_m: Number($('.fq-rad', sec).value) || 150,
+            exigir_ubicacion: $('.fq-exi', sec).checked, activo: $('.fq-act', sec).checked, regenerar } });
+          toast(regenerar ? 'Códigos nuevos: volvé a abrir la pantalla y a imprimir el QR' : 'Guardado'); closeModal(); configFicharQR();
+        } catch (err) { toast(err.message, true); }
+      };
+      $('.fq-guardar', sec).onclick = () => guardar(false);
+      $('.fq-regen', sec).onclick = () => { if (confirm('Se invalidan el QR impreso y el link de la pantalla de este local. ¿Seguro?')) guardar(true); };
+    });
+  }
+
   VIEWS.horas = async (main) => {
     const pre = presetsPeriodo();
-    main.innerHTML = `<h1>Horas del personal</h1><p class="sub">Fichadas del reloj (CrossChex Cloud) y horas trabajadas por empleado.</p>
+    main.innerHTML = `<h1>Horas del personal</h1><p class="sub">Fichadas del reloj (CrossChex Cloud) y del QR de cada local, y horas trabajadas por empleado.</p>
       <div id="hs-sync"></div>
       <div class="toolbar">
         <div class="f"><label>Desde</label><input type="date" id="hs-d" value="${pre.mes[0]}"></div>
@@ -4218,8 +4318,9 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
           <button class="btn ghost sm" data-pre="semana">Esta semana</button><button class="btn ghost sm" data-pre="quincena">Quincena</button>
           <button class="btn ghost sm" data-pre="mes">Este mes</button><button class="btn ghost sm" data-pre="mesAnt">Mes anterior</button></div>
-        <div class="spacer"></div><button class="btn sec" id="hs-csv">Exportar CSV</button>
+        <div class="spacer"></div><button class="btn sec" id="hs-qr">📱 Fichar con QR</button><button class="btn sec" id="hs-csv">Exportar CSV</button>
       </div><div id="hs-tbl"><p class="muted">Cargando…</p></div>`;
+    $('#hs-qr').onclick = configFicharQR;
     let datos = null;
     const pintarSync = () => {
       const u = datos.ultimo;

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fichar · Vinilo</title>
+<link rel="icon" href="/gato.png">
+<style>
+:root { --fondo: #f8f2e8; --tinta: #1d3b53; --gris: #7a7266; --rojo: #c8281e; --linea: #e6ddcd; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--tinta); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { display: flex; flex-direction: column; align-items: center; padding: 3vh 4vw; gap: 2vh; }
+header { width: 100%; display: flex; align-items: center; gap: 14px; }
+header img { height: 7vh; width: 7vh; border-radius: 14px; background: #fff; padding: 4px; object-fit: contain; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+header h1 { margin: 0; font-size: clamp(22px, 4.4vh, 44px); font-weight: 800; }
+header small { display: block; color: var(--gris); font-size: clamp(12px, 2vh, 18px); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.hora { margin-left: auto; font-size: clamp(26px, 6vh, 64px); font-weight: 800; font-variant-numeric: tabular-nums; }
+main { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5vw; width: 100%; flex-wrap: wrap; }
+.qr { background: #fff; border-radius: 28px; padding: 2.4vh; box-shadow: 0 10px 40px rgba(29,59,83,.14); position: relative; }
+.qr svg { display: block; width: min(62vh, 82vw); height: min(62vh, 82vw); }
+.barra { height: 8px; border-radius: 99px; background: var(--linea); margin-top: 1.6vh; overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--tinta); width: 100%; transition: width 1s linear; }
+.lado { max-width: 420px; }
+.lado h2 { font-size: clamp(22px, 4.2vh, 42px); margin: 0 0 1.2vh; line-height: 1.15; }
+.pasos { margin: 0 0 3vh; padding: 0; list-style: none; font-size: clamp(15px, 2.4vh, 22px); color: #3c4a55; }
+.pasos li { display: flex; gap: 12px; align-items: baseline; margin: 1.1vh 0; }
+.pasos b { flex: none; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--tinta); color: #fff; display: grid; place-items: center; font-size: .8em; }
+.ult h3 { font-size: clamp(13px, 1.9vh, 17px); text-transform: uppercase; letter-spacing: .1em; color: var(--gris); margin: 0 0 .8vh; }
+.ult ul { list-style: none; margin: 0; padding: 0; }
+.ult li { display: flex; justify-content: space-between; gap: 20px; padding: .9vh 0; border-bottom: 1px solid var(--linea); font-size: clamp(15px, 2.4vh, 22px); }
+.ult li span { color: var(--gris); font-variant-numeric: tabular-nums; }
+.ult li.nueva { animation: brillo 2.4s ease; }
+@keyframes brillo { 0% { background: #d9f2e1; } 100% { background: transparent; } }
+.error { background: #fff; border: 2px solid var(--rojo); color: var(--rojo); padding: 24px 28px; border-radius: 18px; font-size: 20px; max-width: 560px; text-align: center; }
+@media (orientation: portrait) { main { flex-direction: column; gap: 3vh; } .lado { text-align: center; } .pasos li { justify-content: center; } }
+</style>
+</head>
+<body>
+<header><img src="/gato.png" alt=""><div><small>Fichar entrada y salida</small><h1 id="local">…</h1></div><div class="hora" id="hora"></div></header>
+<main id="main"><p>Cargando…</p></main>
+<script>
+(function () {
+  const k = new URLSearchParams(location.search).get('k') || '';
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let vence = 0, ventana = 30, vistas = new Set(), primera = true, timer = null;
+  function reloj() {
+    $('#hora').textContent = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const b = $('.barra i'); if (b) b.style.width = Math.max(0, Math.min(100, ((vence - Date.now()) / (ventana * 1000)) * 100)) + '%';
+  }
+  async function cargar() {
+    clearTimeout(timer);
+    try {
+      const r = await fetch('/api/fichar/pantalla?k=' + encodeURIComponent(k));
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'No se pudo cargar');
+      $('#local').textContent = String(d.local).replace(/^VINILO\s+GALP[OÓ]N$/i, 'El Galpón').replace(/^VINILO BAR$/i, 'Vinilo Bar');
+      vence = Date.now() + d.vence_en; ventana = d.ventana;
+      const nuevas = d.ultimas.map((u) => u.nombre + u.hora);
+      $('#main').innerHTML = `<div><div class="qr">${d.svg}<div class="barra"><i></i></div></div></div>
+        <div class="lado"><h2>Escaneá con tu celular</h2>
+          <ol class="pasos"><li><b>1</b>Abrí la cámara del celular</li><li><b>2</b>Apuntá al código</li><li><b>3</b>Tocá el link: queda registrada tu entrada o salida</li></ol>
+          ${d.ultimas.length ? `<div class="ult"><h3>Últimas fichadas</h3><ul>${d.ultimas.map((u) => `<li class="${!primera && !vistas.has(u.nombre + u.hora) ? 'nueva' : ''}">${esc(u.nombre)}<span>${esc(u.hora)}</span></li>`).join('')}</ul></div>` : ''}</div>`;
+      vistas = new Set(nuevas); primera = false;
+      reloj();
+      // se renueva justo cuando vence el código (y cada 5 s se miran las últimas fichadas)
+      timer = setTimeout(cargar, Math.min(Math.max(d.vence_en + 300, 1000), 5000));
+    } catch (e) {
+      $('#main').innerHTML = `<div class="error">⚠️ ${esc(e.message)}</div>`;
+      timer = setTimeout(cargar, 15000);
+    }
+  }
+  setInterval(reloj, 1000); reloj();
+  cargar();
+  // que la pantalla no se apague (si el navegador lo permite)
+  if (navigator.wakeLock) { const pedir = () => navigator.wakeLock.request('screen').catch(() => {}); pedir(); document.addEventListener('visibilitychange', () => { if (!document.hidden) pedir(); }); }
+})();
+</script>
+</body>
+</html>

@@ -859,3 +859,31 @@ body.navidad .ini-area:hover { border-color: #e8b4b0; }
 .ph-rv.CANCELADA, .ph-rv.NO_VINO { opacity: .5; }
 .ph-rv.CANCELADA .ph-rv-c > b { text-decoration: line-through; }
 @media (max-width: 600px) { .ph-rv { grid-template-columns: 46px 1fr; } .ph-rv-acc { grid-column: 2; } .ph-res-acc { width: 100%; justify-content: space-between; } }
+/* Fichar con QR */
+.fq-res, .fq-ayuda { max-width: 460px; margin: 4vh auto; text-align: center; padding: 30px 22px; }
+.fq-ico { font-size: 3.4rem; line-height: 1; margin-bottom: 8px; }
+.fq-res h2, .fq-ayuda h2 { margin: 4px 0 6px; font-size: 1.5rem; }
+.fq-hora { font-size: 3.4rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--side); line-height: 1.1; }
+.fq-loc { font-weight: 600; margin: 4px 0 8px; }
+.fq-ent { border-top: 6px solid #1f9d55; }
+.fq-sal { border-top: 6px solid #257de0; }
+.fq-mal { border-top: 6px solid #c8281e; }
+.fq-cargando { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fq-jor { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; background: #f6f2ea; border-radius: 10px; padding: 10px 12px; margin: 12px 0; font-variant-numeric: tabular-nums; }
+.fq-jor b { width: 100%; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted, #777); }
+.fq-tot { font-weight: 700; color: var(--side); }
+.fq-acc { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+.fq-acc .btn { min-width: 120px; justify-content: center; }
+.fq-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 14px; }
+.fq-modos > div { background: #f6f2ea; border-radius: 10px; padding: 10px 12px; }
+.fq-modos p { margin: 4px 0 0; }
+.fq-loc-cfg { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.fq-loc-cfg h3 { margin: 0; }
+.fq-cfg-g { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin-top: 8px; }
+.fq-cfg-g p { margin: 2px 0 6px; }
+.fq-ubic { grid-column: 1 / -1; }
+.fq-link { display: flex; gap: 6px; }
+.fq-link input { flex: 1; min-width: 0; font-size: .8rem; }
+.fq-ubic-acc { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.fq-pie { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+@media (max-width: 700px) { .fq-modos, .fq-cfg-g { grid-template-columns: 1fr; } .fq-hora { font-size: 2.8rem; } }
