@@ -79,7 +79,20 @@ async function plan(pool) {
 }
 
 // Fichas confirmadas a mano después de revisar el plan: [id de Fudo, precio, renglón del documento]
-const CONFIRMADAS = [];
+const CONFIRMADAS = [
+  ['13', 4500, 'Empanadas · Carne'], ['14', 4500, 'Empanadas · Carne picante'], ['16', 4500, 'Empanadas · Verdura y queso'], ['17', 4500, 'Empanadas · Humita'],
+  ['2', 22500, 'Pizzas · Margherita'], ['8', 22500, 'Pizzas · Muzza Argenta'], ['9', 30000, 'Pizzas · Rúcula y Jamón Serrano'], ['19', 32000, 'Pizzas · Hongos'],
+  ['20', 24000, 'Pizzas · Vegana'], ['21', 29500, 'Pizzas · Griega'], ['22', 24500, 'Pizzas · Napolitana con Ajo'], ['24', 27500, 'Pizzas · Jamón y Pimientos Asados'],
+  ['25', 27500, 'Pizzas · Mortadela con Pistachos'], ['169', 29500, 'Pizzas · Provolone (alias «Provolone.»)'], ['27', 29500, 'Pizzas · Queso Azul'], ['101', 27500, 'Pizzas · Pepperoni (alias «Peperoni»)'],
+  ['110', 28000, 'Sin TACC · Pizza 4 quesos («Pizza 4 quesos SIN TACC»)'],
+  ['35', 8000, 'Cervezas · Heineken 330 ml (alias «Heineken Porron»)'], ['36', 6500, 'Cervezas · Imperial Cream Stout (lata)'], ['37', 6500, 'Cervezas · Imperial Roja (lata)'],
+  ['54', 11500, 'Cervezas · Miller 1 L (alias «MILLER 1Lt.»)'], ['89', 6500, 'Cervezas · Imperial IPA (lata)'], ['174', 7500, 'Cervezas · Michelob Ultra Sin Gluten (alias «Michelob»)'],
+  ['65', 10000, 'Coctelería · Negroni'], ['66', 10000, 'Coctelería · Sbagliato (alias «Negroni Sbagliato»)'],
+  ['63', 9500, 'Tragos clásicos · Aperol Spritz'], ['62', 7500, 'Tragos clásicos · Garibaldi'], ['61', 7500, 'Tragos clásicos · Campari Tonic'], ['60', 9000, 'Tragos clásicos · Fernet con Coca (alias «Fernet»)'],
+  ['76', 5500, 'Tragos clásicos · Gancia Batido'], ['73', 9000, 'Tragos clásicos · Gin Tonic Bulldog'],
+  ['212', 7500, 'Tragos sin alcohol · Gancia 0.0 (las dos opciones comparten la ficha «Gancia Sin Alcohol»)'],
+  ['216', 8500, 'Cervezas · Peroni Nastro Azzurro 330 ml (alias «Peroni»)'],
+];
 
 async function aplicar() {
   const ps = new Map((await leerProductos()).map((p) => [p.id, p]));
@@ -106,6 +119,7 @@ async function correr(pool) {
     catch (e) { await pool.query('UPDATE app_config SET valor = $2 WHERE clave = $1', [clave, JSON.stringify({ error: e.message })]); console.error(`Tarea ${clave}:`, e.message); }
   };
   await paso('precios_galpon_dic26_plan', () => plan(pool));
+  await paso('precios_galpon_dic26_lista', async () => (await leerProductos()).map((p) => [p.id, p.nombre, p.categoria, p.precio, p.activo ? 1 : 0]));
   if (CONFIRMADAS.length) await paso('precios_galpon_dic26_aplicar', aplicar);
 }
 
