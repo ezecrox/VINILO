@@ -537,3 +537,6 @@ En la compu se arrastran; en el celular, con el botón **⇄ Pasar a…**. Filtr
 - El botón **☰ Menú** abre un árbol a la derecha: Área → Grupo → Módulo, con buscador y contadores.
 - En pantallas anchas (≥1180 px) queda **fijo** a la derecha (📌 para fijar/soltar; se recuerda por usuario en el navegador). Fijo, el acordeón del Inicio se oculta porque el árbol ya muestra todo.
 - Se abre solo el camino del módulo actual y queda resaltado. En celular es un panel deslizable que se cierra al elegir.
+
+### Salón: todos los planos en una pantalla
+En **Ventas → Salón**, la pestaña **▦ Todos** (por defecto cuando hay más de un salón) muestra los planos de todos los salones juntos, cada uno con sus mesas ocupadas y lo que está abierto. Se toca una mesa para abrirla igual que siempre; tocando el nombre de un salón se ve solo ese. Para editar el plano se elige un salón.

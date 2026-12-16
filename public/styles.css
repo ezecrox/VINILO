@@ -1486,3 +1486,14 @@ body:has(.ps-plano) #vn-fab { display: none !important; }
 .ps-on-vacio { text-align: center; font-size: 1.1rem; color: var(--muted); padding: 30px; }
 .ps-qr svg { width: 240px; height: 240px; display: block; margin: 0 auto; }
 .on-combo { background: #efe6fb; color: #4b2a85; border-radius: 8px; padding: 6px 8px; margin-top: 6px; font-size: .86rem; }
+/* Salón: todos los salones en una pantalla */
+.ps-todos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
+.ps-tsal { min-width: 0; }
+.ps-tsal header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 4px 6px; font-size: .85rem; }
+.ps-tsal-n { border: 0; background: none; padding: 0; font: inherit; font-size: 1.05rem; font-weight: 700; color: var(--side, #0f3557); cursor: pointer; }
+.ps-tsal-n:hover { text-decoration: underline; }
+@media (min-width: 701px) {
+  .ps-todos .ps-mesa { font-size: clamp(7px, calc(var(--m, 8) * 0.17cqw), 15px); }
+  .ps-todos .ps-mesa b { font-size: clamp(9px, calc(var(--m, 8) * 0.3cqw), 24px); }
+}
+.ps-todos .ps-vacio { padding: 14px; }
