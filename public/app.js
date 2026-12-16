@@ -2034,10 +2034,10 @@
       mesAnt: [isoLocal(new Date(y, m - 1, 1)), isoLocal(new Date(y, m, 0))],
     };
   }
-  function tablaDias(dias) {
+  function tablaDias(dias, nomSuc) {
     return `<table class="dias-tbl"><thead><tr><th>Jornada</th><th>Fichadas</th><th>Tramos</th><th class="num">Horas</th></tr></thead><tbody>
       ${dias.map((d) => `<tr class="${d.incompleta ? 'inc' : ''}"><td><b>${diaSem(d.fecha)}</b> ${fmtDia(d.fecha)}</td><td class="code">${d.marcas.join(' · ')}</td>
-        <td>${d.tramos.map((t) => `${t.entrada}–${t.salida || '<b class="bad">sin salida</b>'}`).join(', ')}</td>
+        <td>${d.tramos.map((t) => `${t.entrada}–${t.salida || '<b class="bad">sin salida</b>'}${nomSuc ? ` <span class="hs-loc ${t.suc ? '' : 'sin'}">${esc(nomSuc(t.suc))}</span>` : ''}`).join(', ')}</td>
         <td class="num">${hm(d.minutos)}${d.incompleta ? ' <span class="badge b-PENDIENTE">incompleta</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
   }
 
@@ -4669,10 +4669,32 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
           <button class="btn ghost sm" data-pre="semana">Esta semana</button><button class="btn ghost sm" data-pre="quincena">Quincena</button>
           <button class="btn ghost sm" data-pre="mes">Este mes</button><button class="btn ghost sm" data-pre="mesAnt">Mes anterior</button></div>
-        <div class="spacer"></div><button class="btn sec" id="hs-qr">📱 Fichar con QR</button><button class="btn sec" id="hs-csv">⬇ Descargar</button>
-      </div><div id="hs-tbl"><p class="muted">Cargando…</p></div>`;
+        <div class="f"><label>Local</label><select id="hs-suc"><option value="">Todos</option></select></div>
+        <div class="spacer"></div><button class="btn sec" id="hs-rel">🏠 Relojes y locales</button><button class="btn sec" id="hs-qr">📱 Fichar con QR</button><button class="btn sec" id="hs-csv">⬇ Descargar</button>
+      </div><div id="hs-avisos"></div><div id="hs-tbl"><p class="muted">Cargando…</p></div>`;
     $('#hs-qr').onclick = configFicharQR;
-    let datos = null;
+    let datos = null, sucSel = localStorage.getItem('hs_suc') || '';
+    const nomSuc = (id) => { if (!id) return 'Sin local'; const x = (datos.sucursales || []).find((s) => s.id === Number(id)); return x ? x.nombre.replace(/^VINILO\s*/i, '') : `Local ${id}`; };
+    // Empleados con solo los tramos del local elegido (las horas cuentan para el local donde se fichó la entrada)
+    const filtrar = (emps) => !sucSel ? emps : emps.map((e) => {
+      const dias = e.dias.map((d) => { const tr = d.tramos.filter((t) => String(t.suc || 0) === sucSel); return tr.length ? { ...d, tramos: tr, minutos: tr.reduce((a, t) => a + t.minutos, 0), incompleta: tr.some((t) => !t.salida) } : null; }).filter(Boolean);
+      return { ...e, dias, minutos: dias.reduce((a, d) => a + d.minutos, 0), dias_trabajados: dias.filter((d) => d.minutos > 0).length, incompletas: dias.filter((d) => d.incompleta).length };
+    }).filter((e) => e.dias.length);
+    const sucsConHoras = () => { const set = new Set(); for (const e of datos.empleados) for (const k of Object.keys(e.por_sucursal || {})) set.add(Number(k)); return [...set].sort((a, b) => (a || 999) - (b || 999)); };
+    function relojes() {
+      const rs = datos.relojes || [];
+      const m = modal(`<h2>Relojes y locales</h2><p class="muted">Elegí en qué local está cada reloj. Las horas de cada turno cuentan para el local donde se fichó la entrada. Los QR ya saben su local.</p>
+        ${rs.length ? `<div class="tbl-wrap"><table><thead><tr><th>Reloj</th><th class="num">Fichadas</th><th>Última</th><th>Local</th></tr></thead><tbody>
+        ${rs.map((r) => `<tr><td><b>${esc(r.device_name || r.device_sn)}</b><br><span class="code muted">${esc(r.device_sn)}</span></td><td class="num">${fmtN(r.fichadas)}</td><td>${r.ultima ? fmtFecha(r.ultima) : '—'}</td>
+          <td>${r.es_qr ? `<span class="badge">${esc(nomSuc(r.sucursal_id))}</span> <span class="muted">(QR)</span>` : `<select data-rel="${esc(r.device_sn)}"><option value="">— Elegir local —</option>${datos.sucursales.map((s) => `<option value="${s.id}" ${s.id === r.sucursal_id ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Todavía no hay fichadas.</div>'}
+        <div class="form-actions"><button class="btn" data-close>Listo</button></div>`, { wide: true });
+      $$('[data-rel]', m).forEach((sel) => (sel.onchange = async () => {
+        try { await api('/api/horas/relojes', { method: 'POST', body: { device_sn: sel.dataset.rel, sucursal_id: sel.value ? Number(sel.value) : null } }); toast('Local del reloj guardado'); await cargar(); }
+        catch (err) { toast(err.message, true); }
+      }));
+    }
+    $('#hs-rel').onclick = relojes;
+    $('#hs-suc').onchange = () => { sucSel = $('#hs-suc').value; try { localStorage.setItem('hs_suc', sucSel); } catch (_) { /* nada */ } pintarTabla(); };
     const pintarSync = () => {
       const u = datos.ultimo;
       $('#hs-sync').innerHTML = !datos.configurado
@@ -4701,30 +4723,51 @@
       }
       if ($('#hs-sync-btn') && !datos.sincronizando) { $('#hs-sync-btn').onclick = () => sync(); $('#hs-sync-31').onclick = () => sync(31); }
     };
+    const pintarTabla = () => {
+      const locs = sucsConHoras();
+      // Selector de local: los que tienen horas en el período (y «Sin local» si hay relojes sin asignar)
+      const sel = $('#hs-suc');
+      const opciones = [...new Set([...datos.sucursales.map((x) => x.id), ...locs])].filter((id) => id === 0 ? locs.includes(0) : true);
+      sel.innerHTML = '<option value="">Todos</option>' + opciones.map((id) => `<option value="${id}">${esc(nomSuc(id))}</option>`).join('');
+      if (sucSel && !opciones.map(String).includes(sucSel)) sucSel = '';
+      sel.value = sucSel;
+      const sinLocal = (datos.relojes || []).filter((r) => !r.sucursal_id);
+      $('#hs-avisos').innerHTML = sinLocal.length ? `<div class="card hs-aviso">🏠 ${sinLocal.length === 1 ? `El reloj <b>${esc(sinLocal[0].device_name || sinLocal[0].device_sn)}</b> no tiene` : `${sinLocal.length} relojes no tienen`} local asignado: sus horas aparecen como «Sin local». <button class="btn sm" id="hs-asig">Asignar local</button></div>` : '';
+      if ($('#hs-asig')) $('#hs-asig').onclick = relojes;
+      const emps = filtrar(datos.empleados);
+      const total = emps.reduce((a, e) => a + e.minutos, 0);
+      const cols = !sucSel && locs.length > 1 ? locs : [];
+      const totLoc = (id) => emps.reduce((a, e) => a + ((e.por_sucursal || {})[id] || 0), 0);
+      $('#hs-tbl').innerHTML = emps.length ? `<p class="muted">${emps.length} empleados · ${hm(total)} h en el período${sucSel ? ` en <b>${esc(nomSuc(Number(sucSel)))}</b>` : cols.length ? ` (${cols.map((id) => `${esc(nomSuc(id))} ${hm(totLoc(id))} h`).join(' · ')})` : ''}. Tocá un empleado para ver el detalle por día.</p>
+        <div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th>N° reloj</th><th class="num">Días</th>${cols.map((id) => `<th class="num">${esc(nomSuc(id))}</th>`).join('')}<th class="num">Horas${cols.length ? ' total' : ''}</th><th class="num">Promedio/día</th><th class="num">Incompletas</th></tr></thead><tbody>
+        ${emps.map((e, i) => `<tr class="hs-row" data-i="${i}" style="cursor:pointer"><td><b>${esc(e.usuario || e.nombre || '—')}</b>${e.usuario && e.nombre && e.usuario !== e.nombre ? ` <span class="muted">(${esc(e.nombre)})</span>` : ''}${e.usuario_id ? '' : ' <span class="badge b-CANCELADO" title="Cargá este N° en el usuario">sin usuario</span>'}</td>
+          <td class="code">${esc(e.workno)}</td><td class="num">${e.dias_trabajados}</td>${cols.map((id) => { const m = (e.por_sucursal || {})[id] || 0; return `<td class="num ${m ? '' : 'muted'}">${m ? hm(m) : '—'}</td>`; }).join('')}<td class="num"><b>${hm(e.minutos)}</b></td>
+          <td class="num">${e.dias_trabajados ? hm(Math.round(e.minutos / e.dias_trabajados)) : '—'}</td><td class="num ${e.incompletas ? 'stock-hint bad' : ''}">${e.incompletas || ''}</td></tr>
+          <tr class="hs-det" data-det="${i}" hidden><td colspan="${6 + cols.length}">${tablaDias(e.dias, locs.length > 1 || sucSel ? nomSuc : null)}</td></tr>`).join('')}
+        ${cols.length ? `<tr class="hs-tot"><td><b>Total</b></td><td></td><td></td>${cols.map((id) => `<td class="num"><b>${hm(totLoc(id))}</b></td>`).join('')}<td class="num"><b>${hm(total)}</b></td><td></td><td></td></tr>` : ''}
+        </tbody></table></div>` : `<div class="card empty">${datos.configurado ? `No hay fichadas en el período${sucSel ? ' para ese local' : ''}.` : 'Sin datos del reloj todavía.'}</div>`;
+      $$('.hs-row').forEach((r) => r.addEventListener('click', () => { const d = $(`[data-det="${r.dataset.i}"]`); d.hidden = !d.hidden; }));
+    };
     const cargar = async () => {
       datos = await api(`/api/horas?desde=${$('#hs-d').value}&hasta=${$('#hs-h').value}`);
       pintarSync();
-      const emps = datos.empleados;
-      const total = emps.reduce((a, e) => a + e.minutos, 0);
-      $('#hs-tbl').innerHTML = emps.length ? `<p class="muted">${emps.length} empleados · ${hm(total)} h en el período. Tocá un empleado para ver el detalle por día.</p>
-        <div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th>N° reloj</th><th class="num">Días</th><th class="num">Horas</th><th class="num">Promedio/día</th><th class="num">Incompletas</th></tr></thead><tbody>
-        ${emps.map((e, i) => `<tr class="hs-row" data-i="${i}" style="cursor:pointer"><td><b>${esc(e.usuario || e.nombre || '—')}</b>${e.usuario && e.nombre && e.usuario !== e.nombre ? ` <span class="muted">(${esc(e.nombre)})</span>` : ''}${e.usuario_id ? '' : ' <span class="badge b-CANCELADO" title="Cargá este N° en el usuario">sin usuario</span>'}</td>
-          <td class="code">${esc(e.workno)}</td><td class="num">${e.dias_trabajados}</td><td class="num"><b>${hm(e.minutos)}</b></td>
-          <td class="num">${e.dias_trabajados ? hm(Math.round(e.minutos / e.dias_trabajados)) : '—'}</td><td class="num ${e.incompletas ? 'stock-hint bad' : ''}">${e.incompletas || ''}</td></tr>
-          <tr class="hs-det" data-det="${i}" hidden><td colspan="6">${tablaDias(e.dias)}</td></tr>`).join('')}
-        </tbody></table></div>` : `<div class="card empty">${datos.configurado ? 'No hay fichadas en el período.' : 'Sin datos del reloj todavía.'}</div>`;
-      $$('.hs-row').forEach((r) => r.addEventListener('click', () => { const d = $(`[data-det="${r.dataset.i}"]`); d.hidden = !d.hidden; }));
+      pintarTabla();
     };
     $$('[data-pre]').forEach((b) => b.addEventListener('click', () => { const [d, h] = pre[b.dataset.pre]; $('#hs-d').value = d; $('#hs-h').value = h; cargar().catch((e) => toast(e.message, true)); }));
     ['#hs-d', '#hs-h'].forEach((sel) => $(sel).addEventListener('change', () => cargar().catch((e) => toast(e.message, true))));
-    $('#hs-csv').onclick = () => descargarExcel(`Horas ${$('#hs-d').value} al ${$('#hs-h').value}.xlsx`, [{ nombre: 'Resumen', totales: true, formatos: { 3: 'entero', 4: 'num', 5: 'entero' }, filas: [
-      ['Empleado', 'Nombre en reloj', 'N reloj', 'Días trabajados', 'Horas', 'Jornadas incompletas'],
-      ...datos.empleados.map((e) => [e.usuario || '', e.nombre || '', e.workno, e.dias.filter((d) => d.minutos > 0).length, Math.round(e.dias.reduce((t, d) => t + (d.minutos || 0), 0) / 6) / 10, e.dias.filter((d) => d.incompleta).length]),
-    ] }, { nombre: 'Detalle por día', formatos: { 8: 'entero' }, filas: [
-      ['Empleado', 'Nombre en reloj', 'N reloj', 'Jornada', 'Dia', 'Fichadas', 'Tramos', 'Horas', 'Minutos', 'Incompleta'],
-      ...datos.empleados.flatMap((e) => e.dias.map((d) => [e.usuario || '', e.nombre || '', e.workno, d.fecha, diaSem(d.fecha), d.marcas.join(' '),
-        d.tramos.map((t) => `${t.entrada}-${t.salida || '?'}`).join(' '), hm(d.minutos), d.minutos, d.incompleta ? 'SI' : ''])),
-    ] }]);
+    $('#hs-csv').onclick = () => {
+      const emps = filtrar(datos.empleados), locs = sucsConHoras(), cols = !sucSel && locs.length > 1 ? locs : [];
+      const h = (m) => Math.round((m || 0) / 6) / 10;
+      const fmtR = { 3: 'entero' }; cols.forEach((_, i) => { fmtR[4 + i] = 'num'; }); fmtR[4 + cols.length] = 'num'; fmtR[5 + cols.length] = 'entero';
+      const loc = sucSel ? ` ${nomSuc(Number(sucSel))}` : '';
+      descargarExcel(`Horas${loc} ${$('#hs-d').value} al ${$('#hs-h').value}.xlsx`, [{ nombre: 'Resumen', totales: true, formatos: fmtR, filas: [
+        ['Empleado', 'Nombre en reloj', 'N reloj', 'Días trabajados', ...cols.map((id) => `Horas ${nomSuc(id)}`), cols.length ? 'Horas total' : 'Horas', 'Jornadas incompletas'],
+        ...emps.map((e) => [e.usuario || '', e.nombre || '', e.workno, e.dias_trabajados, ...cols.map((id) => h((e.por_sucursal || {})[id])), h(e.minutos), e.incompletas]),
+      ] }, { nombre: 'Detalle por día', totales: true, formatos: { 9: 'num' }, filas: [
+        ['Empleado', 'N reloj', 'Jornada', 'Día', 'Local', 'Entrada', 'Salida', 'Fichadas', 'Horas (h:mm)', 'Horas', 'Incompleta'],
+        ...emps.flatMap((e) => e.dias.flatMap((d) => d.tramos.map((t) => [e.usuario || e.nombre || '', e.workno, d.fecha, diaSem(d.fecha), nomSuc(t.suc), t.entrada, t.salida || 'sin salida', d.marcas.join(' '), hm(t.minutos), h(t.minutos), t.salida ? '' : 'SI']))),
+      ] }]);
+    };
     await cargar();
   };
 

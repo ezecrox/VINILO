@@ -1570,3 +1570,10 @@ CREATE TABLE IF NOT EXISTS fichar_locales (
   exigir_ubicacion BOOLEAN NOT NULL DEFAULT false,
   activo           BOOLEAN NOT NULL DEFAULT true
 );
+
+-- ===== Relojes de fichadas → local (para separar las horas por sucursal) =====
+CREATE TABLE IF NOT EXISTS relojes (
+  device_sn      VARCHAR(60) PRIMARY KEY,
+  sucursal_id    INT REFERENCES sucursales(id) ON DELETE SET NULL,
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);

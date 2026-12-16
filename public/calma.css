@@ -1053,3 +1053,8 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .dl-pop button small { font-weight: 400; color: var(--muted); font-size: .78rem; }
 .dl-pop button:hover { background: #f6f0e6; }
 .cp-desc { color: #1f7a3d; font-weight: 600; }
+/* Horas por local */
+.hs-loc { display: inline-block; font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: rgba(22,95,150,.1); color: var(--brand-blue, #165f96); margin-left: 2px; }
+.hs-loc.sin { background: #fdeceb; color: #b3261e; }
+.hs-aviso { background: #fff8e6; border-color: #f2dc9b; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.hs-tot td { background: #f8f4ec; }

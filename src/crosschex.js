@@ -159,19 +159,22 @@ function calcularJornadas(fichadas) {
     const lista = emp.dias.get(jornada);
     const prev = lista[lista.length - 1];
     if (prev && t - prev.t < DEDUP_MIN * 60e3) continue; // doble fichada
-    lista.push({ t, hhmm: p.hhmm, fecha: p.fecha, dispositivo: f.device_name || null });
+    lista.push({ t, hhmm: p.hhmm, fecha: p.fecha, dispositivo: f.device_name || null, suc: f.suc == null ? null : Number(f.suc) });
   }
   return [...porEmp.values()].map((e) => {
     const dias = [...e.dias.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([fecha, marcas]) => {
       const tramos = [];
       for (let i = 0; i < marcas.length; i += 2) {
         const ent = marcas[i], sal = marcas[i + 1];
-        tramos.push({ entrada: ent.hhmm, salida: sal ? sal.hhmm + (sal.fecha !== ent.fecha ? ' (+1)' : '') : null, minutos: sal ? Math.round((sal.t - ent.t) / 60e3) : 0 });
+        // El tramo cuenta para el local donde se fichó la entrada (0 = reloj sin local asignado)
+        tramos.push({ entrada: ent.hhmm, salida: sal ? sal.hhmm + (sal.fecha !== ent.fecha ? ' (+1)' : '') : null, minutos: sal ? Math.round((sal.t - ent.t) / 60e3) : 0, suc: ent.suc || 0 });
       }
       const minutos = tramos.reduce((s, x) => s + x.minutos, 0);
       return { fecha, marcas: marcas.map((m) => m.hhmm), tramos, minutos, incompleta: marcas.length % 2 === 1 };
     });
-    return { workno: e.workno, nombre: e.nombre, dias, minutos: dias.reduce((s, d) => s + d.minutos, 0),
+    const porSuc = {};
+    for (const d of dias) for (const t of d.tramos) porSuc[t.suc] = (porSuc[t.suc] || 0) + t.minutos;
+    return { workno: e.workno, nombre: e.nombre, dias, minutos: dias.reduce((s, d) => s + d.minutos, 0), por_sucursal: porSuc,
       dias_trabajados: dias.filter((d) => d.minutos > 0).length, incompletas: dias.filter((d) => d.incompleta).length };
   }).sort((a, b) => (a.nombre || a.workno).localeCompare(b.nombre || b.workno));
 }
@@ -181,7 +184,9 @@ module.exports = function registrarCrossChex({ route, query, fail, permitir, per
     const corte = CORTE();
     // Ampliar el rango por el corte nocturno: la jornada D incluye hasta D+1 a la hora de corte
     const { rows } = await query(
-      `SELECT f.workno, f.nombre, f.checktime, f.device_name FROM fichadas f
+      `SELECT f.workno, f.nombre, f.checktime, f.device_name, f.device_sn,
+         COALESCE(r.sucursal_id, CASE WHEN f.device_sn ~ '^QR-[0-9]+$' THEN substr(f.device_sn, 4)::int END) AS suc
+       FROM fichadas f LEFT JOIN relojes r ON r.device_sn = f.device_sn
        WHERE f.checktime >= (($1::date)::timestamp + make_interval(hours => $3)) AT TIME ZONE '${TZ}'
          AND f.checktime < ((($2::date) + 1)::timestamp + make_interval(hours => $3)) AT TIME ZONE '${TZ}'
          ${workno ? 'AND f.workno = $4' : ''}
@@ -209,7 +214,13 @@ module.exports = function registrarCrossChex({ route, query, fail, permitir, per
     const { desde, hasta } = rango(url);
     const { rows: lg } = await query("SELECT id, ok, detalle, inicio, fin, leidos, creados FROM fudo_sync_log WHERE entidad = 'crosschex' ORDER BY id DESC LIMIT 1");
     const { rows: tot } = await query('SELECT count(*)::int AS n, max(checktime) AS ultima FROM fichadas');
+    const { rows: sucs } = await query('SELECT id, nombre FROM sucursales ORDER BY id');
+    const { rows: rel } = await query(`SELECT f.device_sn, max(f.device_name) AS device_name, count(*)::int AS fichadas, max(f.checktime) AS ultima,
+        COALESCE(r.sucursal_id, CASE WHEN f.device_sn ~ '^QR-[0-9]+$' THEN substr(f.device_sn, 4)::int END) AS sucursal_id, (f.device_sn ~ '^QR-[0-9]+$') AS es_qr
+      FROM fichadas f LEFT JOIN relojes r ON r.device_sn = f.device_sn GROUP BY f.device_sn, r.sucursal_id ORDER BY count(*) DESC`);
     return {
+      sucursales: sucs.map((x) => ({ id: Number(x.id), nombre: x.nombre })),
+      relojes: rel.map((x) => ({ device_sn: x.device_sn, device_name: x.device_name, fichadas: Number(x.fichadas), ultima: x.ultima, sucursal_id: x.sucursal_id == null ? null : Number(x.sucursal_id), es_qr: x.es_qr === true || x.es_qr === 't' })),
       configurado: configurado(), sincronizando: !!enCurso, corte: CORTE(), desde, hasta, ultimo: lg[0] || null,
       fichadas_total: Number(tot[0].n), ultima_fichada: tot[0].ultima,
       empleados: await horas(desde, hasta, url.searchParams.get('workno') || null),
@@ -239,6 +250,19 @@ module.exports = function registrarCrossChex({ route, query, fail, permitir, per
     if (enCurso) return { iniciada: false, en_curso: true };
     sincronizar(pool, 'MANUAL', { dias }).catch(() => {});
     return { iniciada: true, en_curso: true };
+  });
+
+  // A qué local pertenece cada reloj (los QR ya traen el local)
+  route('POST', '/api/horas/relojes', async ({ user, body }) => {
+    permitir(user, 'verHoras');
+    const sn = String((body && body.device_sn) || '').trim();
+    if (!sn) fail(400, 'Falta el reloj');
+    if (/^QR-\d+$/.test(sn)) fail(400, 'El QR ya sabe a qué local pertenece');
+    const suc = body.sucursal_id ? toInt(body.sucursal_id) : null;
+    if (suc) { const { rows } = await query('SELECT 1 FROM sucursales WHERE id = $1', [suc]); if (!rows.length) fail(400, 'Local inexistente'); }
+    await query(`INSERT INTO relojes (device_sn, sucursal_id) VALUES ($1, $2)
+      ON CONFLICT (device_sn) DO UPDATE SET sucursal_id = EXCLUDED.sucursal_id, actualizado_en = now()`, [sn, suc]);
+    return { ok: true };
   });
 
   // Números de reloj vistos sin usuario vinculado (para vincular legajos)
