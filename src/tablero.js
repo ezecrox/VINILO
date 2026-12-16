@@ -212,16 +212,21 @@ async function diagnostico(cta) {
 
 // Diagnóstico (temporal): reservas en la API de Fudo (no está en la documentación)
 async function diagnosticoReservas() {
-  const corto = (x) => JSON.stringify(x).slice(0, 2400);
   for (const cta of fudo.cuentasTablero()) {
     const enviar = cta.get.enviar || fudo.fudoEnviar;
-    const pr = async (et, f) => { try { console.log(`Fudo reservas ${et} (${cta.nombre}):`, corto(await f())); } catch (e) { console.log(`Fudo reservas ${et} (${cta.nombre}) ERR:`, String(e.message).slice(0, 2400)); } };
-    await pr('campos', () => cta.get('/reservations', { 'page[size]': 1, 'fields[reservation]': 'zzz' }));
-    await pr('filtros', () => cta.get('/reservations', { 'page[size]': 1, 'filter[zzz]': 'eq.1' }));
-    await pr('una', () => cta.get('/reservations', { 'page[size]': 2, sort: '-id' }).then(async (d) => { const id = d.data && d.data[0] && d.data[0].id; return id ? cta.get(`/reservations/${id}`, {}) : d; }));
-    await pr('include', () => cta.get('/reservations', { 'page[size]': 2, sort: '-id', include: 'zzz' }));
-    await pr('post vacío', () => enviar('POST', '/reservations', { data: { type: 'Reservation', attributes: {} } }));
-    await pr('patch inexistente', () => enviar('PATCH', '/reservations/999999999', { data: { id: '999999999', type: 'Reservation', attributes: {} } }));
+    const log = (et, x) => { const t = JSON.stringify(x); for (let k = 0; k < Math.min(t.length, 7200); k += 1800) console.log(`Fudo reservas2 ${et}.${k / 1800} (${cta.nombre}):`, t.slice(k, k + 1800)); };
+    try {
+      const r1 = await enviar('GET', '/reservations?page[size]=1&fields[reservation]=zzz');
+      log('campos', r1.body);
+      const det = JSON.stringify(r1.body); const m = /\^\(\(([^)]*)\)/.exec(det); const campos = m ? m[1].split('|') : [];
+      for (const f of ['date', 'status', 'state', 'createdAt', 'zzz']) { const r = await enviar('GET', `/reservations?page[size]=1&filter[${f}]=eq.zzz`); log('filtro ' + f, r.body); }
+      if (campos.length) {
+        const r2 = await cta.get('/reservations', { 'page[size]': 3, sort: '-id', 'fields[reservation]': campos.join(','), include: 'customer,assignedRoom,requestedRoom,tables.room' }).catch((e) => ({ error: e.message }));
+        log('datos', r2);
+      }
+      const r3 = await enviar('POST', '/reservations', { data: { type: 'Reservation', attributes: { date: '1900-01-01', partySize: -1 }, relationships: {} } });
+      log('post', r3.body);
+    } catch (e) { console.log('Fudo reservas2 ERR', e.message); }
   }
 }
 
