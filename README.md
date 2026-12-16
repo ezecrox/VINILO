@@ -532,3 +532,8 @@ En la compu se arrastran; en el celular, con el botón **⇄ Pasar a…**. Filtr
 ## Menú en cascada
 
 `AREAS` (en `public/app.js`) ordena los módulos en **área → grupo → módulo**. El inicio los muestra como acordeón (cada área se abre y muestra sus grupos; recuerda cuáles quedaron abiertas) y el botón **☰ Menú** del encabezado abre el mismo menú desde cualquier pantalla: en la compu, las áreas a la izquierda y sus grupos al costado al pasar el mouse; en el celular, como acordeón. Los avisos (pendientes) se ven en el área y en cada módulo.
+
+### Menú en árbol a la derecha
+- El botón **☰ Menú** abre un árbol a la derecha: Área → Grupo → Módulo, con buscador y contadores.
+- En pantallas anchas (≥1180 px) queda **fijo** a la derecha (📌 para fijar/soltar; se recuerda por usuario en el navegador). Fijo, el acordeón del Inicio se oculta porque el árbol ya muestra todo.
+- Se abre solo el camino del módulo actual y queda resaltado. En celular es un panel deslizable que se cierra al elegir.

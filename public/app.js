@@ -413,7 +413,8 @@
         <button class="hd-user" id="user-btn" aria-label="Mi cuenta"><i>${esc(iniciales)}</i><span><b>${esc(S.user.nombre)}</b><small>${esc(S.user.rol_nombre || ROL_LBL[S.user.rol] || S.user.rol)}${S.user.proveedor ? ' · ' + esc(S.user.proveedor) : ''}</small></span></button>
       </header>
       <main id="main"></main>`;
-    $('#hd-menu').onclick = abrirMenuCascada;
+    $('#hd-menu').onclick = () => abrirMenuCascada(false);
+    setTimeout(montarArbolFijo, 0);
     $('#user-btn').onclick = () => {
       const m = modal(`<h2>${esc(S.user.nombre)}</h2><p class="sub" style="margin-top:-6px">${esc(S.user.rol_nombre || S.user.rol)} · usuario <b>${esc(S.user.username)}</b></p>
         <div class="form-actions" style="justify-content:stretch;flex-direction:column;gap:10px">
@@ -508,34 +509,85 @@
       if (abrir && unaSola) setTimeout(() => sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
     }));
   }
-  // Menú del encabezado: en la compu, áreas a la izquierda y sus grupos al costado; en el celular, acordeón
-  function abrirMenuCascada() {
-    if ($('#cas-menu')) return cerrarMenuCascada();
-    const areas = areasVisibles(); if (!areas.length) return;
-    const actual = (location.hash.replace(/^#\/?/, '') || 'inicio').split('?')[0];
-    const areaAct = (areas.find((x) => x.mods.includes(actual)) || areas[0]).id;
-    const fondo = document.createElement('div'); fondo.id = 'cas-menu'; fondo.className = 'casm-fondo';
-    fondo.innerHTML = `<div class="casm" role="menu">
-      <div class="casm-izq">${areas.map((x) => `<button class="casm-a ${x.id === areaAct ? 'on' : ''}" data-a="${x.id}"><span class="ini-ico">${icono(x.ico)}</span><b>${esc(x.lbl)}</b>${x.items.map(pillHtml).join('')}<span class="cas-chev">›</span></button>`).join('')}
-        <a class="casm-ini" href="#/inicio">${icono('panel')}Ir al inicio</a></div>
-      <div class="casm-der" id="casm-der"></div>
-      <div class="casm-cel">${cascadaHTML(areas, new Set([areaAct]), { compacta: true })}</div>
-    </div>`;
-    document.body.appendChild(fondo);
-    const der = $('#casm-der');
-    const mostrar = (id) => { const x = areas.find((a) => a.id === id); $$('.casm-a', fondo).forEach((b) => b.classList.toggle('on', b.dataset.a === id));
-      der.innerHTML = `<div class="casm-tit"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></div>${x.grupos.map((g) => `<div class="cas-g">${x.grupos.length > 1 ? `<h4>${esc(g.lbl)}</h4>` : ''}<div class="cas-l">${g.items.map(casMod).join('')}</div></div>`).join('')}`; };
-    mostrar(areaAct);
-    $$('.casm-a', fondo).forEach((b) => { b.onmouseenter = () => mostrar(b.dataset.a); b.onclick = () => mostrar(b.dataset.a); b.onfocus = () => mostrar(b.dataset.a); });
-    activarCascada($('.casm-cel', fondo), { unaSola: true, guardar: false });
-    fondo.onclick = (e) => { if (e.target === fondo || e.target.closest('a')) cerrarMenuCascada(); };
-    document.addEventListener('keydown', escMenuCascada);
+  // Menú en árbol a la derecha: área → grupo → módulo. En la compu se puede dejar fijo (📌).
+  const ARB_K = 'vinilo_arbol', ARB_FIJO = 'vinilo_arbol_fijo';
+  const arbAbiertos = () => { try { return new Set(JSON.parse(localStorage.getItem(ARB_K) || '[]')); } catch (_) { return new Set(); } };
+  const arbFijoPref = () => { try { const v = localStorage.getItem(ARB_FIJO); return v === null ? true : v === '1'; } catch (_) { return true; } };
+  const arbAncho = () => window.matchMedia('(min-width: 1180px)').matches;
+  const moduloActual = () => (location.hash.replace(/^#\/?/, '') || 'inicio').split('?')[0];
+  function arbolHTML(areas, abiertos, act) {
+    const nodo = (k, cls, titulo, hijos, extra = '') => `<li class="arb-${cls} ${abiertos.has(k) ? 'open' : ''}" data-k="${esc(k)}"><button class="arb-n" aria-expanded="${abiertos.has(k)}"><span class="arb-fl" aria-hidden="true"></span>${titulo}${extra}</button><ul>${hijos}</ul></li>`;
+    return `<ul class="arb">${areas.map((x) => nodo(x.id, 'a', `<span class="arb-ico">${icono(x.ico)}</span><b>${esc(x.lbl)}</b>`,
+      x.grupos.map((g) => {
+        const hojas = g.items.map((n) => `<li class="arb-h"><a href="#/${n.id}" class="${n.id === act ? 'on' : ''}" data-t="${esc(sinAcento(n.lbl + ' ' + g.lbl + ' ' + x.lbl + ' ' + (DESC[n.id] || '')))}"><span class="arb-ico sm">${icono(n.id)}</span><span>${esc(n.lbl)}</span>${pillHtml(n)}</a></li>`).join('');
+        return x.grupos.length > 1 ? nodo(`${x.id}/${g.lbl}`, 'g', `<span>${esc(g.lbl)}</span>`, hojas) : hojas;
+      }).join(''), x.items.map(pillHtml).join(''))).join('')}</ul>`;
+  }
+  function pintarArbol() {
+    const el = $('#arbol'); if (!el) return;
+    const areas = areasVisibles(), act = moduloActual(), abiertos = arbAbiertos();
+    // abre el camino hasta el módulo actual
+    areas.forEach((x) => x.grupos.forEach((g) => { if (g.items.some((n) => n.id === act)) { abiertos.add(x.id); abiertos.add(`${x.id}/${g.lbl}`); } }));
+    $('#arb-l', el).innerHTML = arbolHTML(areas, abiertos, act);
+    $$('.arb-n', el).forEach((b) => (b.onclick = () => {
+      const li = b.parentElement, abrir = !li.classList.contains('open');
+      li.classList.toggle('open', abrir); b.setAttribute('aria-expanded', String(abrir));
+      const set = arbAbiertos(); if (abrir) set.add(li.dataset.k); else set.delete(li.dataset.k);
+      try { localStorage.setItem(ARB_K, JSON.stringify([...set])); } catch (_) { /* nada */ }
+    }));
+    $$('.arb-h a', el).forEach((a) => (a.onclick = () => { if (!el.classList.contains('fijo')) setTimeout(cerrarMenuCascada, 0); }));
+    const q = $('#arb-q', el); if (q.value) filtrarArbol(q.value);
     actualizarPill();
-    $('#hd-menu').setAttribute('aria-expanded', 'true');
+  }
+  function filtrarArbol(txt) {
+    const el = $('#arbol'), t = sinAcento(String(txt || '').trim());
+    el.classList.toggle('buscando', !!t);
+    $$('.arb-h', el).forEach((li) => { li.hidden = !!t && !$('a', li).dataset.t.includes(t); });
+    $$('.arb-g, .arb-a', el).forEach((li) => { const hay = !t || $$('.arb-h', li).some((h) => !h.hidden); li.hidden = !hay; li.classList.toggle('busq', !!t && hay); });
+  }
+  function abrirMenuCascada(fijo = false) {
+    if ($('#arbol')) { if (!$('#arbol').classList.contains('fijo')) cerrarMenuCascada(); else $('#arb-q').focus(); return; }
+    if (!areasVisibles().length) return;
+    const el = document.createElement('div'); el.id = 'arbol-raiz';
+    el.innerHTML = `<div class="arb-fondo" id="arb-fondo"></div><aside class="arbol ${fijo ? 'fijo' : ''}" id="arbol" aria-label="Menú">
+      <div class="arb-cab"><b>Menú</b><span class="arb-esp"></span>
+        <button class="arb-btn arb-pin" id="arb-pin" title="Dejar el menú fijo a la derecha" aria-pressed="${fijo}">📌</button>
+        <button class="arb-btn" id="arb-x" title="Cerrar" aria-label="Cerrar">✕</button></div>
+      <div class="arb-busca"><input id="arb-q" placeholder="Buscar en el menú…" autocomplete="off" aria-label="Buscar en el menú"></div>
+      <nav id="arb-l" class="arb-l"></nav>
+      <div class="arb-pie"><a href="#/inicio">${icono('panel')}Inicio</a><button class="arb-btn arb-todo" id="arb-col" title="Cerrar todas las ramas">⊟ Contraer</button></div>
+    </aside>`;
+    document.body.appendChild(el);
+    document.body.classList.toggle('arbol-fijo', fijo);
+    pintarArbol();
+    const a = $('#arbol');
+    $('#arb-fondo').onclick = cerrarMenuCascada;
+    $('#arb-x').onclick = () => { try { localStorage.setItem(ARB_FIJO, '0'); } catch (_) { /* nada */ } cerrarMenuCascada(true); };
+    $('#arb-pin').onclick = () => {
+      const f = !a.classList.contains('fijo'); a.classList.toggle('fijo', f); document.body.classList.toggle('arbol-fijo', f);
+      $('#arb-pin').setAttribute('aria-pressed', String(f)); try { localStorage.setItem(ARB_FIJO, f ? '1' : '0'); } catch (_) { /* nada */ }
+      toast(f ? '📌 El menú queda fijo a la derecha' : 'El menú se cierra al elegir un módulo');
+    };
+    $('#arb-col').onclick = () => { try { localStorage.setItem(ARB_K, '[]'); } catch (_) { /* nada */ } $$('.arb .open', a).forEach((li) => li.classList.remove('open')); };
+    $('#arb-q').oninput = (e) => filtrarArbol(e.target.value);
+    $('#arb-q').onkeydown = (e) => { if (e.key === 'Enter') { const h = $$('.arb-h', a).find((li) => !li.hidden); if (h) location.hash = $('a', h).getAttribute('href'); } };
+    if (!fijo) { requestAnimationFrame(() => a.classList.add('vis')); setTimeout(() => $('#arb-q').focus({ preventScroll: true }), 120); document.addEventListener('keydown', escMenuCascada); }
+    else a.classList.add('vis');
+    const b = $('#hd-menu'); if (b) b.setAttribute('aria-expanded', 'true');
   }
   function escMenuCascada(e) { if (e.key === 'Escape') cerrarMenuCascada(); }
-  function cerrarMenuCascada() { const m = $('#cas-menu'); if (m) m.remove(); document.removeEventListener('keydown', escMenuCascada); const b = $('#hd-menu'); if (b) b.setAttribute('aria-expanded', 'false'); }
-  window.addEventListener('hashchange', cerrarMenuCascada);
+  function cerrarMenuCascada(forzar = false) {
+    const r = $('#arbol-raiz'); if (!r) return;
+    if ($('#arbol').classList.contains('fijo') && forzar !== true) return;
+    document.body.classList.remove('arbol-fijo');
+    r.remove(); document.removeEventListener('keydown', escMenuCascada);
+    const b = $('#hd-menu'); if (b) b.setAttribute('aria-expanded', 'false');
+  }
+  // al navegar: si está fijo se actualiza la rama marcada; si no, se cierra
+  window.addEventListener('hashchange', () => { const a = $('#arbol'); if (a && a.classList.contains('fijo')) pintarArbol(); else cerrarMenuCascada(); });
+  window.addEventListener('resize', () => { const a = $('#arbol'); if (a && a.classList.contains('fijo') && !arbAncho()) cerrarMenuCascada(true); });
+  // en la compu, si el usuario lo dejó fijo, aparece solo al entrar
+  function montarArbolFijo() { if (S.user && arbAncho() && arbFijoPref() && !$('#arbol') && areasVisibles().length) abrirMenuCascada(true); }
 
   VIEWS.inicio = async (main) => {
     const areas = areasVisibles();
