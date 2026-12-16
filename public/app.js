@@ -94,7 +94,8 @@
     const fin = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(archivos.length), ...u16(archivos.length), ...u32(tamC), ...u32(off), ...u16(0)]);
     return new Blob([...partes, ...central, fin], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
-  function descargarExcel(nombre, hojas) {
+  function bajarXlsx(nombre, hojas) {
+    hojas = hojas.filter((h) => !h.soloPdf);
     const xe = (v) => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const col = (i) => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
     // estilos: 0 normal · 1 encabezado · 2 pesos · 3 número · 4 entero · 5 fecha · 6 fecha y hora · 7 total texto · 8 total pesos · 9 total número
@@ -160,6 +161,112 @@
     ]);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, '-'); document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  window.bajarXlsx = bajarXlsx;
+
+  // ---------- PDF sin librerías: las mismas hojas que el Excel, como tablas paginadas (Helvetica, A4) ----------
+  const PDF_W = {
+    n: '278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500',
+    b: '278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,0,278,556,500,1000,556,556,333,1000,667,333,1000,0,611,0,0,278,278,500,500,350,556,1000,333,1000,556,333,944,0,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556',
+  };
+  const PDF_WN = { n: PDF_W.n.split(',').map(Number), b: PDF_W.b.split(',').map(Number) };
+  const CP1252 = { 0x20ac: 128, 0x201a: 130, 0x192: 131, 0x201e: 132, 0x2026: 133, 0x2020: 134, 0x2021: 135, 0x2c6: 136, 0x2030: 137, 0x160: 138, 0x2039: 139, 0x152: 140, 0x17d: 142, 0x2018: 145, 0x2019: 146, 0x201c: 147, 0x201d: 148, 0x2022: 149, 0x2013: 150, 0x2014: 151, 0x2dc: 152, 0x2122: 153, 0x161: 154, 0x203a: 155, 0x153: 156, 0x17e: 158, 0x178: 159 };
+  const pdfBytes = (t) => { const out = []; for (const ch of String(t)) { const c = ch.codePointAt(0); if (c >= 32 && c < 127) out.push(c); else if (c >= 160 && c <= 255) out.push(c); else if (CP1252[c]) out.push(CP1252[c]); else if (c === 9 || c === 10) out.push(32); else if (c > 0xffff || (c >= 0x2600 && c <= 0x27bf) || c === 0xfe0f || c === 0x200d) continue; else out.push(63); } return out; };
+  const pdfAncho = (t, tam, neg) => pdfBytes(t).reduce((s, c) => s + (PDF_WN[neg ? 'b' : 'n'][c - 32] || 556), 0) * tam / 1000;
+  const pdfStr = (t) => '(' + pdfBytes(t).map((c) => (c === 40 || c === 41 || c === 92 ? '\\' + String.fromCharCode(c) : c > 126 ? '\\' + c.toString(8).padStart(3, '0') : String.fromCharCode(c))).join('') + ')';
+  const recortar = (t, max, tam, neg) => { t = String(t); if (pdfAncho(t, tam, neg) <= max) return t; while (t.length > 1 && pdfAncho(t + '…', tam, neg) > max) t = t.slice(0, -1); return t + '…'; };
+  function bajarPdf(nombre, hojas, titulo) {
+    hojas = hojas.filter((h) => !h.soloExcel);
+    const TAM = 8.5, FILA = 14, ENC = 17, M = 34;
+    const fmtV = (v, f) => {
+      if (v == null || v === '') return '';
+      if (v && typeof v === 'object' && !(v instanceof Date)) v = v.v;
+      if (v instanceof Date) { if (Number.isNaN(v.getTime())) return ''; const d = v.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: f === 'fecha' ? 'numeric' : '2-digit' }); return f === 'fecha' ? d : `${d} ${v.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`; }
+      if (typeof v === 'number') { if (f === 'pesos') return '$ ' + v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); if (f === 'entero') return Math.round(v).toLocaleString('es-AR'); return v.toLocaleString('es-AR', { maximumFractionDigits: 2 }); }
+      return String(v);
+    };
+    const ahora = new Date(), generado = `Generado el ${ahora.toLocaleDateString('es-AR')} a las ${ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+    const paginas = []; // { w, h, ops: [] , hoja }
+    for (const h of hojas) {
+      const fmt = h.formatos || {}, cab = h.filas[0] || [], datos = h.filas.slice(1), nC = Math.max(1, cab.length, ...datos.map((r) => r.length));
+      const tot = h.totales && datos.length ? Array.from({ length: nC }, (_, c) => (c === 0 ? 'Total' : ['pesos', 'num', 'entero'].includes(fmt[c]) ? datos.reduce((t, r) => t + (Number(r[c] && typeof r[c] === 'object' && !(r[c] instanceof Date) ? r[c].v : r[c]) || 0), 0) : '')) : null;
+      const txt = datos.map((r) => Array.from({ length: nC }, (_, c) => fmtV(r[c], fmt[c])));
+      const txtTot = tot ? tot.map((v, c) => fmtV(v, fmt[c])) : null;
+      const der = Array.from({ length: nC }, (_, c) => !!fmt[c] && fmt[c] !== 'fecha' && fmt[c] !== 'fechahora' || datos.some((r) => typeof r[c] === 'number'));
+      const nat = Array.from({ length: nC }, (_, c) => Math.max(pdfAncho(cab[c] || '', TAM, true), ...txt.slice(0, 800).map((r) => pdfAncho(r[c], TAM)), txtTot ? pdfAncho(txtTot[c], TAM, true) : 0) + 10);
+      const suma = nat.reduce((a, b) => a + b, 0);
+      const apaisada = suma > 595 - 2 * M + 40;
+      const PW = apaisada ? 842 : 595, PH = apaisada ? 595 : 842, disp = PW - 2 * M;
+      let anchos = nat.slice();
+      if (suma > disp) { // achica las columnas de texto más anchas hasta que entre
+        const fijo = anchos.map((w, c) => (der[c] ? w : 0)).reduce((a, b) => a + b, 0);
+        const resto = Math.max(disp - fijo, 40 * anchos.filter((_, c) => !der[c]).length);
+        const textoTot = anchos.filter((_, c) => !der[c]).reduce((a, b) => a + b, 0) || 1;
+        anchos = anchos.map((w, c) => (der[c] ? w : Math.max(40, (w / textoTot) * resto)));
+        const k = Math.min(1, disp / anchos.reduce((a, b) => a + b, 0)); anchos = anchos.map((w) => w * k);
+      } else { const extra = (disp - suma) / nC; anchos = anchos.map((w, c) => w + (der[c] ? 0 : extra * 1.5)); const k = disp / anchos.reduce((a, b) => a + b, 0); anchos = anchos.map((w) => w * k); }
+      let pag = null, y = 0;
+      const nueva = () => {
+        pag = { w: PW, h: PH, ops: [], hoja: h.nombre }; paginas.push(pag);
+        const o = pag.ops;
+        o.push(`0.059 0.208 0.341 rg BT /F2 15 Tf ${M} ${PH - M - 12} Td ${pdfStr(titulo)} Tj ET`);
+        o.push(`0.4 0.43 0.47 rg BT /F1 9 Tf ${M} ${PH - M - 28} Td ${pdfStr(`VINILO · ${h.nombre}`)} Tj ET`);
+        o.push(`BT /F1 8 Tf ${PW - M - pdfAncho(generado, 8)} ${PH - M - 12} Td ${pdfStr(generado)} Tj ET`);
+        o.push(`0.784 0.157 0.118 RG 1.2 w ${M} ${PH - M - 36} m ${PW - M} ${PH - M - 36} l S`);
+        y = PH - M - 52;
+        // encabezado de la tabla
+        o.push(`0.059 0.208 0.341 rg ${M} ${y - ENC + 4} ${disp} ${ENC} re f`);
+        let x = M; for (let c = 0; c < nC; c++) { const t = recortar(cab[c] || '', anchos[c] - 8, TAM, true); const tx = der[c] ? x + anchos[c] - 4 - pdfAncho(t, TAM, true) : x + 4; o.push(`1 1 1 rg BT /F2 ${TAM} Tf ${tx.toFixed(2)} ${(y - ENC + 9).toFixed(2)} Td ${pdfStr(t)} Tj ET`); x += anchos[c]; }
+        y -= ENC;
+      };
+      const fila = (vals, i, esTot) => {
+        if (!pag || y - FILA < M + 18) nueva();
+        const o = pag.ops;
+        if (esTot) { o.push(`0.957 0.933 0.89 rg ${M} ${y - FILA + 4} ${disp} ${FILA} re f`); o.push(`0.059 0.208 0.341 RG 0.8 w ${M} ${y + 4} m ${M + disp} ${y + 4} l S`); }
+        else if (i % 2) o.push(`0.985 0.975 0.955 rg ${M} ${y - FILA + 4} ${disp} ${FILA} re f`);
+        let x = M; for (let c = 0; c < nC; c++) { const t = recortar(vals[c] || '', anchos[c] - 8, TAM, esTot); if (t) { const tx = der[c] ? x + anchos[c] - 4 - pdfAncho(t, TAM, esTot) : x + 4; o.push(`0.12 0.16 0.2 rg BT /${esTot ? 'F2' : 'F1'} ${TAM} Tf ${tx.toFixed(2)} ${(y - FILA + 8).toFixed(2)} Td ${pdfStr(t)} Tj ET`); } x += anchos[c]; }
+        y -= FILA;
+      };
+      if (!txt.length) { nueva(); pag.ops.push(`0.4 0.43 0.47 rg BT /F1 9 Tf ${M} ${y - 12} Td ${pdfStr('Sin datos')} Tj ET`); }
+      txt.forEach((r, i) => fila(r, i, false));
+      if (txtTot) fila(txtTot, 0, true);
+    }
+    if (!paginas.length) return toast('No hay datos para el PDF', true);
+    paginas.forEach((p, i) => { const t = `Página ${i + 1} de ${paginas.length}`; p.ops.push(`0.4 0.43 0.47 rg BT /F1 8 Tf ${p.w - M - pdfAncho(t, 8)} ${M - 14} Td ${pdfStr(t)} Tj ET`); });
+    // arma el archivo
+    const objs = []; const add = (t) => { objs.push(t); return objs.length; };
+    const cat = add(''), pages = add(''), f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'), f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const kids = paginas.map((p) => { const cont = p.ops.join('\n'); const c = add(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`); return add(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`); });
+    objs[cat - 1] = `<< /Type /Catalog /Pages ${pages} 0 R >>`;
+    objs[pages - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;
+    const info = add(`<< /Title ${pdfStr(titulo)} /Producer (VINILO APP) /CreationDate (D:${ahora.toISOString().replace(/[-:T]/g, '').slice(0, 14)}) >>`);
+    let pdf = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'; const offs = [];
+    objs.forEach((o, i) => { offs.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const u8 = new Uint8Array(pdf.length); for (let i = 0; i < pdf.length; i++) u8[i] = pdf.charCodeAt(i) & 255;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    a.download = nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, '-');
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  window.bajarPdf = bajarPdf;
+
+  // Descargar un reporte: pregunta Excel o PDF junto al botón que se tocó
+  function descargarExcel(nombre, hojas) {
+    const base = String(nombre).replace(/\.xlsx$/i, ''), boton = document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
+    document.querySelectorAll('.dl-pop').forEach((x) => x.remove());
+    const pop = document.createElement('div'); pop.className = 'dl-pop';
+    pop.innerHTML = `<b>Descargar</b><button data-f="xlsx"><span>📊</span>Excel<small>para filtrar y sumar</small></button><button data-f="pdf"><span>📄</span>PDF<small>para imprimir o mandar</small></button>`;
+    document.body.appendChild(pop);
+    const r = boton ? boton.getBoundingClientRect() : { left: innerWidth / 2 - 100, bottom: innerHeight / 3, right: innerWidth / 2 + 100 };
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+    pop.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+    const cerrar = () => { pop.remove(); document.removeEventListener('mousedown', fuera, true); document.removeEventListener('keydown', esc1); };
+    const fuera = (e) => { if (!pop.contains(e.target)) cerrar(); };
+    const esc1 = (e) => { if (e.key === 'Escape') cerrar(); };
+    setTimeout(() => { document.addEventListener('mousedown', fuera, true); document.addEventListener('keydown', esc1); }, 0);
+    pop.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { cerrar(); try { if (b.dataset.f === 'pdf') bajarPdf(`${base}.pdf`, hojas, base); else bajarXlsx(`${base}.xlsx`, hojas); } catch (e) { toast('No se pudo armar el archivo: ' + e.message, true); } }));
   }
   window.descargarExcel = descargarExcel;
 
@@ -1036,7 +1143,7 @@
         <label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-cero"> Mostrar sin stock</label>
         <label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-bajo" ${params.get('bajo') ? 'checked' : ''}> Solo bajo mínimo</label>
         <div class="spacer"></div>
-        <button class="btn sec" id="s-csv">⬇ Excel</button>
+        <button class="btn sec" id="s-csv">⬇ Descargar</button>
       </div>
       <div id="s-tbl"></div>`;
     const filtrar = () => {
@@ -1855,7 +1962,7 @@
         <div class="f"><label>Estado</label><select id="sg-e"><option value="PENDIENTE">Pendientes</option><option value="">Todas</option>${Object.entries(SOL_EST).filter(([k]) => k !== 'PENDIENTE').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
         <div class="f"><label>Tipo</label><select id="sg-t"><option value="">Todos</option>${tipos.map((t) => `<option value="${t.codigo}">${esc(t.nombre)}</option>`).join('')}</select></div>
         ${usuarios.length ? `<div class="f"><label>Empleado</label><select id="sg-u"><option value="">Todos</option>${usuarios.filter((u) => u.rol !== 'PROVEEDOR').map((u) => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('')}</select></div>` : ''}
-        <div class="spacer"></div><button class="btn sec" id="sg-csv">⬇ Excel</button>
+        <div class="spacer"></div><button class="btn sec" id="sg-csv">⬇ Descargar</button>
       </div><div id="sg-res" class="resumen" style="margin-bottom:12px"></div><div id="sg-tbl"></div>`;
     let lista = [];
     const cargar = async () => {
@@ -4309,27 +4416,29 @@
   const selMes = (id, val) => { const ops = []; const d = new Date(); d.setDate(1);
     for (let i = 0; i < 12; i++) { const v = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; ops.push(`<option value="${v}" ${v === val ? 'selected' : ''}>${d.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })}</option>`); d.setMonth(d.getMonth() - 1); }
     return `<select id="${id}">${ops.join('')}</select>`; };
-  const tablaConsumos = (items, conEmpleado = false) => `<div class="tbl-wrap"><table><thead><tr><th>Fecha</th>${conEmpleado ? '<th>Empleado</th>' : ''}<th>Sucursal</th><th>Producto</th><th class="num">Cant.</th><th class="num">Importe</th><th></th></tr></thead><tbody>
+  const hayDesc = (items) => items.some((x) => x.importe != null && x.importe_lista != null && Math.abs(x.importe_lista - x.importe) >= 0.01);
+  const tablaConsumos = (items, conEmpleado = false) => { const dsc = hayDesc(items); return `<div class="tbl-wrap"><table><thead><tr><th>Fecha</th>${conEmpleado ? '<th>Empleado</th>' : ''}<th>Sucursal</th><th>Producto</th><th class="num">Cant.</th>${dsc ? '<th class="num">Precio</th><th class="num">Descuento</th>' : ''}<th class="num">Importe</th><th></th></tr></thead><tbody>
     ${items.map((x) => `<tr><td>${fmtFecha(x.fecha)}</td>${conEmpleado ? `<td>${esc(x.empleado)}</td>` : ''}<td><span class="badge suc-chip ${x.cuenta === 'bar' ? 'bar' : 'gal'}">${esc(String(x.sucursal).replace(/^VINILO\s*/i, ''))}</span></td>
-      <td>${esc(x.nombre)}</td><td class="num">${fmtN(x.cantidad)}</td><td class="num">${x.importe === null ? '<span class="muted">—</span>' : fmtPesos(x.importe)}</td>
-      <td>${x.estado === 'BORRADOR' ? '<span class="badge b-PENDIENTE" title="La importación todavía no se confirmó">Pendiente</span>' : x.estado === 'CARGA_INICIAL' ? '<span class="muted" title="Traído de Fudo como carga inicial (no movió stock)">carga inicial</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+      <td>${esc(x.nombre)}</td><td class="num">${fmtN(x.cantidad)}</td>${dsc ? `<td class="num muted">${x.importe_lista == null ? '—' : fmtPesos(x.importe_lista)}</td><td class="num">${x.importe != null && x.importe_lista != null && x.importe_lista - x.importe >= 0.01 ? `<span class="cp-desc">−${fmtPesos(x.importe_lista - x.importe)}</span>` : ''}</td>` : ''}<td class="num">${x.importe === null ? '<span class="muted">—</span>' : fmtPesos(x.importe)}</td>
+      <td>${x.estado === 'BORRADOR' ? '<span class="badge b-PENDIENTE" title="La importación todavía no se confirmó">Pendiente</span>' : x.estado === 'CARGA_INICIAL' ? '<span class="muted" title="Traído de Fudo como carga inicial (no movió stock)">carga inicial</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`; };
 
   // Excel de consumos del personal: resumen, por producto, detalle y una hoja por empleado
   const sucCorta = (x) => String(x.sucursal || '').replace(/^VINILO\s*/i, '');
   const estConsumo = (x) => (x.estado === 'BORRADOR' ? 'Pendiente de confirmar' : x.estado === 'CARGA_INICIAL' ? 'Carga inicial' : 'Confirmado');
-  const filasDetalle = (items, conEmp) => [[ 'Fecha', ...(conEmp ? ['Empleado'] : []), 'Local', 'Producto', 'Cantidad', 'Importe', 'Estado'],
-    ...[...items].sort((a, b) => new Date(a.fecha) - new Date(b.fecha)).map((x) => [new Date(x.fecha), ...(conEmp ? [x.empleado] : []), sucCorta(x), x.nombre, Number(x.cantidad) || 0, x.importe === null ? '' : Number(x.importe) || 0, estConsumo(x)])];
-  const fmtDet = (conEmp) => (conEmp ? { 0: 'fechahora', 4: 'num', 5: 'pesos' } : { 0: 'fechahora', 3: 'num', 4: 'pesos' });
+  const filasDetalle = (items, conEmp) => [[ 'Fecha', ...(conEmp ? ['Empleado'] : []), 'Local', 'Producto', 'Cantidad', 'Precio', 'Descuento', 'A pagar', 'Estado'],
+    ...[...items].sort((a, b) => new Date(a.fecha) - new Date(b.fecha)).map((x) => [new Date(x.fecha), ...(conEmp ? [x.empleado] : []), sucCorta(x), x.nombre, Number(x.cantidad) || 0,
+      x.importe_lista == null ? '' : Number(x.importe_lista), x.importe == null || x.importe_lista == null ? '' : Math.round((x.importe_lista - x.importe) * 100) / 100, x.importe === null ? '' : Number(x.importe) || 0, estConsumo(x)])];
+  const fmtDet = (conEmp) => (conEmp ? { 0: 'fechahora', 4: 'num', 5: 'pesos', 6: 'pesos', 7: 'pesos' } : { 0: 'fechahora', 3: 'num', 4: 'pesos', 5: 'pesos', 6: 'pesos' });
   function excelConsumos(mes, empleados, nombreArchivo) {
     const todos = empleados.flatMap((e) => e.items);
-    const porProd = new Map(); for (const x of todos) { const k = x.nombre; const p = porProd.get(k) || [k, 0, 0, new Set()]; p[1] += Number(x.cantidad) || 0; p[2] += Number(x.importe) || 0; p[3].add(x.empleado); porProd.set(k, p); }
+    const porProd = new Map(); for (const x of todos) { const k = x.nombre; const p = porProd.get(k) || [k, 0, 0, new Set()]; p[1] += Number(x.cantidad) || 0; p[2] += Number(x.importe) || 0; p[3].add(x.empleado || ''); porProd.set(k, p); }
     const hojas = [];
     if (empleados.length > 1) {
-      hojas.push({ nombre: 'Resumen', totales: true, formatos: { 1: 'num', 2: 'entero', 3: 'pesos' },
-        filas: [['Empleado', 'Productos', 'Ítems sin precio', 'Total'], ...empleados.map((e) => [e.empleado, Number(e.unidades) || 0, Number(e.sin_precio) || 0, Number(e.total) || 0])] });
+      hojas.push({ nombre: 'Resumen', totales: true, formatos: { 1: 'num', 2: 'pesos', 3: 'pesos', 4: 'pesos' },
+        filas: [['Empleado', 'Productos', 'Precio', 'Descuento', 'A pagar'], ...empleados.map((e) => { const l = e.items.reduce((t, x) => t + (Number(x.importe_lista) || 0), 0); return [e.empleado, Number(e.unidades) || 0, l, Math.round((l - (Number(e.total) || 0)) * 100) / 100, Number(e.total) || 0]; })] });
       hojas.push({ nombre: 'Por producto', totales: true, formatos: { 1: 'num', 2: 'pesos', 3: 'entero' },
         filas: [['Producto', 'Cantidad', 'Importe', 'Empleados'], ...[...porProd.values()].sort((a, b) => b[2] - a[2]).map((p) => [p[0], p[1], p[2], p[3].size])] });
-      hojas.push({ nombre: 'Detalle', totales: true, formatos: fmtDet(true), filas: filasDetalle(todos, true) });
+      hojas.push({ nombre: 'Detalle', soloExcel: true, totales: true, formatos: fmtDet(true), filas: filasDetalle(todos, true) });
     }
     for (const e of empleados) hojas.push({ nombre: e.empleado, totales: true, formatos: fmtDet(false), filas: filasDetalle(e.items, false) });
     descargarExcel(nombreArchivo || `Consumo personal ${mes}.xlsx`, hojas);
@@ -4338,7 +4447,7 @@
   VIEWS['mis-consumos'] = async (main) => {
     let mes = mesActual();
     main.innerHTML = `<h1>Mis consumos</h1><p class="sub">Lo que consumiste con tu cuenta corriente en Fudo (VINILO BAR y VINILO GALPON).</p>
-      <div class="toolbar"><div class="f"><label>Mes</label>${selMes('mc-mes', mes)}</div><div class="spacer"></div><button class="btn sec" id="mc-xls" disabled>⬇ Bajar en Excel</button></div><div id="mc-body"><div class="card empty">Cargando…</div></div>`;
+      <div class="toolbar"><div class="f"><label>Mes</label>${selMes('mc-mes', mes)}</div><div class="spacer"></div><button class="btn sec" id="mc-xls" disabled>⬇ Descargar</button></div><div id="mc-body"><div class="card empty">Cargando…</div></div>`;
     const cargar = async () => {
       let d; try { d = await api('/api/mis-consumos?mes=' + mes); } catch (err) { $('#mc-body').innerHTML = `<div class="card empty bad">${esc(err.message)}</div>`; return; }
       $('#mc-xls').disabled = !d.items.length;
@@ -4346,7 +4455,7 @@
       $('#mc-body').innerHTML = !d.vinculado && !d.items.length
         ? '<div class="card empty">Todavía no tenés un cliente de Fudo asignado. Pedile al administrador que lo cargue en tu ficha de usuario.</div>'
         : `<div class="kpis" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-            <div class="card" style="flex:1;min-width:180px"><div class="muted">Total del mes</div><div style="font-size:1.8rem;font-weight:700">${fmtPesos(d.total)}</div></div>
+            <div class="card" style="flex:1;min-width:180px"><div class="muted">Total del mes</div><div style="font-size:1.8rem;font-weight:700">${fmtPesos(d.total)}</div>${d.descuento >= 0.01 ? `<div class="muted">con <span class="cp-desc">${fmtPesos(d.descuento)}</span> de descuentos</div>` : ''}</div>
             <div class="card" style="flex:1;min-width:180px"><div class="muted">Productos</div><div style="font-size:1.8rem;font-weight:700">${fmtN(d.unidades)}</div></div></div>
           ${d.items.length ? tablaConsumos(d.items) : '<div class="card empty">No hay consumos registrados en este mes.</div>'}
           <p class="stock-hint mt">Se actualiza cada vez que se importan los consumos desde Fudo.</p>`;
@@ -4359,7 +4468,7 @@
     let mes = mesActual();
     main.innerHTML = `<h1>Consumo del personal</h1><p class="sub">Consumos con cuenta corriente en Fudo de cada empleado (se asigna el cliente de Fudo en Usuarios → Editar).</p>
       <div class="toolbar"><div class="f"><label>Mes</label>${selMes('cp-mes', mes)}</div><div class="spacer"></div>
-        <button class="btn sec" id="cp-xls" title="Resumen, por producto, detalle y una hoja por empleado" disabled>⬇ Excel del mes</button>
+        <button class="btn sec" id="cp-xls" title="Resumen, por producto, detalle y una hoja por empleado" disabled>⬇ Descargar el mes</button>
         ${S.user.rol === 'ADMIN' ? '<button class="btn sec" id="cp-traer" title="Trae de Fudo lo vendido a las cuentas corrientes de los empleados en el mes elegido, sin mover stock">⬇ Traer cuentas corrientes del mes desde Fudo</button>' : ''}</div><div id="cp-body"><div class="card empty">Cargando…</div></div>`;
     if ($('#cp-traer')) $('#cp-traer').onclick = async () => {
       const b = $('#cp-traer'); const [y, mm] = mes.split('-').map(Number);
@@ -4378,14 +4487,15 @@
       $('#cp-xls').disabled = !d.empleados.length;
       $('#cp-xls').onclick = () => excelConsumos(mes, d.empleados);
       $('#cp-body').innerHTML = !d.empleados.length ? '<div class="card empty">No hay consumos del personal en este mes.</div>'
-        : `<div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th class="num">Productos</th><th class="num">Total</th><th></th></tr></thead><tbody>
-          ${d.empleados.map((e, i) => `<tr><td><b>${esc(e.empleado)}</b></td><td class="num">${fmtN(e.unidades)}</td><td class="num"><b>${fmtPesos(e.total)}</b>${e.sin_precio ? ` <span class="muted" title="Ítems sin precio en Fudo">(+${e.sin_precio} s/precio)</span>` : ''}</td>
-            <td class="num"><button class="btn ghost sm" data-cp="${i}">Ver detalle</button> <button class="btn ghost sm" data-cpx="${i}" title="Bajar el detalle de ${esc(e.empleado)} en Excel">⬇</button></td></tr>`).join('')}
-          <tr><td><b>Total</b></td><td></td><td class="num"><b>${fmtPesos(d.total)}</b></td><td></td></tr></tbody></table></div>`;
+        : `<div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th class="num">Productos</th><th class="num">Descuentos</th><th class="num">A pagar</th><th></th></tr></thead><tbody>
+          ${d.empleados.map((e, i) => `<tr><td><b>${esc(e.empleado)}</b></td><td class="num">${fmtN(e.unidades)}</td><td class="num">${e.lista - e.total >= 0.01 ? `<span class="cp-desc">−${fmtPesos(e.lista - e.total)}</span>` : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtPesos(e.total)}</b>${e.sin_precio ? ` <span class="muted" title="Ítems sin precio en Fudo">(+${e.sin_precio} s/precio)</span>` : ''}</td>
+            <td class="num"><button class="btn ghost sm" data-cp="${i}">Ver detalle</button> <button class="btn ghost sm" data-cpx="${i}" title="Descargar el detalle de ${esc(e.empleado)} (Excel o PDF)">⬇</button></td></tr>`).join('')}
+          <tr><td><b>Total</b></td><td></td><td class="num">${(() => { const l = d.empleados.reduce((t, e) => t + e.lista, 0); return l - d.total >= 0.01 ? `<span class="cp-desc">−${fmtPesos(l - d.total)}</span>` : ''; })()}</td><td class="num"><b>${fmtPesos(d.total)}</b></td><td></td></tr></tbody></table></div>
+          <p class="stock-hint mt">«A pagar» ya tiene aplicados los descuentos que se hicieron en Fudo a cada venta (repartidos entre los productos de esa venta).</p>`;
       const xlsEmp = (e) => excelConsumos(mes, [e], `Consumo ${e.empleado} ${mes}.xlsx`);
       $$('[data-cpx]').forEach((b) => (b.onclick = () => xlsEmp(d.empleados[b.dataset.cpx])));
       $$('[data-cp]').forEach((b) => (b.onclick = () => { const e = d.empleados[b.dataset.cp];
-        const m = modal(`<h2>${esc(e.empleado)} · ${esc(mes)}</h2><p class="muted">${fmtN(e.unidades)} productos · ${fmtPesos(e.total)}</p>${tablaConsumos(e.items)}<div class="form-actions"><button class="btn sec" id="cp-xe">⬇ Bajar en Excel</button><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
+        const m = modal(`<h2>${esc(e.empleado)} · ${esc(mes)}</h2><p class="muted">${fmtN(e.unidades)} productos · ${e.lista - e.total >= 0.01 ? `${fmtPesos(e.lista)} − descuentos ${fmtPesos(e.lista - e.total)} = ` : ''}<b>${fmtPesos(e.total)}</b></p>${tablaConsumos(e.items)}<div class="form-actions"><button class="btn sec" id="cp-xe">⬇ Descargar</button><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
         (m && m.querySelector ? m.querySelector('#cp-xe') : $('#cp-xe')).onclick = () => xlsEmp(e); }));
     };
     $('#cp-mes').onchange = (e) => { mes = e.target.value; cargar(); };
@@ -4559,7 +4669,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
           <button class="btn ghost sm" data-pre="semana">Esta semana</button><button class="btn ghost sm" data-pre="quincena">Quincena</button>
           <button class="btn ghost sm" data-pre="mes">Este mes</button><button class="btn ghost sm" data-pre="mesAnt">Mes anterior</button></div>
-        <div class="spacer"></div><button class="btn sec" id="hs-qr">📱 Fichar con QR</button><button class="btn sec" id="hs-csv">⬇ Excel</button>
+        <div class="spacer"></div><button class="btn sec" id="hs-qr">📱 Fichar con QR</button><button class="btn sec" id="hs-csv">⬇ Descargar</button>
       </div><div id="hs-tbl"><p class="muted">Cargando…</p></div>`;
     $('#hs-qr').onclick = configFicharQR;
     let datos = null;
@@ -4627,7 +4737,7 @@
         <div class="f"><label>Almacén</label><select id="v-alm">${optAlmacenes('', { soloActivos: false, vacio: 'Todos' })}</select></div>
         <div class="f"><label>Desde</label><input type="date" id="v-desde"></div>
         <div class="f"><label>Hasta</label><input type="date" id="v-hasta"></div>
-        <div class="spacer"></div><button class="btn sec" id="v-csv">⬇ Excel</button>
+        <div class="spacer"></div><button class="btn sec" id="v-csv">⬇ Descargar</button>
       </div><div id="v-tbl"></div>`;
     let rows = [];
     const cargar = async () => {
@@ -5544,7 +5654,7 @@
           <div class="gf-tile"><span>Antigüedad de la deuda</span><div class="gf-antig" title="${TR.map((t, i) => `${t}: ${pesos(R.tramos[i])}`).join(' · ')}">${R.tramos.map((v, i) => `<i class="t${i}" style="flex:${v / tramosTot}"></i>`).join('')}</div>
             <small class="gf-antig-ley">${TR.map((t, i) => `<span><i class="t${i}"></i>${t} ${Math.round((R.tramos[i] / tramosTot) * 100)}%</span>`).join('')}</small></div>
         </div>
-        <div class="card mt"><div class="gf-cab"><h3>Saldo por proveedor · ${esc(R.cuenta_nombre)}</h3><div class="gf-cc-acc"><input id="gf-ccq" class="gf-rq" placeholder="Buscar proveedor…"><button class="btn sec sm" id="gf-cccsv">⬇ Excel</button></div></div>
+        <div class="card mt"><div class="gf-cab"><h3>Saldo por proveedor · ${esc(R.cuenta_nombre)}</h3><div class="gf-cc-acc"><input id="gf-ccq" class="gf-rq" placeholder="Buscar proveedor…"><button class="btn sec sm" id="gf-cccsv">⬇ Descargar</button></div></div>
           ${R.proveedores.length ? `<div class="tbl-wrap"><table class="vs-tbl gf-tbl gf-cc"><thead><tr><th>Proveedor</th><th class="num">Saldo</th><th class="num">Vencido</th><th class="num gf-oc">0–30</th><th class="num gf-oc">31–60</th><th class="num gf-oc">61–90</th><th class="num gf-oc">+90</th><th class="gf-oc">Próx. vto.</th><th class="num gf-oc">Compras 90 d</th></tr></thead><tbody id="gf-ccb"></tbody>
             <tfoot><tr><td><b>Total</b></td><td class="num"><b>${pesos(R.total)}</b></td><td class="num"><b>${pesos(R.vencido)}</b></td>${R.tramos.map((v) => `<td class="num gf-oc">${pesos(v)}</td>`).join('')}<td class="gf-oc"></td><td class="gf-oc"></td></tr></tfoot></table></div>`
             : '<div class="gf-vacio">🎉 No hay deudas con proveedores en Fudo.</div>'}
@@ -5705,7 +5815,7 @@
           <div class="card mt"><h3>Unidades por día</h3><div class="vp-barras" title="Unidades por día">${serie.map(([d, n]) => `<i style="--h:${(n / max) * 100}%" title="${fCorta(d)}: ${n} u."></i>`).join('')}</div><div class="vp-eje"><span>${fCorta(D.desde)}</span><span>${fCorta(D.hasta)}</span></div></div>
           <div class="card mt"><h3>Promedio por día de la semana</h3><div class="vp-ds">${ordenDs.map((w) => { const v = cntDs[w] ? porDs[w] / cntDs[w] : 0; return `<div><span>${dsem[w]}</span><i style="--w:${(v / maxDs) * 100}%"></i><b>${n1(v)}</b></div>`; }).join('')}</div></div>
         </div>
-        <div class="card mt"><div class="vp-tcab"><h3>${cat ? esc(cat) : 'Todos los productos'} <small class="muted">${lista.length}</small></h3><div class="vp-acc"><input id="vp-q" placeholder="Buscar producto…" value="${esc(buscar)}"><button class="btn sec sm" id="vp-xls">⬇ Excel</button></div></div>
+        <div class="card mt"><div class="vp-tcab"><h3>${cat ? esc(cat) : 'Todos los productos'} <small class="muted">${lista.length}</small></h3><div class="vp-acc"><input id="vp-q" placeholder="Buscar producto…" value="${esc(buscar)}"><button class="btn sec sm" id="vp-xls">⬇ Descargar</button></div></div>
           <div class="tabla-scroll"><table class="tabla"><thead><tr><th>Producto</th>${cat ? '' : '<th>Categoría</th>'}${dosLocales ? '<th>Local</th>' : ''}<th class="num">Unidades</th><th class="num">Por día</th><th class="num">% del total</th></tr></thead>
           <tbody>${lista.slice(0, 400).map((p) => `<tr><td>${esc(p.producto)}</td>${cat ? '' : `<td class="muted">${esc(p.categoria)}</td>`}${dosLocales ? `<td class="muted">${esc(p.cuenta_nombre)}</td>` : ''}<td class="num">${p.cantidad.toLocaleString('es-AR')}</td><td class="num"><b>${n1(p.cantidad / dias)}</b></td><td class="num muted">${tot ? n1((p.cantidad / tot) * 100) : 0}%</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin ventas</td></tr>'}</tbody>
           <tfoot><tr><th>Total</th>${cat ? '' : '<th></th>'}${dosLocales ? '<th></th>' : ''}<th class="num">${tot.toLocaleString('es-AR')}</th><th class="num">${n1(tot / dias)}</th><th></th></tr></tfoot></table></div></div>`;

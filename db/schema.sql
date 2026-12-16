@@ -746,6 +746,8 @@ CREATE INDEX IF NOT EXISTS idx_cp_usuario ON consumos_personal (usuario_id, fech
 CREATE INDEX IF NOT EXISTS idx_cp_imp ON consumos_personal (importacion_id);
 -- Carga inicial del consumo del personal (sin importación asociada: no mueve stock)
 ALTER TABLE consumos_personal ALTER COLUMN importacion_id DROP NOT NULL;
+-- Precio de lista (sin descuento); importe queda con el descuento de la venta de Fudo aplicado
+ALTER TABLE consumos_personal ADD COLUMN IF NOT EXISTS importe_lista NUMERIC(14,2);
 -- Corrección (una vez): el price de los ítems de Fudo es el total de la línea; antes se multiplicaba por la cantidad
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM app_config WHERE clave = 'cp_importe_total_linea') THEN

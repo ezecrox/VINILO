@@ -3,7 +3,7 @@
 // y cada empleado lo ve en "Mis consumos".
 const fudo = require('./fudo');
 
-const { leerItemsFudo, esCancelado } = require('./consumos');
+const { leerItemsFudo, esCancelado, factoresDescuento, conDescuento } = require('./consumos');
 
 module.exports = function registrarConsumoPersonal({ route, query, fail, permitir, toInt, str, isTrue }) {
   const nrm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -23,6 +23,7 @@ module.exports = function registrarConsumoPersonal({ route, query, fail, permiti
       const leido = await leerItemsFudo(desde, hasta, cta.get);
       const colFudo = cta.principal ? 'fudo_id' : 'fudo_bar_id';
       const filas = [];
+      const desc = factoresDescuento(leido);
       let conCliente = 0;
       for (const it of leido.items) {
         if (esCancelado(it, leido.ventas)) continue;
@@ -38,17 +39,26 @@ module.exports = function registrarConsumoPersonal({ route, query, fail, permiti
         const cant = Number(a.quantity ?? a.amount ?? 1);
         if (!rel || !Number.isFinite(cant) || cant <= 0) continue;
         const precio = Number(a.price ?? a.unitPrice);
+        const lista = Number.isFinite(precio) ? Math.round(precio * 100) / 100 : null; // en Fudo, price = total de la línea
         filas.push({ uid, venta: String(sr.id), fecha: a.createdAt, fid: String(rel.id), nombre: a.name || a.productName || null, cant,
-          importe: Number.isFinite(precio) ? Math.round(precio * 100) / 100 : null }); // en Fudo, price = total de la línea
+          importe_lista: lista, importe: conDescuento(lista, desc.get(String(sr.id))) });
       }
       await query('DELETE FROM consumos_personal WHERE importacion_id IS NULL AND cuenta = $1 AND fecha >= $2 AND fecha < $3', [cta.id, desde.toISOString(), hasta.toISOString()]);
       for (const x of filas) {
         const { rows: p } = await query(`SELECT id, nombre FROM productos WHERE ${colFudo} = $1`, [x.fid]);
-        await query(`INSERT INTO consumos_personal (importacion_id, usuario_id, cuenta, venta_id, fecha, fudo_product_id, producto_id, nombre, cantidad, importe)
-          VALUES (NULL,$1,$2,$3,$4,$5,$6,$7,$8,$9)`, [x.uid, cta.id, x.venta, x.fecha, x.fid, p[0] ? Number(p[0].id) : null, (p[0] ? p[0].nombre : x.nombre) || `Producto Fudo ${x.fid}`, x.cant, x.importe]);
+        await query(`INSERT INTO consumos_personal (importacion_id, usuario_id, cuenta, venta_id, fecha, fudo_product_id, producto_id, nombre, cantidad, importe, importe_lista)
+          VALUES (NULL,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [x.uid, cta.id, x.venta, x.fecha, x.fid, p[0] ? Number(p[0].id) : null, (p[0] ? p[0].nombre : x.nombre) || `Producto Fudo ${x.fid}`, x.cant, x.importe, x.importe_lista]);
+      }
+      // Lo que vino con importaciones de consumos: se le aplica el descuento de su venta (precio de lista guardado aparte)
+      let ajustados = 0;
+      for (const [venta, factor] of desc) {
+        const { rows: u } = await query(`UPDATE consumos_personal SET importe_lista = COALESCE(importe_lista, importe), importe = round(COALESCE(importe_lista, importe) * $3, 2)
+          WHERE cuenta = $1 AND venta_id = $2 AND importacion_id IS NOT NULL AND importe IS NOT NULL RETURNING id`, [cta.id, venta, factor]);
+        ajustados += u.length;
       }
       const r = { cuenta: cta.id, nombre: cta.nombre, items_leidos: leido.items.length, ventas_con_cliente: leido.clientes.size, items_con_cliente: conCliente,
-        items: filas.length, empleados: new Set(filas.map((x) => x.uid)).size, importe: filas.reduce((t, x) => t + (x.importe || 0), 0), diag: leido.diag };
+        items: filas.length, empleados: new Set(filas.map((x) => x.uid)).size, importe: filas.reduce((t, x) => t + (x.importe || 0), 0),
+        con_descuento: filas.filter((x) => x.importe_lista != null && x.importe !== x.importe_lista).length + ajustados, diag: leido.diag };
       console.log(`Consumo del personal · carga inicial ${origen} (${cta.nombre}) ${desde.toISOString()} → ${hasta.toISOString()}: ${JSON.stringify(r)}`);
       res.push(r);
     }
@@ -57,10 +67,11 @@ module.exports = function registrarConsumoPersonal({ route, query, fail, permiti
   // Carga inicial de noviembre 2026 (una sola vez, en segundo plano al arrancar)
   setTimeout(async () => {
     try {
-      const { rows } = await query("SELECT 1 FROM app_config WHERE clave = 'carga_personal_2026_11b'");
+      // v2: vuelve a traer noviembre y diciembre con los descuentos de Fudo aplicados
+      const { rows } = await query("SELECT 1 FROM app_config WHERE clave = 'carga_personal_desc_v1'");
       if (rows.length || !fudo.cuentasTablero().length) return;
       const r = await cargaInicial(new Date('2026-11-01T00:00:00-03:00'), new Date(), 'ARRANQUE');
-      await query("INSERT INTO app_config (clave, valor) VALUES ('carga_personal_2026_11b', $1) ON CONFLICT (clave) DO NOTHING", [JSON.stringify(r)]);
+      await query("INSERT INTO app_config (clave, valor) VALUES ('carga_personal_desc_v1', $1) ON CONFLICT (clave) DO NOTHING", [JSON.stringify(r)]);
     } catch (e) { console.warn('Consumo del personal · carga inicial falló:', e.message); }
   }, 20000);
 
@@ -132,13 +143,13 @@ module.exports = function registrarConsumoPersonal({ route, query, fail, permiti
   };
   const filas = async (r, uid) => {
     const { rows } = await query(
-      `SELECT cp.id, cp.usuario_id, u.nombre AS empleado, cp.cuenta, cp.venta_id, cp.fecha, cp.nombre, cp.cantidad, cp.importe, ci.estado, ci.id AS importacion_id
+      `SELECT cp.id, cp.usuario_id, u.nombre AS empleado, cp.cuenta, cp.venta_id, cp.fecha, cp.nombre, cp.cantidad, cp.importe, cp.importe_lista, ci.estado, ci.id AS importacion_id
        FROM consumos_personal cp LEFT JOIN consumo_importaciones ci ON ci.id = cp.importacion_id JOIN usuarios u ON u.id = cp.usuario_id
        WHERE (cp.importacion_id IS NULL OR ci.estado <> 'ANULADA') AND cp.fecha >= $1 AND cp.fecha < $2 ${uid ? 'AND cp.usuario_id = $3' : ''}
        ORDER BY u.nombre, cp.fecha DESC, cp.id`, uid ? [r.desde, r.hasta, uid] : [r.desde, r.hasta]);
     const cuentas = Object.fromEntries(fudo.cuentasTablero().map((c) => [c.id, c.nombre]));
     return rows.map((x) => ({ ...x, id: Number(x.id), usuario_id: Number(x.usuario_id), importacion_id: x.importacion_id ? Number(x.importacion_id) : null, estado: x.estado || 'CARGA_INICIAL', cantidad: Number(x.cantidad),
-      importe: x.importe === null ? null : Number(x.importe), sucursal: cuentas[x.cuenta] || x.cuenta }));
+      importe: x.importe === null ? null : Number(x.importe), importe_lista: x.importe_lista == null ? (x.importe === null ? null : Number(x.importe)) : Number(x.importe_lista), sucursal: cuentas[x.cuenta] || x.cuenta }));
   };
 
   // Portal del personal: lo consumido por el usuario (por mes)
@@ -146,7 +157,8 @@ module.exports = function registrarConsumoPersonal({ route, query, fail, permiti
     const r = rango(url);
     const { rows: vinc } = await query('SELECT count(*)::int AS n FROM usuario_fudo_clientes WHERE usuario_id = $1', [user.id]);
     const items = await filas(r, user.id);
-    return { mes: r.mes, vinculado: Number(vinc[0].n) > 0, items, total: items.reduce((s, x) => s + (x.importe || 0), 0), unidades: items.reduce((s, x) => s + x.cantidad, 0) };
+    const total = items.reduce((s, x) => s + (x.importe || 0), 0), lista = items.reduce((s, x) => s + (x.importe_lista || 0), 0);
+    return { mes: r.mes, vinculado: Number(vinc[0].n) > 0, items, total, lista, descuento: Math.round((lista - total) * 100) / 100, unidades: items.reduce((s, x) => s + x.cantidad, 0) };
   });
 
   // Resumen por empleado (para liquidar / descontar)
@@ -156,8 +168,8 @@ module.exports = function registrarConsumoPersonal({ route, query, fail, permiti
     const items = await filas(r, null);
     const por = new Map();
     for (const x of items) {
-      const e = por.get(x.usuario_id) || { usuario_id: x.usuario_id, empleado: x.empleado, total: 0, unidades: 0, sin_precio: 0, items: [] };
-      e.total += x.importe || 0; e.unidades += x.cantidad; if (x.importe === null) e.sin_precio++; e.items.push(x);
+      const e = por.get(x.usuario_id) || { usuario_id: x.usuario_id, empleado: x.empleado, total: 0, lista: 0, unidades: 0, sin_precio: 0, items: [] };
+      e.total += x.importe || 0; e.lista += x.importe_lista || 0; e.unidades += x.cantidad; if (x.importe === null) e.sin_precio++; e.items.push(x);
       por.set(x.usuario_id, e);
     }
     return { mes: r.mes, empleados: [...por.values()], total: items.reduce((s, x) => s + (x.importe || 0), 0) };

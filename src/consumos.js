@@ -18,6 +18,25 @@ const esCancelado = (it, ventas) => {
   return false;
 };
 
+/** Descuentos de Fudo: por venta, total cobrado / suma de las líneas (price = total de la línea). Solo < 1 (si da más, hay propina o faltan ítems: no se toca). */
+function factoresDescuento(leido) {
+  const suma = new Map();
+  for (const it of leido.items) {
+    if (esCancelado(it, leido.ventas)) continue;
+    const sr = it.relationships && it.relationships.sale && it.relationships.sale.data; if (!sr) continue;
+    const p = Number((it.attributes || {}).price ?? (it.attributes || {}).unitPrice); if (!Number.isFinite(p)) continue;
+    suma.set(String(sr.id), (suma.get(String(sr.id)) || 0) + p);
+  }
+  const f = new Map();
+  for (const [id, s] of suma) {
+    const v = leido.ventas.get(id) || {};
+    const tot = Number(v.total ?? v.totalAmount ?? v.amount);
+    if (Number.isFinite(tot) && tot >= 0 && s > 0 && tot < s * 0.995) f.set(id, tot / s);
+  }
+  return f;
+}
+const conDescuento = (importe, factor) => (importe == null || factor == null ? importe : Math.round(importe * factor * 100) / 100);
+
 /** Lee de Fudo los ítems vendidos entre desde y hasta (Date). Recorre de lo más nuevo hacia atrás. */
 async function leerItemsFudo(desde, hasta, get = fudo.fudoGet) {
   const items = [];
@@ -194,6 +213,7 @@ module.exports = function registrarConsumos({ route, query, tx, fail, permitir, 
     };
     const porProducto = new Map(); // clave: producto de Fudo + empleado (vacío = venta común)
     const personal = [];
+    const desc = factoresDescuento(leido);
     let cancelados = 0;
     for (const it of leido.items) {
       if (esCancelado(it, leido.ventas)) { cancelados++; continue; }
@@ -211,8 +231,9 @@ module.exports = function registrarConsumos({ route, query, tx, fail, permitir, 
       if (uid) {
         const sr = it.relationships && it.relationships.sale && it.relationships.sale.data;
         const precio = Number(a.price ?? a.unitPrice);
+        const lista = Number.isFinite(precio) ? Math.round(precio * 100) / 100 : null; // en Fudo, price = total de la línea
         personal.push({ uid, venta: sr ? String(sr.id) : null, fecha: a.createdAt, fid: pid, nombre: a.name || a.productName || null, cant,
-          importe: Number.isFinite(precio) ? Math.round(precio * 100) / 100 : null }); // en Fudo, price = total de la línea
+          importe_lista: lista, importe: conDescuento(lista, sr ? desc.get(String(sr.id)) : null) });
       }
     }
     if (!porProducto.size) fail(404, `No hay ventas en el Fudo de ${cta.nombre} para ese período (${leido.items.length} ítems leídos, ${cancelados} cancelados).`);
@@ -243,9 +264,9 @@ module.exports = function registrarConsumos({ route, query, tx, fail, permitir, 
       for (const x of personal) {
         const prod = await buscarProd(x.fid);
         await client.query(
-          `INSERT INTO consumos_personal (importacion_id, usuario_id, cuenta, venta_id, fecha, fudo_product_id, producto_id, nombre, cantidad, importe)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-          [impId, x.uid, cta.id, x.venta, x.fecha, x.fid, prod ? Number(prod.id) : null, (prod ? prod.nombre : x.nombre) || `Producto Fudo ${x.fid}`, x.cant, x.importe]);
+          `INSERT INTO consumos_personal (importacion_id, usuario_id, cuenta, venta_id, fecha, fudo_product_id, producto_id, nombre, cantidad, importe, importe_lista)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          [impId, x.uid, cta.id, x.venta, x.fecha, x.fid, prod ? Number(prod.id) : null, (prod ? prod.nombre : x.nombre) || `Producto Fudo ${x.fid}`, x.cant, x.importe, x.importe_lista]);
       }
       return { id: impId, cuenta: cta.id, productos: porProducto.size, sin_vincular: sinVincular, items_leidos: leido.items.length, cancelados,
         personal: { items: personal.length, empleados: new Set(personal.map((x) => x.uid)).size } };
@@ -332,3 +353,5 @@ module.exports = function registrarConsumos({ route, query, tx, fail, permitir, 
 };
 module.exports.leerItemsFudo = leerItemsFudo;
 module.exports.esCancelado = esCancelado;
+module.exports.factoresDescuento = factoresDescuento;
+module.exports.conDescuento = conDescuento;
