@@ -1497,3 +1497,19 @@ body:has(.ps-plano) #vn-fab { display: none !important; }
   .ps-todos .ps-mesa b { font-size: clamp(9px, calc(var(--m, 8) * 0.3cqw), 24px); }
 }
 .ps-todos .ps-vacio { padding: 14px; }
+/* Planos ajustados a la pantalla (sin desplazar) */
+#ps-plano.ps-plano { margin: 0 auto; }
+.ps-todos { justify-content: center; gap: 14px; }
+.ps-todos .ps-tsal header { margin-bottom: 4px; height: 26px; }
+.ps-otras-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 8px; }
+.ps-otras-f .ps-chip { padding: 4px 10px; font-size: .85rem; }
+.ps-leyenda { margin-bottom: 8px; }
+@media (max-width: 700px) {
+  .ps-plano.ps-ajust { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; padding: 10px; }
+  .ps-plano.ps-ajust .ps-mesa { font-size: 10px; padding: 2px; border-radius: 10px; }
+  .ps-plano.ps-ajust .ps-mesa.f-red { border-radius: 50%; }
+  .ps-plano.ps-ajust .ps-mesa b { font-size: clamp(.95rem, calc(30vw / var(--cols, 3)), 1.3rem); }
+  .ps-plano.ps-ajust .m-info, .ps-plano.ps-ajust .m-mozo { display: none; }
+}
+.ps-plano.ps-ajust .ps-vacio { grid-column: 1 / -1; }
+@media (max-width: 700px) { .ps-head { gap: 8px; margin-bottom: 10px; } .ps-head .btn.sm { padding: 6px 10px; } .ps-leyenda { gap: 4px 10px; font-size: .72rem; } }

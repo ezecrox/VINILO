@@ -540,3 +540,4 @@ En la compu se arrastran; en el celular, con el botón **⇄ Pasar a…**. Filtr
 
 ### Salón: todos los planos en una pantalla
 En **Ventas → Salón**, la pestaña **▦ Todos** (por defecto cuando hay más de un salón) muestra los planos de todos los salones juntos, cada uno con sus mesas ocupadas y lo que está abierto. Se toca una mesa para abrirla igual que siempre; tocando el nombre de un salón se ve solo ese. Para editar el plano se elige un salón.
+Los planos se achican solos según el alto de la pantalla para que **todas las mesas se vean sin desplazar** (en compu y tablet; en el celular las mesas van en cuadrícula con las columnas justas para que entren). Los salones vacíos no se muestran en «Todos».

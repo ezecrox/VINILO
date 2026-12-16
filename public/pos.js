@@ -81,7 +81,9 @@
       <button class="btn sec sm" id="ps-mos">+ Mostrador</button><button class="btn sec sm" id="ps-del">+ Delivery</button></div>
       <div class="ps-pal" id="ps-pal" hidden></div>
       <div class="ps-leyenda" id="ps-ley"><span class="l-libre">Libre</span><span class="l-ocup">Ocupada</span><span class="l-cuenta">Pidió la cuenta</span><span class="l-listo">🔔 Listo en cocina</span><span class="l-pend">⏳ Sin enviar</span></div>
-      <div class="ps-plano" id="ps-plano"></div><div id="ps-otras"></div>`;
+      <div id="ps-otras"></div><div class="ps-plano" id="ps-plano"></div>`;
+    const alCambiarTam = () => { if (!document.body.contains($('#ps-plano') || null)) return window.removeEventListener('resize', alCambiarTam); ajustar(); };
+    window.addEventListener('resize', alCambiarTam);
     $('#ps-mos').onclick = () => nuevaMostrador('salon');
     $('#ps-del').onclick = () => nuevoDelivery('salon');
     if ($('#ps-edit')) $('#ps-edit').onclick = () => { editar = !editar; $('#ps-edit').textContent = editar ? '✅ Terminar' : '✏️ Editar plano'; pintar(); };
@@ -131,7 +133,8 @@
       const cont = $('#ps-plano');
       if (todos) {
         cont.className = 'ps-todos'; cont.style.removeProperty('--alto');
-        cont.innerHTML = salones.map((s) => {
+        const conAlgo = salones.filter((s) => datos.mesas.some((m) => m.sector === s.nombre) || datos.plano.some((e) => e.sector === s.nombre));
+        cont.innerHTML = (conAlgo.length ? conAlgo : salones).map((s) => {
           const ms = datos.mesas.filter((m) => m.sector === s.nombre), oc = ms.filter((m) => ventaDe.has(m.id)).length;
           const plata = ms.reduce((t, m) => t + (ventaDe.has(m.id) ? Number(ventaDe.get(m.id).total) || 0 : 0), 0);
           return `<section class="ps-tsal"><header><button class="ps-tsal-n" data-s="${esc(s.nombre)}" title="Ver solo este salón">${esc(s.nombre)} ›</button><span class="muted">${oc}/${ms.length} ocupadas${plata ? ` · <b>${pesos(plata)}</b>` : ''}</span></header>
@@ -153,8 +156,45 @@
       chip.hidden = !datos.online_nuevos; chip.textContent = `🛎️ ${datos.online_nuevos} pedido${datos.online_nuevos === 1 ? '' : 's'} online`;
       if (datos.online_nuevos > (P.onlVistos || 0)) beep(); P.onlVistos = datos.online_nuevos;
       const otras = datos.ventas.filter((v) => !v.mesa_id);
-      $('#ps-otras').innerHTML = otras.length ? `<h2 style="margin-top:18px">Mostrador y delivery abiertos</h2><div class="ps-chips">${otras.map((v) => `<button class="ps-chip ${v.estado === 'CUENTA' ? 'cuenta' : ''}" data-v="${v.id}">${v.tipo === 'DELIVERY' ? '🛵' : '🧾'} ${esc(lugar(v))} · <b>${pesos(v.total)}</b>${v.listos ? ' 🔔' : ''}</button>`).join('')}</div>` : '';
+      $('#ps-otras').innerHTML = otras.length ? `<div class="ps-chips ps-otras-f"><small class="muted">Mostrador y delivery:</small>${otras.map((v) => `<button class="ps-chip ${v.estado === 'CUENTA' ? 'cuenta' : ''}" data-v="${v.id}">${v.tipo === 'DELIVERY' ? '🛵' : '🧾'} ${esc(lugar(v))} · <b>${pesos(v.total)}</b>${v.listos ? ' 🔔' : ''}</button>`).join('')}</div>` : '';
       $$('#ps-otras [data-v]').forEach((b) => (b.onclick = () => irA(datos.ventas.find((x) => x.id === Number(b.dataset.v)).tipo === 'DELIVERY' ? 'delivery' : 'mostrador', `v=${b.dataset.v}`)));
+      ajustar();
+    }
+    // Que entren todas las mesas en la pantalla, sin desplazar: achica los planos según el alto libre
+    function ajustar() {
+      const cont = $('#ps-plano'); if (!cont || !datos) return;
+      const libreH = Math.max(220, window.innerHeight - (cont.getBoundingClientRect().top + window.scrollY) - 14);
+      const W = cont.parentElement.clientWidth, celu = window.innerWidth <= 700;
+      const planos = cont.classList.contains('ps-todos') ? $$('.ps-tsal', cont) : [];
+      cont.style.width = ''; cont.style.gridTemplateColumns = '';
+      if (celu) {
+        // En el celular las mesas van en cuadrícula: elijo cuántas columnas para que entren todas
+        const grupos = planos.length ? planos.map((sec) => $$('.ps-mesa', sec).length) : [$$('.ps-mesa', cont).length];
+        const cab = planos.length ? 34 : 0, gap = 8, pad = 20;
+        let cols = 3;
+        for (let c = 3; c <= 8; c++) { cols = c; const cel = (W - pad - gap * (c - 1)) / c; const tot = grupos.reduce((t, n) => t + cab + pad + Math.ceil(n / c) * (cel + gap), 0) + (grupos.length - 1) * 12; if (tot <= libreH) break; }
+        const pls = planos.length ? planos.map((sec) => $('.ps-plano', sec)) : [cont];
+        pls.forEach((pl) => { pl.style.setProperty('--cols', cols); pl.classList.add('ps-ajust'); pl.style.width = ''; });
+        cont.style.gridTemplateColumns = '';
+        return;
+      }
+      if (!planos.length) {
+        const alto = Number(cont.style.getPropertyValue('--alto')) || 56;
+        cont.style.width = `${Math.max(280, Math.min(W, (libreH * 100) / alto))}px`;
+        return;
+      }
+      // Varios salones: pruebo 1, 2, 3… columnas y me quedo con la que deja los planos más grandes
+      const altos = planos.map((sec) => Number($('.ps-plano', sec).style.getPropertyValue('--alto')) || 56);
+      const cab = 30, gap = 14;
+      let mejor = { c: 1, w: 0 };
+      for (let c = 1; c <= planos.length; c++) {
+        const colW = (W - gap * (c - 1)) / c; let fijo = 0, varH = 0;
+        for (let i = 0; i < altos.length; i += c) { varH += Math.max(...altos.slice(i, i + c)) / 100; fijo += cab + (i ? gap : 0); }
+        const w = Math.min(colW, (libreH - fijo) / varH);
+        if (w > mejor.w + 1) mejor = { c, w };
+      }
+      const w = Math.max(240, Math.floor(mejor.w));
+      cont.style.gridTemplateColumns = `repeat(${mejor.c}, ${w}px)`;
     }
     function proximoNombre() { const nums = datos.mesas.map((m) => Number(m.nombre)).filter(Number.isFinite); return String((nums.length ? Math.max(...nums) : 0) + 1); }
     // Arrastrar (mover) y tirar de la esquina (tamaño). Las medidas: x/y en % del plano, w/h en % del ancho del plano.
