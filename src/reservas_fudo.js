@@ -42,7 +42,9 @@ module.exports = function reservasFudo({ query }) {
     const data = [], included = [];
     for (let page = 1; page <= 20; page++) {
       const d = await c.get('/reservations', { 'page[size]': 100, 'page[number]': page, 'filter[date]': `and(gte.${aUTC(desde, '00:00')},lte.${aUTC(hasta, '23:59')})`,
-        include: 'customer,tables.room', sort: 'id' });
+        include: 'customer,tables.room', sort: 'id',
+        // sin fields Fudo devuelve las reservas vacías (solo el id)
+        'fields[reservation]': 'canceledAt,canceledBy,comment,createdAt,customer,date,origin,partySize,state,tables', 'fields[customer]': 'name,phone,email' });
       const lote = Array.isArray(d.data) ? d.data : []; data.push(...lote); if (Array.isArray(d.included)) included.push(...d.included);
       if (lote.length < 100) break;
     }
