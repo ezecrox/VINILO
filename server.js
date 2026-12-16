@@ -1064,6 +1064,7 @@ const whatsapp = require('./src/whatsapp');
 whatsapp.init({ query });
 whatsapp.registrar({ route, fail, permitir, isTrue, toInt, str });
 require('./src/tablero')({ route, query, fail, permitir });
+require('./src/ventas_producto')({ route, query, fail, permitir });
 require('./src/bolsa')({ route, query, fail, permitir });
 require('./src/avisos')({ route, query, fail, permitir });
 require('./src/juego')({ route, query, fail, permitir });

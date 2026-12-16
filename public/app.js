@@ -253,6 +253,7 @@
     cuentas: '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/><circle cx="17" cy="17" r="3" fill="currentColor" stroke="none" opacity=".25"/>',
     ventas: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     gastos: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h3"/><circle cx="17.5" cy="16.5" r="4" fill="var(--bg,#fff)"/><path d="M17.5 14.5v4M15.5 16.5h4"/>',
+    'ventas-producto': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="16" cy="7" r="2"/>',
     'ventas-semana': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 18v-3M11 18v-5M15 18v-2M19 18v-4" stroke-width="2.2"/>',
     'pos-config': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
   };
@@ -274,6 +275,7 @@
     { id: 'cuentas', lbl: 'Cuentas corrientes', ok: () => puede('posCuentas') },
     { id: 'ventas', lbl: 'Ventas y reportes', ok: () => puede('posReportes') },
     { id: 'ventas-semana', lbl: 'Tablero semanal de ventas', ok: () => puede('ventasSemana') },
+    { id: 'ventas-producto', lbl: 'Ventas por producto', ok: () => puede('tablero') },
     { id: 'reservas', lbl: 'Reservas', ok: () => puede('reservas') },
     { id: 'cartas', lbl: 'Cartas', ok: () => puede('posConfig') },
     { id: 'canillas', lbl: 'Canillas', ok: () => puede('canillas') },
@@ -331,7 +333,7 @@
   const DESC = {
     tablero: 'Ventas, mesas y comensales del día en vivo', avisos: 'Mensajes para el equipo en el panel', panel: 'Tus tareas y pendientes del día', stock: 'Cuánto hay de cada producto en cada almacén',
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
-    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana',
+    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
@@ -471,7 +473,7 @@
       ['En el local', ['checklist', 'programacion']],
       ['El equipo', ['horas', 'solicitudes', 'consumos-personal']]] },
     { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tableros, ventas por semana y avisos', grupos: [
-      ['Tableros', ['tablero', 'ventas-semana']],
+      ['Tableros', ['tablero', 'ventas-semana', 'ventas-producto']],
       ['Comunicación', ['avisos']]] },
     { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', grupos: [
       ['Vinilo Coins', ['coins', 'bolsa']],
@@ -5507,6 +5509,90 @@
     mesR = O.hoy.slice(0, 7);
     mostrar(); contarBorradores();
   };
+  // Ventas por producto (Fudo): unidades y promedio por día, por categoría y producto
+  VIEWS['ventas-producto'] = async (main) => {
+    const hoyISO = () => new Date(Date.now() - 6 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+    const masDias = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    const masMeses = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCMonth(x.getUTCMonth() + n); return x.toISOString().slice(0, 10); };
+    const ayer = masDias(hoyISO(), -1);
+    const PRE = [['7d', 'Últimos 7 días', () => masDias(ayer, -6)], ['30d', 'Últimos 30 días', () => masDias(ayer, -29)], ['3m', 'Últimos 3 meses', () => masDias(masMeses(ayer, -3), 1)], ['6m', 'Últimos 6 meses', () => masDias(masMeses(ayer, -6), 1)]];
+    let cuentas = []; try { cuentas = await api('/api/tablero/cuentas'); } catch (_) { /* sin Fudo */ }
+    const qs = new URLSearchParams((location.hash.split('?')[1]) || '');
+    let D = null, cat = qs.get('cat') || '', buscar = '';
+    main.innerHTML = `<h1>Ventas por producto</h1>
+      <p class="sub">Unidades vendidas en Fudo y el promedio por día, por categoría y por producto. La jornada arranca a las 6 h. No cuenta lo cancelado.</p>
+      <div class="toolbar vp-top">
+        <div class="f"><label>Período</label><select id="vp-pre">${PRE.map(([k, t]) => `<option value="${k}" ${k === '3m' ? 'selected' : ''}>${t}</option>`).join('')}<option value="otro">Elegir fechas…</option></select></div>
+        <div class="f"><label>Desde</label><input type="date" id="vp-d1"></div><div class="f"><label>Hasta</label><input type="date" id="vp-d2" max="${hoyISO()}"></div>
+        <div class="f"><label>Local</label><select id="vp-cta">${cuentas.length > 1 ? '<option value="todas">Los dos</option>' : ''}${cuentas.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></div>
+        <button class="btn" id="vp-ver">Ver</button>
+      </div>
+      <div id="vp-out"></div>`;
+    const pre = $('#vp-pre'), d1 = $('#vp-d1'), d2 = $('#vp-d2');
+    const ponerPre = () => { const p = PRE.find((x) => x[0] === pre.value); if (p) { d1.value = p[2](); d2.value = ayer; } };
+    ponerPre(); pre.onchange = () => { ponerPre(); if (pre.value !== 'otro') ver(); };
+    d1.onchange = d2.onchange = () => { pre.value = 'otro'; };
+    $('#vp-ver').onclick = () => ver(true);
+    const n1 = (x) => x.toLocaleString('es-AR', { maximumFractionDigits: 1, minimumFractionDigits: x < 100 && x % 1 ? 1 : 0 });
+    const fCorta = (d) => d.split('-').reverse().slice(0, 2).join('/') + '/' + d.slice(2, 4);
+    async function ver(refrescar = false) {
+      const out = $('#vp-out');
+      if (!d1.value || !d2.value || d1.value > d2.value) return toast('Elegí un período válido', true);
+      out.innerHTML = `<div class="card mt vp-carga"><span class="spin"></span> <span id="vp-av">Pidiendo los datos a Fudo…</span><p class="muted">Para varios meses puede tardar uno o dos minutos: Fudo entrega las ventas de a 500 ítems.</p></div>`;
+      try {
+        const { clave } = await api('/api/ventas/productos', { method: 'POST', body: { desde: d1.value, hasta: d2.value, cuenta: $('#vp-cta').value, refrescar } });
+        for (;;) {
+          const r = await api(`/api/ventas/productos?clave=${encodeURIComponent(clave)}`);
+          if (r.estado === 'listo') { D = r; break; }
+          if (!document.body.contains(out)) return;
+          const av = $('#vp-av'); if (av) av.textContent = r.avance;
+          await new Promise((ok) => setTimeout(ok, 1500));
+        }
+        pintar();
+      } catch (e) { out.innerHTML = `<div class="card mt"><p class="err">${esc(e.message)}</p></div>`; }
+    }
+    function pintar() {
+      const out = $('#vp-out'); if (!out) return;
+      const dias = D.dias;
+      const cats = new Map();
+      for (const p of D.productos) { const c = cats.get(p.categoria) || { nombre: p.categoria, cantidad: 0, productos: 0, por_dia: {} }; c.cantidad += p.cantidad; c.productos++; for (const [d, n] of Object.entries(p.por_dia)) c.por_dia[d] = (c.por_dia[d] || 0) + n; cats.set(p.categoria, c); }
+      const lc = [...cats.values()].sort((a, b) => b.cantidad - a.cantidad);
+      if (cat && !cats.has(cat)) { const m = lc.find((c) => c.nombre.toLowerCase().includes(cat.toLowerCase())); cat = m ? m.nombre : ''; }
+      const dosLocales = D.cuentas.length > 1;
+      const lista = D.productos.filter((p) => (!cat || p.categoria === cat) && (!buscar || p.producto.toLowerCase().includes(buscar)));
+      const tot = lista.reduce((t, p) => t + p.cantidad, 0);
+      // Unidades por día de lo filtrado (para el gráfico)
+      const serie = []; for (let d = D.desde; d <= D.hasta; d = masDias(d, 1)) serie.push([d, lista.reduce((t, p) => t + (p.por_dia[d] || 0), 0)]);
+      const max = Math.max(1, ...serie.map((x) => x[1]));
+      const abiertos = serie.filter((x) => x[1] > 0).length;
+      const mejor = serie.reduce((a, b) => (b[1] > a[1] ? b : a), serie[0] || ['', 0]);
+      const dsem = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], porDs = Array(7).fill(0), cntDs = Array(7).fill(0);
+      for (const [d, n] of serie) { const w = new Date(`${d}T12:00:00Z`).getUTCDay(); porDs[w] += n; cntDs[w]++; }
+      const ordenDs = [1, 2, 3, 4, 5, 6, 0];
+      const maxDs = Math.max(1, ...ordenDs.map((w) => (cntDs[w] ? porDs[w] / cntDs[w] : 0)));
+      out.innerHTML = `<p class="muted vp-per">${fCorta(D.desde)} al ${fCorta(D.hasta)} · ${dias} días · ${D.cuentas.map((c) => esc(c.nombre)).join(' + ')} · <button class="linkbtn" id="vp-ref">↻ Actualizar</button></p>
+        <div class="vp-cats" id="vp-cats"><button class="vp-cat ${!cat ? 'on' : ''}" data-c="">Todas</button>${lc.map((c) => `<button class="vp-cat ${c.nombre === cat ? 'on' : ''}" data-c="${esc(c.nombre)}">${esc(c.nombre)} <small>${n1(c.cantidad / dias)}/día</small></button>`).join('')}</div>
+        <div class="co-tiles vp-tiles">
+          <div class="co-tile vp-hero"><small>Promedio por día${cat ? ` · ${esc(cat)}` : ''}</small><b>${n1(tot / dias)}</b><span class="muted">unidades por día (${dias} días)</span></div>
+          <div class="co-tile"><small>Total vendido</small><b>${tot.toLocaleString('es-AR')}</b><span class="muted">unidades</span></div>
+          <div class="co-tile"><small>Por día con ventas</small><b>${n1(abiertos ? tot / abiertos : 0)}</b><span class="muted">${abiertos} días con ventas</span></div>
+          <div class="co-tile"><small>Mejor día</small><b>${mejor[1].toLocaleString('es-AR')}</b><span class="muted">${mejor[0] ? fCorta(mejor[0]) : '-'}</span></div>
+        </div>
+        <div class="vs-2">
+          <div class="card mt"><h3>Unidades por día</h3><div class="vp-barras" title="Unidades por día">${serie.map(([d, n]) => `<i style="--h:${(n / max) * 100}%" title="${fCorta(d)}: ${n} u."></i>`).join('')}</div><div class="vp-eje"><span>${fCorta(D.desde)}</span><span>${fCorta(D.hasta)}</span></div></div>
+          <div class="card mt"><h3>Promedio por día de la semana</h3><div class="vp-ds">${ordenDs.map((w) => { const v = cntDs[w] ? porDs[w] / cntDs[w] : 0; return `<div><span>${dsem[w]}</span><i style="--w:${(v / maxDs) * 100}%"></i><b>${n1(v)}</b></div>`; }).join('')}</div></div>
+        </div>
+        <div class="card mt"><div class="vp-tcab"><h3>${cat ? esc(cat) : 'Todos los productos'} <small class="muted">${lista.length}</small></h3><input id="vp-q" placeholder="Buscar producto…" value="${esc(buscar)}"></div>
+          <div class="tabla-scroll"><table class="tabla"><thead><tr><th>Producto</th>${cat ? '' : '<th>Categoría</th>'}${dosLocales ? '<th>Local</th>' : ''}<th class="num">Unidades</th><th class="num">Por día</th><th class="num">% del total</th></tr></thead>
+          <tbody>${lista.slice(0, 400).map((p) => `<tr><td>${esc(p.producto)}</td>${cat ? '' : `<td class="muted">${esc(p.categoria)}</td>`}${dosLocales ? `<td class="muted">${esc(p.cuenta_nombre)}</td>` : ''}<td class="num">${p.cantidad.toLocaleString('es-AR')}</td><td class="num"><b>${n1(p.cantidad / dias)}</b></td><td class="num muted">${tot ? n1((p.cantidad / tot) * 100) : 0}%</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin ventas</td></tr>'}</tbody>
+          <tfoot><tr><th>Total</th>${cat ? '' : '<th></th>'}${dosLocales ? '<th></th>' : ''}<th class="num">${tot.toLocaleString('es-AR')}</th><th class="num">${n1(tot / dias)}</th><th></th></tr></tfoot></table></div></div>`;
+      $$('#vp-cats [data-c]').forEach((b) => (b.onclick = () => { cat = b.dataset.c; pintar(); }));
+      $('#vp-ref').onclick = () => ver(true);
+      const q = $('#vp-q'); q.oninput = () => { buscar = q.value.trim().toLowerCase(); const pos = q.selectionStart; pintar(); const n = $('#vp-q'); n.focus(); n.setSelectionRange(pos, pos); };
+    }
+    if (cuentas.length) ver(); else $('#vp-out').innerHTML = '<div class="card mt"><p class="muted">Fudo no está configurado para tu sucursal.</p></div>';
+  };
+
   VIEWS['ventas-semana'] = async (main) => {
     const CK = 'vinilo_vsem';
     let pref = {}; try { pref = JSON.parse(localStorage.getItem(CK) || '{}') || {}; } catch (_) { /* nada */ }

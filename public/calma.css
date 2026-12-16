@@ -1009,3 +1009,30 @@ body.arbol-fijo .hd-menu { color: var(--accent, #c8281e); }
 .arb-todo { font-size: .8rem; color: var(--muted); }
 @media (max-width: 1179px) { .arb-pin { display: none; } }
 body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !important; }
+/* Ventas por producto */
+.vp-top { align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+.vp-top .f { margin: 0; }
+.vp-carga { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.vp-carga p { width: 100%; margin: 0; font-size: .85rem; }
+.vp-carga .spin { width: 18px; height: 18px; border: 2.5px solid #e4d9c6; border-top-color: var(--side); border-radius: 50%; animation: vp-gira .8s linear infinite; }
+@keyframes vp-gira { to { transform: rotate(360deg); } }
+.vp-per { margin: 14px 0 8px; }
+.linkbtn { border: 0; background: none; color: var(--brand-blue); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+.vp-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.vp-cat { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: .88rem; cursor: pointer; color: var(--side); }
+.vp-cat small { color: var(--muted); margin-left: 4px; }
+.vp-cat.on { background: var(--side); color: #fff; border-color: var(--side); }
+.vp-cat.on small { color: #cfe0ee; }
+.vp-hero { background: var(--side); border-color: var(--side); }
+.vp-hero small, .vp-hero .muted { color: #cfe0ee !important; }
+.vp-hero b { color: #fff; font-size: 2.1rem; }
+.co-tile > .muted { display: block; font-size: .8rem; }
+.vp-barras { display: flex; align-items: flex-end; gap: 1px; height: 140px; margin-top: 8px; }
+.vp-barras i { flex: 1; min-width: 1px; height: var(--h); background: var(--brand-blue, #165f96); border-radius: 2px 2px 0 0; opacity: .85; }
+.vp-barras i:hover { opacity: 1; background: var(--accent, #c8281e); }
+.vp-eje { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); margin-top: 4px; }
+.vp-ds > div { display: grid; grid-template-columns: 38px 1fr 54px; align-items: center; gap: 8px; margin: 7px 0; font-size: .88rem; }
+.vp-ds i { display: block; height: 14px; width: var(--w); background: var(--brand-blue, #165f96); border-radius: 0 4px 4px 0; min-width: 2px; }
+.vp-ds b { text-align: right; font-weight: 600; }
+.vp-tcab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.vp-tcab h3 { margin: 0; } .vp-tcab input { max-width: 240px; }
