@@ -76,6 +76,93 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  // ---------- Excel (.xlsx) sin librerías: hojas con encabezado en negrita, filtros, columnas con formato ----------
+  // hojas: [{ nombre, filas: [[...encabezado], [...], ...], formatos: { col: 'pesos'|'num'|'entero'|'fecha'|'fechahora' }, anchos: [..], totales: true }]
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (u) => { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = CRC_T[(c ^ u[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zipStore(archivos) { // [{ nombre, datos: Uint8Array }] → Blob (zip sin comprimir)
+    const enc = new TextEncoder(), partes = [], central = []; let off = 0;
+    const u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    for (const f of archivos) {
+      const n = enc.encode(f.nombre), crc = crc32(f.datos), sz = f.datos.length;
+      const loc = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(sz), ...u32(sz), ...u16(n.length), ...u16(0)]);
+      partes.push(loc, n, f.datos);
+      central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(sz), ...u32(sz), ...u16(n.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), n);
+      off += loc.length + n.length + sz;
+    }
+    const tamC = central.reduce((t, x) => t + x.length, 0);
+    const fin = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(archivos.length), ...u16(archivos.length), ...u32(tamC), ...u32(off), ...u16(0)]);
+    return new Blob([...partes, ...central, fin], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function descargarExcel(nombre, hojas) {
+    const xe = (v) => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const col = (i) => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+    // estilos: 0 normal · 1 encabezado · 2 pesos · 3 número · 4 entero · 5 fecha · 6 fecha y hora · 7 total texto · 8 total pesos · 9 total número
+    const EST = { pesos: 2, num: 3, entero: 4, fecha: 5, fechahora: 6 }, TOT = { pesos: 8, num: 9, entero: 9 };
+    const serial = (d) => (d.getTime() - d.getTimezoneOffset() * 60000) / 86400000 + 25569;
+    const usados = new Set();
+    const hs = hojas.map((h, k) => {
+      let nom = String(h.nombre || `Hoja ${k + 1}`).replace(/[\[\]:*?/\\]/g, ' ').trim().slice(0, 31) || `Hoja ${k + 1}`;
+      for (let i = 2; usados.has(nom.toLowerCase()); i++) nom = `${nom.slice(0, 27)} (${i})`;
+      usados.add(nom.toLowerCase());
+      const filas = h.filas.slice(), fmt = h.formatos || {}, nCols = Math.max(1, ...filas.map((r) => r.length));
+      if (h.totales && filas.length > 1) {
+        const t = Array(nCols).fill(''); t[0] = 'Total';
+        for (const [c, f] of Object.entries(fmt)) if (TOT[f] && Number(c) > 0) t[c] = { f: `SUBTOTAL(9,${col(Number(c))}2:${col(Number(c))}${filas.length})`, v: filas.slice(1).reduce((s, r) => s + (Number(r[c]) || 0), 0) };
+        filas.push(t);
+      }
+      const anchos = Array.from({ length: nCols }, (_, c) => (h.anchos && h.anchos[c]) || Math.min(60, Math.max(8, ...filas.slice(0, 500).map((r) => { const v = r[c]; return v == null ? 0 : v instanceof Date ? 16 : typeof v === 'object' ? 14 : String(v).length + 2; }))));
+      const filasXml = filas.map((r, i) => {
+        const esTot = h.totales && i === filas.length - 1 && i > 0;
+        return `<row r="${i + 1}">${r.map((v, c) => {
+          const ref = `${col(c)}${i + 1}`; const f = fmt[c];
+          let st = i === 0 ? 1 : esTot ? (TOT[f] ? TOT[f] : 7) : f ? EST[f] || 0 : 0;
+          if (v == null || v === '') return esTot || i === 0 ? `<c r="${ref}" s="${st}"/>` : '';
+          if (v && typeof v === 'object' && !(v instanceof Date)) return `<c r="${ref}" s="${st}"><f>${xe(v.f)}</f><v>${Number(v.v) || 0}</v></c>`;
+          if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : `<c r="${ref}" s="${i === 0 ? 1 : EST[f] || 6}"><v>${serial(v)}</v></c>`;
+          if (typeof v === 'number' && Number.isFinite(v) && i > 0) return `<c r="${ref}" s="${st}"><v>${v}</v></c>`;
+          if (i > 0 && !f) st = esTot ? 7 : 0;
+          return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+        }).join('')}</row>`;
+      }).join('');
+      const ult = `${col(nCols - 1)}${Math.max(1, h.totales && filas.length > 1 ? filas.length - 1 : filas.length)}`;
+      const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetViews><sheetView workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<cols>${anchos.map((w, c) => `<col min="${c + 1}" max="${c + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${filasXml}</sheetData>${filas.length > 1 ? `<autoFilter ref="A1:${ult}"/>` : ''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="${nCols > 6 ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+      return { nom, xml, filtro: filas.length > 1 ? `'${nom.replace(/'/g, "''")}'!$A$1:$${col(nCols - 1)}$${ult.replace(/^[A-Z]+/, '')}` : null };
+    });
+    const estilos = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;$&quot; #,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.##"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/><numFmt numFmtId="167" formatCode="dd/mm/yyyy hh:mm"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F3557"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF4EEE3"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF0F3557"/></top><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="165" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const enc = new TextEncoder(), A = (n, t) => ({ nombre: n, datos: enc.encode(t) });
+    const blob = zipStore([
+      A('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${hs.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`),
+      A('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+      A('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${hs.map((h, i) => `<sheet name="${xe(h.nom)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${hs.some((h) => h.filtro) ? `<definedNames>${hs.map((h, i) => (h.filtro ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${xe(h.filtro)}</definedName>` : '')).join('')}</definedNames>` : ''}</workbook>`),
+      A('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${hs.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${hs.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+      A('xl/styles.xml', estilos),
+      ...hs.map((h, i) => A(`xl/worksheets/sheet${i + 1}.xml`, h.xml)),
+    ]);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, '-'); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  window.descargarExcel = descargarExcel;
+
   // Parser CSV simple (separador ; o , autodetectado, soporta comillas)
   function parseCSV(text) {
     text = text.replace(/^﻿/, '');
@@ -949,7 +1036,7 @@
         <label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-cero"> Mostrar sin stock</label>
         <label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-bajo" ${params.get('bajo') ? 'checked' : ''}> Solo bajo mínimo</label>
         <div class="spacer"></div>
-        <button class="btn sec" id="s-csv">Exportar CSV</button>
+        <button class="btn sec" id="s-csv">⬇ Excel</button>
       </div>
       <div id="s-tbl"></div>`;
     const filtrar = () => {
@@ -1010,11 +1097,11 @@
     ['#s-q', '#s-alm', '#s-cat', '#s-al', '#s-cero', '#s-bajo'].forEach((s) => $(s).addEventListener('input', pintar));
     $('#s-csv').onclick = () => {
       const { cols, rows } = filtrar();
-      descargarCSV(`stock_${hoyISO()}.csv`, [
+      descargarExcel(`Stock ${hoyISO()}.xlsx`, [{ nombre: 'Stock', totales: true, formatos: Object.fromEntries(Array.from({ length: cols.length + 1 }, (_, i) => [7 + i, 'num'])), filas: [
         ['Codigo', 'Producto', 'Categoria', 'Vencimiento proximo', 'Fecha vencimiento', 'Cuidado', 'Cadena de frio', ...cols.map((a) => a.nombre), 'Total'],
         ...rows.map((p) => [p.codigo, p.nombre, p.categoria || '', p.alerta_vencimiento ? 'SI' : '', p.fecha_vencimiento || '', p.alerta_cuidado ? 'SI' : '', p.alerta_frio ? 'SI' : '',
-          ...cols.map((a) => p.stock[a.id] || 0), cols.reduce((s, a) => s + (p.stock[a.id] || 0), 0)]),
-      ]);
+          ...cols.map((a) => Number(p.stock[a.id]) || 0), cols.reduce((s, a) => s + (Number(p.stock[a.id]) || 0), 0)]),
+      ] }]);
     };
     pintar();
   };
@@ -1768,7 +1855,7 @@
         <div class="f"><label>Estado</label><select id="sg-e"><option value="PENDIENTE">Pendientes</option><option value="">Todas</option>${Object.entries(SOL_EST).filter(([k]) => k !== 'PENDIENTE').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
         <div class="f"><label>Tipo</label><select id="sg-t"><option value="">Todos</option>${tipos.map((t) => `<option value="${t.codigo}">${esc(t.nombre)}</option>`).join('')}</select></div>
         ${usuarios.length ? `<div class="f"><label>Empleado</label><select id="sg-u"><option value="">Todos</option>${usuarios.filter((u) => u.rol !== 'PROVEEDOR').map((u) => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('')}</select></div>` : ''}
-        <div class="spacer"></div><button class="btn sec" id="sg-csv">Exportar CSV</button>
+        <div class="spacer"></div><button class="btn sec" id="sg-csv">⬇ Excel</button>
       </div><div id="sg-res" class="resumen" style="margin-bottom:12px"></div><div id="sg-tbl"></div>`;
     let lista = [];
     const cargar = async () => {
@@ -1788,10 +1875,10 @@
       $$('#sg-tbl [data-ver]').forEach((b) => b.addEventListener('click', () => verSolicitud(Number(b.dataset.ver), cargar)));
     };
     ['#sg-e', '#sg-t', '#sg-u'].forEach((sel) => { if ($(sel)) $(sel).addEventListener('change', () => cargar().catch((e) => toast(e.message, true))); });
-    $('#sg-csv').onclick = () => descargarCSV(`solicitudes_${hoyISO()}.csv`, [
+    $('#sg-csv').onclick = () => descargarExcel(`Solicitudes ${hoyISO()}.xlsx`, [{ nombre: 'Solicitudes', formatos: { 5: 'num', 6: 'pesos', 7: 'pesos' }, filas: [
       ['Id', 'Empleado', 'Tipo', 'Desde', 'Hasta', 'Dias', 'Monto', 'Monto aprobado', 'Estado', 'Motivo', 'Respuesta', 'Pedida', 'Resuelta por'],
-      ...lista.map((x) => [x.id, x.empleado, x.tipo_nombre, x.desde || '', x.hasta || '', x.dias ?? '', x.monto ?? '', x.monto_aprobado ?? '', SOL_EST[x.estado], x.motivo || '', x.respuesta || '', fmtFecha(x.creado_en), x.resuelto_por_nombre || '']),
-    ]);
+      ...lista.map((x) => [x.id, x.empleado, x.tipo_nombre, x.desde || '', x.hasta || '', x.dias == null ? '' : Number(x.dias), x.monto == null ? '' : Number(x.monto), x.monto_aprobado == null ? '' : Number(x.monto_aprobado), SOL_EST[x.estado], x.motivo || '', x.respuesta || '', fmtFecha(x.creado_en), x.resuelto_por_nombre || '']),
+    ] }]);
     await cargar();
     if (params.get('id')) verSolicitud(Number(params.get('id')), cargar);
   };
@@ -4227,12 +4314,35 @@
       <td>${esc(x.nombre)}</td><td class="num">${fmtN(x.cantidad)}</td><td class="num">${x.importe === null ? '<span class="muted">—</span>' : fmtPesos(x.importe)}</td>
       <td>${x.estado === 'BORRADOR' ? '<span class="badge b-PENDIENTE" title="La importación todavía no se confirmó">Pendiente</span>' : x.estado === 'CARGA_INICIAL' ? '<span class="muted" title="Traído de Fudo como carga inicial (no movió stock)">carga inicial</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
 
+  // Excel de consumos del personal: resumen, por producto, detalle y una hoja por empleado
+  const sucCorta = (x) => String(x.sucursal || '').replace(/^VINILO\s*/i, '');
+  const estConsumo = (x) => (x.estado === 'BORRADOR' ? 'Pendiente de confirmar' : x.estado === 'CARGA_INICIAL' ? 'Carga inicial' : 'Confirmado');
+  const filasDetalle = (items, conEmp) => [[ 'Fecha', ...(conEmp ? ['Empleado'] : []), 'Local', 'Producto', 'Cantidad', 'Importe', 'Estado'],
+    ...[...items].sort((a, b) => new Date(a.fecha) - new Date(b.fecha)).map((x) => [new Date(x.fecha), ...(conEmp ? [x.empleado] : []), sucCorta(x), x.nombre, Number(x.cantidad) || 0, x.importe === null ? '' : Number(x.importe) || 0, estConsumo(x)])];
+  const fmtDet = (conEmp) => (conEmp ? { 0: 'fechahora', 4: 'num', 5: 'pesos' } : { 0: 'fechahora', 3: 'num', 4: 'pesos' });
+  function excelConsumos(mes, empleados, nombreArchivo) {
+    const todos = empleados.flatMap((e) => e.items);
+    const porProd = new Map(); for (const x of todos) { const k = x.nombre; const p = porProd.get(k) || [k, 0, 0, new Set()]; p[1] += Number(x.cantidad) || 0; p[2] += Number(x.importe) || 0; p[3].add(x.empleado); porProd.set(k, p); }
+    const hojas = [];
+    if (empleados.length > 1) {
+      hojas.push({ nombre: 'Resumen', totales: true, formatos: { 1: 'num', 2: 'entero', 3: 'pesos' },
+        filas: [['Empleado', 'Productos', 'Ítems sin precio', 'Total'], ...empleados.map((e) => [e.empleado, Number(e.unidades) || 0, Number(e.sin_precio) || 0, Number(e.total) || 0])] });
+      hojas.push({ nombre: 'Por producto', totales: true, formatos: { 1: 'num', 2: 'pesos', 3: 'entero' },
+        filas: [['Producto', 'Cantidad', 'Importe', 'Empleados'], ...[...porProd.values()].sort((a, b) => b[2] - a[2]).map((p) => [p[0], p[1], p[2], p[3].size])] });
+      hojas.push({ nombre: 'Detalle', totales: true, formatos: fmtDet(true), filas: filasDetalle(todos, true) });
+    }
+    for (const e of empleados) hojas.push({ nombre: e.empleado, totales: true, formatos: fmtDet(false), filas: filasDetalle(e.items, false) });
+    descargarExcel(nombreArchivo || `Consumo personal ${mes}.xlsx`, hojas);
+  }
+
   VIEWS['mis-consumos'] = async (main) => {
     let mes = mesActual();
     main.innerHTML = `<h1>Mis consumos</h1><p class="sub">Lo que consumiste con tu cuenta corriente en Fudo (VINILO BAR y VINILO GALPON).</p>
-      <div class="toolbar"><div class="f"><label>Mes</label>${selMes('mc-mes', mes)}</div></div><div id="mc-body"><div class="card empty">Cargando…</div></div>`;
+      <div class="toolbar"><div class="f"><label>Mes</label>${selMes('mc-mes', mes)}</div><div class="spacer"></div><button class="btn sec" id="mc-xls" disabled>⬇ Bajar en Excel</button></div><div id="mc-body"><div class="card empty">Cargando…</div></div>`;
     const cargar = async () => {
       let d; try { d = await api('/api/mis-consumos?mes=' + mes); } catch (err) { $('#mc-body').innerHTML = `<div class="card empty bad">${esc(err.message)}</div>`; return; }
+      $('#mc-xls').disabled = !d.items.length;
+      $('#mc-xls').onclick = () => excelConsumos(mes, [{ empleado: String(S.user.nombre || 'Mis consumos'), items: d.items }], `Mis consumos ${mes}.xlsx`);
       $('#mc-body').innerHTML = !d.vinculado && !d.items.length
         ? '<div class="card empty">Todavía no tenés un cliente de Fudo asignado. Pedile al administrador que lo cargue en tu ficha de usuario.</div>'
         : `<div class="kpis" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
@@ -4249,6 +4359,7 @@
     let mes = mesActual();
     main.innerHTML = `<h1>Consumo del personal</h1><p class="sub">Consumos con cuenta corriente en Fudo de cada empleado (se asigna el cliente de Fudo en Usuarios → Editar).</p>
       <div class="toolbar"><div class="f"><label>Mes</label>${selMes('cp-mes', mes)}</div><div class="spacer"></div>
+        <button class="btn sec" id="cp-xls" title="Resumen, por producto, detalle y una hoja por empleado" disabled>⬇ Excel del mes</button>
         ${S.user.rol === 'ADMIN' ? '<button class="btn sec" id="cp-traer" title="Trae de Fudo lo vendido a las cuentas corrientes de los empleados en el mes elegido, sin mover stock">⬇ Traer cuentas corrientes del mes desde Fudo</button>' : ''}</div><div id="cp-body"><div class="card empty">Cargando…</div></div>`;
     if ($('#cp-traer')) $('#cp-traer').onclick = async () => {
       const b = $('#cp-traer'); const [y, mm] = mes.split('-').map(Number);
@@ -4261,14 +4372,21 @@
       b.disabled = false; b.textContent = '⬇ Traer cuentas corrientes del mes desde Fudo';
     };
     const cargar = async () => {
+      $('#cp-xls').disabled = true;
       let d; try { d = await api('/api/consumos-personal?mes=' + mes); } catch (err) { $('#cp-body').innerHTML = `<div class="card empty bad">${esc(err.message)}</div>`; return; }
+      d.empleados.sort((a, b) => b.total - a.total);
+      $('#cp-xls').disabled = !d.empleados.length;
+      $('#cp-xls').onclick = () => excelConsumos(mes, d.empleados);
       $('#cp-body').innerHTML = !d.empleados.length ? '<div class="card empty">No hay consumos del personal en este mes.</div>'
         : `<div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th class="num">Productos</th><th class="num">Total</th><th></th></tr></thead><tbody>
           ${d.empleados.map((e, i) => `<tr><td><b>${esc(e.empleado)}</b></td><td class="num">${fmtN(e.unidades)}</td><td class="num"><b>${fmtPesos(e.total)}</b>${e.sin_precio ? ` <span class="muted" title="Ítems sin precio en Fudo">(+${e.sin_precio} s/precio)</span>` : ''}</td>
-            <td class="num"><button class="btn ghost sm" data-cp="${i}">Ver detalle</button></td></tr>`).join('')}
+            <td class="num"><button class="btn ghost sm" data-cp="${i}">Ver detalle</button> <button class="btn ghost sm" data-cpx="${i}" title="Bajar el detalle de ${esc(e.empleado)} en Excel">⬇</button></td></tr>`).join('')}
           <tr><td><b>Total</b></td><td></td><td class="num"><b>${fmtPesos(d.total)}</b></td><td></td></tr></tbody></table></div>`;
+      const xlsEmp = (e) => excelConsumos(mes, [e], `Consumo ${e.empleado} ${mes}.xlsx`);
+      $$('[data-cpx]').forEach((b) => (b.onclick = () => xlsEmp(d.empleados[b.dataset.cpx])));
       $$('[data-cp]').forEach((b) => (b.onclick = () => { const e = d.empleados[b.dataset.cp];
-        modal(`<h2>${esc(e.empleado)} · ${esc(mes)}</h2><p class="muted">${fmtN(e.unidades)} productos · ${fmtPesos(e.total)}</p>${tablaConsumos(e.items)}<div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true }); }));
+        const m = modal(`<h2>${esc(e.empleado)} · ${esc(mes)}</h2><p class="muted">${fmtN(e.unidades)} productos · ${fmtPesos(e.total)}</p>${tablaConsumos(e.items)}<div class="form-actions"><button class="btn sec" id="cp-xe">⬇ Bajar en Excel</button><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
+        (m && m.querySelector ? m.querySelector('#cp-xe') : $('#cp-xe')).onclick = () => xlsEmp(e); }));
     };
     $('#cp-mes').onchange = (e) => { mes = e.target.value; cargar(); };
     cargar();
@@ -4441,7 +4559,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
           <button class="btn ghost sm" data-pre="semana">Esta semana</button><button class="btn ghost sm" data-pre="quincena">Quincena</button>
           <button class="btn ghost sm" data-pre="mes">Este mes</button><button class="btn ghost sm" data-pre="mesAnt">Mes anterior</button></div>
-        <div class="spacer"></div><button class="btn sec" id="hs-qr">📱 Fichar con QR</button><button class="btn sec" id="hs-csv">Exportar CSV</button>
+        <div class="spacer"></div><button class="btn sec" id="hs-qr">📱 Fichar con QR</button><button class="btn sec" id="hs-csv">⬇ Excel</button>
       </div><div id="hs-tbl"><p class="muted">Cargando…</p></div>`;
     $('#hs-qr').onclick = configFicharQR;
     let datos = null;
@@ -4489,11 +4607,14 @@
     };
     $$('[data-pre]').forEach((b) => b.addEventListener('click', () => { const [d, h] = pre[b.dataset.pre]; $('#hs-d').value = d; $('#hs-h').value = h; cargar().catch((e) => toast(e.message, true)); }));
     ['#hs-d', '#hs-h'].forEach((sel) => $(sel).addEventListener('change', () => cargar().catch((e) => toast(e.message, true))));
-    $('#hs-csv').onclick = () => descargarCSV(`horas_${$('#hs-d').value}_${$('#hs-h').value}.csv`, [
+    $('#hs-csv').onclick = () => descargarExcel(`Horas ${$('#hs-d').value} al ${$('#hs-h').value}.xlsx`, [{ nombre: 'Resumen', totales: true, formatos: { 3: 'entero', 4: 'num', 5: 'entero' }, filas: [
+      ['Empleado', 'Nombre en reloj', 'N reloj', 'Días trabajados', 'Horas', 'Jornadas incompletas'],
+      ...datos.empleados.map((e) => [e.usuario || '', e.nombre || '', e.workno, e.dias.filter((d) => d.minutos > 0).length, Math.round(e.dias.reduce((t, d) => t + (d.minutos || 0), 0) / 6) / 10, e.dias.filter((d) => d.incompleta).length]),
+    ] }, { nombre: 'Detalle por día', formatos: { 8: 'entero' }, filas: [
       ['Empleado', 'Nombre en reloj', 'N reloj', 'Jornada', 'Dia', 'Fichadas', 'Tramos', 'Horas', 'Minutos', 'Incompleta'],
       ...datos.empleados.flatMap((e) => e.dias.map((d) => [e.usuario || '', e.nombre || '', e.workno, d.fecha, diaSem(d.fecha), d.marcas.join(' '),
         d.tramos.map((t) => `${t.entrada}-${t.salida || '?'}`).join(' '), hm(d.minutos), d.minutos, d.incompleta ? 'SI' : ''])),
-    ]);
+    ] }]);
     await cargar();
   };
 
@@ -4506,7 +4627,7 @@
         <div class="f"><label>Almacén</label><select id="v-alm">${optAlmacenes('', { soloActivos: false, vacio: 'Todos' })}</select></div>
         <div class="f"><label>Desde</label><input type="date" id="v-desde"></div>
         <div class="f"><label>Hasta</label><input type="date" id="v-hasta"></div>
-        <div class="spacer"></div><button class="btn sec" id="v-csv">Exportar CSV</button>
+        <div class="spacer"></div><button class="btn sec" id="v-csv">⬇ Excel</button>
       </div><div id="v-tbl"></div>`;
     let rows = [];
     const cargar = async () => {
@@ -4520,10 +4641,10 @@
       $$('[data-ver]').forEach((b) => b.addEventListener('click', () => verMovimiento(b.dataset.ver)));
     };
     ['#v-tipo', '#v-alm', '#v-desde', '#v-hasta'].forEach((s) => $(s).addEventListener('change', () => cargar().catch((e) => toast(e.message, true))));
-    $('#v-csv').onclick = () => descargarCSV(`movimientos_${hoyISO()}.csv`, [
+    $('#v-csv').onclick = () => descargarExcel(`Movimientos ${hoyISO()}.xlsx`, [{ nombre: 'Movimientos', formatos: { 7: 'entero', 8: 'num' }, filas: [
       ['Id', 'Fecha', 'Tipo', 'Desde', 'Hacia', 'Proveedor', 'Referencia', 'Items', 'Unidades', 'Usuario', 'Observacion'],
-      ...rows.map((m) => [m.id, fmtFecha(m.fecha), TIPO_LBL[m.tipo], m.origen || '', m.destino || '', m.proveedor || '', m.referencia || '', m.items, m.unidades, m.usuario, m.observacion || '']),
-    ]);
+      ...rows.map((m) => [m.id, fmtFecha(m.fecha), TIPO_LBL[m.tipo], m.origen || '', m.destino || '', m.proveedor || '', m.referencia || '', Number(m.items) || 0, Number(m.unidades) || 0, m.usuario, m.observacion || '']),
+    ] }]);
     await cargar();
   };
 
@@ -5423,7 +5544,7 @@
           <div class="gf-tile"><span>Antigüedad de la deuda</span><div class="gf-antig" title="${TR.map((t, i) => `${t}: ${pesos(R.tramos[i])}`).join(' · ')}">${R.tramos.map((v, i) => `<i class="t${i}" style="flex:${v / tramosTot}"></i>`).join('')}</div>
             <small class="gf-antig-ley">${TR.map((t, i) => `<span><i class="t${i}"></i>${t} ${Math.round((R.tramos[i] / tramosTot) * 100)}%</span>`).join('')}</small></div>
         </div>
-        <div class="card mt"><div class="gf-cab"><h3>Saldo por proveedor · ${esc(R.cuenta_nombre)}</h3><div class="gf-cc-acc"><input id="gf-ccq" class="gf-rq" placeholder="Buscar proveedor…"><button class="btn sec sm" id="gf-cccsv">⬇ CSV</button></div></div>
+        <div class="card mt"><div class="gf-cab"><h3>Saldo por proveedor · ${esc(R.cuenta_nombre)}</h3><div class="gf-cc-acc"><input id="gf-ccq" class="gf-rq" placeholder="Buscar proveedor…"><button class="btn sec sm" id="gf-cccsv">⬇ Excel</button></div></div>
           ${R.proveedores.length ? `<div class="tbl-wrap"><table class="vs-tbl gf-tbl gf-cc"><thead><tr><th>Proveedor</th><th class="num">Saldo</th><th class="num">Vencido</th><th class="num gf-oc">0–30</th><th class="num gf-oc">31–60</th><th class="num gf-oc">61–90</th><th class="num gf-oc">+90</th><th class="gf-oc">Próx. vto.</th><th class="num gf-oc">Compras 90 d</th></tr></thead><tbody id="gf-ccb"></tbody>
             <tfoot><tr><td><b>Total</b></td><td class="num"><b>${pesos(R.total)}</b></td><td class="num"><b>${pesos(R.vencido)}</b></td>${R.tramos.map((v) => `<td class="num gf-oc">${pesos(v)}</td>`).join('')}<td class="gf-oc"></td><td class="gf-oc"></td></tr></tfoot></table></div>`
             : '<div class="gf-vacio">🎉 No hay deudas con proveedores en Fudo.</div>'}
@@ -5439,12 +5560,10 @@
       };
       if (R.proveedores.length) {
         filas(''); $('#gf-ccq').oninput = (e) => filas(e.target.value.trim().toLowerCase());
-        $('#gf-cccsv').onclick = () => {
-          const n = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
-          const csv = [['Proveedor', 'CUIT', 'Saldo', 'Vencido', '0-30', '31-60', '61-90', '+90', 'Comprobantes', 'Próximo vencimiento', 'Compras 90 días'].join(';'),
-            ...R.proveedores.map((o) => [`"${String(o.proveedor).replace(/"/g, '""')}"`, o.cuit || '', n(o.saldo), n(o.vencido), ...o.tramos.map(n), o.comprobantes, o.proximo_vto ? fmtDia(o.proximo_vto) : '', n(o.compras_90)].join(';'))].join('\n');
-          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `cuentas-corrientes-${cuenta}-${R.hoy}.csv`; a.click();
-        };
+        $('#gf-cccsv').onclick = () => descargarExcel(`Cuentas corrientes ${R.cuenta_nombre} ${R.hoy}.xlsx`, [{ nombre: 'Saldos', totales: true,
+          formatos: { 2: 'pesos', 3: 'pesos', 4: 'pesos', 5: 'pesos', 6: 'pesos', 7: 'pesos', 8: 'entero', 10: 'pesos' },
+          filas: [['Proveedor', 'CUIT', 'Saldo', 'Vencido', '0-30', '31-60', '61-90', '+90', 'Comprobantes', 'Próximo vencimiento', 'Compras 90 días'],
+            ...R.proveedores.map((o) => [o.proveedor, o.cuit || '', Number(o.saldo) || 0, Number(o.vencido) || 0, ...o.tramos.map((x) => Number(x) || 0), Number(o.comprobantes) || 0, o.proximo_vto ? fmtDia(o.proximo_vto) : '', Number(o.compras_90) || 0])] }]);
       } else $('#gf-cccsv').hidden = true;
     }
     async function cuentaProveedor(pid, meses = 12) {
@@ -5586,12 +5705,20 @@
           <div class="card mt"><h3>Unidades por día</h3><div class="vp-barras" title="Unidades por día">${serie.map(([d, n]) => `<i style="--h:${(n / max) * 100}%" title="${fCorta(d)}: ${n} u."></i>`).join('')}</div><div class="vp-eje"><span>${fCorta(D.desde)}</span><span>${fCorta(D.hasta)}</span></div></div>
           <div class="card mt"><h3>Promedio por día de la semana</h3><div class="vp-ds">${ordenDs.map((w) => { const v = cntDs[w] ? porDs[w] / cntDs[w] : 0; return `<div><span>${dsem[w]}</span><i style="--w:${(v / maxDs) * 100}%"></i><b>${n1(v)}</b></div>`; }).join('')}</div></div>
         </div>
-        <div class="card mt"><div class="vp-tcab"><h3>${cat ? esc(cat) : 'Todos los productos'} <small class="muted">${lista.length}</small></h3><input id="vp-q" placeholder="Buscar producto…" value="${esc(buscar)}"></div>
+        <div class="card mt"><div class="vp-tcab"><h3>${cat ? esc(cat) : 'Todos los productos'} <small class="muted">${lista.length}</small></h3><div class="vp-acc"><input id="vp-q" placeholder="Buscar producto…" value="${esc(buscar)}"><button class="btn sec sm" id="vp-xls">⬇ Excel</button></div></div>
           <div class="tabla-scroll"><table class="tabla"><thead><tr><th>Producto</th>${cat ? '' : '<th>Categoría</th>'}${dosLocales ? '<th>Local</th>' : ''}<th class="num">Unidades</th><th class="num">Por día</th><th class="num">% del total</th></tr></thead>
           <tbody>${lista.slice(0, 400).map((p) => `<tr><td>${esc(p.producto)}</td>${cat ? '' : `<td class="muted">${esc(p.categoria)}</td>`}${dosLocales ? `<td class="muted">${esc(p.cuenta_nombre)}</td>` : ''}<td class="num">${p.cantidad.toLocaleString('es-AR')}</td><td class="num"><b>${n1(p.cantidad / dias)}</b></td><td class="num muted">${tot ? n1((p.cantidad / tot) * 100) : 0}%</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin ventas</td></tr>'}</tbody>
           <tfoot><tr><th>Total</th>${cat ? '' : '<th></th>'}${dosLocales ? '<th></th>' : ''}<th class="num">${tot.toLocaleString('es-AR')}</th><th class="num">${n1(tot / dias)}</th><th></th></tr></tfoot></table></div></div>`;
       $$('#vp-cats [data-c]').forEach((b) => (b.onclick = () => { cat = b.dataset.c; pintar(); }));
       $('#vp-ref').onclick = () => ver(true);
+      $('#vp-xls').onclick = () => {
+        const tit = `${cat || 'Todos'}${buscar ? ` (${buscar})` : ''}`;
+        descargarExcel(`Ventas por producto ${tit} ${D.desde} al ${D.hasta}.xlsx`, [
+          { nombre: 'Productos', totales: true, formatos: { 3: 'num', 4: 'num' }, filas: [['Producto', 'Categoría', 'Local', 'Unidades', 'Por día'], ...lista.map((p) => [p.producto, p.categoria, p.cuenta_nombre, p.cantidad, Math.round((p.cantidad / dias) * 10) / 10])] },
+          { nombre: 'Por día', totales: true, formatos: { 0: 'fecha', 2: 'num' }, filas: [['Fecha', 'Día', 'Unidades'], ...serie.map(([d, n]) => [new Date(`${d}T12:00:00`), dsem[new Date(`${d}T12:00:00Z`).getUTCDay()], n])] },
+          { nombre: 'Categorías', totales: true, formatos: { 1: 'entero', 2: 'num', 3: 'num' }, filas: [['Categoría', 'Productos', 'Unidades', 'Por día'], ...lc.map((c) => [c.nombre, c.productos, c.cantidad, Math.round((c.cantidad / dias) * 10) / 10])] },
+        ]);
+      };
       const q = $('#vp-q'); q.oninput = () => { buscar = q.value.trim().toLowerCase(); const pos = q.selectionStart; pintar(); const n = $('#vp-q'); n.focus(); n.setSelectionRange(pos, pos); };
     }
     if (cuentas.length) ver(); else $('#vp-out').innerHTML = '<div class="card mt"><p class="muted">Fudo no está configurado para tu sucursal.</p></div>';

@@ -545,3 +545,8 @@ Los planos se achican solos según el alto de la pantalla para que **todas las m
 
 ### Ventas por producto (Fudo)
 **Gestión → Tableros → Ventas por producto** (permiso `tablero`). Lee de Fudo los ítems vendidos del período (los dos locales o uno), sin cancelados, con la jornada desde las 6 h, y muestra por categoría y por producto las unidades, el **promedio por día** (días calendario del período), el promedio por día con ventas, el mejor día, las unidades día por día y el promedio por día de la semana. Filtros por categoría y buscador (el total se recalcula con lo filtrado, ej. «burger» junta las hamburguesas de todas las categorías). Varios meses tardan uno o dos minutos: se calcula en segundo plano y queda guardado 30 minutos. Link directo a una categoría: `#/ventas-producto?cat=hamburguesas`.
+
+### Reportes en Excel
+`descargarExcel(nombre, hojas)` en `public/app.js` arma un .xlsx de verdad en el navegador, sin librerías (zip sin comprimir): encabezado en color, fila congelada, filtros, anchos de columna, formatos de pesos/fecha/número y fila de **Total** con `SUBTOTAL` (se recalcula al filtrar).
+- **Consumo del personal**: «⬇ Excel del mes» baja *Resumen* (por empleado), *Por producto*, *Detalle* y una hoja por empleado; «⬇» en cada fila o «Bajar en Excel» en el detalle baja solo ese empleado. **Mis consumos**: cada empleado baja el suyo.
+- También en Excel: Stock, Movimientos, Horas del personal (Resumen + Detalle por día), Solicitudes, Cuentas corrientes de proveedores y Ventas por producto (Productos, Por día, Categorías).

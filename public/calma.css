@@ -1044,3 +1044,4 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .ini-arbol .arb-a > .arb-n > b { flex: 1 1 auto; min-width: 0; }
 .ini-arbol .arb-n { width: 100%; }
 .ini-areas.ini-arbol { display: block; }
+.vp-acc { display: flex; gap: 8px; align-items: center; }
