@@ -584,7 +584,7 @@
     function conAnim(fn) {
       if (window.GalponAnim) return fn();
       let sc = document.getElementById('galpon-anim-js');
-      if (!sc) { sc = document.createElement('script'); sc.id = 'galpon-anim-js'; sc.src = '/navidad-anim.js?v=1'; document.head.appendChild(sc); }
+      if (!sc) { sc = document.createElement('script'); sc.id = 'galpon-anim-js'; sc.src = '/navidad-anim.js?v=3'; document.head.appendChild(sc); }
       sc.addEventListener('load', () => fn(), { once: true });
     }
     function saludo(main) {
@@ -592,17 +592,19 @@
       const cab = $('.ini-cab', main); if (!cab) return;
       const nav = faltan(11, 24), anio = faltan(0, 1);
       const linea = nav === 0 ? '¡Hoy es Nochebuena! Que sea una gran noche en los dos locales.' : nav <= 31 && nav < anio ? `Faltan <b>${nav}</b> ${nav === 1 ? 'día' : 'días'} para Nochebuena y <b>${anio}</b> para Año Nuevo.` : anio === 0 ? '¡Feliz Año Nuevo!' : `Faltan <b>${anio}</b> ${anio === 1 ? 'día' : 'días'} para Año Nuevo.`;
-      cab.insertAdjacentHTML('afterend', `<div class="xmas-banner xmas-anim"><canvas class="xa-cv" width="1280" height="788" role="img" aria-label="Ilustración animada del Galpón en Navidad: luces que titilan, gente brindando y el clima que cambia"></canvas>
+      cab.insertAdjacentHTML('afterend', `<div class="xmas-banner xmas-anim"><canvas class="xa-cv" width="1280" height="788" role="img" aria-label="Ilustraciones animadas de Galpón Vinilo y Vinilo Bar en Navidad, que se van alternando: luces que titilan, gente brindando y el clima que cambia"></canvas>
         <div class="xa-txt"><b>¡Felices fiestas, ${esc(String(S.user.nombre || '').split(' ')[0])}!</b><p>${linea} Gracias por todo este año 🍕🍺</p></div>
         <button class="xa-ver" title="Ver la animación en grande">⤢ Ver en grande</button><button class="xmas-x" aria-label="Ocultar el saludo" title="Ocultar">✕</button></div>`);
       const ban = $('.xmas-banner', main);
       $('.xmas-x', ban).onclick = () => { ban.remove(); try { sessionStorage.setItem('vinilo_navidad_saludo', '0'); } catch (_) { /* nada */ } };
       conAnim(() => window.GalponAnim.montar($('.xa-cv', ban)));
       $('.xa-ver', ban).onclick = () => {
-        const m = modal(`<div class="xa-grande"><canvas class="xa-cv2" width="1280" height="788" role="img" aria-label="Ilustración animada del Galpón en Navidad"></canvas>
+        const m = modal(`<div class="xa-grande"><canvas class="xa-cv2" width="1280" height="788" role="img" aria-label="Ilustraciones animadas de los locales en Navidad"></canvas>
+          <div class="xa-clima" role="group" aria-label="Local">${[['alternar', 'Los dos (alternando)'], ['0', 'Galpón Vinilo'], ['1', 'Vinilo Bar']].map(([k, t], i) => `<button class="vp-cat ${i ? '' : 'on'}" data-e="${k}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
           <div class="xa-clima" role="group" aria-label="Clima">${[['auto', 'Automático'], ['calma', 'Despejado'], ['viento', 'Viento'], ['lluvia', 'Lluvia']].map(([k, t], i) => `<button class="vp-cat ${i ? '' : 'on'}" data-m="${k}" aria-pressed="${!i}">${t}</button>`).join('')}<span class="spacer"></span><button class="btn sec sm" data-close>Cerrar</button></div></div>`, { wide: true });
         conAnim(() => { const an = window.GalponAnim.montar($('.xa-cv2', m), { etiqueta: true });
-          $$('.xa-clima [data-m]', m).forEach((bt) => (bt.onclick = () => { an.modo(bt.dataset.m); $$('.xa-clima [data-m]', m).forEach((x) => { x.classList.toggle('on', x === bt); x.setAttribute('aria-pressed', String(x === bt)); }); })); });
+          $$('.xa-clima [data-m]', m).forEach((bt) => (bt.onclick = () => { an.modo(bt.dataset.m); $$('.xa-clima [data-m]', m).forEach((x) => { x.classList.toggle('on', x === bt); x.setAttribute('aria-pressed', String(x === bt)); }); }));
+          $$('.xa-clima [data-e]', m).forEach((bt) => (bt.onclick = () => { an.escena(bt.dataset.e === 'alternar' ? 'alternar' : Number(bt.dataset.e)); $$('.xa-clima [data-e]', m).forEach((x) => { x.classList.toggle('on', x === bt); x.setAttribute('aria-pressed', String(x === bt)); }); })); });
       };
     }
     function aplicar() {
