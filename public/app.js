@@ -429,6 +429,8 @@
     'mis-solicitudes': '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>',
     solicitudes: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="m16 11 2 2 4-4"/>',
     'mis-horas': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    sueldos: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
+    'mis-recibos': '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h3"/><circle cx="15.5" cy="16" r="1.5"/>',
     'mis-consumos': '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     'consumos-personal': '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4h5v9l-1.5-1-1 1-1-1-1.5 1z"/>',
     programacion: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 13h3v3H7zM14 13h3v3h-3z"/>',
@@ -498,6 +500,8 @@
     { id: 'mis-horas', lbl: 'Mis horas', ok: () => puede('misHoras') },
     { id: 'fichar', lbl: 'Fichar', ok: () => S.user.rol !== 'PROVEEDOR' && !puede('portalProveedor') },
     { id: 'mis-consumos', lbl: 'Mis consumos', ok: () => S.user.rol !== 'PROVEEDOR' },
+    { id: 'mis-recibos', lbl: 'Mis recibos de sueldo', ok: () => S.user.rol !== 'PROVEEDOR' && (puede('misHoras') || puede('solicitudes') || puede('sueldos')) },
+    { id: 'sueldos', lbl: 'Liquidación de sueldos', ok: () => puede('sueldos') },
     { id: 'consumos-personal', lbl: 'Consumo del personal', ok: () => S.user.rol === 'ADMIN' || puede('verHoras') || puede('usuarios') },
     { id: 'solicitudes', lbl: 'Solicitudes del personal', ok: () => puede('gestionarSolicitudes'), pillSolG: true },
     { id: 'programacion', lbl: 'Programación', ok: () => puede('programacion') },
@@ -531,7 +535,7 @@
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
-    movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local',
+    movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
     productos: 'Maestro, categorías y subcategorías', costos: 'Costo de ingredientes, fichas y costo %', almacenes: 'Depósitos y barras', sucursales: 'Los locales', notificaciones: 'Avisos programados al celular', usuarios: 'Accesos y permisos',
     reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
@@ -661,9 +665,9 @@
       ['Proveedores', ['compras', 'proveedores']],
       ['Gastos', ['gastos']]] },
     { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Lo tuyo, el local y el equipo', grupos: [
-      ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos']],
+      ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos']],
       ['En el local', ['checklist', 'programacion']],
-      ['El equipo', ['horas', 'solicitudes', 'consumos-personal']]] },
+      ['El equipo', ['horas', 'solicitudes', 'consumos-personal', 'sueldos']]] },
     { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tableros, ventas por semana y avisos', grupos: [
       ['Tableros', ['tablero', 'ventas-semana', 'ventas-producto']],
       ['Comunicación', ['avisos']]] },
@@ -4442,6 +4446,230 @@
     for (const e of empleados) hojas.push({ nombre: e.empleado, totales: true, formatos: fmtDet(false), filas: filasDetalle(e.items, false) });
     descargarExcel(nombreArchivo || `Consumo personal ${mes}.xlsx`, hojas);
   }
+
+  // ---------- Liquidación de sueldos ----------
+  const hhmm = (h) => { const m = Math.round((Number(h) || 0) * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+  const LIQ_EST = { BORRADOR: ['Borrador', 'b-PENDIENTE'], CERRADA: ['Cerrada', 'b-APROBADA'], ANULADA: ['Anulada', 'b-CANCELADO'] };
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const diaISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const perLbl = (d1, d2) => `${fmtDia(d1)} al ${fmtDia(d2)}`;
+  // Hojas del recibo (para Excel/PDF): conceptos, haberes, descuentos y neto
+  const hojaRecibo = (it, liq) => ({ nombre: it.nombre, formatos: { 2: 'pesos', 3: 'pesos' }, filas: [
+    ['Concepto', 'Detalle', 'Haberes', 'Descuentos'],
+    ...it.lineas.map((l) => [l.concepto, l.detalle || '', l.tipo === 'H' ? l.importe : '', l.tipo === 'D' ? l.importe : '']),
+    ['', '', '', ''],
+    ['Total haberes', '', it.haberes, ''], ['Total descuentos', '', '', it.descuentos],
+    ['NETO A COBRAR', `${liq.nombre || 'Liquidación'} · ${perLbl(liq.desde, liq.hasta)}`, it.neto, ''],
+    ['', '', '', ''],
+    ['Horas trabajadas', `${hhmm(it.datos.horas)} h · ${it.datos.dias || 0} días · nocturnas ${hhmm(it.datos.horas_nocturnas)} · feriado ${hhmm(it.datos.horas_feriado)}${it.datos.horas_extra ? ` · extra ${hhmm(it.datos.horas_extra)}` : ''}`, '', ''],
+    ...(it.pagado ? [['Pagado', `${fmtFecha(it.pagado_en)}${it.medio_pago ? ' · ' + it.medio_pago : ''}`, '', '']] : []),
+    ['Firma del empleado', '', '', ''],
+  ] });
+  const hojaResumen = (liq) => ({ nombre: 'Resumen', totales: true, formatos: { 2: 'num', 3: 'pesos', 4: 'pesos', 5: 'pesos', 6: 'pesos', 7: 'pesos' }, filas: [
+    ['Empleado', 'Forma de pago', 'Horas', 'Haberes', 'Adelantos', 'Consumos', 'Otros descuentos', 'Neto', 'Pagado'],
+    ...liq.items.map((it) => { const dsc = (c) => it.lineas.filter((l) => l.tipo === 'D' && l.concepto === c).reduce((t, l) => t + l.importe, 0); const ad = dsc('Adelanto de sueldo'), co = dsc('Consumos del personal');
+      return [it.nombre, liq.modalidades[it.datos.modalidad] || 'Sin configurar', Number(it.datos.horas) || 0, it.haberes, ad, co, Math.round((it.descuentos - ad - co) * 100) / 100, it.neto, it.pagado ? `Sí${it.medio_pago ? ' (' + it.medio_pago + ')' : ''}` : 'No']; }),
+  ] });
+
+  VIEWS.sueldos = async (main) => {
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const liqId = Number(qs.get('id')) || null;
+    const tab = qs.get('t') || 'liq';
+    if (liqId) return verLiquidacion(main, liqId);
+    main.innerHTML = `<h1>Liquidación de sueldos</h1><p class="sub">Liquidación interna: horas fichadas, sueldos, recargos, adelantos, consumos y ajustes. Elegís el período que quieras.</p>
+      <div class="tabs gf-tabs"><a class="${tab === 'liq' ? 'on' : ''}" href="#/sueldos">Liquidaciones</a><a class="${tab === 'cfg' ? 'on' : ''}" href="#/sueldos?t=cfg">Cómo cobra cada uno</a><a class="${tab === 'fer' ? 'on' : ''}" href="#/sueldos?t=fer">Feriados y recargos</a></div>
+      <div id="su-body"><p class="muted">Cargando…</p></div>`;
+    const body = $('#su-body');
+    if (tab === 'cfg') return configSueldos(body);
+    if (tab === 'fer') return feriadosSueldos(body);
+    const lista = await api('/api/sueldos/liquidaciones');
+    body.innerHTML = `<div class="toolbar"><button class="btn" id="su-nueva">+ Nueva liquidación</button></div>
+      ${lista.length ? `<div class="tbl-wrap"><table><thead><tr><th>Liquidación</th><th>Período</th><th>Estado</th><th class="num">Empleados</th><th class="num">Neto</th><th class="num">Pagado</th><th></th></tr></thead><tbody>
+      ${lista.map((l) => `<tr class="${l.estado === 'ANULADA' ? 'muted' : ''}"><td><b>${esc(l.nombre || `Liquidación #${l.id}`)}</b></td><td>${perLbl(l.desde, l.hasta)}</td><td><span class="badge ${LIQ_EST[l.estado][1]}">${LIQ_EST[l.estado][0]}</span></td>
+        <td class="num">${l.empleados}</td><td class="num"><b>${pesos2(l.neto)}</b></td><td class="num">${l.estado === 'CERRADA' ? `${l.pagados}/${l.empleados}` : '—'}</td><td class="num"><a class="btn ghost sm" href="#/sueldos?id=${l.id}">Abrir</a></td></tr>`).join('')}
+      </tbody></table></div>` : `<div class="card empty">Todavía no hay liquidaciones. Primero configurá <a href="#/sueldos?t=cfg">cómo cobra cada uno</a> y después armá la primera.</div>`}`;
+    $('#su-nueva').onclick = nuevaLiquidacion;
+  };
+
+  function nuevaLiquidacion() {
+    const h = new Date(), y = h.getFullYear(), m = h.getMonth();
+    const ult = (yy, mm) => new Date(yy, mm + 1, 0);
+    const mp = new Date(y, m - 1, 1);
+    const lunes = new Date(h); lunes.setDate(h.getDate() - ((h.getDay() + 6) % 7) - 7); const dom = new Date(lunes); dom.setDate(lunes.getDate() + 6);
+    const mesN = (d) => MESES[d.getMonth()].replace(/^./, (c) => c.toUpperCase());
+    const PRE = [
+      ['mes', `Este mes (${MESES[m]})`, diaISO(new Date(y, m, 1)), diaISO(ult(y, m)), `${mesN(h)} ${y}`],
+      ['mesant', `Mes pasado (${MESES[mp.getMonth()]})`, diaISO(mp), diaISO(ult(mp.getFullYear(), mp.getMonth())), `${mesN(mp)} ${mp.getFullYear()}`],
+      ['q1', `1ª quincena de ${MESES[m]}`, diaISO(new Date(y, m, 1)), diaISO(new Date(y, m, 15)), `1ª quincena ${MESES[m]} ${y}`],
+      ['q2', `2ª quincena de ${MESES[m]}`, diaISO(new Date(y, m, 16)), diaISO(ult(y, m)), `2ª quincena ${MESES[m]} ${y}`],
+      ['q2ant', `2ª quincena de ${MESES[mp.getMonth()]}`, diaISO(new Date(mp.getFullYear(), mp.getMonth(), 16)), diaISO(ult(mp.getFullYear(), mp.getMonth())), `2ª quincena ${MESES[mp.getMonth()]} ${mp.getFullYear()}`],
+      ['sem', 'Semana pasada (lunes a domingo)', diaISO(lunes), diaISO(dom), `Semana ${fmtDia(diaISO(lunes)).slice(0, 5)} al ${fmtDia(diaISO(dom)).slice(0, 5)}`],
+    ];
+    const m0 = modal(`<h2>Nueva liquidación</h2><p class="muted">Elegí el período. Se calcula con las fichadas, los adelantos aprobados y los consumos de esas fechas; después podés sumar premios o descuentos a mano.</p>
+      <div class="su-pres">${PRE.map(([k, t]) => `<button class="vp-cat" data-p="${k}">${esc(t)}</button>`).join('')}</div>
+      <div class="row"><div class="f"><label>Desde</label><input type="date" id="nl-d"></div><div class="f"><label>Hasta</label><input type="date" id="nl-h"></div></div>
+      <div class="f"><label>Nombre</label><input id="nl-n" placeholder="Ej.: Diciembre 2026"></div>
+      <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="nl-ok">Calcular</button></div>`);
+    const poner = (k) => { const p = PRE.find((x) => x[0] === k); $('#nl-d').value = p[2]; $('#nl-h').value = p[3]; $('#nl-n').value = p[4]; $$('.su-pres [data-p]', m0).forEach((b) => b.classList.toggle('on', b.dataset.p === k)); };
+    $$('.su-pres [data-p]', m0).forEach((b) => (b.onclick = () => poner(b.dataset.p)));
+    poner('mesant');
+    ['#nl-d', '#nl-h'].forEach((s) => ($(s).oninput = () => { $$('.su-pres [data-p]', m0).forEach((b) => b.classList.remove('on')); if ($('#nl-d').value && $('#nl-h').value) $('#nl-n').value = `Del ${fmtDia($('#nl-d').value)} al ${fmtDia($('#nl-h').value)}`; }));
+    $('#nl-ok').onclick = async () => {
+      const b = $('#nl-ok'); b.disabled = true; b.textContent = 'Calculando…';
+      try { const r = await api('/api/sueldos/liquidaciones', { method: 'POST', body: { desde: $('#nl-d').value, hasta: $('#nl-h').value, nombre: $('#nl-n').value } }); closeModal(); location.hash = `#/sueldos?id=${r.id}`; }
+      catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Calcular'; }
+    };
+  }
+
+  async function verLiquidacion(main, id, dato) {
+    const L = dato || await api(`/api/sueldos/liquidaciones/${id}`);
+    const bor = L.estado === 'BORRADOR', cer = L.estado === 'CERRADA';
+    const desc = (it, c) => it.lineas.filter((l) => l.tipo === 'D' && l.concepto === c).reduce((t, l) => t + l.importe, 0);
+    const conAviso = L.items.filter((it) => (it.datos.avisos || []).length);
+    main.innerHTML = `<a class="ini-volver" href="#/sueldos">← Liquidaciones</a>
+      <div class="su-cab"><div><h1>${esc(L.nombre || `Liquidación #${L.id}`)} <span class="badge ${LIQ_EST[L.estado][1]}">${LIQ_EST[L.estado][0]}</span></h1>
+        <p class="sub">${perLbl(L.desde, L.hasta)} · ${L.items.length} empleados${L.calculado_en ? ` · calculada ${fmtFecha(L.calculado_en)}` : ''}${L.cerrado_en ? ` · cerrada ${fmtFecha(L.cerrado_en)}${L.cerrado_por ? ' por ' + esc(L.cerrado_por) : ''}` : ''}</p></div>
+        <div class="su-acc">${bor ? '<button class="btn sec" id="su-rec">↻ Recalcular</button><button class="btn" id="su-cer">✔ Cerrar liquidación</button>' : ''}${cer ? '<button class="btn sec" id="su-reab">Reabrir</button>' : ''}
+          <button class="btn sec" id="su-dl">⬇ Descargar</button>${L.estado !== 'ANULADA' ? '<button class="btn ghost" id="su-anu">Anular</button>' : ''}</div></div>
+      <div class="co-tiles"><div class="co-tile"><small>Haberes</small><b>${pesos2(L.total.haberes)}</b></div><div class="co-tile"><small>Descuentos</small><b>${pesos2(L.total.descuentos)}</b></div>
+        <div class="co-tile vp-hero"><small>Neto a pagar</small><b>${pesos2(L.total.neto)}</b></div><div class="co-tile"><small>Pagado</small><b>${pesos2(L.total.pagado)}</b><span class="muted">${L.items.filter((x) => x.pagado).length} de ${L.items.length}</span></div></div>
+      ${bor ? `<p class="stock-hint">Borrador: si cambian fichadas, adelantos, consumos o la forma de pago, tocá <b>↻ Recalcular</b>. Los premios y descuentos cargados a mano se conservan. Al <b>cerrar</b> queda fija y cada empleado la ve en «Mis recibos».</p>` : ''}
+      ${conAviso.length ? `<div class="card hs-aviso">⚠️ ${conAviso.length} ${conAviso.length === 1 ? 'empleado tiene' : 'empleados tienen'} avisos para revisar (marcados con ⚠️).</div>` : ''}
+      <div class="tbl-wrap"><table class="su-tbl"><thead><tr><th>Empleado</th><th>Forma de pago</th><th class="num">Horas</th><th class="num">Haberes</th><th class="num">Adelantos</th><th class="num">Consumos</th><th class="num">Otros</th><th class="num">Neto</th>${cer ? '<th>Pagado</th>' : ''}<th></th></tr></thead><tbody>
+      ${L.items.map((it, i) => { const ad = desc(it, 'Adelanto de sueldo'), co = desc(it, 'Consumos del personal'), aj = it.ajustes.reduce((t, a) => t + Number(a.importe), 0); const av = (it.datos.avisos || []).length;
+        return `<tr><td><b>${esc(it.nombre)}</b>${av ? ` <span title="${esc(it.datos.avisos.join(' · '))}">⚠️</span>` : ''}</td><td class="muted">${esc(L.modalidades[it.datos.modalidad] || 'Sin configurar')}</td>
+          <td class="num">${hhmm(it.datos.horas)}${it.datos.horas_nocturnas ? `<br><small class="muted">🌙 ${hhmm(it.datos.horas_nocturnas)}</small>` : ''}${it.datos.horas_feriado ? `<br><small class="muted">🎌 ${hhmm(it.datos.horas_feriado)}</small>` : ''}</td>
+          <td class="num">${pesos2(it.haberes)}</td><td class="num">${ad ? `<span class="cp-neg">−${pesos2(ad)}</span>` : '—'}</td><td class="num">${co ? `<span class="cp-neg">−${pesos2(co)}</span>` : '—'}</td>
+          <td class="num">${aj ? `<span class="${aj > 0 ? 'cp-desc' : 'cp-neg'}">${aj > 0 ? '+' : '−'}${pesos2(Math.abs(aj))}</span>` : '—'}</td><td class="num"><b>${pesos2(it.neto)}</b></td>
+          ${cer ? `<td><label class="su-pag"><input type="checkbox" data-pag="${i}" ${it.pagado ? 'checked' : ''}> ${it.pagado ? `<small class="muted">${esc(it.medio_pago || '')}</small>` : ''}</label></td>` : ''}
+          <td class="num"><button class="btn ghost sm" data-ver="${i}">${bor ? 'Ver / ajustar' : 'Ver recibo'}</button></td></tr>`; }).join('') || `<tr><td colspan="10" class="muted">No hay empleados con forma de pago ni horas en el período. <a href="#/sueldos?t=cfg">Configurá cómo cobra cada uno</a>.</td></tr>`}
+      </tbody></table></div>
+      <div class="card mt"><div class="f"><label>Notas de la liquidación</label><textarea id="su-notas" rows="2" placeholder="Opcional">${esc(L.notas || '')}</textarea></div><button class="btn sec sm" id="su-gn">Guardar nombre y notas</button></div>`;
+    const recargar = (d) => verLiquidacion(main, id, d);
+    const act = async (fn, btn) => { if (btn) btn.disabled = true; try { const d = await fn(); recargar(d && d.items ? d : null); } catch (e) { toast(e.message, true); if (btn) btn.disabled = false; } };
+    if ($('#su-rec')) $('#su-rec').onclick = (e) => act(() => api(`/api/sueldos/liquidaciones/${id}/recalcular`, { method: 'POST' }), e.currentTarget);
+    if ($('#su-cer')) $('#su-cer').onclick = (e) => { const b = e.currentTarget; confirmar(`¿Cerrar «${L.nombre || 'la liquidación'}»? Se recalcula por última vez y queda fija; cada empleado va a ver su recibo.`, () => act(() => api(`/api/sueldos/liquidaciones/${id}/estado`, { method: 'POST', body: { estado: 'CERRADA' } }), b)); };
+    if ($('#su-reab')) $('#su-reab').onclick = (e) => act(() => api(`/api/sueldos/liquidaciones/${id}/estado`, { method: 'POST', body: { estado: 'BORRADOR' } }), e.currentTarget);
+    if ($('#su-anu')) $('#su-anu').onclick = (e) => { const b = e.currentTarget; confirmar('¿Anular esta liquidación? Queda en la lista como anulada y no se puede volver a usar.', () => act(() => api(`/api/sueldos/liquidaciones/${id}/estado`, { method: 'POST', body: { estado: 'ANULADA' } }), b)); };
+    $('#su-gn').onclick = async () => { try { await api(`/api/sueldos/liquidaciones/${id}/datos`, { method: 'POST', body: { nombre: L.nombre, notas: $('#su-notas').value } }); toast('Guardado'); } catch (e) { toast(e.message, true); } };
+    $('#su-dl').onclick = () => descargarExcel(`Sueldos ${L.nombre || L.id} (${L.desde} al ${L.hasta}).xlsx`, [hojaResumen(L), ...L.items.map((it) => hojaRecibo(it, L))]);
+    $$('[data-pag]').forEach((c) => (c.onchange = async () => {
+      const it = L.items[c.dataset.pag];
+      let medio = null;
+      if (c.checked) { medio = prompt2 ? await prompt2(`¿Cómo se le pagó a ${it.nombre}?`) : ''; if (medio === null) { c.checked = false; return; } }
+      try { await api(`/api/sueldos/liquidaciones/${id}/pago`, { method: 'POST', body: { usuario_id: it.usuario_id, pagado: c.checked, medio_pago: medio } }); recargar(); } catch (e) { toast(e.message, true); c.checked = !c.checked; }
+    }));
+    $$('[data-ver]').forEach((b) => (b.onclick = () => reciboModal(L, L.items[b.dataset.ver], recargar)));
+  }
+  // Pregunta el medio de pago (efectivo / transferencia / otro)
+  const prompt2 = (titulo) => new Promise((ok) => {
+    const m = modal(`<h2>${esc(titulo)}</h2><div class="su-pres">${['Efectivo', 'Transferencia', 'Mercado Pago'].map((x) => `<button class="vp-cat" data-m="${x}">${x}</button>`).join('')}</div>
+      <div class="f"><label>Otro</label><input id="pm-o" placeholder="Opcional"></div><div class="form-actions"><button class="btn sec" id="pm-c">Cancelar</button><button class="btn" id="pm-ok">Marcar pagado</button></div>`);
+    let elegido = 'Efectivo'; const marcar = () => $$('[data-m]', m).forEach((b) => b.classList.toggle('on', b.dataset.m === elegido)); marcar();
+    $$('[data-m]', m).forEach((b) => (b.onclick = () => { elegido = b.dataset.m; marcar(); }));
+    $('#pm-c').onclick = () => { closeModal(); ok(null); };
+    $('#pm-ok').onclick = () => { const o = $('#pm-o').value.trim(); closeModal(); ok(o || elegido); };
+  });
+  const confirmar = (txt, si) => { modal(`<h2>Confirmar</h2><p>${esc(txt)}</p><div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="cf-si">Sí</button></div>`); $('#cf-si').onclick = () => { closeModal(); si(); }; };
+
+  function reciboModal(L, it, recargar) {
+    const bor = L.estado === 'BORRADOR';
+    let aj = it.ajustes.map((a) => ({ ...a }));
+    const m = modal(`<h2>${esc(it.nombre)}</h2><p class="muted">${esc(L.nombre || '')} · ${perLbl(L.desde, L.hasta)} · ${esc(L.modalidades[it.datos.modalidad] || 'Sin forma de pago')}</p>
+      ${(it.datos.avisos || []).map((a) => `<div class="card hs-aviso">⚠️ ${esc(a)}</div>`).join('')}
+      <p class="muted su-hs">Horas: <b>${hhmm(it.datos.horas)}</b> en ${it.datos.dias || 0} días${it.datos.horas_nocturnas ? ` · nocturnas ${hhmm(it.datos.horas_nocturnas)}` : ''}${it.datos.horas_feriado ? ` · en feriado ${hhmm(it.datos.horas_feriado)}` : ''}${it.datos.horas_extra ? ` · extra ${hhmm(it.datos.horas_extra)}` : ''}${Object.keys(it.datos.por_sucursal || {}).length > 1 ? ` · ${Object.entries(it.datos.por_sucursal).map(([s, mn]) => `${esc(((L.sucursales.find((x) => x.id === Number(s)) || {}).nombre || 'Sin local').replace(/^VINILO\s*/i, ''))} ${hhmm(mn / 60)}`).join(' / ')}` : ''}</p>
+      <div class="tbl-wrap"><table class="su-rec"><thead><tr><th>Concepto</th><th>Detalle</th><th class="num">Haberes</th><th class="num">Descuentos</th></tr></thead><tbody>
+      ${it.lineas.map((l) => `<tr><td>${esc(l.concepto)}</td><td class="muted">${esc(l.detalle || '')}</td><td class="num">${l.tipo === 'H' ? pesos2(l.importe) : ''}</td><td class="num">${l.tipo === 'D' ? pesos2(l.importe) : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Sin conceptos</td></tr>'}
+      </tbody><tfoot><tr><th colspan="2">Totales</th><th class="num">${pesos2(it.haberes)}</th><th class="num">${pesos2(it.descuentos)}</th></tr><tr class="su-neto"><th colspan="2">Neto a cobrar</th><th class="num" colspan="2">${pesos2(it.neto)}</th></tr></tfoot></table></div>
+      ${bor ? `<h3 class="mt">Premios y descuentos a mano</h3><div id="ra-l"></div><div class="su-pres"><button class="btn sec sm" id="ra-p">+ Premio / suma</button><button class="btn sec sm" id="ra-d">+ Descuento</button></div>` : ''}
+      <div class="form-actions"><button class="btn sec" id="ra-dl">⬇ Recibo</button>${bor ? '<button class="btn sec" data-close>Cancelar</button><button class="btn" id="ra-ok">Guardar y recalcular</button>' : '<button class="btn" data-close>Cerrar</button>'}</div>`, { wide: true });
+    $('#ra-dl', m).onclick = () => descargarExcel(`Recibo ${it.nombre} ${L.nombre || ''}.xlsx`, [hojaRecibo(it, L)]);
+    if (!bor) return;
+    const pintar = () => {
+      $('#ra-l', m).innerHTML = aj.length ? aj.map((a, i) => `<div class="su-aj"><select data-t="${i}"><option value="1" ${a.importe >= 0 ? 'selected' : ''}>Suma</option><option value="-1" ${a.importe < 0 ? 'selected' : ''}>Descuento</option></select>
+        <input data-c="${i}" value="${esc(a.concepto)}" placeholder="Concepto (ej.: Presentismo)" list="ra-sug"><input data-i="${i}" type="number" min="0" step="0.01" value="${Math.abs(a.importe) || ''}" placeholder="Importe"><button class="btn ghost sm" data-x="${i}">✕</button></div>`).join('')
+        + '<datalist id="ra-sug"><option>Presentismo</option><option>Premio</option><option>Propinas</option><option>Faltante de caja</option><option>Rotura</option><option>Aguinaldo (SAC)</option><option>Vacaciones</option></datalist>' : '<p class="muted">No hay ajustes.</p>';
+      $$('[data-x]', m).forEach((b) => (b.onclick = () => { leer(); aj.splice(b.dataset.x, 1); pintar(); }));
+    };
+    const leer = () => { aj = aj.map((a, i) => { const sg = Number(($(`[data-t="${i}"]`, m) || {}).value || 1); const v = Number(($(`[data-i="${i}"]`, m) || {}).value) || 0; return { ...a, concepto: ($(`[data-c="${i}"]`, m) || {}).value || '', importe: sg * Math.abs(v) }; }); };
+    $('#ra-p', m).onclick = () => { leer(); aj.push({ concepto: '', importe: 0 }); pintar(); };
+    $('#ra-d', m).onclick = () => { leer(); aj.push({ concepto: '', importe: -0.0001 }); pintar(); };
+    pintar();
+    $('#ra-ok', m).onclick = async () => {
+      leer();
+      if (aj.some((a) => !a.concepto.trim() || !Math.abs(Math.round(a.importe * 100)))) return toast('Completá concepto e importe de cada ajuste (o borralo)', true);
+      try { const d = await api(`/api/sueldos/liquidaciones/${L.id}/ajustes`, { method: 'POST', body: { usuario_id: it.usuario_id, ajustes: aj } }); closeModal(); toast('Guardado'); recargar(d); }
+      catch (e) { toast(e.message, true); }
+    };
+  }
+
+  async function configSueldos(body) {
+    const d = await api('/api/sueldos/config');
+    const MODS = d.modalidades;
+    const valores = (c) => !c ? '<span class="muted">Sin configurar</span>' : c.modalidad === 'HORA' ? `${pesos2(c.valor_hora)} la hora`
+      : c.modalidad === 'JORNADA' ? `${pesos2(c.valor_jornada)} la jornada`
+      : `${pesos2(c.sueldo_mensual)} por mes${c.modalidad === 'FIJO_EXTRA' ? ` · extras después de ${fmtN(c.horas_mes)} h${c.valor_hora_extra ? ` a ${pesos2(c.valor_hora_extra)}` : ` (+${d.params.extra_pct} %)`}` : ''}`;
+    const conf = d.empleados.filter((e) => e.config), sin = d.empleados.filter((e) => !e.config && e.activo);
+    body.innerHTML = `<p class="muted">Cargá cómo cobra cada empleado. Las horas salen de las fichadas (el usuario tiene que tener su N° de reloj cargado).</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th>N° reloj</th><th>Forma de pago</th><th>Valores</th><th>Consumos</th><th></th></tr></thead><tbody>
+      ${[...conf, ...sin].map((e) => `<tr class="${e.activo ? '' : 'muted'}"><td><b>${esc(e.nombre)}</b>${e.activo ? '' : ' <small>(inactivo)</small>'}${e.rol ? `<br><small class="muted">${esc(e.rol)}</small>` : ''}</td><td class="code">${esc(e.legajo || '—')}</td>
+        <td>${e.config ? esc(MODS[e.config.modalidad]) : '<span class="muted">—</span>'}</td><td>${valores(e.config)}</td><td>${e.config ? (e.config.descontar_consumos ? 'Se descuentan' : '<span class="muted">No se descuentan</span>') : ''}</td>
+        <td class="num"><button class="btn ${e.config ? 'ghost' : 'sec'} sm" data-e="${e.id}">${e.config ? 'Editar' : 'Configurar'}</button></td></tr>`).join('')}
+      </tbody></table></div>`;
+    $$('[data-e]', body).forEach((b) => (b.onclick = () => editarSueldo(d, d.empleados.find((x) => x.id === Number(b.dataset.e)), () => configSueldos(body))));
+  }
+  function editarSueldo(d, e, listo) {
+    const c = e.config || { modalidad: 'HORA', horas_mes: 200, descontar_consumos: true };
+    const m = modal(`<h2>${esc(e.nombre)}</h2><p class="muted">${e.legajo ? `N° de reloj ${esc(e.legajo)}` : '⚠️ No tiene N° de reloj: sus horas no se van a poder calcular. Cargalo en Usuarios.'}</p>
+      <div class="f"><label>¿Cómo cobra?</label><div class="su-pres" id="es-m">${Object.entries(d.modalidades).map(([k, t]) => `<button class="vp-cat ${k === c.modalidad ? 'on' : ''}" data-m="${k}">${esc(t)}</button>`).join('')}</div></div>
+      <div class="row">
+        <div class="f es-f" data-para="HORA FIJO FIJO_EXTRA JORNADA"><label>Valor hora <small class="muted" id="es-vh-n"></small></label><input type="number" min="0" step="0.01" id="es-vh" value="${c.valor_hora ?? ''}"></div>
+        <div class="f es-f" data-para="FIJO FIJO_EXTRA"><label>Sueldo mensual</label><input type="number" min="0" step="0.01" id="es-sm" value="${c.sueldo_mensual ?? ''}"></div>
+        <div class="f es-f" data-para="FIJO FIJO_EXTRA"><label>Horas del mes <small class="muted">(incluidas en el fijo)</small></label><input type="number" min="1" step="1" id="es-hm" value="${c.horas_mes ?? 200}"></div>
+        <div class="f es-f" data-para="FIJO_EXTRA"><label>Valor hora extra <small class="muted">(vacío = valor hora +${d.params.extra_pct} %)</small></label><input type="number" min="0" step="0.01" id="es-vx" value="${c.valor_hora_extra ?? ''}"></div>
+        <div class="f es-f" data-para="JORNADA"><label>Valor por jornada</label><input type="number" min="0" step="0.01" id="es-vj" value="${c.valor_jornada ?? ''}"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="es-dc" ${c.descontar_consumos !== false ? 'checked' : ''}> Descontar sus consumos del local (cuenta corriente de Fudo)</label>
+      <div class="f"><label>Notas</label><input id="es-no" value="${esc(c.notas || '')}" placeholder="Opcional"></div>
+      <p class="stock-hint" id="es-ay"></p>
+      <div class="form-actions">${e.config ? '<button class="btn ghost" id="es-q">Quitar</button>' : ''}<button class="btn sec" data-close>Cancelar</button><button class="btn" id="es-ok">Guardar</button></div>`);
+    let mod = c.modalidad;
+    const AY = { HORA: 'Cobra las horas fichadas × valor hora, más los recargos nocturno y de feriado.', FIJO: 'Cobra el sueldo mensual (proporcional si el período no es un mes entero). El valor hora se usa para los recargos; si lo dejás vacío se calcula sueldo ÷ horas del mes.',
+      FIJO_EXTRA: 'Cobra el sueldo mensual y, aparte, las horas que pasen de las «horas del mes» (proporcionales al período).', JORNADA: 'Cobra cada día que fichó × valor de la jornada. El valor hora (opcional) se usa para los recargos; si no, jornada ÷ 8.' };
+    const pintar = () => { $$('#es-m [data-m]', m).forEach((b) => b.classList.toggle('on', b.dataset.m === mod)); $$('.es-f', m).forEach((f) => (f.hidden = !f.dataset.para.split(' ').includes(mod))); $('#es-vh-n', m).textContent = mod === 'HORA' ? '' : '(opcional, para recargos)'; $('#es-ay', m).textContent = AY[mod]; };
+    $$('#es-m [data-m]', m).forEach((b) => (b.onclick = () => { mod = b.dataset.m; pintar(); }));
+    pintar();
+    if ($('#es-q', m)) $('#es-q', m).onclick = async () => { try { await api(`/api/sueldos/config/${e.id}`, { method: 'POST', body: { quitar: true } }); closeModal(); listo(); } catch (er) { toast(er.message, true); } };
+    $('#es-ok', m).onclick = async () => {
+      try { await api(`/api/sueldos/config/${e.id}`, { method: 'POST', body: { modalidad: mod, valor_hora: $('#es-vh', m).value, sueldo_mensual: $('#es-sm', m).value, horas_mes: $('#es-hm', m).value, valor_hora_extra: $('#es-vx', m).value, valor_jornada: $('#es-vj', m).value, descontar_consumos: $('#es-dc', m).checked, notas: $('#es-no', m).value } });
+        closeModal(); toast('Guardado'); listo(); } catch (er) { toast(er.message, true); }
+    };
+  }
+
+  async function feriadosSueldos(body) {
+    const d = await api('/api/sueldos/config'), P = d.params;
+    const hoy = diaISO(new Date());
+    body.innerHTML = `<div class="vs-2"><div class="card"><h3>Recargos</h3>
+        <div class="row"><div class="f"><label>Recargo feriado (%)</label><input type="number" min="0" step="0.01" id="pf-f" value="${P.recargo_feriado_pct}"></div><div class="f"><label>Recargo hora extra (%)</label><input type="number" min="0" step="0.01" id="pf-x" value="${P.extra_pct}"></div></div>
+        <div class="row"><div class="f"><label>Recargo nocturno (%)</label><input type="number" min="0" step="0.01" id="pf-n" value="${P.recargo_nocturno_pct}"></div><div class="f"><label>Nocturno desde (h)</label><input type="number" min="0" max="23" id="pf-nd" value="${P.nocturno_desde}"></div><div class="f"><label>hasta (h)</label><input type="number" min="0" max="23" id="pf-nh" value="${P.nocturno_hasta}"></div></div>
+        <p class="stock-hint">El recargo se suma sobre el valor hora de cada empleado. Nocturno: las horas entre esos horarios (14,29 % equivale a pagar 8 horas por cada 7 nocturnas). Feriado: las horas de las jornadas que caen en feriado. Poné 0 para no pagar recargo.</p>
+        <button class="btn" id="pf-ok">Guardar recargos</button></div>
+      <div class="card"><h3>Feriados</h3><p class="muted">Vienen cargados los de fecha fija, Carnaval y Viernes Santo. Los trasladables y los puentes cargalos a mano.</p>
+        <div class="row"><div class="f"><label>Fecha</label><input type="date" id="fe-f"></div><div class="f"><label>Nombre</label><input id="fe-n" placeholder="Ej.: Paso a la Inmortalidad de San Martín"></div><button class="btn sec" id="fe-ok" style="align-self:flex-end">Agregar</button></div>
+        <div class="tbl-wrap"><table><tbody>${d.feriados.map((f) => `<tr class="${f.fecha < hoy ? 'muted' : ''}"><td>${diaSem(f.fecha)} ${fmtDia(f.fecha)}</td><td>${esc(f.nombre)}</td><td class="num"><button class="btn ghost sm" data-fx="${f.fecha}">✕</button></td></tr>`).join('')}</tbody></table></div></div></div>`;
+    $('#pf-ok').onclick = async () => { try { await api('/api/sueldos/params', { method: 'POST', body: { recargo_feriado_pct: $('#pf-f').value, extra_pct: $('#pf-x').value, recargo_nocturno_pct: $('#pf-n').value, nocturno_desde: $('#pf-nd').value, nocturno_hasta: $('#pf-nh').value } }); toast('Recargos guardados'); } catch (e) { toast(e.message, true); } };
+    $('#fe-ok').onclick = async () => { try { await api('/api/sueldos/feriados', { method: 'POST', body: { fecha: $('#fe-f').value, nombre: $('#fe-n').value } }); feriadosSueldos(body); } catch (e) { toast(e.message, true); } };
+    $$('[data-fx]', body).forEach((b) => (b.onclick = async () => { try { await api(`/api/sueldos/feriados/${b.dataset.fx}`, { method: 'DELETE' }); feriadosSueldos(body); } catch (e) { toast(e.message, true); } }));
+  }
+
+  VIEWS['mis-recibos'] = async (main) => {
+    const lista = await api('/api/sueldos/mios');
+    main.innerHTML = `<h1>Mis recibos de sueldo</h1><p class="sub">Tus liquidaciones cerradas: qué cobraste, las horas y los descuentos.</p>
+      ${lista.length ? `<div class="tbl-wrap"><table><thead><tr><th>Liquidación</th><th>Período</th><th class="num">Neto</th><th>Pagado</th><th></th></tr></thead><tbody>
+      ${lista.map((l, i) => `<tr><td><b>${esc(l.nombre || `Liquidación #${l.id}`)}</b></td><td>${perLbl(l.desde, l.hasta)}</td><td class="num"><b>${pesos2(l.item.neto)}</b></td><td>${l.item.pagado ? `✅ ${esc(l.item.medio_pago || '')}` : '<span class="muted">Pendiente</span>'}</td>
+        <td class="num"><button class="btn ghost sm" data-r="${i}">Ver recibo</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Todavía no tenés liquidaciones cerradas.</div>'}`;
+    $$('[data-r]').forEach((b) => (b.onclick = () => { const l = lista[b.dataset.r]; reciboModal({ ...l, estado: 'CERRADA', sucursales: [], items: [l.item] }, l.item, () => {}); }));
+  };
 
   VIEWS['mis-consumos'] = async (main) => {
     let mes = mesActual();

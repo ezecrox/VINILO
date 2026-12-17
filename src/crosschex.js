@@ -167,7 +167,7 @@ function calcularJornadas(fichadas) {
       for (let i = 0; i < marcas.length; i += 2) {
         const ent = marcas[i], sal = marcas[i + 1];
         // El tramo cuenta para el local donde se fichó la entrada (0 = reloj sin local asignado)
-        tramos.push({ entrada: ent.hhmm, salida: sal ? sal.hhmm + (sal.fecha !== ent.fecha ? ' (+1)' : '') : null, minutos: sal ? Math.round((sal.t - ent.t) / 60e3) : 0, suc: ent.suc || 0 });
+        tramos.push({ entrada: ent.hhmm, salida: sal ? sal.hhmm + (sal.fecha !== ent.fecha ? ' (+1)' : '') : null, minutos: sal ? Math.round((sal.t - ent.t) / 60e3) : 0, suc: ent.suc || 0, ini: ent.t, fin: sal ? sal.t : null });
       }
       const minutos = tramos.reduce((s, x) => s + x.minutos, 0);
       return { fecha, marcas: marcas.map((m) => m.hhmm), tramos, minutos, incompleta: marcas.length % 2 === 1 };
@@ -199,6 +199,8 @@ module.exports = function registrarCrossChex({ route, query, fail, permitir, per
       return { ...e, usuario_id: u ? Number(u.id) : null, usuario: u ? u.nombre : null };
     });
   }
+
+  module.exports.horas = horas;
 
   const rango = (url) => {
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: TZ });

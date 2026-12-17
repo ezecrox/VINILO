@@ -1058,3 +1058,19 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .hs-loc.sin { background: #fdeceb; color: #b3261e; }
 .hs-aviso { background: #fff8e6; border-color: #f2dc9b; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .hs-tot td { background: #f8f4ec; }
+/* Liquidación de sueldos */
+.su-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.su-cab h1 .badge { font-size: .8rem; vertical-align: middle; }
+.su-acc { display: flex; gap: 8px; flex-wrap: wrap; }
+.su-pres { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.su-tbl td { vertical-align: top; }
+.su-pag { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.su-pag input { width: 18px; height: 18px; }
+.cp-neg { color: #b3261e; }
+.su-rec tfoot th { background: #f8f4ec; }
+.su-neto th { font-size: 1.1rem; color: var(--side); }
+.su-aj { display: grid; grid-template-columns: 120px 1fr 140px auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+@media (max-width: 600px) { .su-aj { grid-template-columns: 1fr 1fr; } }
+.su-hs { margin: 6px 0 10px; }
+.su-cab + .co-tiles .co-tile b, .co-tiles .vp-hero b { white-space: nowrap; }
+.su-cab + .co-tiles .co-tile b { font-size: clamp(1.1rem, 2.2vw, 1.6rem); }

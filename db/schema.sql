@@ -1577,3 +1577,67 @@ CREATE TABLE IF NOT EXISTS relojes (
   sucursal_id    INT REFERENCES sucursales(id) ON DELETE SET NULL,
   actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ===== Liquidación de sueldos (interna) =====
+CREATE TABLE IF NOT EXISTS sueldo_config (
+  usuario_id         INT PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  modalidad          VARCHAR(12) NOT NULL DEFAULT 'HORA' CHECK (modalidad IN ('HORA','FIJO','FIJO_EXTRA','JORNADA')),
+  valor_hora         NUMERIC(14,2),
+  sueldo_mensual     NUMERIC(14,2),
+  horas_mes          NUMERIC(8,2) NOT NULL DEFAULT 200,
+  valor_hora_extra   NUMERIC(14,2),
+  valor_jornada      NUMERIC(14,2),
+  descontar_consumos BOOLEAN NOT NULL DEFAULT TRUE,
+  notas              VARCHAR(255),
+  actualizado_en     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS sueldo_params (
+  id                   INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  recargo_feriado_pct  NUMERIC(6,2) NOT NULL DEFAULT 100,
+  recargo_nocturno_pct NUMERIC(6,2) NOT NULL DEFAULT 14.29,
+  nocturno_desde       SMALLINT NOT NULL DEFAULT 21,
+  nocturno_hasta       SMALLINT NOT NULL DEFAULT 6,
+  extra_pct            NUMERIC(6,2) NOT NULL DEFAULT 50
+);
+INSERT INTO sueldo_params (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS feriados (
+  fecha  DATE PRIMARY KEY,
+  nombre VARCHAR(120) NOT NULL
+);
+-- Feriados nacionales de fecha fija + Carnaval y Viernes Santo (los trasladables se cargan a mano)
+INSERT INTO feriados (fecha, nombre) VALUES
+  ('2026-01-01','Año Nuevo'), ('2026-02-16','Carnaval'), ('2026-02-17','Carnaval'), ('2026-03-24','Día de la Memoria'),
+  ('2026-04-02','Malvinas'), ('2026-04-03','Viernes Santo'), ('2026-05-01','Día del Trabajador'), ('2026-05-25','Revolución de Mayo'),
+  ('2026-06-20','Día de la Bandera'), ('2026-07-09','Día de la Independencia'), ('2026-12-08','Inmaculada Concepción'), ('2026-12-25','Navidad'),
+  ('2027-01-01','Año Nuevo'), ('2027-02-08','Carnaval'), ('2027-02-09','Carnaval'), ('2027-03-24','Día de la Memoria'),
+  ('2027-03-26','Viernes Santo'), ('2027-04-02','Malvinas'), ('2027-05-01','Día del Trabajador'), ('2027-05-25','Revolución de Mayo'),
+  ('2027-06-20','Día de la Bandera'), ('2027-07-09','Día de la Independencia'), ('2027-12-08','Inmaculada Concepción'), ('2027-12-25','Navidad')
+ON CONFLICT (fecha) DO NOTHING;
+CREATE TABLE IF NOT EXISTS liquidaciones (
+  id           SERIAL PRIMARY KEY,
+  nombre       VARCHAR(120),
+  desde        DATE NOT NULL,
+  hasta        DATE NOT NULL,
+  estado       VARCHAR(10) NOT NULL DEFAULT 'BORRADOR' CHECK (estado IN ('BORRADOR','CERRADA','ANULADA')),
+  notas        TEXT,
+  creado_por   INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  calculado_en TIMESTAMPTZ,
+  cerrado_por  INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  cerrado_en   TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS liquidacion_items (
+  id             SERIAL PRIMARY KEY,
+  liquidacion_id INT NOT NULL REFERENCES liquidaciones(id) ON DELETE CASCADE,
+  usuario_id     INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  datos          JSONB NOT NULL DEFAULT '{}',
+  lineas         JSONB NOT NULL DEFAULT '[]',
+  ajustes        JSONB NOT NULL DEFAULT '[]',
+  haberes        NUMERIC(14,2) NOT NULL DEFAULT 0,
+  descuentos     NUMERIC(14,2) NOT NULL DEFAULT 0,
+  neto           NUMERIC(14,2) NOT NULL DEFAULT 0,
+  pagado         BOOLEAN NOT NULL DEFAULT FALSE,
+  pagado_en      TIMESTAMPTZ,
+  medio_pago     VARCHAR(40),
+  UNIQUE (liquidacion_id, usuario_id)
+);

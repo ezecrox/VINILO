@@ -560,3 +560,9 @@ Cada turno (tramo entrada–salida) cuenta para el **local donde se fichó la en
 
 ### Menú: vuelta a las tarjetas (17/12)
 A pedido, el Inicio vuelve a mostrar las **tarjetas de áreas** (Ventas, Logística, Compras…). Se quitaron el árbol a la derecha y el botón «☰ Menú» del encabezado. Dentro de cada área los módulos siguen como tarjetas, separados por grupo.
+
+### Liquidación de sueldos (interna)
+**Personal → El equipo → Liquidación de sueldos** (permiso `sueldos`; el ADMIN lo tiene). `src/sueldos.js`.
+- **Cómo cobra cada uno** (`sueldo_config`): por hora, sueldo fijo, fijo + horas extra (las que pasen de las «horas del mes», proporcionales al período; valor hora extra propio o valor hora + % extra) o por jornada. Opción de descontar o no sus consumos.
+- **Feriados y recargos** (`feriados`, `sueldo_params`): recargo feriado (% sobre el valor hora, para las jornadas que caen en feriado), recargo nocturno (% para las horas entre «desde» y «hasta»; 14,29 % = 8 por 7) y % de hora extra. Vienen cargados los feriados de fecha fija, Carnaval y Viernes Santo 2026–2027; los trasladables se cargan a mano.
+- **Liquidaciones** (`liquidaciones`, `liquidacion_items`): período libre (mes, quincena, semana o fechas). Toma las fichadas (`crosschex.horas`, con `ini`/`fin` de cada tramo), los adelantos aprobados en el período, los consumos del personal (con descuentos de Fudo) y los ajustes manuales (premios / descuentos). Borrador → «Recalcular» (conserva ajustes); Cerrar → queda fija, se marca el pago de cada uno (medio de pago) y el empleado la ve en **Mis recibos de sueldo**. Avisos: sin forma de pago, turnos sin salida, descuentos mayores que haberes y empleados que están en otra liquidación que se superpone. Descarga Excel/PDF: resumen + un recibo por empleado.

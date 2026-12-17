@@ -1074,6 +1074,7 @@ require('./src/programacion')({ route, query, tx, fail, permitir, permitirAlguno
 // ---------- CrossChex (reloj de asistencia) ----------
 const crosschex = require('./src/crosschex');
 crosschex({ route, query, fail, permitir, permitirAlguno, toInt, fechaOk, pool });
+require('./src/sueldos')({ route, query, fail, permitir, permitirAlguno, fechaOk, toInt });
 require('./src/fichar_qr')({ route, query, fail, permitir, toInt, str });
 
 // ---------- Panel ----------

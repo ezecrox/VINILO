@@ -44,6 +44,7 @@ const CATALOGO = [
   { grupo: 'Personal', clave: 'misHoras', menu: 'Mis horas', desc: 'Ver las propias horas trabajadas. Todo usuario con N° en el reloj ya lo tiene, sea cual sea su rol' },
   { grupo: 'Personal', clave: 'gestionarSolicitudes', menu: 'Solicitudes del personal', desc: 'Ver, aprobar o rechazar las solicitudes de los empleados' },
   { grupo: 'Personal', clave: 'programacion', menu: 'Programación', desc: 'Programar los días y horarios que trabaja cada empleado en cada sucursal' },
+  { grupo: 'Personal', clave: 'sueldos', menu: 'Liquidación de sueldos', desc: 'Configurar cómo cobra cada empleado, armar, cerrar y pagar liquidaciones de sueldo (ve montos de todos)' },
   { grupo: 'Personal', clave: 'verHoras', menu: 'Horas del personal', desc: 'Ver fichadas y horas trabajadas (CrossChex) y sincronizar el reloj' },
   { grupo: 'Parametrización', clave: 'productos', menu: 'Productos', desc: 'Maestro de productos e ingredientes, categorías y subcategorías, alertas e importación' },
   { grupo: 'Parametrización', clave: 'costos', menu: 'Costos', desc: 'Ver y cargar costos: costo de ingredientes y merma, fichas de costo de los productos, costo % contra el precio de venta y costo objetivo' },
