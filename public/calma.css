@@ -1074,3 +1074,15 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .su-hs { margin: 6px 0 10px; }
 .su-cab + .co-tiles .co-tile b, .co-tiles .vp-hero b { white-space: nowrap; }
 .su-cab + .co-tiles .co-tile b { font-size: clamp(1.1rem, 2.2vw, 1.6rem); }
+/* Cartel navideño animado del Inicio */
+.xmas-banner.xmas-anim { display: block; padding: 0; height: clamp(200px, 30vw, 360px); background: #1b1d1a; border-radius: 18px; }
+.xmas-banner.xmas-anim::after { display: none; }
+.xa-cv { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 52%; transform: scale(1.05); }
+.xa-txt { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 20px 14px; background: linear-gradient(to top, rgba(16,14,12,.85), rgba(16,14,12,0)); color: #fff; pointer-events: none; }
+.xa-txt b { font-size: 1.2rem; text-shadow: 0 1px 3px rgba(0,0,0,.5); } .xa-txt p { margin: 2px 0 0; font-size: .92rem; opacity: .95; }
+.xa-ver { position: absolute; right: 56px; top: 12px; border: 0; border-radius: 99px; padding: 8px 12px; background: rgba(20,24,22,.7); color: #f4ecd8; font: 600 13px system-ui, sans-serif; cursor: pointer; min-height: 36px; }
+.xa-ver:hover { background: rgba(20,24,22,.88); }
+.xmas-anim .xmas-x { top: 12px; right: 12px; position: absolute; background: rgba(20,24,22,.7); color: #f4ecd8; }
+.xa-grande canvas { width: 100%; height: auto; display: block; border-radius: 12px; }
+.xa-clima { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+@media (max-width: 600px) { .xmas-banner.xmas-anim { height: auto; aspect-ratio: 1280 / 788; } .xa-txt { padding: 26px 12px 8px; } .xa-txt b { font-size: 1rem; } .xa-txt p { font-size: .78rem; } .xa-ver { right: 50px; top: 8px; padding: 6px 10px; } .xmas-anim .xmas-x { top: 8px; right: 8px; } }
