@@ -557,3 +557,6 @@ Los planos se achican solos según el alto de la pantalla para que **todas las m
 
 ### Horas del personal por local
 Cada turno (tramo entrada–salida) cuenta para el **local donde se fichó la entrada**. El local sale del reloj: los QR (`QR-<sucursal>`) ya lo traen y los relojes físicos se asignan en **Horas → 🏠 Relojes y locales** (tabla `relojes`). En Horas: selector **Local** (Todos / cada local / «Sin local»), columnas de horas por local con totales cuando se ven todos, el local en cada tramo del detalle y la descarga (Excel/PDF) respeta el filtro, con horas por local en el resumen y una fila por tramo con su local en el detalle.
+
+### Menú: vuelta a las tarjetas (17/12)
+A pedido, el Inicio vuelve a mostrar las **tarjetas de áreas** (Ventas, Logística, Compras…). Se quitaron el árbol a la derecha y el botón «☰ Menú» del encabezado. Dentro de cada área los módulos siguen como tarjetas, separados por grupo.

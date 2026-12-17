@@ -604,13 +604,11 @@
         <nav class="hd-mod" id="hd-mod" aria-live="polite"></nav>
         <span class="hd-esp"></span>
         <button class="hd-xmas" id="hd-xmas" title="Modo Navidad" aria-label="Modo Navidad" aria-pressed="false">🎄</button>
-        <button class="hd-home hd-menu" id="hd-menu" aria-haspopup="menu" aria-expanded="false" title="Menú"><span class="hd-ham" aria-hidden="true"><i></i><i></i><i></i></span><span>Menú</span></button>
         <a class="hd-home" id="hd-home" href="#/inicio">${icono('panel')}<span>Inicio</span></a>
         <button class="hd-user" id="user-btn" aria-label="Mi cuenta"><i>${esc(iniciales)}</i><span><b>${esc(S.user.nombre)}</b><small>${esc(S.user.rol_nombre || ROL_LBL[S.user.rol] || S.user.rol)}${S.user.proveedor ? ' · ' + esc(S.user.proveedor) : ''}</small></span></button>
       </header>
       <main id="main"></main>`;
-    $('#hd-menu').onclick = () => abrirMenuCascada(false);
-    setTimeout(montarArbolFijo, 0);
+    document.body.classList.remove('arbol-fijo'); const ar0 = $('#arbol-raiz'); if (ar0) ar0.remove();
     $('#user-btn').onclick = () => {
       const m = modal(`<h2>${esc(S.user.nombre)}</h2><p class="sub" style="margin-top:-6px">${esc(S.user.rol_nombre || S.user.rol)} · usuario <b>${esc(S.user.username)}</b></p>
         <div class="form-actions" style="justify-content:stretch;flex-direction:column;gap:10px">
@@ -805,11 +803,12 @@
     main.innerHTML = `<div class="ini">
       <div class="ini-cab"><div><h1>${saludo}, ${esc(String(S.user.nombre || '').split(' ')[0])}</h1><p class="sub">${hoy.charAt(0).toUpperCase() + hoy.slice(1)} · ¿Qué querés hacer?</p></div>
         <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
-      <div class="ini-areas ini-arbol" id="ini-areas">${arbolHTML(areas, arbAbiertos(), '')}</div>
+      <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : x.id === 'logistica' && x.items.some((n) => n.id === 'kanban') ? '#/kanban' : `#/inicio?a=${x.id}`}">
+        <span class="ini-ico">${icono(x.ico)}</span><span class="ini-txt"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></span>
+        ${x.items.map(pillHtml).join('')}</a>`).join('')}</div>
       <div class="ini-grid" id="ini-res" hidden>${todos.map(({ n, x }) => tarjetaMod(n, x)).join('')}</div>
       <p class="muted ini-vacio" id="ini-vacio" hidden>No hay módulos con ese nombre.</p>
       <div class="ini-panel" id="ini-panel"><p class="muted">Cargando pendientes…</p></div></div>`;
-    activarRamas($('#ini-areas'));
     VIEWS.panel($('#ini-panel'), true).catch((e) => { const el = $('#ini-panel'); if (el) el.innerHTML = `<p class="muted">No se pudieron cargar los pendientes: ${esc(e.message)}</p>`; });
     const q = $('#ini-q');
     q.oninput = () => {
