@@ -71,8 +71,8 @@ module.exports = function reservasFudo({ query }) {
         const r = ex[0]; if (r.fudo_pend === true || r.fudo_pend === 't') continue; // hay un cambio de la app sin mandar: gana la app
         const cambio = r.estado !== estado || fechaTxt(r.fecha) !== fecha || String(r.hora).slice(0, 5) !== hora || Number(r.personas) !== personas || (mesa && Number(r.mesa_id) !== mesa);
         if (!cambio) continue;
-        await query(`UPDATE reservas SET estado = $2, fecha = $3, hora = $4, personas = $5, mesa_id = COALESCE($6, mesa_id), fudo_sync_en = now(), actualizado_en = now(),
-            cancelada_por = CASE WHEN $2 = 'CANCELADA' AND estado <> 'CANCELADA' THEN 'LOCAL' ELSE cancelada_por END WHERE id = $1`, [r.id, estado, fecha, hora, personas, mesa]);
+        await query(`UPDATE reservas SET estado = $2::text, fecha = $3, hora = $4, personas = $5, mesa_id = COALESCE($6, mesa_id), fudo_sync_en = now(), actualizado_en = now(),
+            cancelada_por = CASE WHEN $2::text = 'CANCELADA' AND estado <> 'CANCELADA' THEN 'LOCAL' ELSE cancelada_por END WHERE id = $1`, [r.id, estado, fecha, hora, personas, mesa]);
         actualizadas++;
       }
     }
