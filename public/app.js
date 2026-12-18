@@ -441,6 +441,7 @@
     salon: '<circle cx="12" cy="11" r="4"/><path d="M12 15v6M8 21h8"/><path d="M4 8v13M20 8v13M4 13h3M17 13h3"/>',
     mostrador: '<path d="M3 10h18v4H3z"/><path d="M5 14v7M19 14v7"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>',
     presupuestos: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14h6M9 17h4"/><path d="M12 10.5v-1"/>',
+    integraciones: '<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1.5"/>',
     reseteo: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M10 9l4 4M14 9l-4 4"/>',
     online: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/><path d="M9 8h6l-1 5h-4z"/>',
     delivery: '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
@@ -513,6 +514,7 @@
     { id: 'sucursales', lbl: 'Sucursales', ok: () => puede('sucursales') },
     { id: 'notificaciones', lbl: 'Notificaciones push', ok: () => puede('notificaciones') },
     { id: 'usuarios', lbl: 'Usuarios y roles', ok: () => puede('usuarios') },
+    { id: 'integraciones', lbl: 'Integraciones y claves', ok: () => S.user.rol === 'ADMIN' },
     { id: 'reseteo', lbl: 'Reseteo de datos', ok: () => S.user.rol === 'ADMIN' },
     { sec: 'Clientes' },
     { id: 'coins', lbl: 'Vinilo Coins', ok: () => puede('coins') },
@@ -538,7 +540,7 @@
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
     productos: 'Maestro, categorías y subcategorías', costos: 'Costo de ingredientes, fichas y costo %', almacenes: 'Depósitos y barras', sucursales: 'Los locales', notificaciones: 'Avisos programados al celular', usuarios: 'Accesos y permisos',
-    reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
+    integraciones: 'Claves de Fudo, reloj, Mercado Pago, WhatsApp, ARCA e IA', reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
     hornos: 'Juego para la pantalla', laberinto: 'Juego para la pantalla', karts: 'Carreras con el celular', manuales: 'Cómo se usa cada parte',
   };
   const pillHtml = (n) => `${n.pill ? '<span class="pill pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill pill-solg" hidden></span>' : ''}${n.pillGs ? '<span class="pill pill-gs" hidden></span>' : ''}`;
@@ -694,7 +696,7 @@
       ['Vinilo Coins', ['coins', 'bolsa']],
       ['Juegos', ['pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts']]] },
     { id: 'config', lbl: 'Configuración', ico: 'usuarios', desc: 'Usuarios, locales, avisos y ayuda', grupos: [
-      ['La empresa', ['sucursales', 'usuarios', 'notificaciones', 'reseteo']],
+      ['La empresa', ['sucursales', 'usuarios', 'notificaciones', 'integraciones', 'reseteo']],
       ['Ayuda', ['manuales']]] },
   ].map((x) => ({ ...x, mods: x.grupos.flatMap(([, m]) => m) }));
   const areaDe = (id) => AREAS.find((x) => x.mods.includes(id));
@@ -4688,6 +4690,63 @@
       ${lista.map((l, i) => `<tr><td><b>${esc(l.nombre || `Liquidación #${l.id}`)}</b></td><td>${perLbl(l.desde, l.hasta)}</td><td class="num"><b>${pesos2(l.item.neto)}</b></td><td>${l.item.pagado ? `✅ ${esc(l.item.medio_pago || '')}` : '<span class="muted">Pendiente</span>'}</td>
         <td class="num"><button class="btn ghost sm" data-r="${i}">Ver recibo</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Todavía no tenés liquidaciones cerradas.</div>'}`;
     $$('[data-r]').forEach((b) => (b.onclick = () => { const l = lista[b.dataset.r]; reciboModal({ ...l, estado: 'CERRADA', sucursales: [], items: [l.item] }, l.item, () => {}); }));
+  };
+
+  // ---------- Integraciones y claves (solo ADMIN) ----------
+  VIEWS.integraciones = async (main) => {
+    if (S.user.rol !== 'ADMIN') { main.innerHTML = '<div class="card empty">Solo los administradores pueden ver esta pantalla.</div>'; return; }
+    const d = await api('/api/parametros');
+    const ORIG = { app: ['En la app', 'b-APROBADA'], render: ['En Render', 'b-BORRADOR'], falta: ['Falta', 'b-CANCELADO'] };
+    main.innerHTML = `<h1>Integraciones y claves</h1>
+      <p class="sub">Las claves de conexión con Fudo, el reloj, Mercado Pago, WhatsApp, ARCA y la IA. Lo que cargues acá reemplaza lo que está en Render; si quitás un valor, la app vuelve a usar el de Render. Solo los administradores ven esta pantalla.</p>
+      ${d.llave !== 'propia' ? `<div class="card hs-aviso">🔐 ${d.llave === 'sesion' ? 'Las claves se cifran con el secreto de sesión. Para más seguridad, cargá en Render una variable <b>CONFIG_SECRET</b> (una frase larga al azar) <b>antes</b> de guardar claves acá: si la agregás después, las claves guardadas dejan de poder leerse y hay que volver a cargarlas.' : 'Falta <b>CONFIG_SECRET</b> en Render: sin eso no se pueden guardar claves.'}</div>` : ''}
+      <div class="ig-grid">${d.grupos.map((g) => `<section class="card ig-card" data-g="${g.id}">
+        <div class="ig-cab"><div><h3>${esc(g.nombre)}</h3><p class="muted">${esc(g.desc)}</p></div><button class="btn sec sm" data-probar="${g.id}">Probar conexión</button></div>
+        <p class="ig-res" id="ig-res-${g.id}" hidden></p>
+        <div class="ig-campos">${g.campos.map((c, i) => `<div class="ig-campo">
+          <div class="ig-nom"><b>${esc(c.nombre)}</b>${c.ayuda ? `<small class="muted">${esc(c.ayuda)}</small>` : ''}${c.reinicio ? '<small class="muted">Se aplica la próxima vez que se reinicie la app</small>' : ''}</div>
+          <div class="ig-val"><span class="badge ${c.ilegible ? 'b-CANCELADO' : ORIG[c.origen][1]}">${c.ilegible ? 'No se puede leer' : ORIG[c.origen][0]}</span>
+            <span class="code">${c.secreto ? (c.fin ? `•••• ${esc(c.fin)}` : '') : esc(c.valor || '')}</span>
+            ${c.origen === 'app' && c.por ? `<small class="muted">${esc(c.por)} · ${fmtFecha(c.en)}</small>` : ''}</div>
+          <div class="ig-acc"><button class="btn ghost sm" data-cambiar="${g.id}:${i}">${c.origen === 'falta' ? 'Cargar' : 'Cambiar'}</button>${c.origen === 'app' ? `<button class="btn ghost sm" data-quitar="${g.id}:${i}" title="${c.hay_render ? 'Vuelve a usar el valor de Render' : 'Queda sin cargar'}">Quitar</button>` : ''}</div>
+        </div>`).join('')}</div></section>`).join('')}</div>
+      <details class="card mt" id="ig-hist"><summary><b>Historial de cambios</b></summary><div id="ig-hl"><p class="muted">Cargando…</p></div></details>`;
+    const campo = (k) => { const [g, i] = k.split(':'); const gr = d.grupos.find((x) => x.id === g); return { g: gr, c: gr.campos[Number(i)] }; };
+    $$('[data-probar]').forEach((b) => (b.onclick = async () => {
+      const res = $(`#ig-res-${b.dataset.probar}`); b.disabled = true; res.hidden = false; res.className = 'ig-res'; res.textContent = 'Probando…';
+      try { const r = await api('/api/parametros/probar', { method: 'POST', body: { grupo: b.dataset.probar } }); res.className = `ig-res ${r.ok ? 'ok' : 'mal'}`; res.textContent = `${r.ok ? '✔' : '✖'} ${r.mensaje}`; }
+      catch (e) { res.className = 'ig-res mal'; res.textContent = '✖ ' + e.message; }
+      b.disabled = false;
+    }));
+    const guardar = async (body, m) => {
+      try { const r = await api('/api/parametros', { method: 'POST', body }); closeModal(); toast(r.reinicio ? 'Guardado. Se aplica cuando se reinicie la app.' : 'Guardado y aplicado'); VIEWS.integraciones(main); }
+      catch (e) { toast(e.message, true); const b = m && $('#ig-ok', m); if (b) b.disabled = false; }
+    };
+    $$('[data-cambiar]').forEach((b) => (b.onclick = () => {
+      const { g, c } = campo(b.dataset.cambiar);
+      const m = modal(`<h2>${esc(c.nombre)}</h2><p class="muted">${esc(g.nombre)}${c.ayuda ? ' · ' + esc(c.ayuda) : ''}</p>
+        ${c.tipo === 'archivo' ? `<div class="f"><label>Archivo</label><input type="file" id="ig-arch" accept=".crt,.pem,.key,.txt"></div><div class="f"><label>…o pegá el contenido</label><textarea id="ig-v" rows="6" class="code" placeholder="-----BEGIN …" spellcheck="false" autocomplete="off"></textarea></div>`
+          : `<div class="f"><label>${c.secreto ? 'Nuevo valor' : 'Valor'}</label><input id="ig-v" ${c.secreto ? 'type="password" autocomplete="new-password"' : c.tipo === 'numero' ? 'type="number" step="any"' : ''} value="${c.secreto ? '' : esc(c.valor || '')}" spellcheck="false">${c.secreto ? '<label class="check"><input type="checkbox" id="ig-ver"> Mostrar mientras escribo</label>' : ''}</div>`}
+        ${c.secreto ? '<p class="stock-hint">Se guarda cifrado. Después solo se van a ver los últimos 4 caracteres.</p>' : ''}
+        <div class="f"><label>Tu contraseña de la app <small class="muted">(para confirmar)</small></label><input type="password" id="ig-pw" autocomplete="current-password"></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="ig-ok">Guardar</button></div>`);
+      if ($('#ig-ver', m)) $('#ig-ver', m).onchange = (e) => { $('#ig-v', m).type = e.target.checked ? 'text' : 'password'; };
+      if ($('#ig-arch', m)) $('#ig-arch', m).onchange = async (e) => { const f = e.target.files[0]; if (f) $('#ig-v', m).value = await f.text(); };
+      $('#ig-v', m).focus();
+      $('#ig-ok', m).onclick = (e) => { e.currentTarget.disabled = true; guardar({ clave: c.clave, valor: $('#ig-v', m).value, password: $('#ig-pw', m).value }, m); };
+    }));
+    $$('[data-quitar]').forEach((b) => (b.onclick = () => {
+      const { c } = campo(b.dataset.quitar);
+      const m = modal(`<h2>Quitar «${esc(c.nombre)}»</h2><p>${c.hay_render ? 'La app vuelve a usar el valor que está cargado en Render.' : 'Queda sin cargar: lo que dependa de este valor deja de funcionar.'}</p>
+        <div class="f"><label>Tu contraseña de la app</label><input type="password" id="ig-pw" autocomplete="current-password"></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="ig-ok">Quitar</button></div>`);
+      $('#ig-ok', m).onclick = (e) => { e.currentTarget.disabled = true; guardar({ clave: c.clave, quitar: true, password: $('#ig-pw', m).value }, m); };
+    }));
+    $('#ig-hist').addEventListener('toggle', async (e) => {
+      if (!e.target.open) return;
+      const h = await api('/api/parametros/historial');
+      $('#ig-hl').innerHTML = h.length ? `<div class="tbl-wrap"><table><thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Detalle</th></tr></thead><tbody>${h.map((x) => `<tr><td>${fmtFecha(x.en)}</td><td>${esc(x.por || '—')}</td><td>${esc(x.grupo)} · ${esc(x.nombre)} <span class="badge ${x.accion === 'QUITADO' ? 'b-CANCELADO' : 'b-APROBADA'}">${x.accion === 'QUITADO' ? 'Quitado' : 'Cambiado'}</span></td><td class="muted">${esc(x.detalle || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hubo cambios.</p>';
+    });
   };
 
   VIEWS['mis-consumos'] = async (main) => {

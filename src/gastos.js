@@ -6,7 +6,7 @@ const { tipoDe } = require('./ventas_semana');
 const { interpretarTicket } = require('./ticket_texto');
 
 const IA_URL = process.env.ANTHROPIC_API_URL || 'https://api.anthropic.com/v1/messages';
-const IA_MODELO = process.env.GASTOS_MODEL || 'claude-sonnet-5-5';
+const IA_MODELO_DEF = 'claude-sonnet-5-5';
 const iaDisponible = () => !!process.env.ANTHROPIC_API_KEY;
 const MAX_FOTO = 6 * 1024 * 1024;
 const MIMES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -158,7 +158,7 @@ ${lista(cat.medios, (m) => `${m.id}: ${m.nombre}`)}`;
   const res = await fetch(IA_URL, {
     method: 'POST',
     headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: IA_MODELO, max_tokens: 2000, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mime, data: base64 } }, { type: 'text', text: texto }] }] }),
+    body: JSON.stringify({ model: process.env.GASTOS_MODEL || IA_MODELO_DEF, max_tokens: 2000, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mime, data: base64 } }, { type: 'text', text: texto }] }] }),
     signal: AbortSignal.timeout(90000),
   });
   const body = await res.json().catch(() => null);

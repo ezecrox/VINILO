@@ -1641,3 +1641,22 @@ CREATE TABLE IF NOT EXISTS liquidacion_items (
   medio_pago     VARCHAR(40),
   UNIQUE (liquidacion_id, usuario_id)
 );
+
+-- ===== Integraciones: claves y ajustes que el administrador maneja desde la app =====
+-- Los secretos van cifrados (AES-256-GCM con CONFIG_SECRET o, si no está, SESSION_SECRET). Nunca se devuelven enteros.
+CREATE TABLE IF NOT EXISTS app_parametros (
+  clave           VARCHAR(60) PRIMARY KEY,
+  valor           TEXT NOT NULL,
+  secreto         BOOLEAN NOT NULL DEFAULT FALSE,
+  fin             VARCHAR(8),
+  actualizado_por INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  actualizado_en  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS app_parametros_log (
+  id         SERIAL PRIMARY KEY,
+  clave      VARCHAR(60) NOT NULL,
+  accion     VARCHAR(20) NOT NULL,
+  usuario_id INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  detalle    VARCHAR(200),
+  en         TIMESTAMPTZ NOT NULL DEFAULT now()
+);

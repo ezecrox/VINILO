@@ -278,6 +278,8 @@ module.exports = function registrarCrossChex({ route, query, fail, permitir, per
 };
 
 module.exports.configurado = configurado;
+module.exports.olvidarToken = () => { tokenCache = null; };
+module.exports.probar = async () => { tokenCache = null; await token(); return true; };
 module.exports.sincronizando = () => !!enCurso;
 module.exports.sincronizar = sincronizar;
 module.exports.iniciarSincronizacionAutomatica = iniciarSincronizacionAutomatica;

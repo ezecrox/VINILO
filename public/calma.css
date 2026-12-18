@@ -1086,3 +1086,15 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .xa-grande canvas { width: 100%; height: auto; display: block; border-radius: 12px; }
 .xa-clima { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
 @media (max-width: 600px) { .xmas-banner.xmas-anim { height: auto; aspect-ratio: 1280 / 788; } .xa-txt { padding: 26px 12px 8px; } .xa-txt b { font-size: 1rem; } .xa-txt p { font-size: .78rem; } .xa-ver { right: 50px; top: 8px; padding: 6px 10px; } .xmas-anim .xmas-x { top: 8px; right: 8px; } }
+/* Integraciones y claves */
+.ig-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; align-items: start; }
+.ig-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.ig-cab h3 { margin: 0 0 2px; } .ig-cab p { margin: 0; font-size: .88rem; }
+.ig-res { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #f4efe6; font-size: .9rem; }
+.ig-res.ok { background: #e6f4ea; color: #1f6b35; } .ig-res.mal { background: #fdeceb; color: #a1271f; }
+.ig-campos { margin-top: 10px; }
+.ig-campo { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.ig-nom { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .ig-nom small { font-size: .78rem; }
+.ig-val { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; } .ig-val .code { overflow-wrap: anywhere; font-size: .85rem; }
+.ig-acc { display: flex; gap: 4px; }
+@media (max-width: 600px) { .ig-campo { grid-template-columns: 1fr auto; } .ig-val { grid-column: 1; } .ig-acc { grid-row: 1 / 3; grid-column: 2; flex-direction: column; } }

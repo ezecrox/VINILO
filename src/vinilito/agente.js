@@ -2,7 +2,7 @@
 // si no, o si falla, un motor de reglas en español que entiende las consultas más comunes.
 const crearDatos = require('./datos');
 
-const MODEL = process.env.VINILITO_MODEL || 'claude-haiku-5-5';
+const MODEL_DEF = 'claude-haiku-5-5';
 const API_URL = process.env.ANTHROPIC_API_URL || 'https://api.anthropic.com/v1/messages';
 const llmDisponible = () => !!process.env.ANTHROPIC_API_KEY;
 
@@ -156,7 +156,7 @@ Si un producto coincide con varios, mostralos todos. Formato: texto corto, lista
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 1024, system, tools: TOOLS, messages }),
+      body: JSON.stringify({ model: process.env.VINILITO_MODEL || MODEL_DEF, max_tokens: 1024, system, tools: TOOLS, messages }),
       signal: AbortSignal.timeout(45000),
     });
     if (!res.ok) throw new Error(`Claude API HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);

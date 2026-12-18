@@ -1172,6 +1172,8 @@ require('./src/kanban')({ route, query, fail, toInt, str });
 require('./src/plano_fudo')({ route, query, tx, fail, permitir, toInt });
 require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });
 require('./src/reseteo')({ route, query, tx, fail, verifyPassword });
+const parametros = require('./src/parametros');
+parametros({ route, query, fail, verifyPassword });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });
 
 
@@ -1195,6 +1197,7 @@ async function pruebaPrecioFudo() {
 
 console.log(`Iniciando VINILO APP (Node ${process.version})…`);
 migrate()
+  .then(() => parametros.cargar(query).then((n) => { if (n) console.log(`Integraciones: ${n} ajustes cargados desde la app`); }).catch((e) => console.error('Integraciones:', e.message)))
   .then(() => server.listen(PORT, '0.0.0.0', () => {
     console.log(`Vinilo Almacén escuchando en puerto ${PORT}`);
     fudo.iniciarSincronizacionAutomatica(pool);

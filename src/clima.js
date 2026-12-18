@@ -1,8 +1,8 @@
 // Pronóstico de la noche (18 a 3 h) para el panel, desde Open-Meteo (sin clave). Caché de 30 minutos.
 const TZ = 'America/Argentina/Buenos_Aires';
-const LAT = Number(process.env.CLIMA_LAT || -34.5853);
-const LON = Number(process.env.CLIMA_LON || -60.9589);
-const CIUDAD = process.env.CLIMA_CIUDAD || 'Junín (Bs. As.)';
+// Se leen en cada uso: se pueden cambiar desde Configuración → Integraciones
+const num = (v, d) => (v === undefined || v === '' || !Number.isFinite(Number(v)) ? d : Number(v));
+const P = { get LAT() { return num(process.env.CLIMA_LAT, -34.5853); }, get LON() { return num(process.env.CLIMA_LON, -60.9589); }, get CIUDAD() { return process.env.CLIMA_CIUDAD || 'Junín (Bs. As.)'; } };
 const URL_BASE = process.env.CLIMA_URL || 'https://api.open-meteo.com/v1/forecast';
 const URL_MET = process.env.CLIMA_MET_URL || 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 const UA = process.env.CLIMA_UA || 'VINILO-APP/1.0 (github.com/ezecrox/VINILO)';
@@ -44,7 +44,7 @@ const fetchJson = async (url, opts = {}) => {
 // Proveedor 1: Open-Meteo → horas normalizadas
 async function desdeOpenMeteo() {
   const qs = new URLSearchParams({
-    latitude: String(LAT), longitude: String(LON), timezone: TZ, past_days: '1', forecast_days: '2',
+    latitude: String(P.LAT), longitude: String(P.LON), timezone: TZ, past_days: '1', forecast_days: '2',
     hourly: 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m',
   });
   const j = await fetchJson(`${URL_BASE}?${qs}`);
@@ -63,7 +63,7 @@ function sensacionTermica(t, vKmh, hr) {
   return t;
 }
 async function desdeMet() {
-  const j = await fetchJson(`${URL_MET}?lat=${LAT.toFixed(4)}&lon=${LON.toFixed(4)}`, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+  const j = await fetchJson(`${URL_MET}?lat=${P.LAT.toFixed(4)}&lon=${P.LON.toFixed(4)}`, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
   return ((j.properties && j.properties.timeseries) || []).filter((x) => x.data && x.data.next_1_hours).map((x) => {
     const d = new Date(x.time); const ins = (x.data.instant && x.data.instant.details) || {}; const n1 = x.data.next_1_hours;
     const t = `${fechaLocal(d)}T${String(horaLocal(d)).padStart(2, '0')}:00`;
@@ -75,7 +75,7 @@ async function desdeMet() {
 
 async function pronostico() {
   const inicio = nocheActual();
-  const clave = `${inicio}|${LAT}|${LON}`;
+  const clave = `${inicio}|${P.LAT}|${P.LON}`;
   if (cache && cache.clave === clave && Date.now() - cache.t < 30 * 60e3) return cache.datos;
   if (Date.now() < reintento) { const e = new Error('esperando para reintentar'); e.silencioso = true; throw e; }
   let filas = null, fuente = null; const errores = [];
@@ -116,7 +116,7 @@ function armar(filas, inicio, fuente) {
   if (min('sensacion') <= 5) avisos.push('Noche fría');
   if (max('temp') >= 30) avisos.push('Noche calurosa');
   const datos = {
-    ciudad: CIUDAD, noche: inicio, desde: `${DESDE}:00`, hasta: `0${HASTA}:00`, horas,
+    ciudad: P.CIUDAD, noche: inicio, desde: `${DESDE}:00`, hasta: `0${HASTA}:00`, horas,
     resumen: { temp_min: min('temp'), temp_max: max('temp'), lluvia_prob_max: max('lluvia_prob'), lluvia_mm: mm, viento_max: max('viento'), rafagas_max: max('rafagas'),
       texto: peor.texto, icono: desc(peor.codigo, true).icono },
     avisos, fuente, actualizado: new Date().toISOString(),
@@ -132,8 +132,8 @@ module.exports = function registrarClima({ route, query: q }) {
     try { return await pronostico(); }
     catch (e) {
       if (!e.silencioso) console.warn('Clima: no se pudo obtener el pronóstico:', e.message);
-      if (cache && cache.clave === `${nocheActual()}|${LAT}|${LON}`) return { ...cache.datos, desactualizado: true };
-      return { error_clima: 'No se pudo obtener el pronóstico en este momento.', ciudad: CIUDAD };
+      if (cache && cache.clave === `${nocheActual()}|${P.LAT}|${P.LON}`) return { ...cache.datos, desactualizado: true };
+      return { error_clima: 'No se pudo obtener el pronóstico en este momento.', ciudad: P.CIUDAD };
     }
   });
 };
