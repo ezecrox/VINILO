@@ -1660,3 +1660,81 @@ CREATE TABLE IF NOT EXISTS app_parametros_log (
   detalle    VARCHAR(200),
   en         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ===== Bancos y billeteras: cuentas, movimientos, categorías, reglas e importaciones =====
+CREATE TABLE IF NOT EXISTS fin_cuentas (
+  id             SERIAL PRIMARY KEY,
+  nombre         VARCHAR(80) NOT NULL,
+  tipo           VARCHAR(12) NOT NULL DEFAULT 'BANCO' CHECK (tipo IN ('BANCO','BILLETERA','EFECTIVO','OTRA')),
+  entidad        VARCHAR(60),
+  numero         VARCHAR(80),
+  moneda         VARCHAR(3) NOT NULL DEFAULT 'ARS',
+  sucursal_id    INT REFERENCES sucursales(id) ON DELETE SET NULL,
+  origen         VARCHAR(10) NOT NULL DEFAULT 'ARCHIVO' CHECK (origen IN ('ARCHIVO','MP')),
+  mp_token       VARCHAR(40),
+  mp_tiendas     JSONB NOT NULL DEFAULT '{}',
+  formato        JSONB,
+  saldo_inicial  NUMERIC(16,2) NOT NULL DEFAULT 0,
+  saldo_fecha    DATE,
+  activa         BOOLEAN NOT NULL DEFAULT TRUE,
+  sync_en        TIMESTAMPTZ,
+  sync_error     VARCHAR(300),
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS fin_categorias (
+  id     SERIAL PRIMARY KEY,
+  nombre VARCHAR(60) NOT NULL UNIQUE,
+  tipo   VARCHAR(8) NOT NULL DEFAULT 'AMBOS' CHECK (tipo IN ('INGRESO','EGRESO','AMBOS')),
+  orden  INT NOT NULL DEFAULT 100
+);
+INSERT INTO fin_categorias (nombre, tipo, orden) VALUES
+  ('Ventas con tarjeta', 'INGRESO', 10), ('Cobros Mercado Pago', 'INGRESO', 11), ('Transferencias recibidas', 'INGRESO', 12), ('Depósitos en efectivo', 'INGRESO', 13),
+  ('Proveedores', 'EGRESO', 20), ('Sueldos y adelantos', 'EGRESO', 21), ('Impuestos y tasas', 'EGRESO', 22), ('Comisiones y gastos bancarios', 'EGRESO', 23),
+  ('Servicios (luz, gas, internet)', 'EGRESO', 24), ('Alquiler', 'EGRESO', 25), ('Retiros de socios', 'EGRESO', 26), ('Devoluciones', 'EGRESO', 27),
+  ('Transferencias entre cuentas', 'AMBOS', 30), ('Intereses e inversiones', 'AMBOS', 31), ('Otros', 'AMBOS', 99)
+ON CONFLICT (nombre) DO NOTHING;
+CREATE TABLE IF NOT EXISTS fin_importaciones (
+  id          SERIAL PRIMARY KEY,
+  cuenta_id   INT NOT NULL REFERENCES fin_cuentas(id) ON DELETE CASCADE,
+  archivo     VARCHAR(160),
+  filas       INT NOT NULL DEFAULT 0,
+  nuevos      INT NOT NULL DEFAULT 0,
+  repetidos   INT NOT NULL DEFAULT 0,
+  desde       DATE,
+  hasta       DATE,
+  usuario_id  INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS fin_movimientos (
+  id             BIGSERIAL PRIMARY KEY,
+  cuenta_id      INT NOT NULL REFERENCES fin_cuentas(id) ON DELETE CASCADE,
+  fecha          DATE NOT NULL,
+  descripcion    VARCHAR(300) NOT NULL DEFAULT '',
+  referencia     VARCHAR(120),
+  importe        NUMERIC(16,2) NOT NULL,
+  saldo          NUMERIC(16,2),
+  categoria_id   INT REFERENCES fin_categorias(id) ON DELETE SET NULL,
+  sucursal_id    INT REFERENCES sucursales(id) ON DELETE SET NULL,
+  contraparte    VARCHAR(160),
+  origen         VARCHAR(10) NOT NULL DEFAULT 'ARCHIVO' CHECK (origen IN ('ARCHIVO','MP','MANUAL')),
+  externo_id     VARCHAR(120) NOT NULL,
+  importacion_id INT REFERENCES fin_importaciones(id) ON DELETE CASCADE,
+  datos          JSONB,
+  notas          VARCHAR(300),
+  clasificado    VARCHAR(8) NOT NULL DEFAULT 'NO' CHECK (clasificado IN ('NO','REGLA','MANO')),
+  creado_por     INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (cuenta_id, externo_id)
+);
+CREATE INDEX IF NOT EXISTS fin_mov_fecha ON fin_movimientos (fecha);
+CREATE INDEX IF NOT EXISTS fin_mov_cuenta_fecha ON fin_movimientos (cuenta_id, fecha);
+CREATE TABLE IF NOT EXISTS fin_reglas (
+  id           SERIAL PRIMARY KEY,
+  texto        VARCHAR(120) NOT NULL,
+  cuenta_id    INT REFERENCES fin_cuentas(id) ON DELETE CASCADE,
+  signo        SMALLINT NOT NULL DEFAULT 0 CHECK (signo IN (-1, 0, 1)),
+  categoria_id INT REFERENCES fin_categorias(id) ON DELETE CASCADE,
+  sucursal_id  INT REFERENCES sucursales(id) ON DELETE SET NULL,
+  orden        INT NOT NULL DEFAULT 100,
+  creado_en    TIMESTAMPTZ NOT NULL DEFAULT now()
+);

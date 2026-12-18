@@ -1098,3 +1098,49 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .ig-val { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; } .ig-val .code { overflow-wrap: anywhere; font-size: .85rem; }
 .ig-acc { display: flex; gap: 4px; }
 @media (max-width: 600px) { .ig-campo { grid-template-columns: 1fr auto; } .ig-val { grid-column: 1; } .ig-acc { grid-row: 1 / 3; grid-column: 2; flex-direction: column; } }
+
+/* ===== Bancos y billeteras ===== */
+.fz-ctas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 4px 0 10px; }
+.fz-cta { display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: inherit; padding: 14px 16px; transition: box-shadow .15s, transform .15s; }
+.fz-cta:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.fz-cta > small:first-child { color: var(--muted); font-size: .78rem; }
+.fz-saldo { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fz-res h3 { margin: 0 0 8px; font-size: 1rem; }
+.fz-res table { width: 100%; }
+.fz-res td a { color: inherit; }
+.fz-bar { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; max-width: 220px; }
+.fz-bar i { display: block; height: 4px; border-radius: 4px; min-width: 0; }
+.fz-bar i.in { background: #2e9e6b; }
+.fz-bar i.out { background: #d0584a; }
+.fz-fil { flex-wrap: wrap; }
+.fz-q { flex: 1 1 220px; }
+.fz-q input { width: 100%; }
+.fz-tbl tr[data-id] { cursor: pointer; }
+.fz-tbl tr.sel td { background: #fff7e0; }
+.fz-tbl td small { display: block; font-size: .78rem; }
+.fz-det b { font-weight: 600; }
+.fz-tbl .nw, .nw { white-space: nowrap; }
+.fz-bulk { position: sticky; top: 6px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; background: #fffbe9; border-color: #f0d98a; }
+.fz-bulk select { max-width: 220px; }
+.fz-in { display: inline-block; width: 180px; padding: 3px 6px; margin: 0 4px; }
+.fz-drop { border: 2px dashed var(--line); border-radius: 14px; padding: 26px 16px; text-align: center; margin: 8px 0; background: #fafaf7; }
+.fz-drop.on { border-color: var(--side); background: #f1f5ff; }
+.fz-pegar { margin: 8px 0; }
+.fz-pegar textarea { width: 100%; margin: 6px 0; font-family: ui-monospace, monospace; font-size: .8rem; }
+.fz-map th { vertical-align: top; min-width: 130px; }
+.fz-map th select { width: 100%; font-size: .82rem; }
+.fz-map th small { display: block; color: var(--muted); font-weight: 400; margin-top: 3px; }
+.fz-map td { font-size: .82rem; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.fz-map td.on { background: #f3fbf6; }
+.fz-ayuda p { margin: 6px 0; }
+.fz-res { overflow-x: auto; }
+.fz-res td:first-child { min-width: 170px; }
+.fz-drop label.btn { display: inline-block; width: auto; }
+.fz-hero b { font-size: 1.5rem; }
+@media (max-width: 640px) {
+  .fz-res { padding: 12px; }
+  .fz-res table { font-size: .8rem; }
+  .fz-res td:first-child { min-width: 110px; }
+  .fz-res th, .fz-res td { padding: 6px 5px; }
+  .fz-fil .f { flex: 1 1 45%; }
+}

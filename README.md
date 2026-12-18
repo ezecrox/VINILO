@@ -578,3 +578,13 @@ Con el **modo Navidad** prendido, el saludo del Inicio es la ilustración del Ga
 - **👁 Ver**: muestra una clave completa (de la app o de Render) después de pedir la contraseña del administrador, con botón Copiar; se oculta a los 30 s y queda en el historial como «Vista».
 - «Probar conexión» de cada integración: Fudo (las dos cuentas), reloj, Mercado Pago (`/users/me`), WhatsApp (número), ARCA (certificado válido, que corresponda a la clave, y vencimiento), IA y clima.
 - En Render quedan: `DATABASE_URL`, `SESSION_SECRET`, `CONFIG_SECRET`, `ADMIN_USER`/`ADMIN_PASSWORD`, `PORT`. Si se agrega o cambia `CONFIG_SECRET` después de guardar claves, esas claves quedan «No se puede leer» y hay que volver a cargarlas.
+
+## Bancos y billeteras (Gestión → Finanzas)
+
+Permiso `finanzas`. Junta en un solo lugar los movimientos de cada banco y de Mercado Pago.
+
+- **Cuentas**: banco, billetera, efectivo u otra, con local opcional y saldo inicial a una fecha (saldo = saldo inicial + movimientos posteriores).
+- **Importar extracto** (bancos sin API, como Banco Provincia / BIP Empresas): se sube el .xlsx/.csv/.txt (o una tabla HTML "xls") o se pega la tabla del home banking. El navegador lee el archivo, adivina las columnas (fecha, concepto, débito/crédito o importe, saldo, referencia) y la app las recuerda por cuenta. Los repetidos se saltean (huella de fecha+importe+texto+ref+saldo). Cada importación se puede deshacer.
+- **Mercado Pago**: cuenta con origen "API" que usa `MP_ACCESS_TOKEN` o `MP_ACCESS_TOKEN_BAR` (Integraciones y claves). Trae pagos aprobados (ingreso bruto), la comisión (egreso) y las devoluciones; cada `store_id` se asigna a un local. Se sincroniza sola cada `FIN_SYNC_MINUTES` (30 por defecto, 0 la apaga) con los últimos 3 días, y a mano para más atrás. `MP_API_URL` permite apuntar a un simulador.
+- **Reglas**: "si el texto contiene X" → categoría y/o local (opcionalmente solo para una cuenta o solo ingresos/egresos). Se aplican al importar y con "Aplicar a lo ya cargado"; lo clasificado a mano no se pisa.
+- **Movimientos**: filtros, edición masiva de categoría y local, notas, carga manual, descarga Excel/PDF. **Resumen**: saldo por cuenta y totales por categoría, local, cuenta y mes.

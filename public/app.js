@@ -451,6 +451,7 @@
     ventas: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     gastos: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h3"/><circle cx="17.5" cy="16.5" r="4" fill="var(--bg,#fff)"/><path d="M17.5 14.5v4M15.5 16.5h4"/>',
     'ventas-producto': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="16" cy="7" r="2"/>',
+    finanzas: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
     'ventas-semana': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 18v-3M11 18v-5M15 18v-2M19 18v-4" stroke-width="2.2"/>',
     'pos-config': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
   };
@@ -473,6 +474,7 @@
     { id: 'ventas', lbl: 'Ventas y reportes', ok: () => puede('posReportes') },
     { id: 'ventas-semana', lbl: 'Tablero semanal de ventas', ok: () => puede('ventasSemana') },
     { id: 'ventas-producto', lbl: 'Ventas por producto', ok: () => puede('tablero') },
+    { id: 'finanzas', lbl: 'Bancos y billeteras', ok: () => puede('finanzas') },
     { id: 'reservas', lbl: 'Reservas', ok: () => puede('reservas') },
     { id: 'cartas', lbl: 'Cartas', ok: () => puede('posConfig') },
     { id: 'canillas', lbl: 'Canillas', ok: () => puede('canillas') },
@@ -533,7 +535,7 @@
   const DESC = {
     tablero: 'Ventas, mesas y comensales del día en vivo', avisos: 'Mensajes para el equipo en el panel', panel: 'Tus tareas y pendientes del día', stock: 'Cuánto hay de cada producto en cada almacén',
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
-    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría',
+    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
@@ -689,8 +691,9 @@
       ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos']],
       ['En el local', ['checklist', 'programacion']],
       ['El equipo', ['horas', 'solicitudes', 'consumos-personal', 'sueldos']]] },
-    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tableros, ventas por semana y avisos', grupos: [
+    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tableros, ventas, bancos y avisos', grupos: [
       ['Tableros', ['tablero', 'ventas-semana', 'ventas-producto']],
+      ['Finanzas', ['finanzas']],
       ['Comunicación', ['avisos']]] },
     { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', grupos: [
       ['Vinilo Coins', ['coins', 'bolsa']],
@@ -7593,6 +7596,451 @@
     guardarHist();
     pintarVinilito();
   }
+
+  // ===== Bancos y billeteras: cuentas, movimientos, importación de extractos, Mercado Pago, reglas y resumen =====
+  const FZ = { cfg: null };
+  const fzHoy = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const fzMas = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const fzImp = (n) => `<span class="${n < 0 ? 'cp-neg' : 'cp-desc'}">${n < 0 ? '−' : '+'}${pesos2(Math.abs(n))}</span>`;
+  const FZ_TIPO = { BANCO: '🏦 Banco', BILLETERA: '📱 Billetera', EFECTIVO: '💵 Efectivo', OTRA: 'Otra' };
+  const fzOpts = (lista, sel, vacio) => `${vacio != null ? `<option value="">${esc(vacio)}</option>` : ''}${lista.map((x) => `<option value="${x.id}" ${String(sel) === String(x.id) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}`;
+  async function fzCfg(forzar) { if (forzar || !FZ.cfg) FZ.cfg = await api('/api/fin/config'); return FZ.cfg; }
+
+  VIEWS.finanzas = async (main) => {
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const tab = qs.get('t') || 'res';
+    const T = [['res', 'Resumen'], ['mov', 'Movimientos'], ['imp', 'Importar extracto'], ['cta', 'Cuentas'], ['reg', 'Reglas']];
+    main.innerHTML = `<h1>Bancos y billeteras</h1><p class="sub">Los movimientos de cada banco y de Mercado Pago en un solo lugar: de qué local es cada uno, en qué categoría va y cuánto hay en cada cuenta.</p>
+      <div class="tabs gf-tabs">${T.map(([k, t]) => `<a class="${tab === k ? 'on' : ''}" href="#/finanzas?t=${k}">${t}</a>`).join('')}</div><div id="fz-body"><p class="muted">Cargando…</p></div>`;
+    const body = $('#fz-body');
+    const C = await fzCfg(true);
+    if (!C.cuentas.length && tab !== 'cta') {
+      body.innerHTML = `<div class="card empty"><b>Empezá cargando tus cuentas.</b><br>Por ejemplo «Banco Provincia · Cuenta corriente» (los movimientos se importan del archivo que bajás del banco) y «Mercado Pago · Galpón» (se trae solo con la API).<br><br><a class="btn" href="#/finanzas?t=cta">+ Cargar cuentas</a></div>`;
+      return;
+    }
+    if (tab === 'mov') return fzMovimientos(body, C, qs);
+    if (tab === 'imp') return fzImportar(body, C, qs);
+    if (tab === 'cta') return fzCuentas(body, C);
+    if (tab === 'reg') return fzReglas(body, C);
+    return fzResumen(body, C);
+  };
+
+  // ----- Resumen -----
+  async function fzResumen(body, C) {
+    const h = fzHoy(), mes1 = h.slice(0, 8) + '01';
+    const PRE = [['mes', 'Este mes', mes1, h], ['30', 'Últimos 30 días', fzMas(h, -29), h], ['90', 'Últimos 3 meses', fzMas(h, -89), h], ['ant', 'Mes pasado', fzMas(mes1, -1).slice(0, 8) + '01', fzMas(mes1, -1)], ['año', 'Este año', h.slice(0, 4) + '-01-01', h]];
+    const activas = C.cuentas.filter((c) => c.activa);
+    body.innerHTML = `<div class="fz-ctas">${activas.map((c) => `<a class="card fz-cta" href="#/finanzas?t=mov&cuenta=${c.id}"><small>${FZ_TIPO[c.tipo]}${c.sucursal ? ' · ' + esc(c.sucursal) : ''}</small><b>${esc(c.nombre)}</b>
+        <span class="fz-saldo ${c.saldo < 0 ? 'cp-neg' : ''}">${pesos2(c.saldo)}</span>
+        <small class="muted">${c.saldo_banco != null && Math.abs(c.saldo_banco - c.saldo) >= 1 ? `Según el banco: ${pesos2(c.saldo_banco)} · ` : ''}${c.ultimo ? 'Último mov. ' + fmtDia(c.ultimo) : 'Sin movimientos'}</small>
+        ${c.origen === 'MP' ? `<small class="${c.sync_error ? 'cp-neg' : 'muted'}">${c.sync_error ? '⚠️ ' + esc(c.sync_error) : c.sync_en ? '↻ Sincronizado ' + fmtFecha(c.sync_en) : c.token_ok ? '↻ Se sincroniza sola cada 30 min' : '⚠️ Falta cargar el token'}</small>` : ''}</a>`).join('')}</div>
+      <p class="stock-hint">El saldo se calcula con el saldo inicial de cada cuenta más los movimientos cargados. Si importás el extracto completo, «según el banco» te muestra el último saldo que figura en el archivo para que los compares.</p>
+      <div class="toolbar"><div class="su-pres">${PRE.map(([k, t]) => `<button class="vp-cat" data-p="${k}">${t}</button>`).join('')}</div>
+        <div class="f"><label>Desde</label><input type="date" id="fr-d"></div><div class="f"><label>Hasta</label><input type="date" id="fr-h"></div>
+        <div class="f"><label>Local</label><select id="fr-s"><option value="">Todos</option>${fzOpts(C.sucursales, '')}<option value="0">Sin local</option></select></div>
+        <div class="f"><label>Cuenta</label><select id="fr-c">${fzOpts(C.cuentas, '', 'Todas')}</select></div></div>
+      <div id="fr-out"></div>`;
+    const ver = async () => {
+      const p = new URLSearchParams({ desde: $('#fr-d').value, hasta: $('#fr-h').value, suc: $('#fr-s').value, cuenta: $('#fr-c').value });
+      const out = $('#fr-out'); out.innerHTML = '<p class="muted">Calculando…</p>';
+      const R = await api('/api/fin/resumen?' + p);
+      const ing = R.por_cuenta.reduce((t, x) => t + x.ing, 0), egr = R.por_cuenta.reduce((t, x) => t + x.egr, 0);
+      const sinCat = R.por_categoria.find((x) => x.k === 'Sin categoría');
+      const link = (extra) => `#/finanzas?t=mov&${new URLSearchParams({ desde: $('#fr-d').value, hasta: $('#fr-h').value, ...extra })}`;
+      const tabla = (tit, lista, clave) => { const mx = Math.max(1, ...lista.map((x) => Math.max(x.ing, x.egr)));
+        return `<div class="card fz-res"><h3>${tit}</h3><table><thead><tr><th></th><th class="num">Ingresos</th><th class="num">Egresos</th><th class="num">Neto</th></tr></thead><tbody>
+        ${lista.map((x) => `<tr><td>${clave ? `<a href="${link(clave(x))}">${esc(x.k)}</a>` : esc(x.k)}<div class="fz-bar"><i class="in" style="width:${(x.ing / mx) * 100}%"></i><i class="out" style="width:${(x.egr / mx) * 100}%"></i></div></td>
+          <td class="num">${x.ing ? pesos2(x.ing) : '—'}</td><td class="num">${x.egr ? pesos2(x.egr) : '—'}</td><td class="num">${fzImp(x.ing - x.egr)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Sin movimientos en el período</td></tr>'}</tbody></table></div>`; };
+      const catId = (n) => { const c = C.categorias.find((x) => x.nombre === n); return c ? { cat: c.id } : { cat: 0 }; };
+      out.innerHTML = `<div class="co-tiles"><div class="co-tile"><small>Ingresos</small><b class="cp-desc">${pesos2(ing)}</b></div><div class="co-tile"><small>Egresos</small><b class="cp-neg">${pesos2(egr)}</b></div>
+          <div class="co-tile vp-hero fz-hero"><small>Neto del período</small><b>${(ing - egr < 0 ? '−' : '') + pesos2(Math.abs(ing - egr))}</b></div></div>
+        ${sinCat ? `<div class="card hs-aviso">🏷️ Hay <b>${sinCat.n}</b> movimientos sin categoría. <a href="${link({ cat: 0 })}">Clasificalos</a> o armá <a href="#/finanzas?t=reg">reglas</a> para que se clasifiquen solos.</div>` : ''}
+        <div class="vs-2">${tabla('Por categoría', R.por_categoria, (x) => catId(x.k))}${tabla('Por local', R.por_local, (x) => { const s = C.sucursales.find((y) => y.nombre === x.k); return { suc: s ? s.id : 0 }; })}</div>
+        <div class="vs-2">${tabla('Por cuenta', R.por_cuenta, (x) => { const c = C.cuentas.find((y) => y.nombre === x.k); return c ? { cuenta: c.id } : {}; })}${tabla('Por mes', R.por_mes.map((x) => ({ ...x, k: `${MESES[Number(x.k.slice(5)) - 1]} ${x.k.slice(0, 4)}` })))}</div>`;
+    };
+    const poner = (k) => { const p = PRE.find((x) => x[0] === k); $('#fr-d').value = p[2]; $('#fr-h').value = p[3]; $$('[data-p]', body).forEach((b) => b.classList.toggle('on', b.dataset.p === k)); ver(); };
+    $$('[data-p]', body).forEach((b) => (b.onclick = () => poner(b.dataset.p)));
+    ['#fr-d', '#fr-h'].forEach((s) => ($(s).onchange = () => { $$('[data-p]', body).forEach((b) => b.classList.remove('on')); ver(); }));
+    ['#fr-s', '#fr-c'].forEach((s) => ($(s).onchange = ver));
+    poner('mes');
+  }
+
+  // ----- Movimientos -----
+  async function fzMovimientos(body, C, qs) {
+    const h = fzHoy();
+    const F = { desde: qs.get('desde') || fzMas(h, -60), hasta: qs.get('hasta') || h, cuenta: qs.get('cuenta') || '', suc: qs.get('suc') || '', cat: qs.get('cat') || '', tipo: qs.get('tipo') || '', q: qs.get('q') || '' };
+    body.innerHTML = `<div class="toolbar fz-fil">
+        <div class="f"><label>Desde</label><input type="date" id="fm-d" value="${F.desde}"></div><div class="f"><label>Hasta</label><input type="date" id="fm-h" value="${F.hasta}"></div>
+        <div class="f"><label>Cuenta</label><select id="fm-c">${fzOpts(C.cuentas, F.cuenta, 'Todas')}</select></div>
+        <div class="f"><label>Local</label><select id="fm-s"><option value="">Todos</option>${fzOpts(C.sucursales, F.suc)}<option value="0" ${F.suc === '0' ? 'selected' : ''}>Sin local</option></select></div>
+        <div class="f"><label>Categoría</label><select id="fm-k"><option value="">Todas</option><option value="0" ${F.cat === '0' ? 'selected' : ''}>🏷️ Sin categoría</option>${fzOpts(C.categorias, F.cat)}</select></div>
+        <div class="f"><label>Tipo</label><select id="fm-t"><option value="">Todos</option><option value="in" ${F.tipo === 'in' ? 'selected' : ''}>Ingresos</option><option value="out" ${F.tipo === 'out' ? 'selected' : ''}>Egresos</option></select></div>
+        <div class="f fz-q"><label>Buscar</label><input id="fm-q" value="${esc(F.q)}" placeholder="Texto, CUIT, nombre, referencia…"></div>
+      </div>
+      <div class="toolbar"><button class="btn sec" id="fm-man">+ Movimiento a mano</button><button class="btn sec" id="fm-dl">⬇ Descargar</button><a class="btn ghost" href="#/finanzas?t=imp">⇪ Importar extracto</a></div>
+      <div id="fm-out"><p class="muted">Cargando…</p></div>`;
+    let D = null; const sel = new Set();
+    const leer = () => ({ desde: $('#fm-d').value, hasta: $('#fm-h').value, cuenta: $('#fm-c').value, suc: $('#fm-s').value, cat: $('#fm-k').value, tipo: $('#fm-t').value, q: $('#fm-q').value.trim() });
+    const cargar = async () => {
+      const f = leer(); const p = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== ''));
+      history.replaceState(null, '', `#/finanzas?t=mov&${p}`);
+      D = await api('/api/fin/movimientos?' + p); sel.clear(); pintar();
+    };
+    const barra = () => {
+      const b = $('#fm-bulk'); if (!b) return;
+      b.hidden = !sel.size; $('#fm-n').textContent = `${sel.size} seleccionado${sel.size === 1 ? '' : 's'}`;
+      const tot = D.movimientos.filter((m) => sel.has(m.id)).reduce((t, m) => t + m.importe, 0); $('#fm-st').innerHTML = fzImp(tot);
+    };
+    const pintar = () => {
+      const t = D.total, out = $('#fm-out');
+      out.innerHTML = `<div class="co-tiles"><div class="co-tile"><small>Ingresos</small><b class="cp-desc">${pesos2(t.ingresos)}</b></div><div class="co-tile"><small>Egresos</small><b class="cp-neg">${pesos2(Math.abs(t.egresos))}</b></div>
+          <div class="co-tile"><small>Neto</small><b class="${t.ingresos + t.egresos < 0 ? 'cp-neg' : 'cp-desc'}">${(t.ingresos + t.egresos < 0 ? '−' : '+') + pesos2(Math.abs(t.ingresos + t.egresos))}</b><span class="muted">${t.n} movimientos</span></div>
+          <div class="co-tile"><small>Para revisar</small><b>${t.sin_cat}</b><span class="muted">sin categoría · ${t.sin_suc} sin local</span></div></div>
+        ${t.n > D.movimientos.length ? `<p class="stock-hint">Se muestran los ${D.movimientos.length} más recientes de ${t.n}. Acotá las fechas o los filtros para ver el resto (los totales sí son de todo).</p>` : ''}
+        <div class="card fz-bulk" id="fm-bulk" hidden><b id="fm-n"></b> <span id="fm-st"></span>
+          <select id="fb-cat"><option value="">Poner categoría…</option>${fzOpts(C.categorias, '')}<option value="-">(Quitar categoría)</option></select>
+          <select id="fb-suc"><option value="">Poner local…</option>${fzOpts(C.sucursales, '')}<option value="-">(Sin local)</option></select>
+          <button class="btn ghost sm" id="fb-x">Deseleccionar</button></div>
+        ${D.movimientos.length ? `<div class="tbl-wrap"><table class="fz-tbl"><thead><tr><th><input type="checkbox" id="fm-all"></th><th>Fecha</th><th>Detalle</th><th>Cuenta</th><th>Categoría</th><th>Local</th><th class="num">Importe</th></tr></thead><tbody>
+        ${D.movimientos.map((m) => `<tr data-id="${m.id}" class="${sel.has(m.id) ? 'sel' : ''}"><td><input type="checkbox" data-ck="${m.id}" ${sel.has(m.id) ? 'checked' : ''}></td><td class="nw">${fmtDia(m.fecha)}</td>
+          <td class="fz-det"><b>${esc(m.descripcion || '—')}</b>${m.contraparte ? `<small>${esc(m.contraparte)}</small>` : ''}${m.referencia && !/^0+$/.test(m.referencia) ? `<small class="muted">Ref. ${esc(m.referencia)}</small>` : ''}${m.notas ? `<small>📝 ${esc(m.notas)}</small>` : ''}</td>
+          <td><small>${esc(m.cuenta)}</small>${m.origen === 'MP' ? ' <span class="badge b-PENDIENTE">MP</span>' : m.origen === 'MANUAL' ? ' <span class="badge b-BORRADOR">a mano</span>' : ''}</td>
+          <td>${m.categoria ? `${esc(m.categoria)}${m.clasificado === 'REGLA' ? ' <small class="muted" title="Clasificado por una regla">⚙</small>' : ''}` : '<span class="muted">🏷️ Sin categoría</span>'}</td>
+          <td>${m.sucursal ? esc(m.sucursal) : '<span class="muted">—</span>'}</td><td class="num nw">${fzImp(m.importe)}${m.saldo != null ? `<small class="muted">Saldo ${pesos2(m.saldo)}</small>` : ''}</td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="card empty">No hay movimientos con esos filtros.</div>'}`;
+      $$('[data-ck]', out).forEach((c) => (c.onclick = (e) => { e.stopPropagation(); const id = Number(c.dataset.ck); c.checked ? sel.add(id) : sel.delete(id); c.closest('tr').classList.toggle('sel', c.checked); barra(); }));
+      const all = $('#fm-all'); if (all) all.onclick = () => { D.movimientos.forEach((m) => (all.checked ? sel.add(m.id) : sel.delete(m.id))); $$('[data-ck]', out).forEach((c) => { c.checked = all.checked; c.closest('tr').classList.toggle('sel', all.checked); }); barra(); };
+      $$('tr[data-id]', out).forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('input')) return; editar(D.movimientos.find((m) => m.id === Number(tr.dataset.id))); }));
+      const masivo = async (campo, v) => { if (!v) return; const r = await api('/api/fin/movimientos/editar', { method: 'POST', body: { ids: [...sel], [campo]: v === '-' ? null : Number(v) } }); toast(`Listo: ${r.cambiados} movimientos`); cargar(); };
+      if ($('#fb-cat')) { $('#fb-cat').onchange = (e) => masivo('categoria_id', e.target.value).catch((x) => toast(x.message, true)); $('#fb-suc').onchange = (e) => masivo('sucursal_id', e.target.value).catch((x) => toast(x.message, true)); $('#fb-x').onclick = () => { sel.clear(); pintar(); }; }
+      barra();
+    };
+    const editar = (m) => {
+      const cats = C.categorias.filter((c) => c.tipo === 'AMBOS' || (m.importe > 0) === (c.tipo === 'INGRESO'));
+      const suger = String(m.contraparte || m.descripcion || '').replace(/\s+\d[\d\s./-]*$/, '').trim().slice(0, 40);
+      const d = m.datos || {};
+      modal(`<h2>${fzImp(m.importe)} <small class="muted">${fmtDia(m.fecha)}</small></h2>
+        <p><b>${esc(m.descripcion)}</b>${m.contraparte ? `<br>${esc(m.contraparte)}` : ''}<br><small class="muted">${esc(m.cuenta)}${m.referencia ? ' · Ref. ' + esc(m.referencia) : ''}${d.mp_id ? ` · Pago MP ${esc(d.mp_id)}` : ''}${d.store_id ? ` · Tienda ${esc(d.store_id)}${d.pos_id ? ' / caja ' + esc(d.pos_id) : ''}` : ''}</small></p>
+        <div class="row"><div class="f"><label>Categoría</label><select id="me-c"><option value="">Sin categoría</option>${fzOpts(cats, m.categoria_id)}</select></div>
+          <div class="f"><label>Local</label><select id="me-s"><option value="">Sin local</option>${fzOpts(C.sucursales, m.sucursal_id)}</select></div></div>
+        <div class="f"><label>Notas</label><input id="me-n" value="${esc(m.notas || '')}" placeholder="Ej.: factura 0003-1234 de la distribuidora"></div>
+        <label class="check"><input type="checkbox" id="me-r"> Crear una regla: los movimientos que digan <input id="me-rt" value="${esc(suger)}" class="fz-in"> van siempre a esta categoría y local</label>
+        <div class="form-actions">${m.origen === 'MANUAL' ? '<button class="btn ghost" id="me-del">Borrar</button>' : ''}<button class="btn sec" data-close>Cancelar</button><button class="btn" id="me-ok">Guardar</button></div>`);
+      $('#me-rt').oninput = () => ($('#me-r').checked = true);
+      $('#me-ok').onclick = async () => {
+        try {
+          const cat = $('#me-c').value, suc = $('#me-s').value;
+          await api('/api/fin/movimientos/editar', { method: 'POST', body: { ids: [m.id], categoria_id: cat ? Number(cat) : null, sucursal_id: suc ? Number(suc) : null, notas: $('#me-n').value } });
+          if ($('#me-r').checked) {
+            await api('/api/fin/reglas', { method: 'POST', body: { texto: $('#me-rt').value, categoria_id: cat || null, sucursal_id: suc || null, signo: m.importe < 0 ? -1 : 1 } });
+            const r = await api('/api/fin/reglas/aplicar', { method: 'POST' }); toast(`Regla creada · se aplicó a ${r.cambiados} movimientos más`);
+          } else toast('Guardado');
+          closeModal(); FZ.cfg = null; cargar();
+        } catch (e) { toast(e.message, true); }
+      };
+      if ($('#me-del')) $('#me-del').onclick = async () => { try { await api(`/api/fin/movimientos/${m.id}`, { method: 'DELETE' }); closeModal(); cargar(); } catch (e) { toast(e.message, true); } };
+    };
+    $('#fm-man').onclick = () => {
+      modal(`<h2>Movimiento a mano</h2><p class="muted">Para lo que no viene en ningún extracto, por ejemplo la caja de efectivo.</p>
+        <div class="row"><div class="f"><label>Cuenta</label><select id="mm-c">${fzOpts(C.cuentas.filter((c) => c.activa), F.cuenta)}</select></div><div class="f"><label>Fecha</label><input type="date" id="mm-f" value="${fzHoy()}"></div></div>
+        <div class="row"><div class="f"><label>Tipo</label><select id="mm-t"><option value="-1">Egreso (sale plata)</option><option value="1">Ingreso (entra plata)</option></select></div><div class="f"><label>Importe</label><input type="number" step="0.01" min="0" id="mm-i"></div></div>
+        <div class="f"><label>Descripción</label><input id="mm-d" placeholder="Ej.: Pago en efectivo al verdulero"></div>
+        <div class="row"><div class="f"><label>Categoría</label><select id="mm-k"><option value="">Sin categoría</option>${fzOpts(C.categorias, '')}</select></div><div class="f"><label>Local</label><select id="mm-s"><option value="">Sin local</option>${fzOpts(C.sucursales, '')}</select></div></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="mm-ok">Guardar</button></div>`);
+      $('#mm-ok').onclick = async () => {
+        try { await api('/api/fin/movimientos', { method: 'POST', body: { cuenta_id: $('#mm-c').value, fecha: $('#mm-f').value, importe: Number($('#mm-t').value) * Math.abs(Number($('#mm-i').value)), descripcion: $('#mm-d').value, categoria_id: $('#mm-k').value || null, sucursal_id: $('#mm-s').value || null } }); closeModal(); toast('Movimiento cargado'); cargar(); }
+        catch (e) { toast(e.message, true); }
+      };
+    };
+    $('#fm-dl').onclick = () => descargarExcel(`Movimientos ${$('#fm-d').value} a ${$('#fm-h').value}.xlsx`, [{ nombre: 'Movimientos', totales: true, formatos: { 6: 'pesos', 7: 'pesos' }, filas: [
+      ['Fecha', 'Cuenta', 'Descripción', 'Contraparte', 'Categoría', 'Local', 'Importe', 'Saldo', 'Referencia', 'Notas', 'Origen'],
+      ...D.movimientos.map((m) => [fmtDia(m.fecha), m.cuenta, m.descripcion, m.contraparte || '', m.categoria || '', m.sucursal || '', m.importe, m.saldo == null ? '' : m.saldo, m.referencia || '', m.notas || '', m.origen])] }]);
+    let tq; $('#fm-q').oninput = () => { clearTimeout(tq); tq = setTimeout(() => cargar().catch((e) => toast(e.message, true)), 350); };
+    ['#fm-d', '#fm-h', '#fm-c', '#fm-s', '#fm-k', '#fm-t'].forEach((s) => ($(s).onchange = () => cargar().catch((e) => toast(e.message, true))));
+    await cargar();
+  }
+
+  // ----- Lectura de archivos del banco (en el navegador) -----
+  const fzNum = (v) => {
+    if (typeof v === 'number') return v;
+    let s = String(v == null ? '' : v).trim(); if (!s) return null;
+    let neg = false;
+    if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+    if (/-\s*$/.test(s)) { neg = true; s = s.replace(/-\s*$/, ''); }
+    s = s.replace(/ARS|U\$S|USD|\$|\s/gi, '');
+    if (s.startsWith('-')) { neg = !neg; s = s.slice(1); } else if (s.startsWith('+')) s = s.slice(1);
+    if (!/^[\d.,]+$/.test(s)) return null;
+    const uc = s.lastIndexOf(','), up = s.lastIndexOf('.');
+    if (uc >= 0 && up >= 0) s = uc > up ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else if (uc >= 0) s = (s.match(/,/g).length > 1 ? s.replace(/,/g, '') : s.replace(',', '.'));
+    else if (up >= 0 && (s.match(/\./g).length > 1 || /^\d{1,3}\.\d{3}$/.test(s))) s = s.replace(/\./g, '');
+    const n = Number(s); return Number.isFinite(n) ? (neg ? -n : n) : null;
+  };
+  const FZ_MES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12, jan: 1, apr: 4, aug: 8, dec: 12 };
+  const fzFecha = (v) => {
+    if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 86400e3)).toISOString().slice(0, 10);
+    const s = String(v == null ? '' : v).trim(); let m;
+    const arm = (y, mo, d) => { y = Number(y); if (y < 100) y += 2000; mo = Number(mo); d = Number(d); if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 1990 && y < 2100)) return null; return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; };
+    if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))) return arm(m[1], m[2], m[3]);
+    if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/))) return arm(m[3], m[2], m[1]);
+    if ((m = s.match(/^(\d{1,2})[-/ .]([a-záé]{3})[a-z.]*[-/ .](\d{2,4})/i)) && FZ_MES[m[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')]) return arm(m[3], FZ_MES[m[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')], m[1]);
+    if ((m = s.match(/^(\d{2})(\d{2})(\d{4})$/))) return arm(m[3], m[2], m[1]);
+    return null;
+  };
+  function fzCsv(txt) {
+    const lineas = txt.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+    const muestra = lineas.slice(0, 40);
+    const sep = ['\t', ';', '|', ','].map((c) => [c, muestra.reduce((t, l) => t + (l.split(c).length - 1), 0)]).sort((a, b) => b[1] - a[1])[0][0];
+    return lineas.map((l) => { const out = []; let cur = '', q = false;
+      for (let i = 0; i < l.length; i++) { const ch = l[i];
+        if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+        else if (ch === '"' && !cur.trim()) q = true; else if (ch === sep) { out.push(cur.trim()); cur = ''; } else cur += ch; }
+      out.push(cur.trim()); return out; });
+  }
+  async function fzUnzip(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf), files = {};
+    let e = buf.byteLength - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('El archivo no es un Excel válido');
+    let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+    for (let i = 0; i < n; i++) {
+      const met = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), fl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      const nom = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + fl));
+      files[nom] = { met, csz, off }; p += 46 + fl + xl + cl;
+    }
+    return async (nom) => { const f = files[nom]; if (!f) return null;
+      const ini = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), raw = u8.subarray(ini, ini + f.csz);
+      if (f.met === 0) return new TextDecoder().decode(raw);
+      const ds = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Response(ds).text(); };
+  }
+  async function fzXlsx(buf) {
+    const leer = await fzUnzip(buf), X = (t) => new DOMParser().parseFromString(t, 'application/xml');
+    const ss = []; const sst = await leer('xl/sharedStrings.xml');
+    if (sst) X(sst).querySelectorAll('si').forEach((si) => ss.push([...si.getElementsByTagName('t')].map((t) => t.textContent).join('')));
+    let hoja = 'xl/worksheets/sheet1.xml';
+    const wb = await leer('xl/workbook.xml'), rels = await leer('xl/_rels/workbook.xml.rels');
+    if (wb && rels) { const s1 = X(wb).getElementsByTagName('sheet')[0]; const rid = s1 && (s1.getAttribute('r:id') || s1.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
+      const r = [...X(rels).getElementsByTagName('Relationship')].find((x) => x.getAttribute('Id') === rid); if (r) hoja = 'xl/' + r.getAttribute('Target').replace(/^\/?xl\//, '').replace(/^\//, ''); }
+    const xml = await leer(hoja); if (!xml) throw new Error('No encontré la hoja del Excel');
+    const col = (ref) => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+    return [...X(xml).getElementsByTagName('row')].map((row) => { const out = [];
+      [...row.getElementsByTagName('c')].forEach((c) => { const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], i = col(c.getAttribute('r') || 'A');
+        let val = '';
+        if (t === 's') val = ss[Number(v && v.textContent)] || ''; else if (t === 'inlineStr') val = [...c.getElementsByTagName('t')].map((x) => x.textContent).join(''); else if (v) val = t === 'str' || t === 'b' ? v.textContent : Number(v.textContent);
+        out[i] = val; });
+      return Array.from(out, (x) => (x == null ? '' : x)); });
+  }
+  function fzHtml(txt) {
+    const d = new DOMParser().parseFromString(txt, 'text/html');
+    const tablas = [...d.querySelectorAll('table')].sort((a, b) => b.rows.length - a.rows.length);
+    if (!tablas.length) throw new Error('No encontré una tabla en el archivo');
+    return [...tablas[0].rows].map((r) => [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()));
+  }
+  async function fzLeerArchivo(file) {
+    const buf = await file.arrayBuffer(), u8 = new Uint8Array(buf);
+    if (u8[0] === 0x50 && u8[1] === 0x4b) return fzXlsx(buf);
+    if (u8[0] === 0xd0 && u8[1] === 0xcf) throw new Error('Es un Excel viejo (.xls). Abrilo y guardalo como .xlsx o .csv, o copiá la tabla y pegala abajo.');
+    if (u8[0] === 0x25 && u8[1] === 0x50) throw new Error('Es un PDF. Bajá el extracto en Excel/CSV/TXT, o copiá los movimientos de la página del banco y pegalos abajo.');
+    let txt = new TextDecoder('utf-8').decode(buf); if (txt.includes('\uFFFD')) txt = new TextDecoder('windows-1252').decode(buf);
+    if (/^\s*</.test(txt) && /<table/i.test(txt)) return fzHtml(txt);
+    return fzCsv(txt);
+  }
+  const FZ_CAMPOS = [['', '— no usar —'], ['fecha', 'Fecha'], ['descripcion', 'Descripción / concepto'], ['descripcion2', 'Detalle extra'], ['referencia', 'Referencia / comprobante'], ['debito', 'Débito (sale)'], ['credito', 'Crédito (entra)'], ['importe', 'Importe (con signo)'], ['saldo', 'Saldo']];
+  const fzNorm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  function fzAdivinar(filas) {
+    let hi = 0, mejor = -1;
+    filas.slice(0, 40).forEach((f, i) => { const n = f.filter((c) => /fecha|concepto|descrip|detalle|debito|credito|importe|monto|saldo|referencia|comprobante/.test(fzNorm(c))).length; if (n > mejor) { mejor = n; hi = i; } });
+    if (mejor < 2) hi = -1;
+    const cab = hi >= 0 ? filas[hi].map(fzNorm) : [];
+    const map = cab.map((c) => {
+      if (/^fecha( (de )?(operacion|mov|movimiento))?$|^fecha$/.test(c) || (c.startsWith('fecha') && !/valor|acredit/.test(c))) return 'fecha';
+      if (/debito|debe|egreso|retiro/.test(c)) return 'debito';
+      if (/credito|haber|ingreso|deposito/.test(c)) return 'credito';
+      if (/saldo/.test(c)) return 'saldo';
+      if (/importe|monto|valor/.test(c) && !/fecha/.test(c)) return 'importe';
+      if (/concepto|descrip|detalle|movimiento/.test(c)) return 'descripcion';
+      if (/referencia|comprobante|numero|nro|operacion/.test(c)) return 'referencia';
+      return '';
+    });
+    const vistos = new Set(); map.forEach((m, i) => { if (!m) return; if (vistos.has(m)) map[i] = m === 'descripcion' ? 'descripcion2' : ''; vistos.add(m); });
+    if (hi < 0) { // sin encabezado: adivinar por contenido
+      const datos = filas.slice(0, 30), nc = Math.max(...datos.map((f) => f.length));
+      for (let c = 0; c < nc; c++) {
+        const vals = datos.map((f) => f[c]).filter((v) => v !== '' && v != null);
+        if (!vals.length) { map[c] = ''; continue; }
+        if (!map.includes('fecha') && vals.filter((v) => fzFecha(v)).length > vals.length * 0.7) map[c] = 'fecha';
+        else if (vals.filter((v) => fzNum(v) != null).length > vals.length * 0.7) map[c] = !map.includes('importe') ? 'importe' : !map.includes('saldo') ? 'saldo' : '';
+        else map[c] = !map.includes('descripcion') ? 'descripcion' : '';
+      }
+    }
+    return { hi, map, cab: hi >= 0 ? filas[hi] : [] };
+  }
+  function fzConvertir(filas, desde, map, invertir) {
+    const ix = (k) => map.indexOf(k), out = [];
+    for (const f of filas.slice(desde)) {
+      const fecha = fzFecha(f[ix('fecha')]); if (!fecha) continue;
+      let imp = null;
+      if (ix('importe') >= 0) imp = fzNum(f[ix('importe')]);
+      if (ix('debito') >= 0 || ix('credito') >= 0) { const d = Math.abs(fzNum(f[ix('debito')]) || 0), c = Math.abs(fzNum(f[ix('credito')]) || 0); if (d || c) imp = c - d; }
+      if (!imp) continue;
+      if (invertir) imp = -imp;
+      const desc = [f[ix('descripcion')], ix('descripcion2') >= 0 ? f[ix('descripcion2')] : ''].filter((x) => x !== '' && x != null).join(' · ');
+      out.push({ fecha, descripcion: String(desc).slice(0, 300), referencia: ix('referencia') >= 0 ? String(f[ix('referencia')] ?? '').replace(/^0+$/, '').slice(0, 120) : '', importe: Math.round(imp * 100) / 100, saldo: ix('saldo') >= 0 ? fzNum(f[ix('saldo')]) : null });
+    }
+    return out;
+  }
+
+  // ----- Importar -----
+  async function fzImportar(body, C, qs) {
+    const ctas = C.cuentas.filter((c) => c.activa);
+    const imps = await api('/api/fin/importaciones');
+    body.innerHTML = `<div class="card fz-imp">
+        <div class="row"><div class="f"><label>¿A qué cuenta?</label><select id="fi-c">${fzOpts(ctas, qs.get('cuenta') || (ctas.find((c) => c.origen !== 'MP') || ctas[0] || {}).id)}</select></div></div>
+        <div class="fz-drop" id="fi-drop"><b>Arrastrá acá el archivo que bajaste del banco</b><br><span class="muted">Excel (.xlsx), CSV o TXT · o</span> <label class="btn sec sm">Elegir archivo<input type="file" id="fi-f" accept=".xlsx,.csv,.txt,.tsv,.xls,.html" hidden></label></div>
+        <details class="fz-pegar"><summary>…o copiá la tabla de movimientos del home banking y pegala</summary><textarea id="fi-p" rows="6" placeholder="Seleccioná la tabla en la página del banco, Ctrl+C, y pegá acá"></textarea><button class="btn sec sm" id="fi-pok">Leer lo pegado</button></details>
+        <p class="stock-hint">💡 <b>Banco Provincia (BIP Empresas):</b> Cuentas → Movimientos → elegí la cuenta y las fechas → 🔎 → botón de descarga. Si importás dos veces el mismo período, los repetidos se saltean solos.<br>💡 <b>Mercado Pago:</b> los cobros se traen solos con la API. Para retiros y transferencias que hiciste, bajá desde Mercado Pago «Tu dinero → Reportes → Dinero disponible» y subilo acá a la cuenta de MP.</p>
+      </div>
+      <div id="fi-prev"></div>
+      <h3>Últimas importaciones</h3>
+      ${imps.length ? `<div class="tbl-wrap"><table><thead><tr><th>Cuándo</th><th>Cuenta</th><th>Archivo</th><th>Período</th><th class="num">Nuevos</th><th class="num">Repetidos</th><th></th></tr></thead><tbody>
+        ${imps.map((i) => `<tr><td>${fmtFecha(i.creado_en)}<small class="muted"> ${esc(i.usuario || '')}</small></td><td>${esc(i.cuenta)}</td><td>${esc(i.archivo || '—')}</td><td>${i.desde ? fmtDia(i.desde) + ' al ' + fmtDia(i.hasta) : ''}</td><td class="num">${i.nuevos}</td><td class="num">${i.repetidos}</td>
+          <td class="num"><button class="btn ghost sm" data-undo="${i.id}">Deshacer</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no importaste nada.</p>'}`;
+    $$('[data-undo]', body).forEach((b) => (b.onclick = async () => {
+      if (!confirm('¿Borrar todos los movimientos que entraron con esta importación?')) return;
+      try { await api(`/api/fin/importaciones/${b.dataset.undo}`, { method: 'DELETE' }); toast('Importación deshecha'); fzImportar(body, await fzCfg(true), qs); } catch (e) { toast(e.message, true); }
+    }));
+    const preparar = (filas, archivo) => {
+      filas = filas.filter((f) => f.some((c) => c !== '' && c != null));
+      if (!filas.length) return toast('El archivo está vacío', true);
+      const cta = C.cuentas.find((c) => c.id === Number($('#fi-c').value)) || {};
+      const adiv = fzAdivinar(filas);
+      let { hi, map } = adiv; let invertir = false;
+      const fmt = cta.formato;
+      if (fmt && fmt.cab && hi >= 0 && fmt.cab.join('|') === filas[hi].map(fzNorm).join('|')) { map = fmt.map.slice(); invertir = !!fmt.invertir; }
+      const nc = Math.max(...filas.slice(Math.max(0, hi), Math.max(0, hi) + 50).map((f) => f.length));
+      while (map.length < nc) map.push('');
+      const prev = $('#fi-prev');
+      const pintar = () => {
+        const movs = fzConvertir(filas, hi + 1, map, invertir);
+        const ing = movs.filter((m) => m.importe > 0).reduce((t, m) => t + m.importe, 0), egr = movs.filter((m) => m.importe < 0).reduce((t, m) => t + m.importe, 0);
+        const fs = movs.map((m) => m.fecha).sort();
+        const muestra = filas.slice(hi + 1, hi + 13);
+        prev.innerHTML = `<div class="card"><h3>📄 ${esc(archivo)}</h3>
+          <p class="muted">Decime qué es cada columna (ya traté de adivinarlo). ${hi >= 0 ? `Los títulos están en la fila ${hi + 1}.` : 'No encontré títulos: miré los datos.'}</p>
+          <div class="tbl-wrap"><table class="fz-map"><thead><tr>${map.map((m, i) => `<th><select data-col="${i}">${FZ_CAMPOS.map(([k, t]) => `<option value="${k}" ${m === k ? 'selected' : ''}>${t}</option>`).join('')}</select>${hi >= 0 ? `<small>${esc(filas[hi][i] ?? '')}</small>` : ''}</th>`).join('')}</tr></thead>
+          <tbody>${muestra.map((f) => `<tr>${map.map((m, i) => `<td class="${m ? 'on' : 'muted'}">${esc(f[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+          <label class="check"><input type="checkbox" id="fi-inv" ${invertir ? 'checked' : ''}> Invertir el signo (si los egresos te aparecen como ingresos)</label>
+          ${!map.includes('fecha') ? '<div class="card hs-aviso">Falta elegir la columna de <b>fecha</b>.</div>' : !(map.includes('importe') || map.includes('debito') || map.includes('credito')) ? '<div class="card hs-aviso">Falta elegir el <b>importe</b> o las columnas de <b>débito/crédito</b>.</div>' : ''}
+          <div class="co-tiles"><div class="co-tile"><small>Movimientos</small><b>${movs.length}</b><span class="muted">${fs.length ? fmtDia(fs[0]) + ' al ' + fmtDia(fs[fs.length - 1]) : ''}</span></div>
+            <div class="co-tile"><small>Ingresos</small><b class="cp-desc">${pesos2(ing)}</b></div><div class="co-tile"><small>Egresos</small><b class="cp-neg">${pesos2(Math.abs(egr))}</b></div></div>
+          ${movs.length ? `<details><summary>Ver cómo van a quedar (${movs.length})</summary><div class="tbl-wrap"><table><tbody>${movs.slice(0, 40).map((m) => `<tr><td class="nw">${fmtDia(m.fecha)}</td><td>${esc(m.descripcion)}</td><td class="num">${fzImp(m.importe)}</td><td class="num muted">${m.saldo != null ? pesos2(m.saldo) : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+          <div class="form-actions"><button class="btn sec" id="fi-cancel">Cancelar</button><button class="btn" id="fi-ok" ${movs.length ? '' : 'disabled'}>Importar ${movs.length} movimientos a «${esc(cta.nombre || '')}»</button></div></div>`;
+        $$('[data-col]', prev).forEach((s) => (s.onchange = () => { const k = s.value; if (k) map.forEach((m, i) => { if (m === k) map[i] = ''; }); map[Number(s.dataset.col)] = k; pintar(); }));
+        $('#fi-inv').onchange = (e) => { invertir = e.target.checked; pintar(); };
+        $('#fi-cancel').onclick = () => (prev.innerHTML = '');
+        $('#fi-ok').onclick = async () => {
+          const b = $('#fi-ok'); b.disabled = true; b.textContent = 'Importando…';
+          try {
+            const r = await api('/api/fin/importar', { method: 'POST', body: { cuenta_id: cta.id, archivo, filas: movs, formato: hi >= 0 ? { cab: filas[hi].map(fzNorm), map, invertir } : null } });
+            toast(`Listo: ${r.nuevos} nuevos${r.repetidos ? `, ${r.repetidos} ya estaban` : ''}`);
+            location.hash = `#/finanzas?t=mov&cuenta=${cta.id}&desde=${fs[0]}&hasta=${fs[fs.length - 1]}`;
+          } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Importar'; }
+        };
+      };
+      $('#fi-c').onchange = () => preparar(filas, archivo);
+      pintar(); prev.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    const abrir = async (file) => { try { preparar(await fzLeerArchivo(file), file.name); } catch (e) { toast(e.message, true); } };
+    $('#fi-f').onchange = (e) => e.target.files[0] && abrir(e.target.files[0]);
+    const dz = $('#fi-drop');
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('on'); }; dz.ondragleave = () => dz.classList.remove('on');
+    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('on'); if (e.dataTransfer.files[0]) abrir(e.dataTransfer.files[0]); };
+    $('#fi-pok').onclick = () => { const t = $('#fi-p').value; if (!t.trim()) return; preparar(fzCsv(t), 'Pegado ' + fmtFecha(new Date().toISOString())); };
+  }
+
+  // ----- Cuentas -----
+  function fzCuentas(body, C) {
+    body.innerHTML = `<div class="toolbar"><button class="btn" id="fc-new">+ Nueva cuenta</button></div>
+      ${C.cuentas.length ? `<div class="tbl-wrap"><table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Local</th><th>Cómo se cargan</th><th class="num">Movs.</th><th class="num">Saldo</th><th></th></tr></thead><tbody>
+      ${C.cuentas.map((c) => `<tr class="${c.activa ? '' : 'muted'}"><td><b>${esc(c.nombre)}</b>${c.entidad || c.numero ? `<small class="muted"><br>${esc([c.entidad, c.numero].filter(Boolean).join(' · '))}</small>` : ''}${c.activa ? '' : ' <span class="badge b-CANCELADO">inactiva</span>'}</td>
+        <td>${FZ_TIPO[c.tipo]}</td><td>${esc(c.sucursal || '—')}</td>
+        <td>${c.origen === 'MP' ? `🔗 API de Mercado Pago${c.token_ok ? '' : ' <span class="cp-neg">(falta el token)</span>'}${c.sync_error ? `<br><small class="cp-neg">⚠️ ${esc(c.sync_error)}</small>` : c.sync_en ? `<br><small class="muted">Última: ${fmtFecha(c.sync_en)}</small>` : ''}` : '📄 Archivo del banco'}</td>
+        <td class="num">${c.cantidad}</td><td class="num"><b>${pesos2(c.saldo)}</b></td>
+        <td class="num nw">${c.origen === 'MP' ? `<button class="btn sec sm" data-sync="${c.id}">↻ Traer</button> ` : `<a class="btn sec sm" href="#/finanzas?t=imp&cuenta=${c.id}">⇪ Importar</a> `}<button class="btn ghost sm" data-ed="${c.id}">Editar</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="card fz-ayuda"><h3>¿Cómo se cargan los movimientos?</h3>
+        <p><b>📄 Bancos (Banco Provincia, Galicia, Nación…):</b> no tienen una API abierta para cuentas de empresa, así que bajás el extracto desde el home banking y lo subís en «Importar extracto». La app recuerda las columnas de cada banco y saltea lo repetido.</p>
+        <p><b>🔗 Mercado Pago:</b> con el token cargado en <a href="#/integraciones">Integraciones y claves</a>, trae solos los cobros (QR, Point, link, transferencias recibidas), la comisión de cada cobro y las devoluciones, cada 30 minutos. Si usás tiendas/cajas de MP, cada cobro va a su local.</p></div>`;
+    $('#fc-new').onclick = () => fzCuentaForm(C, null, body);
+    $$('[data-ed]', body).forEach((b) => (b.onclick = () => fzCuentaForm(C, C.cuentas.find((c) => c.id === Number(b.dataset.ed)), body)));
+    $$('[data-sync]', body).forEach((b) => (b.onclick = () => {
+      const m0 = modal(`<h2>Traer de Mercado Pago</h2><p class="muted">Se sincroniza sola cada 30 minutos con los últimos 3 días. Acá podés traer más para atrás.</p>
+        <div class="su-pres">${[[3, '3 días'], [30, '30 días'], [90, '3 meses'], [365, '1 año']].map(([d, t]) => `<button class="vp-cat" data-d="${d}">${t}</button>`).join('')}</div><p id="fs-st" class="muted"></p>`);
+      $$('[data-d]', m0).forEach((x) => (x.onclick = async () => {
+        $('#fs-st').textContent = 'Trayendo… puede tardar un poco'; $$('[data-d]', m0).forEach((y) => (y.disabled = true));
+        try { const r = await api('/api/fin/mp/sincronizar', { method: 'POST', body: { cuenta_id: Number(b.dataset.sync), dias: Number(x.dataset.d) } }); closeModal(); toast(`Listo: ${r.leidos} pagos revisados, ${r.nuevos} movimientos nuevos`); fzCuentas(body, await fzCfg(true)); }
+        catch (e) { $('#fs-st').innerHTML = `<span class="cp-neg">${esc(e.message)}</span>`; $$('[data-d]', m0).forEach((y) => (y.disabled = false)); }
+      }));
+    }));
+  }
+  function fzCuentaForm(C, c, body) {
+    c = c || { tipo: 'BANCO', origen: 'ARCHIVO', moneda: 'ARS', activa: true, mp_tiendas: {}, tiendas_vistas: [], saldo_inicial: 0 };
+    const tiendas = [...new Set([...Object.keys(c.mp_tiendas || {}), ...(c.tiendas_vistas || [])])];
+    const m0 = modal(`<h2>${c.id ? 'Editar cuenta' : 'Nueva cuenta'}</h2>
+      <div class="f"><label>Nombre</label><input id="cf-n" value="${esc(c.nombre || '')}" placeholder="Ej.: Banco Provincia · Cta. Cte. Galpón"></div>
+      <div class="row"><div class="f"><label>Tipo</label><select id="cf-t">${Object.entries(FZ_TIPO).map(([k, t]) => `<option value="${k}" ${c.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="f"><label>Entidad</label><input id="cf-e" value="${esc(c.entidad || '')}" placeholder="Banco Provincia, Mercado Pago…"></div></div>
+      <div class="row"><div class="f"><label>Número / CBU / alias</label><input id="cf-num" value="${esc(c.numero || '')}"></div>
+        <div class="f"><label>Local (si la cuenta es de uno solo)</label><select id="cf-s"><option value="">Varios / ninguno</option>${fzOpts(C.sucursales, c.sucursal_id)}</select></div></div>
+      <div class="f"><label>¿Cómo se cargan los movimientos?</label><select id="cf-o"><option value="ARCHIVO">Importando el archivo del banco</option>${C.tokens_mp.map((t) => `<option value="MP:${t.clave}" ${c.origen === 'MP' && c.mp_token === t.clave ? 'selected' : ''}>Automático con la API de ${esc(t.nombre)}${t.cargado ? '' : ' (token sin cargar)'}</option>`).join('')}</select></div>
+      <div id="cf-mp" ${c.origen === 'MP' ? '' : 'hidden'}><p class="muted">Si cobrás con QR o Point en tiendas/cajas de Mercado Pago, elegí el local de cada tienda (el número aparece cuando entran los primeros cobros).</p>
+        <div id="cf-tiendas">${tiendas.map((t) => `<div class="row fz-tienda"><div class="f"><label>Tienda</label><input value="${esc(t)}" data-tid></div><div class="f"><label>Local</label><select data-tsuc><option value="">—</option>${fzOpts(C.sucursales, c.mp_tiendas[t])}</select></div></div>`).join('')}</div>
+        <button class="btn ghost sm" id="cf-addt">+ Agregar tienda</button></div>
+      <div class="row"><div class="f"><label>Saldo inicial</label><input type="number" step="0.01" id="cf-si" value="${c.saldo_inicial || 0}"></div><div class="f"><label>…al día</label><input type="date" id="cf-sf" value="${c.saldo_fecha || ''}"></div></div>
+      <p class="stock-hint">El saldo de la cuenta = saldo inicial a esa fecha + los movimientos posteriores. Ponelo igual al saldo del banco el día anterior al primer extracto que importes.</p>
+      <label class="check"><input type="checkbox" id="cf-a" ${c.activa ? 'checked' : ''}> Cuenta activa</label>
+      <div class="form-actions">${c.id && !c.cantidad ? '<button class="btn ghost" id="cf-del">Borrar</button>' : ''}<button class="btn sec" data-close>Cancelar</button><button class="btn" id="cf-ok">Guardar</button></div>`);
+    $('#cf-o').onchange = () => { const mp = $('#cf-o').value.startsWith('MP'); $('#cf-mp').hidden = !mp; if (mp) { $('#cf-t').value = 'BILLETERA'; if (!$('#cf-e').value) $('#cf-e').value = 'Mercado Pago'; } };
+    $('#cf-addt').onclick = () => $('#cf-tiendas').insertAdjacentHTML('beforeend', `<div class="row fz-tienda"><div class="f"><label>Tienda</label><input data-tid placeholder="store_id"></div><div class="f"><label>Local</label><select data-tsuc><option value="">—</option>${fzOpts(C.sucursales, '')}</select></div></div>`);
+    $('#cf-ok').onclick = async () => {
+      const o = $('#cf-o').value, mp_tiendas = {};
+      $$('.fz-tienda', m0).forEach((r) => { const k = $('[data-tid]', r).value.trim(), v = $('[data-tsuc]', r).value; if (k && v) mp_tiendas[k] = Number(v); });
+      try {
+        await api('/api/fin/cuentas', { method: 'POST', body: { id: c.id, nombre: $('#cf-n').value, tipo: $('#cf-t').value, entidad: $('#cf-e').value, numero: $('#cf-num').value, sucursal_id: $('#cf-s').value || null,
+          origen: o.startsWith('MP') ? 'MP' : 'ARCHIVO', mp_token: o.startsWith('MP') ? o.slice(3) : null, mp_tiendas, saldo_inicial: Number($('#cf-si').value) || 0, saldo_fecha: $('#cf-sf').value || null, activa: $('#cf-a').checked } });
+        closeModal(); toast('Cuenta guardada'); fzCuentas(body, await fzCfg(true));
+      } catch (e) { toast(e.message, true); }
+    };
+    if ($('#cf-del')) $('#cf-del').onclick = async () => { try { await api(`/api/fin/cuentas/${c.id}`, { method: 'DELETE' }); closeModal(); fzCuentas(body, await fzCfg(true)); } catch (e) { toast(e.message, true); } };
+  }
+
+  // ----- Reglas -----
+  function fzReglas(body, C) {
+    const nom = (l, id) => (l.find((x) => x.id === id) || {}).nombre;
+    body.innerHTML = `<p class="muted">Si el texto del movimiento contiene lo que pongas, se clasifica solo al importarlo. Ej.: «AFIP» → Impuestos y tasas · «EDEN» → Servicios · «TRANSF» de tal CUIT → Proveedores. Se aplica la primera que coincide.</p>
+      <div class="toolbar"><button class="btn" id="fr-new">+ Nueva regla</button><button class="btn sec" id="fr-ap">Aplicar a lo ya cargado</button></div>
+      ${C.reglas.length ? `<div class="tbl-wrap"><table><thead><tr><th>Si el texto contiene</th><th>Cuenta</th><th>Solo</th><th>→ Categoría</th><th>→ Local</th><th></th></tr></thead><tbody>
+      ${C.reglas.map((r) => `<tr><td><b>${esc(r.texto)}</b></td><td>${esc(nom(C.cuentas, r.cuenta_id) || 'Todas')}</td><td>${r.signo > 0 ? 'Ingresos' : r.signo < 0 ? 'Egresos' : 'Todos'}</td><td>${esc(nom(C.categorias, r.categoria_id) || '—')}</td><td>${esc(nom(C.sucursales, r.sucursal_id) || '—')}</td>
+        <td class="num nw"><button class="btn ghost sm" data-ed="${r.id}">Editar</button><button class="btn ghost sm" data-del="${r.id}">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Todavía no hay reglas. También podés crearlas desde un movimiento: abrilo y tildá «Crear una regla».</div>'}`;
+    const form = (r) => {
+      r = r || { signo: 0 };
+      modal(`<h2>${r.id ? 'Editar regla' : 'Nueva regla'}</h2>
+        <div class="f"><label>Si la descripción, el nombre o la referencia contiene</label><input id="rf-t" value="${esc(r.texto || '')}" placeholder="Ej.: AFIP"></div>
+        <div class="row"><div class="f"><label>En la cuenta</label><select id="rf-c">${fzOpts(C.cuentas, r.cuenta_id, 'Todas')}</select></div>
+          <div class="f"><label>Solo</label><select id="rf-sg"><option value="0">Ingresos y egresos</option><option value="1" ${r.signo > 0 ? 'selected' : ''}>Ingresos</option><option value="-1" ${r.signo < 0 ? 'selected' : ''}>Egresos</option></select></div></div>
+        <div class="row"><div class="f"><label>→ Categoría</label><select id="rf-k">${fzOpts(C.categorias, r.categoria_id, '—')}</select></div><div class="f"><label>→ Local</label><select id="rf-s">${fzOpts(C.sucursales, r.sucursal_id, '—')}</select></div></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="rf-ok">Guardar</button></div>`);
+      $('#rf-ok').onclick = async () => {
+        try { await api('/api/fin/reglas', { method: 'POST', body: { id: r.id, texto: $('#rf-t').value, cuenta_id: $('#rf-c').value || null, signo: Number($('#rf-sg').value), categoria_id: $('#rf-k').value || null, sucursal_id: $('#rf-s').value || null } });
+          const a = await api('/api/fin/reglas/aplicar', { method: 'POST' }); closeModal(); toast(`Regla guardada · ${a.cambiados} movimientos clasificados`); fzReglas(body, await fzCfg(true)); }
+        catch (e) { toast(e.message, true); }
+      };
+    };
+    $('#fr-new').onclick = () => form();
+    $('#fr-ap').onclick = async () => { try { const a = await api('/api/fin/reglas/aplicar', { method: 'POST' }); toast(`${a.cambiados} movimientos clasificados`); } catch (e) { toast(e.message, true); } };
+    $$('[data-ed]', body).forEach((b) => (b.onclick = () => form(C.reglas.find((r) => r.id === Number(b.dataset.ed)))));
+    $$('[data-del]', body).forEach((b) => (b.onclick = async () => { try { await api(`/api/fin/reglas/${b.dataset.del}`, { method: 'DELETE' }); fzReglas(body, await fzCfg(true)); } catch (e) { toast(e.message, true); } }));
+  }
+
 
   boot();
 })();
