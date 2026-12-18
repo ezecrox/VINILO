@@ -4708,7 +4708,7 @@
           <div class="ig-val"><span class="badge ${c.ilegible ? 'b-CANCELADO' : ORIG[c.origen][1]}">${c.ilegible ? 'No se puede leer' : ORIG[c.origen][0]}</span>
             <span class="code">${c.secreto ? (c.fin ? `•••• ${esc(c.fin)}` : '') : esc(c.valor || '')}</span>
             ${c.origen === 'app' && c.por ? `<small class="muted">${esc(c.por)} · ${fmtFecha(c.en)}</small>` : ''}</div>
-          <div class="ig-acc"><button class="btn ghost sm" data-cambiar="${g.id}:${i}">${c.origen === 'falta' ? 'Cargar' : 'Cambiar'}</button>${c.origen === 'app' ? `<button class="btn ghost sm" data-quitar="${g.id}:${i}" title="${c.hay_render ? 'Vuelve a usar el valor de Render' : 'Queda sin cargar'}">Quitar</button>` : ''}</div>
+          <div class="ig-acc">${c.secreto && c.origen !== 'falta' ? `<button class="btn ghost sm" data-ver="${g.id}:${i}" title="Ver la clave completa">👁 Ver</button>` : ''}<button class="btn ghost sm" data-cambiar="${g.id}:${i}">${c.origen === 'falta' ? 'Cargar' : 'Cambiar'}</button>${c.origen === 'app' ? `<button class="btn ghost sm" data-quitar="${g.id}:${i}" title="${c.hay_render ? 'Vuelve a usar el valor de Render' : 'Queda sin cargar'}">Quitar</button>` : ''}</div>
         </div>`).join('')}</div></section>`).join('')}</div>
       <details class="card mt" id="ig-hist"><summary><b>Historial de cambios</b></summary><div id="ig-hl"><p class="muted">Cargando…</p></div></details>`;
     const campo = (k) => { const [g, i] = k.split(':'); const gr = d.grupos.find((x) => x.id === g); return { g: gr, c: gr.campos[Number(i)] }; };
@@ -4735,6 +4735,28 @@
       $('#ig-v', m).focus();
       $('#ig-ok', m).onclick = (e) => { e.currentTarget.disabled = true; guardar({ clave: c.clave, valor: $('#ig-v', m).value, password: $('#ig-pw', m).value }, m); };
     }));
+    $$('[data-ver]').forEach((b) => (b.onclick = () => {
+      const { g, c } = campo(b.dataset.ver);
+      const m = modal(`<h2>Ver «${esc(c.nombre)}»</h2><p class="muted">${esc(g.nombre)} · Queda anotado en el historial que la miraste.</p>
+        <div id="iv-paso1"><div class="f"><label>Tu contraseña de la app</label><input type="password" id="ig-pw" autocomplete="current-password"></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="ig-ok">Mostrar</button></div></div>
+        <div id="iv-paso2" hidden><div class="f"><label>Valor <small class="muted" id="iv-or"></small></label><textarea id="iv-v" class="code" rows="3" readonly spellcheck="false"></textarea></div>
+        <p class="stock-hint" id="iv-t">Se oculta en 30 segundos.</p><div class="form-actions"><button class="btn sec" id="iv-cp">Copiar</button><button class="btn" data-close>Listo</button></div></div>`);
+      const pedir = async (e) => {
+        if (e) e.currentTarget.disabled = true;
+        try {
+          const r = await api('/api/parametros/ver', { method: 'POST', body: { clave: c.clave, password: $('#ig-pw', m).value } });
+          $('#iv-paso1', m).hidden = true; $('#iv-paso2', m).hidden = false;
+          const ta = $('#iv-v', m); ta.value = r.valor; ta.rows = Math.min(14, Math.max(2, r.valor.split('\n').length + 1)); ta.focus(); ta.select();
+          $('#iv-or', m).textContent = r.origen === 'app' ? '(cargado en la app)' : '(de Render)';
+          $('#iv-cp', m).onclick = async () => { try { await navigator.clipboard.writeText(r.valor); toast('Copiado'); } catch (_) { ta.select(); document.execCommand('copy'); toast('Copiado'); } };
+          let seg = 30; const tm = setInterval(() => { seg--; if (!document.body.contains(ta)) return clearInterval(tm); $('#iv-t', m).textContent = `Se oculta en ${seg} segundos.`; if (seg <= 0) { clearInterval(tm); ta.value = ''; closeModal(); } }, 1000);
+        } catch (er) { toast(er.message, true); const bt = $('#ig-ok', m); if (bt) bt.disabled = false; }
+      };
+      $('#ig-ok', m).onclick = pedir;
+      $('#ig-pw', m).onkeydown = (e) => { if (e.key === 'Enter') pedir(); };
+      $('#ig-pw', m).focus();
+    }));
     $$('[data-quitar]').forEach((b) => (b.onclick = () => {
       const { c } = campo(b.dataset.quitar);
       const m = modal(`<h2>Quitar «${esc(c.nombre)}»</h2><p>${c.hay_render ? 'La app vuelve a usar el valor que está cargado en Render.' : 'Queda sin cargar: lo que dependa de este valor deja de funcionar.'}</p>
@@ -4745,7 +4767,7 @@
     $('#ig-hist').addEventListener('toggle', async (e) => {
       if (!e.target.open) return;
       const h = await api('/api/parametros/historial');
-      $('#ig-hl').innerHTML = h.length ? `<div class="tbl-wrap"><table><thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Detalle</th></tr></thead><tbody>${h.map((x) => `<tr><td>${fmtFecha(x.en)}</td><td>${esc(x.por || '—')}</td><td>${esc(x.grupo)} · ${esc(x.nombre)} <span class="badge ${x.accion === 'QUITADO' ? 'b-CANCELADO' : 'b-APROBADA'}">${x.accion === 'QUITADO' ? 'Quitado' : 'Cambiado'}</span></td><td class="muted">${esc(x.detalle || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hubo cambios.</p>';
+      $('#ig-hl').innerHTML = h.length ? `<div class="tbl-wrap"><table><thead><tr><th>Cuándo</th><th>Quién</th><th>Qué</th><th>Detalle</th></tr></thead><tbody>${h.map((x) => `<tr><td>${fmtFecha(x.en)}</td><td>${esc(x.por || '—')}</td><td>${esc(x.grupo)} · ${esc(x.nombre)} <span class="badge ${x.accion === 'QUITADO' ? 'b-CANCELADO' : x.accion === 'VISTO' ? 'b-BORRADOR' : 'b-APROBADA'}">${x.accion === 'QUITADO' ? 'Quitado' : x.accion === 'VISTO' ? 'Vista' : 'Cambiado'}</span></td><td class="muted">${esc(x.detalle || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hubo cambios.</p>';
     });
   };
 

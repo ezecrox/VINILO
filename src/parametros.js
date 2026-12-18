@@ -177,6 +177,21 @@ module.exports = function registrarParametros({ route, query, fail, verifyPasswo
     return { ok: true, reinicio: !!c.reinicio };
   });
 
+  // Ver una clave completa: pide la contraseña y queda en el historial
+  route('POST', '/api/parametros/ver', async ({ user, body }) => {
+    soloAdmin(user);
+    const c = CAMPOS.get(String(body.clave || '')); if (!c) fail(400, 'Ajuste desconocido');
+    const { rows: u } = await query('SELECT password_hash FROM usuarios WHERE id = $1', [user.id]);
+    if (!u.length || !verifyPassword(String(body.password || ''), u[0].password_hash)) fail(400, 'Tu contraseña no es correcta');
+    const { rows } = await query('SELECT valor, secreto FROM app_parametros WHERE clave = $1', [c.clave]);
+    let valor = null, origen = 'falta';
+    if (rows.length) { valor = isT(rows[0].secreto) ? descifrar(rows[0].valor) : rows[0].valor; origen = 'app'; if (valor == null) fail(400, 'Esta clave se guardó con otra llave y no se puede leer: volvé a cargarla'); }
+    else if (ORIGINAL[c.clave]) { valor = ORIGINAL[c.clave]; origen = 'render'; }
+    if (valor == null) fail(404, 'No hay ningún valor cargado');
+    await query('INSERT INTO app_parametros_log (clave, accion, usuario_id, detalle) VALUES ($1, $2, $3, $4)', [c.clave, 'VISTO', user.id, origen === 'app' ? 'Valor de la app' : 'Valor de Render']);
+    return { valor, origen };
+  });
+
   route('POST', '/api/parametros/probar', async ({ user, body }) => {
     soloAdmin(user);
     const f = PRUEBAS[String(body.grupo || '')]; if (!f) fail(400, 'Integración desconocida');
