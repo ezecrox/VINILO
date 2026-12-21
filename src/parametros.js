@@ -34,10 +34,11 @@ const GRUPOS = [
     { clave: 'ARCA_CERT', nombre: 'Certificado (.crt / .pem)', secreto: true, tipo: 'archivo' },
     { clave: 'ARCA_KEY', nombre: 'Clave privada (.key)', secreto: true, tipo: 'archivo' },
   ] },
-  { id: 'ia', nombre: 'Inteligencia artificial (Anthropic)', desc: 'Lectura de tickets de gastos y Vinilito.', campos: [
+  { id: 'ia', nombre: 'Inteligencia artificial (Anthropic)', desc: 'Lectura de tickets de gastos, Vinilito y el informe semanal del agente.', campos: [
     { clave: 'ANTHROPIC_API_KEY', nombre: 'API key', secreto: true },
     { clave: 'GASTOS_MODEL', nombre: 'Modelo para leer tickets', ayuda: 'Vacío = el que trae la app' },
     { clave: 'VINILITO_MODEL', nombre: 'Modelo de Vinilito', ayuda: 'Vacío = el que trae la app' },
+    { clave: 'INFORME_MODEL', nombre: 'Modelo del informe semanal', ayuda: 'Vacío = claude-opus-5-5' },
   ] },
   { id: 'clima', nombre: 'Clima', desc: 'Pronóstico de la noche en el Inicio.', campos: [
     { clave: 'CLIMA_CIUDAD', nombre: 'Ciudad', ayuda: 'Ej.: Junín (Bs. As.)' },
