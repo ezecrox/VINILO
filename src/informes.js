@@ -233,18 +233,28 @@ Reglas:
 
   async function llamarAgente(datos) {
     if (!process.env.ANTHROPIC_API_KEY) throw new Error('Falta la clave de Claude (ANTHROPIC_API_KEY) en Integraciones y claves');
-    const r = await fetch(API_URL(), {
-      method: 'POST', signal: AbortSignal.timeout(8 * 60e3),
-      headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODELO(), max_tokens: 16000, system: SISTEMA,
-        tools: [{ name: 'entregar_informe', description: 'Entrega el informe semanal terminado', input_schema: ESQUEMA }], tool_choice: { type: 'tool', name: 'entregar_informe' },
-        messages: [{ role: 'user', content: `Estos son los datos de la semana del ${datos.periodo.desde} al ${datos.periodo.hasta} (hoy es ${hoyAR()}). Escribí el informe y entregalo con la herramienta.\n\n${JSON.stringify(datos)}` }] }),
-    });
-    const j = await r.json().catch(() => null);
-    if (!r.ok) throw new Error(`Claude respondió HTTP ${r.status}${j && j.error ? ': ' + j.error.message : ''}`);
-    const blk = (j.content || []).find((c) => c.type === 'tool_use');
-    if (!blk) throw new Error('El agente no devolvió el informe');
-    return { informe: blk.input, tokens: j.usage || null, modelo: j.model || MODELO() };
+    // Sin tool_choice forzado (algunos modelos no lo aceptan): se pide la herramienta y, si contesta en texto, se le vuelve a pedir.
+    const messages = [{ role: 'user', content: `Estos son los datos de la semana del ${datos.periodo.desde} al ${datos.periodo.hasta} (hoy es ${hoyAR()}). Analizalos y entregá el informe llamando a la herramienta entregar_informe (no lo escribas como texto).\n\n${JSON.stringify(datos)}` }];
+    const uso = { input_tokens: 0, output_tokens: 0 }; let modelo = MODELO();
+    for (let intento = 0; intento < 3; intento++) {
+      const r = await fetch(API_URL(), {
+        method: 'POST', signal: AbortSignal.timeout(10 * 60e3),
+        headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: MODELO(), max_tokens: 20000, system: SISTEMA, tools: [{ name: 'entregar_informe', description: 'Entrega el informe semanal terminado. Es la única forma de entregarlo.', input_schema: ESQUEMA }], messages }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(`Claude respondió HTTP ${r.status}${j && j.error ? ': ' + j.error.message : ''}`);
+      modelo = j.model || modelo;
+      if (j.usage) { uso.input_tokens += n(j.usage.input_tokens); uso.output_tokens += n(j.usage.output_tokens); }
+      const blk = (j.content || []).find((c) => c.type === 'tool_use' && c.name === 'entregar_informe');
+      if (blk && blk.input && blk.input.resumen_ejecutivo) return { informe: blk.input, tokens: uso, modelo };
+      if (j.stop_reason === 'max_tokens') throw new Error('El informe quedó demasiado largo y se cortó: volvé a intentar');
+      messages.push({ role: 'assistant', content: j.content });
+      const tu = (j.content || []).filter((c) => c.type === 'tool_use');
+      messages.push({ role: 'user', content: tu.length ? tu.map((c) => ({ type: 'tool_result', tool_use_id: c.id, is_error: true, content: 'Falta completar el informe: llamá a entregar_informe con todos los campos obligatorios.' }))
+        : 'Ahora entregá el informe completo llamando a la herramienta entregar_informe.' });
+    }
+    throw new Error('El agente no devolvió el informe');
   }
 
   async function generar(desde, { origen = 'MANUAL', usuario = null } = {}) {
