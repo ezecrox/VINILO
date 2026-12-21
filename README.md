@@ -607,3 +607,10 @@ Permiso `whatsapp`. Un número por local (`wa_numeros.phone_number_id`), con la 
 - **Persona**: si alguien contesta desde el celular (coexistencia, eco) o desde la app, el agente se calla en ese chat por `pausa_horas`. Botón para devolverlo al agente.
 - **Avisos al cliente**: cuando el local acepta/rechaza el pedido o cambia la reserva hecha por WhatsApp, se le escribe por el mismo chat.
 - **Simulador** (`POST /api/wa/probar`): chatear con el agente sin WhatsApp; no guarda reservas ni pedidos.
+
+## Vinilito en modo administrador
+
+Para usuarios ADMIN (y con clave de Claude) Vinilito accede a toda la app (`src/vinilito/agente.js`, modelo `VINILITO_ADMIN_MODEL`, por defecto `claude-sonnet-5-5`):
+- `ver_tablas` / `consultar_base`: SQL SELECT en una transacción de solo lectura (15 s, hasta 200 filas); no deja leer contraseñas, tokens ni claves.
+- `buscar_funciones` / `ver_funcion` / `usar_funcion`: usa las rutas de la API con el usuario que pregunta (`ejecutarRuta` en server.js). Las GET se ejecutan; las que cambian datos quedan como botón «Confirmar» en el chat (`POST /api/vinilito/confirmar/:id`, misma persona, 20 min). Bloqueadas: login, parámetros/claves, reseteo, contraseñas, ver como, webhooks.
+- El resto de los usuarios sigue con el Vinilito de siempre (solo lectura de stock, pedidos y tareas).

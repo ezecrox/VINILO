@@ -33,7 +33,7 @@ const routes = [];
 function route(method, pattern, handler, { auth = true } = {}) {
   const keys = [];
   const regex = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '/?$');
-  routes.push({ method, regex, keys, handler, auth });
+  routes.push({ method, pattern, regex, keys, handler, auth });
 }
 
 function sendJson(res, status, data) {
@@ -1050,7 +1050,28 @@ require('./src/consumo_personal')({ route, query, fail, permitir, toInt, str, is
 const { calcularTareas } = require('./src/tareas');
 
 // ---------- Vinilito (asistente) ----------
-require('./src/vinilito/agente')({ route, query, fail, calcularTareas, fudo, sqlAlm, sqlProdSuc });
+// Ejecuta una ruta de la API desde adentro (Vinilito en modo administrador), con el usuario que la pide
+async function ejecutarRuta(method, ruta, body, user) {
+  const url = new URL(ruta, 'http://localhost');
+  for (const r of routes) {
+    if (r.method !== method) continue;
+    const m = r.regex.exec(url.pathname); if (!m) continue;
+    const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+    const req = { method, headers: { 'user-agent': 'Vinilito', 'x-forwarded-for': '127.0.0.1' }, socket: { remoteAddress: '127.0.0.1' }, rawBody: Buffer.from(JSON.stringify(body || {})) };
+    try {
+      const data = await r.handler({ req, url, params, body: body || {}, user });
+      if (data && data.__raw) return { ok: true, nota: 'La función devuelve un archivo; abrila desde la pantalla correspondiente.' };
+      return { ok: true, datos: data };
+    } catch (err) {
+      if (err instanceof HttpError) return { error: err.message, status: err.status };
+      if (err && err.code === '23514') return { error: 'La operación dejaría stock negativo o datos inválidos' };
+      return { error: err.message || 'Error interno' };
+    }
+  }
+  return { error: 'No existe esa función (método o ruta)', status: 404 };
+}
+const listarRutas = () => routes.filter((r) => r.auth).map((r) => ({ metodo: r.method, ruta: r.pattern, handler: r.handler }));
+require('./src/vinilito/agente')({ route, query, fail, calcularTareas, fudo, sqlAlm, sqlProdSuc, ejecutarRuta, listarRutas });
 
 // ---------- Producción ----------
 require('./src/produccion')({ route, query, tx, fail, permitir, permitirAlguno, almacenActivo, exigirAlmacen, isTrue, toInt, str, veAlmacen, sqlProdSuc });

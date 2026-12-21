@@ -138,13 +138,79 @@ async function ejecutarTool(nombre, input, D) {
   }
 }
 
-async function responderConClaude(mensaje, historial, D, user) {
+// ---------- Modo administrador: toda la app ----------
+// Lee cualquier dato con SQL de solo lectura y usa cualquier función de la app (las rutas de la API).
+// Lo que cambia algo NO se ejecuta solo: queda como acción para confirmar con un botón en el chat.
+const BLOQUEADAS = /^\/api\/(login|logout|parametros|admin\/reseteo|reseteo|vinilito|me\/password|wa\/webhook|push\/|pos\/config\/:\w+\/token|usuarios\/:\w+\/(password|clave|ver-como))/;
+const ADMIN_TOOLS = [
+  { name: 'ver_tablas', description: 'Tablas de la base de datos de la app y sus columnas. Sin "buscar" devuelve solo los nombres de todas las tablas; con "buscar" (parte del nombre) devuelve las columnas y tipos de las que coinciden.',
+    input_schema: { type: 'object', properties: { buscar: { type: 'string' } } } },
+  { name: 'consultar_base', description: 'Ejecuta UNA consulta SQL SELECT (PostgreSQL) de solo lectura sobre la base de la app y devuelve hasta 200 filas. Usala para cualquier pregunta sobre datos: ventas, gastos, sueldos, fichadas, reservas, stock, proveedores, finanzas, etc. Fechas en zona America/Argentina/Buenos_Aires.',
+    input_schema: { type: 'object', required: ['sql'], properties: { sql: { type: 'string' } } } },
+  { name: 'buscar_funciones', description: 'Busca funciones de la app (rutas de la API) por parte de la ruta, p. ej. "reservas", "gastos", "stock", "sueldos". Devuelve método y ruta.',
+    input_schema: { type: 'object', required: ['buscar'], properties: { buscar: { type: 'string' } } } },
+  { name: 'ver_funcion', description: 'Muestra el código de una función de la app para saber qué datos espera y qué devuelve, antes de usarla.',
+    input_schema: { type: 'object', required: ['metodo', 'ruta'], properties: { metodo: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }, ruta: { type: 'string', description: 'Tal como la devuelve buscar_funciones, con :parametros' } } } },
+  { name: 'usar_funcion', description: 'Usa una función de la app. Las GET se ejecutan y devuelven datos. Las que cambian algo (POST/PUT/PATCH/DELETE) NO se ejecutan: quedan como botón de confirmación para el usuario; describí en "resumen" qué va a pasar, en castellano y con los datos concretos.',
+    input_schema: { type: 'object', required: ['metodo', 'ruta'], properties: { metodo: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }, ruta: { type: 'string', description: 'Ruta real con los valores puestos y la query si hace falta, p. ej. /api/reservas/15 o /api/gastos?desde=2026-12-01' }, datos: { type: 'object', description: 'Cuerpo JSON para POST/PUT/PATCH' }, resumen: { type: 'string', description: 'Qué va a hacer, para el botón de confirmación' } } } },
+];
+const pendientes = new Map(); // id → acción para confirmar
+const esAdmin = (user) => user && user.rol === 'ADMIN' && !user.ver_como;
+
+async function ejecutarAdmin(nombre, input, ctx) {
+  const { pool } = require('../db');
+  const { user, ejecutarRuta, listarRutas, acciones } = ctx;
+  if (nombre === 'ver_tablas') {
+    if (!input.buscar) { const { rows } = await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"); return { tablas: rows.map((r) => r.table_name) }; }
+    const { rows } = await pool.query("SELECT table_name, string_agg(column_name || ' ' || data_type, ', ' ORDER BY ordinal_position) AS columnas FROM information_schema.columns WHERE table_schema = 'public' AND table_name ILIKE $1 GROUP BY 1 ORDER BY 1 LIMIT 25", [`%${input.buscar}%`]);
+    return { tablas: rows };
+  }
+  if (nombre === 'consultar_base') {
+    const sql = String(input.sql || '').trim().replace(/;+\s*$/, '');
+    if (!/^(select|with)\b/i.test(sql) || /;/.test(sql)) return { error: 'Solo una consulta SELECT, sin punto y coma en el medio.' };
+    if (/\b(password|pass_hash|password_hash|token|secreto|valor_cifrado)\b/i.test(sql) && /\b(usuarios|app_parametros|sesiones)\b/i.test(sql)) return { error: 'No se pueden leer contraseñas, tokens ni claves.' };
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN READ ONLY'); await c.query("SET LOCAL statement_timeout = '15s'"); await c.query("SET LOCAL TIME ZONE 'America/Argentina/Buenos_Aires'");
+      const r = await c.query(sql);
+      return { filas: r.rows.slice(0, 200), total_filas: r.rows.length, recortado: r.rows.length > 200 };
+    } catch (e) { return { error: e.message }; } finally { await c.query('ROLLBACK').catch(() => {}); c.release(); }
+  }
+  if (nombre === 'buscar_funciones') {
+    const b = String(input.buscar || '').toLowerCase();
+    return { funciones: listarRutas().filter((r) => r.ruta.toLowerCase().includes(b) && !BLOQUEADAS.test(r.ruta)).slice(0, 60).map((r) => `${r.metodo} ${r.ruta}`) };
+  }
+  if (nombre === 'ver_funcion') {
+    const r = listarRutas().find((x) => x.metodo === input.metodo && x.ruta === input.ruta);
+    if (!r) return { error: 'No existe esa función. Buscala con buscar_funciones.' };
+    if (BLOQUEADAS.test(r.ruta)) return { error: 'Esa función no se puede usar desde Vinilito.' };
+    return { codigo: String(r.handler).slice(0, 6000) };
+  }
+  if (nombre === 'usar_funcion') {
+    const metodo = String(input.metodo || 'GET').toUpperCase(), ruta = String(input.ruta || '');
+    if (!ruta.startsWith('/api/')) return { error: 'La ruta tiene que empezar con /api/' };
+    const pat = listarRutas().find((x) => x.metodo === metodo && new RegExp('^' + x.ruta.replace(/:(\w+)/g, '[^/]+') + '/?$').test(ruta.split('?')[0]));
+    if (!pat) return { error: 'No existe esa función (método o ruta). Buscala con buscar_funciones.' };
+    if (BLOQUEADAS.test(pat.ruta)) return { error: 'Esa función no se puede usar desde Vinilito: hacelo desde su pantalla.' };
+    if (metodo === 'GET') { const r = await ejecutarRuta('GET', ruta, null, user); const txt = JSON.stringify(r); return txt.length > 15000 ? { ...r, datos: undefined, recortado: true, muestra: txt.slice(0, 15000) } : r; }
+    const id = require('crypto').randomBytes(8).toString('hex');
+    pendientes.set(id, { uid: user.id, metodo, ruta, datos: input.datos || {}, resumen: String(input.resumen || `${metodo} ${ruta}`).slice(0, 300), vence: Date.now() + 20 * 60e3 });
+    for (const [k, v] of pendientes) if (v.vence < Date.now()) pendientes.delete(k);
+    acciones.push({ id, resumen: pendientes.get(id).resumen });
+    return { pendiente: true, nota: 'Quedó un botón para que el usuario confirme. No digas que ya está hecho: decile que lo confirme con el botón.' };
+  }
+  return { error: 'Herramienta desconocida' };
+}
+
+async function responderConClaude(mensaje, historial, D, user, ctx = {}) {
+  const admin = esAdmin(user) && ctx.ejecutarRuta;
+  const accionesAdmin = [];
   const almVis = (await D.almacenes()).map((a) => a.nombre).join(', ');
   const system = `Sos Vinilito, el asistente de "VINILO APP" (bar Vinilo y El Galpón Vinilo, Junín). Personaje: un mozo simpático con cara de pizza.
 Hablás en español rioplatense, breve y claro, con algún toque de humor de mozo pero sin exagerar. Fecha y hora actual: ${new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}.
 Usuario: ${user.nombre} (rol ${user.rol_nombre || user.rol}). Almacenes que puede ver: ${almVis || 'ninguno'}.
 Reglas: respondé SOLO con datos obtenidos de las herramientas; nunca inventes cantidades. Si una herramienta devuelve error de permisos, decilo amablemente.
-Sos de solo lectura: no podés registrar ni modificar nada; si te piden una acción, indicá en qué pantalla hacerlo (Recepción, Transferencia, Consumo, Notas de pedido, Pedidos a proveedores, Consumos desde Fudo, Stock por almacén).
+${admin ? `MODO ADMINISTRADOR: tenés acceso a TODA la app. Para preguntas sobre cualquier dato (ventas, gastos, sueldos, liquidaciones, fichadas, reservas, clientes, proveedores, bancos, informes, WhatsApp, stock, costos, etc.) mirá las tablas con ver_tablas y consultá con consultar_base (SQL de solo lectura). Para hacer algo en la app (crear, modificar, aprobar, anular), buscá la función con buscar_funciones, mirá qué datos espera con ver_funcion y usala con usar_funcion: lo que cambia datos queda como botón para que el usuario lo confirme; no digas que está hecho hasta que lo confirme. Antes de proponer un cambio, verificá los datos (ids, nombres) con consultas. Montos en pesos argentinos con separador de miles.` : 'Sos de solo lectura: no podés registrar ni modificar nada; si te piden una acción, indicá en qué pantalla hacerlo (Recepción, Transferencia, Consumo, Notas de pedido, Pedidos a proveedores, Consumos desde Fudo, Stock por almacén).'}
 Si un producto coincide con varios, mostralos todos. Formato: texto corto, listas con "- " y **negrita** para cantidades clave. No uses tablas ni títulos.`;
   const messages = [
     ...historial.slice(-8).map((h) => ({ role: h.rol === 'yo' ? 'user' : 'assistant', content: String(h.texto).slice(0, 2000) })),
@@ -152,12 +218,12 @@ Si un producto coincide con varios, mostralos todos. Formato: texto corto, lista
   ];
   // la conversación debe empezar con el usuario y alternar
   while (messages.length && messages[0].role !== 'user') messages.shift();
-  for (let vuelta = 0; vuelta < 6; vuelta++) {
+  for (let vuelta = 0; vuelta < (admin ? 14 : 6); vuelta++) {
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.VINILITO_MODEL || MODEL_DEF, max_tokens: 1024, system, tools: TOOLS, messages }),
-      signal: AbortSignal.timeout(45000),
+      body: JSON.stringify({ model: admin ? (process.env.VINILITO_ADMIN_MODEL || 'claude-sonnet-5-5') : (process.env.VINILITO_MODEL || MODEL_DEF), max_tokens: admin ? 2500 : 1024, system, tools: admin ? [...TOOLS, ...ADMIN_TOOLS] : TOOLS, messages }),
+      signal: AbortSignal.timeout(admin ? 90000 : 45000),
     });
     if (!res.ok) throw new Error(`Claude API HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
     const data = await res.json();
@@ -165,17 +231,17 @@ Si un producto coincide con varios, mostralos todos. Formato: texto corto, lista
     const usos = (data.content || []).filter((b) => b.type === 'tool_use');
     if (data.stop_reason !== 'tool_use' || !usos.length) {
       const texto = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
-      return { texto: texto || 'No encontré una respuesta. ¿Me lo preguntás de otra forma?' };
+      return { texto: texto || 'No encontré una respuesta. ¿Me lo preguntás de otra forma?', ...(accionesAdmin.length ? { confirmar: accionesAdmin } : {}) };
     }
     const resultados = [];
     for (const u of usos) {
       let out;
-      try { out = await ejecutarTool(u.name, u.input || {}, D); } catch (e) { out = { error: e.message }; }
-      resultados.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(out).slice(0, 12000), ...(out && out.error ? { is_error: true } : {}) });
+      try { out = admin && ADMIN_TOOLS.some((t) => t.name === u.name) ? await ejecutarAdmin(u.name, u.input || {}, { ...ctx, user, acciones: accionesAdmin }) : await ejecutarTool(u.name, u.input || {}, D); } catch (e) { out = { error: e.message }; }
+      resultados.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(out).slice(0, admin ? 20000 : 12000), ...(out && out.error ? { is_error: true } : {}) });
     }
     messages.push({ role: 'user', content: resultados });
   }
-  return { texto: 'Me enredé buscando la respuesta 😅. ¿Probás con una pregunta más concreta?' };
+  return { texto: 'Me enredé buscando la respuesta 😅. ¿Probás con una pregunta más concreta?', ...(accionesAdmin.length ? { confirmar: accionesAdmin } : {}) };
 }
 
 // Límite simple para el modo Claude: 30 consultas cada 10 minutos por usuario
@@ -188,8 +254,20 @@ function permitidoLLM(uid) {
   return true;
 }
 
-module.exports = function registrarVinilito({ route, query, fail, calcularTareas, fudo, sqlAlm, sqlProdSuc }) {
-  route('GET', '/api/vinilito', async () => ({ modo: llmDisponible() ? 'claude' : 'reglas', ejemplos: EJEMPLOS }));
+module.exports = function registrarVinilito({ route, query, fail, calcularTareas, fudo, sqlAlm, sqlProdSuc, ejecutarRuta, listarRutas }) {
+  const EJ_ADMIN = ['¿Cuánto vendimos ayer en cada local?', '¿Qué gastos sin categoría hay este mes?', '¿Quién fichó hoy en el Galpón?', 'Mostrame las reservas de mañana', '¿Cuánto llevamos pagado en sueldos este mes?', 'Confirmá la reserva de López del sábado'];
+  route('GET', '/api/vinilito', async ({ user }) => ({ modo: llmDisponible() ? 'claude' : 'reglas', admin: esAdmin(user) && llmDisponible(), ejemplos: esAdmin(user) && llmDisponible() ? EJ_ADMIN : EJEMPLOS }));
+  // Confirmar una acción que propuso Vinilito (solo administradores, la misma persona, dentro de los 20 minutos)
+  route('POST', '/api/vinilito/confirmar/:id', async ({ user, params }) => {
+    if (!esAdmin(user)) fail(403, 'Solo para administradores');
+    const a = pendientes.get(params.id);
+    if (!a || a.uid !== user.id || a.vence < Date.now()) fail(410, 'Esa acción venció o ya se usó: pedímela de nuevo');
+    pendientes.delete(params.id);
+    const r = await ejecutarRuta(a.metodo, a.ruta, a.datos, user);
+    console.log(`Vinilito: ${user.nombre} confirmó ${a.metodo} ${a.ruta} → ${r.error ? 'error: ' + r.error : 'ok'}`);
+    return { ok: !r.error, error: r.error || null, resumen: a.resumen, datos: r.datos === undefined ? null : JSON.stringify(r.datos).slice(0, 600) };
+  });
+  route('POST', '/api/vinilito/descartar/:id', async ({ user, params }) => { const a = pendientes.get(params.id); if (a && a.uid === user.id) pendientes.delete(params.id); return { ok: true }; });
 
   route('POST', '/api/vinilito', async ({ user, body }) => {
     const mensaje = String(body.mensaje || '').trim().slice(0, 1000);
@@ -198,7 +276,7 @@ module.exports = function registrarVinilito({ route, query, fail, calcularTareas
     const D = crearDatos({ query, user, calcularTareas, fudo, sqlAlm, sqlProdSuc });
     if (llmDisponible() && permitidoLLM(user.id)) {
       try {
-        return { ...(await responderConClaude(mensaje, historial, D, user)), modo: 'claude' };
+        return { ...(await responderConClaude(mensaje, historial, D, user, { ejecutarRuta, listarRutas })), modo: 'claude' };
       } catch (e) {
         console.error('Vinilito (Claude) falló, uso reglas:', e.message);
       }

@@ -1236,3 +1236,6 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
   .wa-volver { display: inline-flex; } .wa-msg { max-width: 90%; }
 }
 .wa-env .btn { margin-right: 58px; }
+.vn-conf { margin-top: 8px; border: 1px solid #f0d98a; background: #fffbe9; border-radius: 10px; padding: 8px 10px; font-size: .86rem; display: flex; flex-direction: column; gap: 6px; }
+.vn-conf > div { display: flex; gap: 6px; }
+.vn-conf.hecha { background: #f4f6f8; border-color: var(--line); }

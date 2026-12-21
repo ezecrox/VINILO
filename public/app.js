@@ -7532,7 +7532,7 @@
 
 
   // ---------- Vinilito (asistente) ----------
-  const VN = { abierto: false, historial: [], modo: 'reglas', ejemplos: [] };
+  const VN = { abierto: false, historial: [], modo: 'reglas', ejemplos: [], admin: false };
   try { VN.historial = JSON.parse(sessionStorage.getItem('vinilito_hist') || '[]'); } catch (_) { VN.historial = []; }
   const guardarHist = () => { try { sessionStorage.setItem('vinilito_hist', JSON.stringify(VN.historial.slice(-30))); } catch (_) { /* sin storage */ } };
   // Markdown mínimo y seguro: **negrita** y listas con "- "
@@ -7568,7 +7568,7 @@
     $('#vn-limpiar').onclick = () => { VN.historial = []; guardarHist(); pintarVinilito(); };
     $('#vn-form').addEventListener('submit', (e) => { e.preventDefault(); preguntarVinilito($('#vn-in').value); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && VN.abierto) abrirVinilito(false); });
-    api('/api/vinilito').then((r) => { VN.modo = r.modo; VN.ejemplos = r.ejemplos; pintarVinilito(); }).catch(() => {});
+    api('/api/vinilito').then((r) => { VN.modo = r.modo; VN.ejemplos = r.ejemplos; VN.admin = !!r.admin; if (VN.admin) $('#vn-in').placeholder = 'Preguntame o pedime cualquier cosa de la app…'; pintarVinilito(); }).catch(() => {});
   }
   function abrirVinilito(si) {
     VN.abierto = si;
@@ -7579,14 +7579,25 @@
   function pintarVinilito(pensando = false) {
     const box = $('#vn-msgs');
     if (!box) return;
-    const saludo = { rol: 'vinilito', texto: `¡Hola ${S.user.nombre.split(' ')[0]}! Soy **Vinilito** 🍕. ¿Qué te traigo? Preguntame por stock, reposición, vencimientos, pedidos o consumos.` };
+    const saludo = { rol: 'vinilito', texto: VN.admin ? `¡Hola ${S.user.nombre.split(' ')[0]}! Soy **Vinilito** 🍕, en modo administrador: puedo consultar **todo** lo de la app (ventas, gastos, sueldos, fichadas, reservas, bancos, stock…) y hacer cosas por vos. Lo que cambie datos te lo dejo con un botón para que lo confirmes.` : `¡Hola ${S.user.nombre.split(' ')[0]}! Soy **Vinilito** 🍕. ¿Qué te traigo? Preguntame por stock, reposición, vencimientos, pedidos o consumos.` };
     box.innerHTML = [saludo, ...VN.historial].map((m) => `<div class="vn-m ${m.rol === 'yo' ? 'yo' : 'vn'}">${m.rol === 'yo' ? '' : '<img src="/vinilito-cara.svg" alt="">'}
-      <div class="vn-b">${m.rol === 'yo' ? `<p>${esc(m.texto)}</p>` : mdLite(m.texto)}${(m.acciones || []).map((a) => `<a class="vn-acc" href="${esc(a.link)}">${esc(a.texto)} →</a>`).join('')}</div></div>`).join('')
+      <div class="vn-b">${m.rol === 'yo' ? `<p>${esc(m.texto)}</p>` : mdLite(m.texto)}${(m.acciones || []).map((a) => `<a class="vn-acc" href="${esc(a.link)}">${esc(a.texto)} →</a>`).join('')}
+      ${(m.confirmar || []).map((c) => `<div class="vn-conf ${c.estado ? 'hecha' : ''}" data-conf="${esc(c.id)}"><span>⚠️ ${esc(c.resumen)}</span>${c.estado ? `<b>${c.estado === 'ok' ? '✔ Hecho' : c.estado === 'no' ? 'Descartado' : '✕ ' + esc(c.estado)}</b>` : '<div><button type="button" class="btn sm" data-si>Confirmar</button><button type="button" class="btn ghost sm" data-no>Descartar</button></div>'}</div>`).join('')}</div></div>`).join('')
       + (pensando ? '<div class="vn-m vn"><img src="/vinilito-cara.svg" alt=""><div class="vn-b vn-typing"><span></span><span></span><span></span></div></div>' : '');
     box.scrollTop = box.scrollHeight;
     $('#vn-chips').innerHTML = VN.historial.length ? '' : (VN.ejemplos || []).slice(0, 4).map((e) => `<button type="button" class="vn-chip">${esc(e)}</button>`).join('');
     $$('#vn-chips .vn-chip').forEach((c) => c.addEventListener('click', () => preguntarVinilito(c.textContent)));
     $$('#vn-msgs .vn-acc').forEach((a) => a.addEventListener('click', () => { if (window.innerWidth < 860) abrirVinilito(false); }));
+    $$('#vn-msgs [data-conf]').forEach((d) => {
+      const c = VN.historial.flatMap((m) => m.confirmar || []).find((x) => x.id === d.dataset.conf); if (!c || c.estado) return;
+      const si = d.querySelector('[data-si]'), no = d.querySelector('[data-no]');
+      si.onclick = async () => { si.disabled = no.disabled = true; si.textContent = 'Haciendo…';
+        try { const r = await api(`/api/vinilito/confirmar/${c.id}`, { method: 'POST' }); c.estado = r.ok ? 'ok' : (r.error || 'error');
+          VN.historial.push({ rol: 'vinilito', texto: r.ok ? `Listo ✅ ${c.resumen}` : `No se pudo 😬: ${r.error}` }); }
+        catch (e) { c.estado = e.message; VN.historial.push({ rol: 'vinilito', texto: `No se pudo 😬: ${e.message}` }); }
+        guardarHist(); pintarVinilito(); };
+      no.onclick = () => { c.estado = 'no'; api(`/api/vinilito/descartar/${c.id}`, { method: 'POST' }).catch(() => {}); guardarHist(); pintarVinilito(); };
+    });
     $('#vn-modo').textContent = VN.modo === 'claude' ? 'Tu mozo de almacén · con IA' : 'Tu mozo de almacén';
   }
   async function preguntarVinilito(txt) {
@@ -7598,7 +7609,7 @@
     pintarVinilito(true);
     try {
       const r = await api('/api/vinilito', { method: 'POST', body: { mensaje: txt, historial: previo } });
-      VN.historial.push({ rol: 'vinilito', texto: r.texto, acciones: r.acciones || [] });
+      VN.historial.push({ rol: 'vinilito', texto: r.texto, acciones: r.acciones || [], confirmar: r.confirmar || [] });
     } catch (err) {
       VN.historial.push({ rol: 'vinilito', texto: `Uy, se me cayó la bandeja 😬: ${err.message}` });
     }
