@@ -25,10 +25,13 @@ const GRUPOS = [
     { clave: 'MP_ACCESS_TOKEN', nombre: 'Access token de producción · Galpón', secreto: true, ayuda: 'Mercado Pago Developers → Tus integraciones → tu aplicación → Credenciales de producción' },
     { clave: 'MP_ACCESS_TOKEN_BAR', nombre: 'Access token de producción · Bar', secreto: true, ayuda: 'Solo si el Bar tiene otra cuenta de Mercado Pago' },
   ] },
-  { id: 'whatsapp', nombre: 'WhatsApp Business', desc: 'Avisos automáticos por WhatsApp (Cloud API de Meta).', campos: [
+  { id: 'whatsapp', nombre: 'WhatsApp Business', desc: 'Avisos automáticos y agente que contesta a los clientes (Cloud API de Meta). Los números de cada local se cargan en WhatsApp → Configuración.', campos: [
     { clave: 'WHATSAPP_TOKEN', nombre: 'Token permanente', secreto: true },
     { clave: 'WHATSAPP_PHONE_ID', nombre: 'Phone number ID' },
     { clave: 'WHATSAPP_LANG', nombre: 'Idioma de las plantillas', ayuda: 'Ej.: es_AR' },
+    { clave: 'WA_APP_SECRET', nombre: 'Clave secreta de la app (App Secret)', secreto: true, ayuda: 'Agente de WhatsApp: comprueba que los mensajes que llegan vienen de Meta' },
+    { clave: 'WA_VERIFY_TOKEN', nombre: 'Token de verificación del webhook', ayuda: 'Agente de WhatsApp: una palabra cualquiera, la misma que pongas en Meta al configurar el webhook' },
+    { clave: 'WA_MODEL', nombre: 'Modelo del agente de WhatsApp', ayuda: 'Vacío = claude-sonnet-5-5 (rápido)' },
   ] },
   { id: 'arca', nombre: 'ARCA (factura electrónica)', desc: 'Certificado y clave privada para facturar.', campos: [
     { clave: 'ARCA_CERT', nombre: 'Certificado (.crt / .pem)', secreto: true, tipo: 'archivo' },
@@ -105,7 +108,8 @@ const PRUEBAS = {
     return out.join(' · ');
   },
   async whatsapp() {
-    if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_PHONE_ID) throw new Error('Faltan el token y el Phone number ID');
+    if (!process.env.WHATSAPP_TOKEN) throw new Error('Falta el token');
+    if (!process.env.WHATSAPP_PHONE_ID) { const base0 = (process.env.WHATSAPP_API_URL || `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || 'v26.0'}`).replace(/\/$/, ''); const r0 = await fetchJ(`${base0}/me`, { headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` } }); if (!r0.ok) throw new Error(`Meta rechazó el token (HTTP ${r0.status}${r0.j && r0.j.error ? ': ' + r0.j.error.message : ''})`); return `Token válido (${r0.j.name || r0.j.id || 'ok'})`; }
     const base = (process.env.WHATSAPP_API_URL || `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || 'v26.0'}`).replace(/\/$/, '');
     const r = await fetchJ(`${base}/${encodeURIComponent(process.env.WHATSAPP_PHONE_ID)}?fields=display_phone_number,verified_name`, { headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` } });
     if (!r.ok) throw new Error(`Meta rechazó los datos (HTTP ${r.status}${r.j && r.j.error ? ': ' + r.j.error.message : ''})`);

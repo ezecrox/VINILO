@@ -1396,6 +1396,23 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     bump(rows[0].sucursal_id); return { ok: true };
   }, { auth: false });
 
+  // ---- Para el agente de WhatsApp: carta, opciones y pedido con las mismas reglas que la web ----
+  module.exports.agente = {
+    async carta(suc) { const cat = await leerCatalogo(suc, { canal: 'ONLINE' }); return cat.productos.map((p) => ({ id: p.id, nombre: p.nombre, categoria: p.categoria, descripcion: p.descripcion, precio: p.precio })); },
+    async opciones(suc) { const c = await config({ query }, suc); const o = onlineCfg(c); return { activo: si(c.online_activo), ...o, pagos: PAGOS }; },
+    async pedir(body) {
+      const x = await prepararPedido(body.l, body, body.items, { pagaCon0: body.paga_con });
+      const r = await guardarPedido({ query }, x, 'WHATSAPP');
+      await despuesDeGuardar(x, r.id, ' por WhatsApp');
+      return { id: r.id, token: r.token, local: x.local.nombre, tipo: x.tipo, items: x.items, subtotal: x.subtotal, envio: x.envio, total: x.total, pago: PAGOS[x.pago] || x.pago };
+    },
+    async delCliente(tel) {
+      const { rows } = await query("SELECT o.*, s.nombre AS local FROM pos_pedidos_online o JOIN sucursales s ON s.id = o.sucursal_id WHERE o.telefono = $1 AND o.creado_en > now() - interval '2 days' ORDER BY o.creado_en DESC LIMIT 5", [tel]);
+      const out = []; for (const p of rows) out.push({ id: Number(p.id), local: p.local, total: n(p.total), creado_en: p.creado_en, estado: (await estadoParaCliente(p)).texto }); return out;
+    },
+    async datos(id) { const { rows } = await query('SELECT o.*, s.nombre AS local FROM pos_pedidos_online o JOIN sucursales s ON s.id = o.sucursal_id WHERE o.id = $1', [id]); return rows[0] || null; },
+  };
+
   // ---- Bandeja del local ----
   async function aceptarPedido(id, user, { demora = null, enviar = true } = {}) {
     return tx(async (db) => {
@@ -1445,14 +1462,18 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   route('POST', '/api/pos/online/:id/aceptar', async ({ user, params, body }) => {
     permitir(user, 'posVender');
     const demora = body.demora == null || body.demora === '' ? null : Math.max(5, Math.min(240, toInt(body.demora) || 30));
-    return aceptarPedido(toInt(params.id), user, { demora, enviar: body.enviar === undefined ? true : isTrue(body.enviar) });
+    const out = await aceptarPedido(toInt(params.id), user, { demora, enviar: body.enviar === undefined ? true : isTrue(body.enviar) });
+    const wa = require('./wa_agente'); if (wa.avisoPedido) wa.avisoPedido(toInt(params.id)).catch((e) => console.error('WhatsApp aviso de pedido:', e.message));
+    return out;
   });
   route('POST', '/api/pos/online/:id/rechazar', async ({ user, params, body }) => {
     permitir(user, 'posVender');
     const motivo = str(body.motivo, 200) || 'No podemos tomarlo ahora';
     const { rows } = await query("UPDATE pos_pedidos_online SET estado = 'RECHAZADO', motivo = $2, atendido_en = now(), atendido_por = $3 WHERE id = $1 AND estado = 'NUEVO' RETURNING sucursal_id", [toInt(params.id), motivo, user.id]);
     if (!rows[0]) fail(409, 'El pedido ya fue atendido o cancelado');
-    exigirSuc(user, rows[0].sucursal_id); bump(rows[0].sucursal_id); return { ok: true };
+    exigirSuc(user, rows[0].sucursal_id); bump(rows[0].sucursal_id);
+    const wa = require('./wa_agente'); if (wa.avisoPedido) wa.avisoPedido(toInt(params.id)).catch((e) => console.error('WhatsApp aviso de pedido:', e.message));
+    return { ok: true };
   });
   route('PUT', '/api/pos/online/config/:suc', async ({ user, params, body }) => {
     const suc = exigirSuc(user, params.suc);

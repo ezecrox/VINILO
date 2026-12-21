@@ -597,3 +597,13 @@ Permiso `informes` (los ADMIN lo ven siempre). Cada lunes desde las 9 h la app g
 - **Resultados económicos**: los calcula la app, no el agente (resultado de caja, resultado estimado con costo de mercadería y fijos promedio de 4 semanas, margen, punto de equilibrio semanal, ventas por hora).
 - **Agente**: Claude (`INFORME_MODEL`, por defecto `claude-opus-5-5`; usa `ANTHROPIC_API_KEY`) con cinco miradas (contable, logística, económica, comercial, marketing). Devuelve, con salida estructurada, el resumen, el diagnóstico del conjunto y de cada local, las propuestas (pasos, responsable, plazo, costo, impacto mensual en $ con su cálculo), el seguimiento y los datos que faltan.
 - **Seguimiento**: cada propuesta se marca Pendiente / En curso / Hecha / Descartada con nota; el informe siguiente lo lee. `INFORME_AUTO=0` apaga la generación automática.
+
+## WhatsApp: agente de atención a clientes (Ventas → Clientes por WhatsApp)
+
+Permiso `whatsapp`. Un número por local (`wa_numeros.phone_number_id`), con la WhatsApp Cloud API de Meta y Claude (`WA_MODEL`, por defecto `claude-sonnet-5-5`).
+
+- **Webhook**: `GET/POST /api/wa/webhook`. Verificación con `WA_VERIFY_TOKEN`; firma `X-Hub-Signature-256` con `WA_APP_SECRET` (el servidor guarda `req.rawBody`). Suscribirse a `messages` y `smb_message_echoes`. Envía con el mismo `WHATSAPP_TOKEN` de los avisos.
+- **Agente** (`src/wa_agente.js`): agrupa mensajes seguidos (`WA_ESPERA_MS`), un turno por chat, herramientas: `ver_carta` (carta online de la app con precios), `ver_turnos`/`crear_reserva`/`mis_reservas`/`cancelar_reserva` (reglas de `src/reservas.js`, origen WHATSAPP; si el local no tiene reservas online, quedan pendientes), `crear_pedido`/`mis_pedidos` (mismas reglas que el pedido online, `ip = 'WHATSAPP'`, cae en Pedidos online), `derivar_al_dueno` (aviso push a los ADMIN, el chat pasa a persona por 24 h). Lo que sabe del local sale de Configuración (texto libre) + horarios y reglas de la app.
+- **Persona**: si alguien contesta desde el celular (coexistencia, eco) o desde la app, el agente se calla en ese chat por `pausa_horas`. Botón para devolverlo al agente.
+- **Avisos al cliente**: cuando el local acepta/rechaza el pedido o cambia la reserva hecha por WhatsApp, se le escribe por el mismo chat.
+- **Simulador** (`POST /api/wa/probar`): chatear con el agente sin WhatsApp; no guarda reservas ni pedidos.

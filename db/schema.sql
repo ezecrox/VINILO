@@ -1771,3 +1771,48 @@ CREATE TABLE IF NOT EXISTS informe_propuestas (
   actualizado_en TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS informe_propuestas_inf ON informe_propuestas (informe_id);
+
+-- ===== WhatsApp: agente de atención (un número por local) =====
+CREATE TABLE IF NOT EXISTS wa_numeros (
+  id              SERIAL PRIMARY KEY,
+  sucursal_id     INT NOT NULL UNIQUE REFERENCES sucursales(id) ON DELETE CASCADE,
+  phone_number_id VARCHAR(40),                 -- identificador del número en la API de WhatsApp (Meta)
+  numero          VARCHAR(30),                 -- el número como lo ve la gente
+  activo          BOOLEAN NOT NULL DEFAULT TRUE,   -- recibir y guardar mensajes
+  agente_activo   BOOLEAN NOT NULL DEFAULT TRUE,   -- que el agente conteste
+  pausa_horas     NUMERIC(5,2) NOT NULL DEFAULT 3, -- si alguien contesta a mano, el agente se calla este tiempo en ese chat
+  info            TEXT,                        -- lo que el agente tiene que saber del local (horarios, dirección, promos, reglas)
+  actualizado_en  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS wa_conversaciones (
+  id                SERIAL PRIMARY KEY,
+  sucursal_id       INT REFERENCES sucursales(id) ON DELETE SET NULL,
+  phone_number_id   VARCHAR(40),
+  cliente_wa        VARCHAR(40) NOT NULL,      -- número del cliente (formato de WhatsApp, sin +)
+  cliente_nombre    VARCHAR(120),
+  modo              VARCHAR(8) NOT NULL DEFAULT 'BOT' CHECK (modo IN ('BOT','PERSONA')),
+  persona_hasta     TIMESTAMPTZ,
+  derivada          BOOLEAN NOT NULL DEFAULT FALSE,
+  derivada_motivo   VARCHAR(300),
+  prueba            BOOLEAN NOT NULL DEFAULT FALSE,
+  no_leidos         INT NOT NULL DEFAULT 0,
+  ultimo_en         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ultimo_cliente_en TIMESTAMPTZ,
+  creado_en         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (phone_number_id, cliente_wa)
+);
+CREATE INDEX IF NOT EXISTS wa_conv_ultimo ON wa_conversaciones (ultimo_en DESC);
+CREATE TABLE IF NOT EXISTS wa_mensajes (
+  id              BIGSERIAL PRIMARY KEY,
+  conversacion_id INT NOT NULL REFERENCES wa_conversaciones(id) ON DELETE CASCADE,
+  autor           VARCHAR(10) NOT NULL CHECK (autor IN ('CLIENTE','AGENTE','PERSONA','CELULAR','SISTEMA')),
+  tipo            VARCHAR(20) NOT NULL DEFAULT 'text',
+  texto           TEXT,
+  wa_id           VARCHAR(120) UNIQUE,
+  estado          VARCHAR(12),                 -- sent / delivered / read / failed
+  error           VARCHAR(300),
+  datos           JSONB,
+  usuario_id      INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS wa_msj_conv ON wa_mensajes (conversacion_id, id);

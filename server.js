@@ -53,7 +53,8 @@ function readBody(req) {
     });
     req.on('end', () => {
       if (!chunks.length) return resolve({});
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+      req.rawBody = Buffer.concat(chunks);
+      try { resolve(JSON.parse(req.rawBody.toString('utf8'))); }
       catch (_) { reject(new HttpError(400, 'JSON inválido')); }
     });
     req.on('error', reject);
@@ -1176,6 +1177,7 @@ const parametros = require('./src/parametros');
 parametros({ route, query, fail, verifyPassword });
 require('./src/finanzas')({ route, query, fail, permitir, toInt, fechaOk });
 require('./src/informes')({ route, query, fail, permitir, toInt, fechaOk });
+require('./src/wa_agente')({ route, query, fail, permitir, toInt, str });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });
 
 

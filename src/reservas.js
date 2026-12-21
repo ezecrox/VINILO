@@ -183,6 +183,53 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
     return salida(rows[0], cfg);
   }, { auth: false });
 
+  // ---- Para el agente de WhatsApp ----
+  module.exports.agente = {
+    locales,
+    local,
+    abierto: abiertoAhora,
+    ahora: ahoraBA,
+    // Turnos libres: si el local tiene reservas online configuradas, con sus reglas; si no, el local confirma a mano
+    turnos: async (suc, fecha, personas) => { const cfg = await local(suc); if (!cfg.reservas_activas) return { manual: true, nota: 'El local confirma a mano: tomá el horario que pida el cliente', desde: cfg.res_desde, hasta: cfg.res_hasta }; return turnos(cfg, fecha, personas); },
+    async crear({ suc, tipo = 'MESA', fecha, hora, personas, nombre, celular, ocasion, comentario }) {
+      const cfg = await local(suc);
+      fecha = fechaOk(fecha) || fail(400, 'Fecha inválida (usá AAAA-MM-DD)');
+      hora = horaOk(hora) || fail(400, 'Hora inválida (usá HH:MM)');
+      personas = toInt(personas); if (!(personas >= 1 && personas <= 500)) fail(400, 'Cantidad de personas inválida');
+      nombre = str(nombre, 80); if (!nombre || nombre.length < 2) fail(400, 'Falta el nombre');
+      const a = ahoraBA(); if (diffDias(a.fecha, fecha) < 0) fail(400, 'Esa fecha ya pasó');
+      if (tipo === 'MESA' && personas > cfg.res_max_personas) tipo = 'EVENTO';
+      let estado = 'PENDIENTE';
+      if (tipo === 'MESA' && cfg.reservas_activas) {
+        const t = await turnos(cfg, fecha, personas); if (t.cerrado) fail(409, t.cerrado);
+        const turno = t.turnos.find((x) => x.hora === hora); if (!turno) fail(409, `Ese horario no está entre los turnos (${t.turnos.map((x) => x.hora).join(', ')})`);
+        if (!turno.libre) fail(409, 'Ese horario está completo');
+        if (cfg.res_auto) estado = 'CONFIRMADA';
+      }
+      const { rows: dup } = await query("SELECT id FROM reservas WHERE sucursal_id = $1 AND fecha = $2 AND celular = $3 AND estado IN ('PENDIENTE','CONFIRMADA')", [cfg.sucursal_id, fecha, celular]);
+      if (dup.length) fail(409, `Ya hay una reserva de este número para ese día (n.º ${dup[0].id})`);
+      const token = crypto.randomBytes(18).toString('base64url');
+      const { rows } = await query(`INSERT INTO reservas (sucursal_id, token, tipo, fecha, hora, personas, nombre, celular, ocasion, comentario, estado, origen)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'WHATSAPP') RETURNING *`, [cfg.sucursal_id, token, tipo, fecha, hora, personas, nombre, celular, str(ocasion, 40), str(comentario, 500), estado]);
+      if (estado === 'CONFIRMADA') aFudo(Number(rows[0].id));
+      const fTxt = new Date(`${fecha}T12:00:00Z`).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+      avisar(cfg.sucursal_id, tipo === 'EVENTO' ? '🎉 Consulta de evento por WhatsApp' : estado === 'CONFIRMADA' ? '📅 Nueva reserva por WhatsApp' : '📅 Reserva por WhatsApp para confirmar', `${nombre} · ${personas} personas · ${fTxt} ${hora} · ${cfg.nombre}`);
+      return salida(rows[0], cfg);
+    },
+    async delCliente(celular) {
+      const { rows } = await query(`SELECT r.*, s.nombre AS local FROM reservas r JOIN sucursales s ON s.id = r.sucursal_id WHERE r.celular = $1 AND r.fecha >= $2 AND r.estado IN ('PENDIENTE','CONFIRMADA') ORDER BY r.fecha, r.hora LIMIT 10`, [celular, ahoraBA().fecha]);
+      return rows.map((r) => ({ ...salida(r), local: r.local }));
+    },
+    async cancelar(id, celular) {
+      const { rows } = await query("UPDATE reservas SET estado = 'CANCELADA', cancelada_por = 'CLIENTE', actualizado_en = now() WHERE id = $1 AND celular = $2 AND estado IN ('PENDIENTE','CONFIRMADA') RETURNING *", [toInt(id), celular]);
+      if (!rows[0]) fail(409, 'No encontré esa reserva activa a nombre de este número');
+      const cfg = await local(rows[0].sucursal_id);
+      if (rows[0].fudo_id) aFudo(Number(rows[0].id));
+      avisar(cfg.sucursal_id, '❌ Reserva cancelada por WhatsApp', `${rows[0].nombre} · ${hhmm(rows[0].hora)} · ${Number(rows[0].personas)} personas`);
+      return salida(rows[0], cfg);
+    },
+  };
+
   // ---------------- Personal ----------------
   const sucOk = (user, suc) => { suc = Number(suc); if (!suc) fail(400, 'Elegí la sucursal'); if (user.sucursales && !user.sucursales.map(Number).includes(suc)) fail(403, 'No tenés acceso a esa sucursal'); return suc; };
   const sucursalesDe = async (user) => (await query('SELECT id, nombre FROM sucursales WHERE activo ORDER BY id')).rows.map((s) => ({ id: Number(s.id), nombre: s.nombre })).filter((s) => !user.sucursales || user.sucursales.map(Number).includes(s.id));
@@ -293,6 +340,7 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
     await query(`UPDATE reservas SET ${ks.map((k, i) => `${k} = $${i + 2}`).join(', ')}, actualizado_en = now() WHERE id = $1`, [r.id, ...ks.map((k) => set[k])]);
     // a Fudo solo le importan fecha, hora, personas, estado y mesa
     const fudo = ['estado', 'fecha', 'hora', 'personas', 'mesa_id'].some((k) => k in set) ? await aFudo(r.id) : null;
+    if (r.origen === 'WHATSAPP' && ['estado', 'fecha', 'hora', 'personas'].some((k) => k in set && String(set[k]) !== String(r[k]))) { const wa = require('./wa_agente'); if (wa.avisoReserva) wa.avisoReserva(r.id).catch((e) => console.error('WhatsApp aviso de reserva:', e.message)); }
     return { ok: true, fudo };
   });
 

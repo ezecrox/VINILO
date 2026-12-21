@@ -421,6 +421,7 @@
     ajuste: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
     movimientos: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7.5V12l3 2"/>',
     productos: '<path d="M3 12.6V4.5A1.5 1.5 0 0 1 4.5 3h8.1a1.5 1.5 0 0 1 1 .4l7 7a1.5 1.5 0 0 1 0 2.1l-8.1 8.1a1.5 1.5 0 0 1-2.1 0l-7-7a1.5 1.5 0 0 1-.4-1Z"/><circle cx="8" cy="8" r="1.5"/>',
+    whatsapp: '<path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1 0-2.5-1.5-2.5-2.5l1-1-1-2z"/>',
     reservas: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/>',
     cartas: '<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3Z"/><path d="M8 8h6M8 12h6M8 16h3"/><path d="M18 7h2v13a0 0 0 0 1 0 0h-2"/>',
     canillas: '<path d="M9 3h6"/><path d="M12 3v4"/><path d="M7 7h10v3a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2Z"/><path d="M12 12v2"/><path d="M8 16h8l-1 5H9Z"/>',
@@ -480,6 +481,7 @@
     { id: 'ventas-producto', lbl: 'Ventas por producto', ok: () => puede('tablero') },
     { id: 'informes', lbl: 'Informe semanal', ok: () => puede('informes') },
     { id: 'finanzas', lbl: 'Bancos y billeteras', ok: () => puede('finanzas') },
+    { id: 'whatsapp', lbl: 'WhatsApp', ok: () => puede('whatsapp') },
     { id: 'reservas', lbl: 'Reservas', ok: () => puede('reservas') },
     { id: 'cartas', lbl: 'Cartas', ok: () => puede('posConfig') },
     { id: 'canillas', lbl: 'Canillas', ok: () => puede('canillas') },
@@ -540,7 +542,7 @@
   const DESC = {
     tablero: 'Ventas, mesas y comensales del día en vivo', avisos: 'Mensajes para el equipo en el panel', panel: 'Tus tareas y pendientes del día', stock: 'Cuánto hay de cada producto en cada almacén',
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
-    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', informes: 'El agente analiza la semana de los dos locales y propone mejoras', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
+    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', whatsapp: 'El agente contesta a los clientes: carta, reservas y pedidos', informes: 'El agente analiza la semana de los dos locales y propone mejoras', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
@@ -680,6 +682,7 @@
   const AREAS = [
     { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Atención, reservas, caja y cartas', grupos: [
       ['Atender', ['salon', 'mostrador', 'delivery', 'online', 'cocina']],
+      ['Clientes por WhatsApp', ['whatsapp']],
       ['Reservas y eventos', ['reservas', 'presupuestos']],
       ['Caja y cobros', ['caja', 'cuentas']],
       ['Carta y canillas', ['cartas', 'canillas']],
@@ -8230,6 +8233,137 @@
     toast('PDF descargado');
   }
 
+
+
+  // ===== WhatsApp: agente de atención =====
+  let waPoll = null;
+  const WA_AUT = { CLIENTE: '', AGENTE: '🤖 Agente', PERSONA: '👤', CELULAR: '📱 Desde el celular', SISTEMA: '⚠️' };
+  const waHora = (t) => { const d = new Date(t); const hoy = new Date().toDateString() === d.toDateString(); return hoy ? d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }); };
+  const waTxt = (t) => esc(t || '').replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/\n/g, '<br>');
+  const waTel = (w) => (/^\d+$/.test(w || '') ? '+' + w : w || '');
+  function waBurbuja(m) {
+    const sale = m.autor !== 'CLIENTE';
+    if (m.autor === 'SISTEMA') return `<div class="wa-sis">${esc(m.texto || '')}</div>`;
+    const acc = m.datos && m.datos.acciones ? `<div class="wa-acc">${m.datos.acciones.map((a) => `⚙ ${esc({ ver_carta: 'Miró la carta', ver_turnos: 'Consultó turnos', crear_reserva: 'Cargó la reserva', mis_reservas: 'Buscó sus reservas', cancelar_reserva: 'Canceló la reserva', crear_pedido: 'Cargó el pedido', mis_pedidos: 'Buscó sus pedidos', derivar_al_dueno: 'Te lo derivó' }[a.herramienta] || a.herramienta)}${a.resultado && a.resultado.error ? ` <span class="cp-neg">(${esc(a.resultado.error)})</span>` : a.resultado && a.resultado.prueba ? ' <i>(prueba: no se guardó)</i>' : a.resultado && a.resultado.numero ? ` n.º ${a.resultado.numero}` : a.resultado && a.resultado.id ? ` n.º ${a.resultado.id}` : ''}`).join('<br>')}</div>` : '';
+    return `<div class="wa-msg ${sale ? 'sale' : 'entra'} wa-${m.autor.toLowerCase()}">${acc}<div class="wa-bub">${m.tipo && m.tipo !== 'text' ? `<i>[${esc(m.tipo)}]</i> ` : ''}${waTxt(m.texto)}
+      <small>${sale ? `${WA_AUT[m.autor]}${m.autor === 'PERSONA' && m.usuario ? ' ' + esc(m.usuario) : ''} · ` : ''}${waHora(m.creado_en)}${m.estado === 'read' ? ' ✓✓' : m.estado === 'delivered' ? ' ✓✓' : m.estado === 'sent' ? ' ✓' : ''}${m.error ? ` <span class="cp-neg" title="${esc(m.error)}">✕ no se envió</span>` : ''}</small></div></div>`;
+  }
+
+  VIEWS.whatsapp = async (main) => {
+    clearTimeout(waPoll);
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const tab = qs.get('t') || (qs.get('c') ? 'chats' : null);
+    const C = await api('/api/wa/config');
+    const conectado = C.locales.some((l) => l.phone_number_id) && C.token;
+    const t = tab || (conectado ? 'chats' : 'probar');
+    main.innerHTML = `<h1>WhatsApp</h1><p class="sub">El agente contesta a los clientes en el número de cada local: horarios, carta y precios, reservas y pedidos. Si alguien del local contesta desde el celular o desde acá, el agente se calla en ese chat.</p>
+      <div class="tabs gf-tabs">${[['chats', 'Conversaciones'], ['probar', 'Probar el agente'], ['config', 'Configuración']].map(([k, x]) => `<a class="${t === k ? 'on' : ''}" href="#/whatsapp?t=${k}">${x}</a>`).join('')}</div><div id="wa-body"></div>`;
+    const body = $('#wa-body');
+    if (!C.claude) body.insertAdjacentHTML('beforebegin', '<div class="card hs-aviso">Falta la clave de Claude en <a href="#/integraciones">Integraciones y claves</a>: sin eso el agente no contesta.</div>');
+    if (t === 'probar') return waProbar(body, C);
+    if (t === 'config') return waConfig(body, C);
+    return waChats(body, C, Number(qs.get('c')) || null);
+  };
+
+  async function waChats(body, C, abrir) {
+    const conectado = C.locales.some((l) => l.phone_number_id) && C.token;
+    body.innerHTML = `${conectado ? '' : '<div class="card hs-aviso">Todavía no hay ningún número conectado. Mirá la guía en <a href="#/whatsapp?t=config">Configuración</a>; mientras tanto podés <a href="#/whatsapp?t=probar">probar el agente</a>.</div>'}
+      <div class="wa-chats"><div class="wa-lista card"><div class="wa-fil"><select id="wc-s"><option value="">Los dos locales</option>${C.locales.map((l) => `<option value="${l.sucursal_id}">${esc(l.local)}</option>`).join('')}</select>
+        <select id="wc-f"><option value="">Todas</option><option value="derivadas">Te necesitan</option><option value="persona">Atiende una persona</option></select><input id="wc-q" placeholder="Buscar…"></div><div id="wc-l"><p class="muted">Cargando…</p></div></div>
+        <div class="wa-panel card" id="wc-p"><div class="wa-vacio muted">Elegí una conversación</div></div></div>`;
+    let actual = abrir, L = [];
+    const lista = async () => {
+      const p = new URLSearchParams({ suc: $('#wc-s').value, f: $('#wc-f').value, q: $('#wc-q').value.trim() });
+      const r = await api('/api/wa/conversaciones?' + p); L = r.conversaciones;
+      $('#wc-l').innerHTML = L.map((c) => `<div class="wa-it ${c.id === actual ? 'on' : ''}" data-c="${c.id}"><div class="wa-av">${esc((c.cliente_nombre || '?').trim()[0] || '?').toUpperCase()}</div>
+        <div class="wa-it-t"><b>${esc(c.cliente_nombre || waTel(c.cliente_wa))}</b><small>${c.ultimo_autor && c.ultimo_autor !== 'CLIENTE' ? (c.ultimo_autor === 'AGENTE' ? '🤖 ' : '👤 ') : ''}${esc((c.ultimo_texto || '').slice(0, 70))}</small>
+          <span class="wa-tags">${C.locales.length > 1 ? `<i>${esc(c.local || '')}</i>` : ''}${c.derivada ? '<i class="wa-der">🔔 te necesitan</i>' : c.modo === 'PERSONA' ? '<i>👤 persona</i>' : ''}</span></div>
+        <div class="wa-it-d"><small>${waHora(c.ultimo_en)}</small>${c.no_leidos ? `<span class="wa-nl">${c.no_leidos}</span>` : ''}</div></div>`).join('') || '<p class="muted wa-vacio">No hay conversaciones todavía.</p>';
+      $$('[data-c]', body).forEach((x) => (x.onclick = () => { actual = Number(x.dataset.c); history.replaceState(null, '', `#/whatsapp?c=${actual}`); $$('[data-c]', body).forEach((y) => y.classList.toggle('on', y === x)); ver(); }));
+    };
+    const ver = async (suave) => {
+      if (!actual) return;
+      const c = await api(`/api/wa/conversaciones/${actual}`); const P = $('#wc-p');
+      const bot = c.modo === 'BOT' || (c.persona_hasta && new Date(c.persona_hasta) < new Date());
+      const fuera = c.ultimo_cliente_en && Date.now() - new Date(c.ultimo_cliente_en) > 24 * 3600e3;
+      const abajo = !suave || (P.querySelector('.wa-msgs') && P.querySelector('.wa-msgs').scrollHeight - P.querySelector('.wa-msgs').scrollTop - P.querySelector('.wa-msgs').clientHeight < 60);
+      const borrador = $('#wc-t') ? $('#wc-t').value : '';
+      P.innerHTML = `<div class="wa-cab"><button class="btn ghost sm wa-volver" id="wc-x">←</button><div><b>${esc(c.cliente_nombre || waTel(c.cliente_wa))}</b><small>${esc(waTel(c.cliente_wa))} · ${esc(c.local || '')}</small></div>
+          <div class="wa-modo ${bot ? 'bot' : 'per'}">${bot ? '🤖 Contesta el agente' : `👤 Atiende una persona${c.persona_hasta ? ` hasta las ${waHora(c.persona_hasta)}` : ''}`}<button class="btn sm ${bot ? 'sec' : ''}" id="wc-m">${bot ? 'Lo atiendo yo' : 'Devolver al agente'}</button></div></div>
+        ${c.derivada ? `<div class="wa-derb">🔔 <b>El agente te lo derivó:</b> ${esc(c.derivada_motivo || '')} <button class="btn ghost sm" id="wc-ok">Resuelto</button></div>` : ''}
+        <div class="wa-msgs">${c.mensajes.map(waBurbuja).join('')}</div>
+        ${fuera ? '<div class="wa-sis">Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp no deja escribirle hasta que vuelva a escribir.</div>' : `<div class="wa-env"><textarea id="wc-t" rows="1" placeholder="Escribí como el local… (el agente se pausa en este chat)">${esc(borrador)}</textarea><button class="btn" id="wc-e">Enviar</button></div>`}`;
+      const ms = P.querySelector('.wa-msgs'); if (abajo) ms.scrollTop = ms.scrollHeight;
+      $('#wc-x').onclick = () => { actual = null; P.innerHTML = '<div class="wa-vacio muted">Elegí una conversación</div>'; body.querySelector('.wa-chats').classList.remove('abierto'); };
+      body.querySelector('.wa-chats').classList.add('abierto');
+      $('#wc-m').onclick = async () => { await api(`/api/wa/conversaciones/${c.id}/modo`, { method: 'POST', body: { modo: bot ? 'PERSONA' : 'BOT' } }); toast(bot ? 'El agente no va a contestar en este chat por 24 h' : 'El agente vuelve a contestar'); ver(); lista(); };
+      if ($('#wc-ok')) $('#wc-ok').onclick = async () => { await api(`/api/wa/conversaciones/${c.id}/resuelta`, { method: 'POST' }); ver(); lista(); };
+      const ta = $('#wc-t');
+      if (ta) { const enviar = async () => { const tx = ta.value.trim(); if (!tx) return; $('#wc-e').disabled = true; try { await api(`/api/wa/conversaciones/${c.id}/enviar`, { method: 'POST', body: { texto: tx } }); ta.value = ''; ver(); lista(); } catch (e) { toast(e.message, true); $('#wc-e').disabled = false; } };
+        $('#wc-e').onclick = enviar; ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); enviar(); } }; }
+    };
+    ['#wc-s', '#wc-f'].forEach((s) => ($(s).onchange = lista)); let tq; $('#wc-q').oninput = () => { clearTimeout(tq); tq = setTimeout(lista, 300); };
+    await lista(); if (actual) await ver();
+    const ciclo = async () => { if (!location.hash.startsWith('#/whatsapp') || !$('#wc-l')) return; try { await lista(); if (actual && !(document.activeElement && document.activeElement.id === 'wc-t' && $('#wc-t').value)) await ver(true); } catch (_) { /* reintenta */ } waPoll = setTimeout(ciclo, 6000); };
+    waPoll = setTimeout(ciclo, 6000);
+  }
+
+  async function waProbar(body, C) {
+    body.innerHTML = `<div class="card wa-prueba"><div class="wa-cab"><div><b>Probá el agente como si fueras un cliente</b><small>No se manda nada por WhatsApp ni se guardan reservas o pedidos.</small></div>
+        <div class="wa-modo"><select id="wp-s">${C.locales.map((l) => `<option value="${l.sucursal_id}">${esc(l.local)}</option>`).join('')}</select><button class="btn ghost sm" id="wp-r">Empezar de nuevo</button></div></div>
+      <div class="wa-msgs" id="wp-m"></div>
+      <div class="wa-sug">${['¿Hasta qué hora abren hoy?', 'Quiero reservar para 4 el sábado a las 21', '¿Qué cervezas tienen y a cuánto?', 'Quiero pedir 2 pizzas para retirar', 'Tengo un reclamo con mi pedido'].map((x) => `<button class="vp-cat" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <div class="wa-env"><textarea id="wp-t" rows="1" placeholder="Escribí como un cliente…"></textarea><button class="btn" id="wp-e">Enviar</button></div></div>
+      <p class="stock-hint">El agente usa la carta y los precios de la app, las reservas y los pedidos online de cada local, y lo que cargues en <a href="#/whatsapp?t=config">Configuración → Lo que el agente tiene que saber</a>.</p>`;
+    const pintar = (ms) => { const box = $('#wp-m'); box.innerHTML = ms.length ? ms.map(waBurbuja).join('') : '<div class="wa-vacio muted">Escribile algo al agente, por ejemplo una de las sugerencias de abajo.</div>'; box.scrollTop = box.scrollHeight; };
+    const mandar = async (tx, reiniciar) => {
+      const box = $('#wp-m'); if (tx) { box.insertAdjacentHTML('beforeend', waBurbuja({ autor: 'CLIENTE', texto: tx, creado_en: new Date() }) + '<div class="wa-msg sale"><div class="wa-bub wa-escribe"><i></i><i></i><i></i></div></div>'); box.scrollTop = box.scrollHeight; }
+      $('#wp-e').disabled = true;
+      try { const r = await api('/api/wa/probar', { method: 'POST', body: { sucursal_id: Number($('#wp-s').value), texto: tx, reiniciar } }); pintar(r.mensajes); } catch (e) { toast(e.message, true); $$('.wa-escribe', box).forEach((x) => x.closest('.wa-msg').remove()); }
+      $('#wp-e').disabled = false; $('#wp-t').focus();
+    };
+    $('#wp-e').onclick = () => { const tx = $('#wp-t').value.trim(); if (!tx) return; $('#wp-t').value = ''; mandar(tx); };
+    $('#wp-t').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#wp-e').click(); } };
+    $$('[data-sug]', body).forEach((b) => (b.onclick = () => mandar(b.dataset.sug)));
+    $('#wp-r').onclick = () => mandar('', true);
+    $('#wp-s').onchange = () => mandar('', false);
+    mandar('', false);
+  }
+
+  function waConfig(body, C) {
+    const ok = (b) => (b ? '<span class="cp-desc">✔</span>' : '<span class="cp-neg">✕</span>');
+    const PLANT = 'Horarios: …\nDirección: …\nQué somos: (ej. bar de cervezas artesanales con pizzas a la piedra y música en vivo los viernes)\nPromos: (ej. happy hour 2x1 de 19 a 21 de martes a jueves)\nDelivery: zona y costo de envío\nEventos: cumpleaños y grupos grandes → se derivan al dueño\nSin TACC / vegetarianos: …\nEstacionamiento, mascotas, accesibilidad: …';
+    body.innerHTML = `<div class="card"><h3>Estado</h3><ul class="wa-est">
+        <li>${ok(C.claude)} Clave de Claude <small class="muted">(modelo ${esc(C.modelo)})</small></li>
+        <li>${ok(C.token)} Token de WhatsApp (Integraciones y claves → WhatsApp Business)</li>
+        <li>${ok(C.secreto)} App Secret (para comprobar que los mensajes vienen de Meta)</li>
+        <li>${ok(C.verify)} Token de verificación del webhook${C.verify ? `: <code>${esc(C.verify)}</code>` : ''}</li>
+        <li>URL del webhook para Meta: <code id="wcf-url">${esc(C.webhook)}</code> <button class="btn ghost sm" id="wcf-cp">Copiar</button></li></ul>
+        <p class="muted">Las claves se cargan en <a href="#/integraciones">Integraciones y claves → WhatsApp Business</a>.</p></div>
+      ${C.locales.map((l) => `<div class="card wa-loc" data-suc="${l.sucursal_id}"><h3>${esc(l.local)} ${l.phone_number_id && C.token ? '<span class="badge b-APROBADA">conectado</span>' : '<span class="badge b-BORRADOR">sin conectar</span>'}</h3>
+        <div class="row"><div class="f"><label>Número (como lo ve la gente)</label><input data-k="numero" value="${esc(l.numero)}" placeholder="+54 9 236 …"></div>
+          <div class="f"><label>Phone number ID (de Meta)</label><input data-k="phone_number_id" value="${esc(l.phone_number_id)}" placeholder="Ej.: 123456789012345"></div></div>
+        <div class="row"><label class="check"><input type="checkbox" data-k="agente_activo" ${l.agente_activo ? 'checked' : ''}> El agente contesta en este número</label>
+          <div class="f"><label>Si alguien contesta a mano, el agente se calla en ese chat por</label><select data-k="pausa_horas">${[[0.5, '30 minutos'], [1, '1 hora'], [3, '3 horas'], [8, '8 horas'], [24, '1 día']].map(([v, x]) => `<option value="${v}" ${Number(l.pausa_horas) === v ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
+        <div class="f"><label>Lo que el agente tiene que saber de ${esc(l.local)}</label><textarea data-k="info" rows="9" placeholder="${esc(PLANT)}">${esc(l.info)}</textarea></div>
+        <p class="stock-hint">La carta y los precios, las reservas y los pedidos los saca de la app. Acá poné todo lo demás: horarios, dirección, qué tipo de lugar es, promos, zona de delivery, reglas. Si no lo sabe, deriva.</p>
+        <div class="form-actions"><button class="btn" data-g="${l.sucursal_id}">Guardar</button></div></div>`).join('')}
+      <div class="card wa-guia"><h3>Cómo conectar los números (una sola vez)</h3><ol>
+        <li>Entrá a <b>developers.facebook.com</b> → <b>Mis apps</b> → <b>Crear app</b> → tipo <b>Empresa</b> → agregá el producto <b>WhatsApp</b> y elegí tu cuenta de Meta Business.</li>
+        <li>En <b>WhatsApp → Configuración de la API</b> agregá el número de cada local. Si ya lo usás en la app WhatsApp Business del celular, elegí conectarlo <b>manteniendo la app</b> (coexistencia): vas a escanear un QR desde el celular y seguís usándolo igual. Abrí la app del celular al menos cada 13 días.</li>
+        <li>Copiá el <b>Phone number ID</b> de cada número y pegalo arriba, en su local.</li>
+        <li>En <b>Meta Business → Usuarios del sistema</b> creá un usuario administrador, dale acceso a la app y a la cuenta de WhatsApp, y generá un <b>token permanente</b> con los permisos <i>whatsapp_business_messaging</i> y <i>whatsapp_business_management</i>. Cargalo en Integraciones → WhatsApp Business → Token.</li>
+        <li>En la app de Meta → <b>Configuración → Básica</b> copiá el <b>App Secret</b> y cargalo en Integraciones. Inventá una palabra para el <b>token de verificación</b> y cargala también.</li>
+        <li>En <b>WhatsApp → Configuración → Webhook</b> pegá la URL de arriba y el token de verificación, y suscribite a <b>messages</b> y <b>smb_message_echoes</b> (para que el agente sepa cuando contestás desde el celular).</li>
+        <li>Mandale un WhatsApp al número desde otro teléfono: tiene que aparecer en <b>Conversaciones</b> y el agente te contesta.</li></ol>
+        <p class="muted">Costos de Meta: las respuestas del agente son mensajes de servicio; cada número tiene 1.000 gratis por mes y después se cobran por mensaje. Lo que contestás desde la app del celular sigue siendo gratis.</p></div>`;
+    $('#wcf-cp').onclick = () => { navigator.clipboard.writeText(C.webhook).then(() => toast('URL copiada')); };
+    $$('[data-g]', body).forEach((b) => (b.onclick = async () => {
+      const card = b.closest('.wa-loc'), g = (k) => card.querySelector(`[data-k="${k}"]`);
+      try { await api(`/api/wa/config/${b.dataset.g}`, { method: 'PUT', body: { numero: g('numero').value, phone_number_id: g('phone_number_id').value, agente_activo: g('agente_activo').checked, pausa_horas: Number(g('pausa_horas').value), info: g('info').value } }); toast('Guardado'); }
+      catch (e) { toast(e.message, true); }
+    }));
+  }
 
 
   boot();
