@@ -233,7 +233,11 @@
     }
     if (!paginas.length) return toast('No hay datos para el PDF', true);
     paginas.forEach((p, i) => { const t = `Página ${i + 1} de ${paginas.length}`; p.ops.push(`0.4 0.43 0.47 rg BT /F1 8 Tf ${p.w - M - pdfAncho(t, 8)} ${M - 14} Td ${pdfStr(t)} Tj ET`); });
-    // arma el archivo
+    pdfArchivo(nombre, paginas, titulo, ahora);
+  }
+  window.bajarPdf = bajarPdf;
+  // Arma el archivo PDF (Helvetica, WinAnsi) a partir de páginas { w, h, ops } y lo descarga
+  function pdfArchivo(nombre, paginas, titulo, ahora = new Date()) {
     const objs = []; const add = (t) => { objs.push(t); return objs.length; };
     const cat = add(''), pages = add(''), f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'), f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
     const kids = paginas.map((p) => { const cont = p.ops.join('\n'); const c = add(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`); return add(`<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${p.w} ${p.h}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`); });
@@ -249,7 +253,6 @@
     a.download = nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, '-');
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
-  window.bajarPdf = bajarPdf;
 
   // Descargar un reporte: pregunta Excel o PDF junto al botón que se tocó
   function descargarExcel(nombre, hojas) {
@@ -8101,7 +8104,7 @@
     const tend = (l) => { const t = l.ventas.tendencia_8_semanas || []; const mx = Math.max(1, ...t.map((x) => x.ventas));
       return `<div class="if-tend" title="Ventas de las últimas 8 semanas">${t.map((x, i) => `<i style="height:${Math.max(3, (x.ventas / mx) * 100)}%" class="${i === t.length - 1 ? 'on' : ''}" title="Semana del ${fmtDia(x.semana_del)}: ${pesos2(x.ventas)}"></i>`).join('')}</div>`; };
     body.innerHTML = `<div class="card if-res if-${R.semaforo || 'amarillo'}"><div class="if-res-top"><span class="if-sem">${sem[0]} ${sem[1]}</span><small>Semana del ${ifRango(I.desde, I.hasta)} · ${I.origen === 'AUTO' ? 'automático' : 'pedido a mano'} · ${fmtFecha(I.terminado_en)}</small>
-        <button class="btn ghost sm" id="if-pdf">⬇ PDF</button></div><p class="if-resumen">${esc(R.resumen_ejecutivo || '')}</p></div>
+        <button class="btn sec sm" id="if-pdf">⬇ Bajar PDF</button></div><p class="if-resumen">${esc(R.resumen_ejecutivo || '')}</p></div>
       <h2 class="if-h">💰 Resultados económicos</h2>
       <div class="if-tends">${D.locales.map((l) => `<div class="card"><small>${esc(l.nombre)} · últimas 8 semanas</small>${tend(l)}</div>`).join('')}</div>
       <div class="tbl-wrap"><table class="if-tbl"><thead><tr><th></th>${cols.map((c) => `<th class="num">${esc(c.nom)}</th>`).join('')}</tr></thead><tbody>
@@ -8151,27 +8154,82 @@
     $('#if-pdf').onclick = () => ifPdf(I, cols, FIL, locs, secDe, impTot);
   }
 
+  // PDF del informe (archivo descargable, armado en el navegador)
   function ifPdf(I, cols, FIL, locs, secDe, impTot) {
-    const R = I.informe || {}, w = window.open('', '_blank');
-    if (!w) return toast('Permití las ventanas emergentes para descargar el PDF', true);
-    const sec = (l) => { const s = secDe(l); if (!s) return ''; return `<h3>${l === 'Conjunto' ? 'Los dos juntos' : esc(l)}</h3><p>${esc(s.situacion || '')}</p>
-      ${(s.indicadores || []).length ? `<table><tbody>${s.indicadores.map((x) => `<tr><td>${esc(x.nombre)}</td><td><b>${esc(x.valor)}</b></td><td>${esc(x.comparacion || '')}</td><td>${esc(x.lectura || '')}</td></tr>`).join('')}</tbody></table>` : ''}
-      ${Object.entries(IF_AREA).map(([k, [ic, t]]) => (s.miradas && (s.miradas[k] || []).length ? `<p><b>${t}:</b></p><ul>${s.miradas[k].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')).join('')}
-      ${(s.alertas || []).length ? `<p><b>Alertas:</b> ${s.alertas.map(esc).join(' · ')}</p>` : ''}`; };
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe semanal ${I.desde}</title><style>
-      body{font:11pt/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2433;max-width:820px;margin:24px auto;padding:0 18px}h1{font-size:19pt;margin:0}h2{font-size:14pt;margin:22px 0 6px;border-bottom:2px solid #13355a;color:#13355a}h3{font-size:12pt;margin:14px 0 4px}
-      table{width:100%;border-collapse:collapse;margin:6px 0;font-size:10pt}td,th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}.n{text-align:right}.res{background:#f4f6fa;padding:10px 12px;border-radius:8px}
-      .p{border:1px solid #ddd;border-radius:8px;padding:8px 12px;margin:8px 0;page-break-inside:avoid}.imp{float:right;font-weight:700;color:#1a7a4c}small{color:#666}ul,ol{margin:4px 0 4px 18px;padding:0}@media print{body{margin:0}}</style></head><body>
-      <h1>Informe semanal · ${ifRango(I.desde, I.hasta)}</h1><small>Vinilo Bar y Vinilo Galpón · ${(IF_SEM[R.semaforo] || IF_SEM.amarillo).join(' ')}</small>
-      <p class="res">${esc(R.resumen_ejecutivo || '')}</p>
-      <h2>Resultados económicos</h2><table><thead><tr><th></th>${cols.map((c) => `<th class="n">${esc(c.nom)}</th>`).join('')}</tr></thead><tbody>${FIL.map(([t, k, f]) => `<tr><td>${t}</td>${cols.map((c) => `<td class="n">${f(c.v[k]).replace(/<[^>]+>/g, '')}</td>`).join('')}</tr>`).join('')}</tbody></table>
-      <h2>Diagnóstico</h2>${locs.map(sec).join('')}
-      <h2>Propuestas · mejora potencial ${pesos2(impTot)}/mes</h2>${I.propuestas.map((p) => `<div class="p"><span class="imp">${p.impacto_mensual ? '+' + pesos2(p.impacto_mensual) + '/mes' : ''}</span><b>${p.n || p.orden}. ${esc(p.titulo)}</b><br><small>${esc(p.local)} · ${(IF_AREA[p.area] || ['', p.area])[1]} · prioridad ${esc(p.prioridad || '')} · ${IF_EST[p.estado]}</small>
-        <p><b>Por qué:</b> ${esc(p.por_que || '')}</p><ol>${(p.como || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol><small>${[p.responsable && 'Responsable: ' + p.responsable, p.plazo && 'Plazo: ' + p.plazo, p.costo_estimado_pesos ? 'Costo: ' + pesos2(p.costo_estimado_pesos) : '', p.calculo_impacto && 'Cálculo: ' + p.calculo_impacto].filter(Boolean).map(esc).join(' · ')}</small></div>`).join('')}
-      ${(R.datos_faltantes || []).length ? `<h2>Datos que faltan</h2><ul>${R.datos_faltantes.map((d) => `<li><b>${esc(d.que || '')}</b> — ${esc(d.para_que || '')} ${d.como ? '(' + esc(d.como) + ')' : ''}</li>`).join('')}</ul>` : ''}
-      <script>setTimeout(()=>print(),400)<\/script></body></html>`);
-    w.document.close();
+    const R = I.informe || {};
+    const W = 595, H = 842, M = 44, AN = W - 2 * M;
+    const AZ = '0.075 0.208 0.353', GR = '0.42 0.45 0.5', TX = '0.12 0.15 0.2', VE = '0.10 0.48 0.30', RO = '0.72 0.20 0.17';
+    const SEMC = { verde: '0.18 0.62 0.42', amarillo: '0.88 0.69 0', rojo: '0.82 0.35 0.29' };
+    const limpio = (t) => String(t == null ? '' : t).replace(/→/g, '->').replace(/[−–]/g, '-').replace(/≈/g, '~').replace(/[\u2190-\u2BFF]/g, '').replace(/\s+/g, ' ').trim();
+    const pags = []; let o = null, y = 0;
+    const nueva = () => { o = []; pags.push({ w: W, h: H, ops: o }); y = H - M;
+      o.push(`${GR} rg BT /F1 8 Tf ${M} ${H - 28} Td ${pdfStr(`VINILO · Informe semanal · ${fmtDia(I.desde)} al ${fmtDia(I.hasta)}`)} Tj ET`);
+      o.push(`0.85 0.87 0.9 RG 0.5 w ${M} ${H - 33} m ${W - M} ${H - 33} l S`); y = H - M - 6; };
+    const lugar = (h) => { if (!o || y - h < M + 10) nueva(); };
+    const lineas = (t, tam, neg, ancho) => { const pal = limpio(t).split(' '); const out = []; let cur = '';
+      for (const p of pal) { const prueba = cur ? cur + ' ' + p : p; if (pdfAncho(prueba, tam, neg) > ancho && cur) { out.push(cur); cur = p; } else cur = prueba; } if (cur) out.push(cur); return out; };
+    const texto = (t, { tam = 10, neg = false, color = TX, x = M, ancho = AN, interl = 1.38, antes = 0, despues = 4 } = {}) => {
+      if (!limpio(t)) return; y -= antes;
+      for (const l of lineas(t, tam, neg, ancho)) { lugar(tam * interl); y -= tam * interl; o.push(`${color} rg BT /${neg ? 'F2' : 'F1'} ${tam} Tf ${x.toFixed(1)} ${(y + tam * 0.28).toFixed(1)} Td ${pdfStr(l)} Tj ET`); }
+      y -= despues; };
+    const titulo2 = (t) => { lugar(150); y -= 14; texto(t, { tam: 13.5, neg: true, color: AZ, despues: 2 }); o.push(`0.784 0.157 0.118 RG 1.2 w ${M} ${y} m ${M + AN} ${y} l S`); y -= 10; };
+    const vineta = (t, { x = M + 4, tam = 9.5, marca = '•' } = {}) => { const ls = lineas(t, tam, false, AN - (x - M) - 12); ls.forEach((l, i) => { lugar(tam * 1.38); y -= tam * 1.38; if (i === 0) o.push(`${TX} rg BT /F1 ${tam} Tf ${x} ${(y + tam * 0.28).toFixed(1)} Td ${pdfStr(marca)} Tj ET`); o.push(`${TX} rg BT /F1 ${tam} Tf ${x + 12} ${(y + tam * 0.28).toFixed(1)} Td ${pdfStr(l)} Tj ET`); }); y -= 2; };
+    const sinTags = (h) => String(h).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+
+    // portada / encabezado
+    nueva();
+    o.push(`${AZ} rg BT /F2 20 Tf ${M} ${y - 18} Td ${pdfStr('Informe semanal')} Tj ET`); y -= 26;
+    texto(`Vinilo Bar y Vinilo Galpón · semana del ${fmtDia(I.desde)} al ${fmtDia(I.hasta)}`, { tam: 10.5, color: GR, despues: 8 });
+    const sem = R.semaforo || 'amarillo';
+    lugar(20); o.push(`${SEMC[sem]} rg ${M} ${y - 11} 10 10 re f`); o.push(`${TX} rg BT /F2 10.5 Tf ${M + 16} ${y - 10} Td ${pdfStr((IF_SEM[sem] || IF_SEM.amarillo)[1])} Tj ET`); y -= 20;
+    // resumen en caja
+    const rl = lineas(R.resumen_ejecutivo || '', 10.5, false, AN - 24); const hcaja = rl.length * 14.5 + 18;
+    lugar(hcaja); o.push(`0.953 0.961 0.976 rg ${M} ${y - hcaja} ${AN} ${hcaja} re f`); o.push(`${SEMC[sem]} rg ${M} ${y - hcaja} 4 ${hcaja} re f`);
+    let yy = y - 18; for (const l of rl) { o.push(`${TX} rg BT /F1 10.5 Tf ${M + 14} ${yy.toFixed(1)} Td ${pdfStr(l)} Tj ET`); yy -= 14.5; } y -= hcaja + 6;
+
+    // resultados económicos
+    titulo2('Resultados económicos');
+    const c0 = 190, cw = (AN - c0) / cols.length, FH = 15;
+    lugar(FH * 2); o.push(`${AZ} rg ${M} ${y - FH} ${AN} ${FH} re f`);
+    cols.forEach((c, i) => { const t = limpio(c.nom); o.push(`1 1 1 rg BT /F2 8.5 Tf ${(M + c0 + cw * (i + 1) - 6 - pdfAncho(t, 8.5, true)).toFixed(1)} ${y - FH + 5} Td ${pdfStr(t)} Tj ET`); }); y -= FH;
+    FIL.forEach(([t, k, f, fuerte], idx) => { lugar(FH); if (idx % 2) o.push(`0.975 0.975 0.97 rg ${M} ${y - FH} ${AN} ${FH} re f`);
+      o.push(`${fuerte ? TX : GR} rg BT /${fuerte ? 'F2' : 'F1'} 9 Tf ${M + 6} ${y - FH + 5} Td ${pdfStr(t)} Tj ET`);
+      cols.forEach((c, i) => { const v = limpio(sinTags(f(c.v[k]))); const neg = /^-|^−/.test(sinTags(f(c.v[k])).trim()); o.push(`${neg ? RO : TX} rg BT /${fuerte ? 'F2' : 'F1'} 9 Tf ${(M + c0 + cw * (i + 1) - 6 - pdfAncho(v, 9, fuerte)).toFixed(1)} ${y - FH + 5} Td ${pdfStr(v)} Tj ET`); }); y -= FH; });
+    y -= 6; texto('Calculado por la app con lo cargado en Fudo. El resultado estimado usa el costo de mercadería y los gastos fijos promedio de 4 semanas. Lo que no se carga en Fudo no está incluido.', { tam: 8, color: GR, despues: 6 });
+
+    // diagnóstico
+    titulo2('Diagnóstico');
+    for (const l of locs) { const s = secDe(l); if (!s) continue;
+      lugar(80); texto(l === 'Conjunto' ? 'Los dos juntos' : l, { tam: 12, neg: true, color: AZ, antes: 6, despues: 3 });
+      texto(s.situacion, { tam: 10, despues: 6 });
+      for (const x of s.indicadores || []) vineta(`${limpio(x.nombre)}: ${limpio(x.valor)}${x.comparacion ? ` (${limpio(x.comparacion)})` : ''}${x.lectura ? ` — ${limpio(x.lectura)}` : ''}`, { marca: '•' });
+      for (const [k, [, t]] of Object.entries(IF_AREA)) { const xs = (s.miradas || {})[k] || []; if (!xs.length) continue; lugar(40); texto(t, { tam: 9.5, neg: true, antes: 4, despues: 1 }); xs.forEach((x) => vineta(x)); }
+      if ((s.alertas || []).length) { lugar(30); texto('Alertas', { tam: 9.5, neg: true, color: RO, antes: 4, despues: 1 }); s.alertas.forEach((x) => vineta(x)); }
+      y -= 6; }
+
+    // propuestas
+    titulo2(`Propuestas · mejora potencial ${limpio(pesos2(impTot))} por mes`);
+    for (const p of I.propuestas) {
+      lugar(110); y -= 6;
+      o.push(`0.85 0.87 0.9 RG 0.5 w ${M} ${y} m ${M + AN} ${y} l S`); y -= 4;
+      const imp = p.impacto_mensual ? `+${limpio(pesos2(p.impacto_mensual))}/mes` : '';
+      const tl = lineas(`${p.n || p.orden}. ${p.titulo}`, 11, true, AN - (imp ? pdfAncho(imp, 11, true) + 14 : 0));
+      tl.forEach((l, i) => { lugar(15); y -= 15; o.push(`${TX} rg BT /F2 11 Tf ${M} ${(y + 3).toFixed(1)} Td ${pdfStr(l)} Tj ET`); if (i === 0 && imp) o.push(`${VE} rg BT /F2 11 Tf ${(M + AN - pdfAncho(imp, 11, true)).toFixed(1)} ${(y + 3).toFixed(1)} Td ${pdfStr(imp)} Tj ET`); });
+      texto(`${p.local} · ${(IF_AREA[p.area] || ['', p.area])[1]} · prioridad ${p.prioridad || 'media'} · ${IF_EST[p.estado]}${p.nota ? ' · Nota: ' + p.nota : ''}`, { tam: 8.5, color: GR, despues: 4 });
+      texto(`Por qué: ${p.por_que || ''}`, { tam: 9.5, despues: 2 });
+      if ((p.como || []).length) { texto('Cómo aplicarla:', { tam: 9.5, neg: true, despues: 0 }); p.como.forEach((x, i) => vineta(x, { marca: `${i + 1}.` })); }
+      const meta = [p.responsable && `Responsable: ${p.responsable}`, p.plazo && `Plazo: ${p.plazo}`, p.costo_estimado_pesos ? `Costo: ${pesos2(p.costo_estimado_pesos)}` : 'Sin costo', p.indicador_seguimiento && `Se mide con: ${p.indicador_seguimiento}`].filter(Boolean).join(' · ');
+      texto(meta, { tam: 8.5, color: GR, despues: 2 });
+      if (p.calculo_impacto) texto(`Cálculo del impacto: ${p.calculo_impacto}`, { tam: 8.5, color: VE, despues: 4 });
+    }
+    if ((R.seguimiento || []).length) { titulo2('Seguimiento de la semana anterior'); R.seguimiento.forEach((s) => vineta(`${limpio(s.titulo || '')}: ${limpio(s.comentario || '')}`)); }
+    if ((R.datos_faltantes || []).length) { titulo2('Datos que faltan para un mejor análisis'); R.datos_faltantes.forEach((d) => vineta(`${limpio(d.que || '')}${d.para_que ? ' — ' + limpio(d.para_que) : ''}${d.como ? ' (Cómo: ' + limpio(d.como) + ')' : ''}`)); }
+    y -= 8; texto(`Informe generado por el agente (${I.modelo || ''}) con los datos de la app el ${fmtFecha(I.terminado_en)}. Las estimaciones de impacto son aproximadas: revisá los supuestos antes de decidir.`, { tam: 8, color: GR });
+    pags.forEach((p, i) => { const t = `Página ${i + 1} de ${pags.length}`; p.ops.push(`${GR} rg BT /F1 8 Tf ${W - M - pdfAncho(t, 8)} 26 Td ${pdfStr(t)} Tj ET`); });
+    pdfArchivo(`Informe semanal ${I.desde} al ${I.hasta}.pdf`, pags, `Informe semanal ${fmtDia(I.desde)} al ${fmtDia(I.hasta)}`);
+    toast('PDF descargado');
   }
+
 
 
   boot();
