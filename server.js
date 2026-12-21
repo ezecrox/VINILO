@@ -1223,6 +1223,20 @@ async function pruebaPrecioFudo() {
 console.log(`Iniciando VINILO APP (Node ${process.version})…`);
 migrate()
   .then(() => parametros.cargar(query).then((n) => { if (n) console.log(`Integraciones: ${n} ajustes cargados desde la app`); }).catch((e) => console.error('Integraciones:', e.message)))
+  // Tarea única (21/12/2026): valores de sueldo pedidos por el dueño. Solo crea la configuración si el empleado no tiene; nunca pisa lo que ya esté cargado.
+  .then(() => query(`INSERT INTO sueldo_config (usuario_id, modalidad, valor_hora, sueldo_mensual, horas_mes, notas)
+      SELECT u.id, v.modalidad, v.vh, v.sm, 200, v.notas FROM (VALUES
+        (8, 'Federico Gago', 'HORA', 6763::numeric, NULL::numeric, NULL),
+        (10, 'Juan Pablo Gatti', 'HORA', 6763, NULL, NULL),
+        (14, 'Sofia Medina', 'HORA', 6936, 1000000, 'Cuando la tomamos como fija: $1.000.000 por mes (cambiar a Sueldo fijo)'),
+        (13, 'Nerea Florido', 'HORA', 6358, NULL, NULL),
+        (9, 'Francina Cabral', 'HORA', 6358, NULL, NULL),
+        (20, 'Tania Busto', 'HORA', 6358, NULL, NULL),
+        (22, 'Fergus Leonard', 'HORA', 5402, NULL, NULL),
+        (15, 'Octavio Frias', 'FIJO', NULL, 1200000, NULL),
+        (5, 'Agustin Ottaviano', 'FIJO', NULL, 1450000, NULL)
+      ) AS v(id, nombre, modalidad, vh, sm, notas) JOIN usuarios u ON u.id = v.id AND u.nombre = v.nombre
+      ON CONFLICT (usuario_id) DO NOTHING RETURNING usuario_id`).then((r) => { if (r.rows.length) console.log(`Sueldos: configuración cargada para ${r.rows.length} empleados`); }).catch((e) => console.error('Sueldos (tarea única):', e.message)))
   .then(() => server.listen(PORT, '0.0.0.0', () => {
     console.log(`Vinilo Almacén escuchando en puerto ${PORT}`);
     fudo.iniciarSincronizacionAutomatica(pool);
