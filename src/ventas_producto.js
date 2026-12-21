@@ -90,3 +90,7 @@ module.exports = function registrarVentasProducto({ route, query, fail, permitir
     return t.estado === 'listo' ? { estado: 'listo', ...t.resultado } : { estado: 'calculando', avance: t.avance };
   });
 };
+
+module.exports.leerItems = leerItems;
+module.exports.inicioJornada = inicioJornada;
+module.exports.diaDe = diaDe;

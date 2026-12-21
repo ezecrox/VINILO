@@ -1738,3 +1738,36 @@ CREATE TABLE IF NOT EXISTS fin_reglas (
   orden        INT NOT NULL DEFAULT 100,
   creado_en    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ===== Informe semanal (agente analista: contable, logístico, económico, comercial y marketing) =====
+CREATE TABLE IF NOT EXISTS informes_semanales (
+  id           SERIAL PRIMARY KEY,
+  desde        DATE NOT NULL,                 -- lunes
+  hasta        DATE NOT NULL,                 -- domingo
+  estado       VARCHAR(10) NOT NULL DEFAULT 'GENERANDO' CHECK (estado IN ('GENERANDO','LISTO','ERROR')),
+  datos        JSONB,                         -- números que juntó la app (lo que leyó el agente)
+  informe      JSONB,                         -- lo que escribió el agente
+  modelo       VARCHAR(60),
+  tokens       JSONB,
+  error        VARCHAR(500),
+  origen       VARCHAR(8) NOT NULL DEFAULT 'MANUAL',
+  usuario_id   INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  terminado_en TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS informes_semanales_desde ON informes_semanales (desde DESC);
+CREATE TABLE IF NOT EXISTS informe_propuestas (
+  id             SERIAL PRIMARY KEY,
+  informe_id     INT NOT NULL REFERENCES informes_semanales(id) ON DELETE CASCADE,
+  orden          INT NOT NULL DEFAULT 0,
+  local          VARCHAR(40) NOT NULL,
+  area           VARCHAR(20) NOT NULL,
+  titulo         VARCHAR(200) NOT NULL,
+  datos          JSONB NOT NULL,              -- la propuesta completa (por qué, pasos, impacto…)
+  impacto_mensual NUMERIC(14,2),
+  estado         VARCHAR(10) NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','EN_CURSO','HECHA','DESCARTADA')),
+  nota           VARCHAR(500),
+  actualizado_por INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  actualizado_en TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS informe_propuestas_inf ON informe_propuestas (informe_id);

@@ -44,6 +44,7 @@ const CATALOGO = [
   { grupo: 'Personal', clave: 'misHoras', menu: 'Mis horas', desc: 'Ver las propias horas trabajadas. Todo usuario con N° en el reloj ya lo tiene, sea cual sea su rol' },
   { grupo: 'Personal', clave: 'gestionarSolicitudes', menu: 'Solicitudes del personal', desc: 'Ver, aprobar o rechazar las solicitudes de los empleados' },
   { grupo: 'Personal', clave: 'programacion', menu: 'Programación', desc: 'Programar los días y horarios que trabaja cada empleado en cada sucursal' },
+  { grupo: 'General', clave: 'informes', menu: 'Informe semanal', desc: 'Ver el informe semanal del agente (los dos locales: números, diagnóstico y propuestas de mejora) y marcar el avance de las propuestas' },
   { grupo: 'Compras', clave: 'finanzas', menu: 'Bancos y billeteras', desc: 'Ver y clasificar los movimientos de bancos y billeteras (Mercado Pago), importar extractos y ver saldos' },
   { grupo: 'Personal', clave: 'sueldos', menu: 'Liquidación de sueldos', desc: 'Configurar cómo cobra cada empleado, armar, cerrar y pagar liquidaciones de sueldo (ve montos de todos)' },
   { grupo: 'Personal', clave: 'verHoras', menu: 'Horas del personal', desc: 'Ver fichadas y horas trabajadas (CrossChex) y sincronizar el reloj' },

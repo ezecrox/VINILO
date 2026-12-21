@@ -588,3 +588,12 @@ Permiso `finanzas`. Junta en un solo lugar los movimientos de cada banco y de Me
 - **Mercado Pago**: cuenta con origen "API" que usa `MP_ACCESS_TOKEN` o `MP_ACCESS_TOKEN_BAR` (Integraciones y claves). Trae pagos aprobados (ingreso bruto), la comisión (egreso) y las devoluciones; cada `store_id` se asigna a un local. Se sincroniza sola cada `FIN_SYNC_MINUTES` (30 por defecto, 0 la apaga) con los últimos 3 días, y a mano para más atrás. `MP_API_URL` permite apuntar a un simulador.
 - **Reglas**: "si el texto contiene X" → categoría y/o local (opcionalmente solo para una cuenta o solo ingresos/egresos). Se aplican al importar y con "Aplicar a lo ya cargado"; lo clasificado a mano no se pisa.
 - **Movimientos**: filtros, edición masiva de categoría y local, notas, carga manual, descarga Excel/PDF. **Resumen**: saldo por cuenta y totales por categoría, local, cuenta y mes.
+
+## Informe semanal del agente (Gestión → Informe del agente)
+
+Permiso `informes` (los ADMIN lo ven siempre). Cada lunes desde las 9 h la app genera sola el informe de la semana que terminó (lunes a domingo) y avisa por push; también se puede generar a mano para cualquiera de las últimas 10 semanas.
+
+- **Datos** (`src/informes.js` → `juntar`): ventas por día, tickets y ticket promedio (semana, anterior, promedio de 4 y tendencia de 8 semanas), cobros por tipo, gastos de Fudo por categoría (variable/fijo como en el punto de equilibrio), productos más vendidos/que crecieron/cayeron (ítems de Fudo), horas fichadas por local, consumos del personal, reservas, bancos, stock bajo mínimo y el estado de las propuestas de la semana anterior. Antes de juntar reimporta de Fudo las ventas de esa semana (`INFORME_IMPORTAR=0` lo apaga).
+- **Resultados económicos**: los calcula la app, no el agente (resultado de caja, resultado estimado con costo de mercadería y fijos promedio de 4 semanas, margen, punto de equilibrio semanal, ventas por hora).
+- **Agente**: Claude (`INFORME_MODEL`, por defecto `claude-opus-5-5`; usa `ANTHROPIC_API_KEY`) con cinco miradas (contable, logística, económica, comercial, marketing). Devuelve, con salida estructurada, el resumen, el diagnóstico del conjunto y de cada local, las propuestas (pasos, responsable, plazo, costo, impacto mensual en $ con su cálculo), el seguimiento y los datos que faltan.
+- **Seguimiento**: cada propuesta se marca Pendiente / En curso / Hecha / Descartada con nota; el informe siguiente lo lee. `INFORME_AUTO=0` apaga la generación automática.

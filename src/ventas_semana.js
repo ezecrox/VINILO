@@ -303,6 +303,7 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     return { desde: desdeF, hasta: hastaF, filas: leidas, descartadas: malas, total: Math.round([...pagos.values()].reduce((a, x) => a + x.monto, 0)) };
   });
 
+  module.exports.importarFudo = importarFudo;
   // Al arrancar: si faltan datos de los últimos 6 meses (ventas o gastos), se traen de Fudo en tramos
   async function completarSemestre() {
     const h = hoyBA(), desde = sumarDias(h, -200);
@@ -320,3 +321,4 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
   }
 };
 module.exports.tipoDe = tipoDe;
+module.exports.tipoGasto = tipoGasto;

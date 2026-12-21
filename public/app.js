@@ -451,6 +451,7 @@
     ventas: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     gastos: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h3"/><circle cx="17.5" cy="16.5" r="4" fill="var(--bg,#fff)"/><path d="M17.5 14.5v4M15.5 16.5h4"/>',
     'ventas-producto': '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/><circle cx="16" cy="7" r="2"/>',
+    informes: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 17v-3M12 17v-6M16 17v-2"/>',
     finanzas: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
     'ventas-semana': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 18v-3M11 18v-5M15 18v-2M19 18v-4" stroke-width="2.2"/>',
     'pos-config': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
@@ -474,6 +475,7 @@
     { id: 'ventas', lbl: 'Ventas y reportes', ok: () => puede('posReportes') },
     { id: 'ventas-semana', lbl: 'Tablero semanal de ventas', ok: () => puede('ventasSemana') },
     { id: 'ventas-producto', lbl: 'Ventas por producto', ok: () => puede('tablero') },
+    { id: 'informes', lbl: 'Informe semanal', ok: () => puede('informes') },
     { id: 'finanzas', lbl: 'Bancos y billeteras', ok: () => puede('finanzas') },
     { id: 'reservas', lbl: 'Reservas', ok: () => puede('reservas') },
     { id: 'cartas', lbl: 'Cartas', ok: () => puede('posConfig') },
@@ -535,7 +537,7 @@
   const DESC = {
     tablero: 'Ventas, mesas y comensales del día en vivo', avisos: 'Mensajes para el equipo en el panel', panel: 'Tus tareas y pendientes del día', stock: 'Cuánto hay de cada producto en cada almacén',
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
-    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
+    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', informes: 'El agente analiza la semana de los dos locales y propone mejoras', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
@@ -691,7 +693,8 @@
       ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos']],
       ['En el local', ['checklist', 'programacion']],
       ['El equipo', ['horas', 'solicitudes', 'consumos-personal', 'sueldos']]] },
-    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Tableros, ventas, bancos y avisos', grupos: [
+    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Informe semanal, tableros, ventas, bancos y avisos', grupos: [
+      ['Informe del agente', ['informes']],
       ['Tableros', ['tablero', 'ventas-semana', 'ventas-producto']],
       ['Finanzas', ['finanzas']],
       ['Comunicación', ['avisos']]] },
@@ -8039,6 +8042,135 @@
     $('#fr-ap').onclick = async () => { try { const a = await api('/api/fin/reglas/aplicar', { method: 'POST' }); toast(`${a.cambiados} movimientos clasificados`); } catch (e) { toast(e.message, true); } };
     $$('[data-ed]', body).forEach((b) => (b.onclick = () => form(C.reglas.find((r) => r.id === Number(b.dataset.ed)))));
     $$('[data-del]', body).forEach((b) => (b.onclick = async () => { try { await api(`/api/fin/reglas/${b.dataset.del}`, { method: 'DELETE' }); fzReglas(body, await fzCfg(true)); } catch (e) { toast(e.message, true); } }));
+  }
+
+
+  // ===== Informe semanal del agente =====
+  const IF_AREA = { contable: ['📒', 'Contable'], logistica: ['🚚', 'Logística'], economica: ['📈', 'Económica'], comercial: ['🛒', 'Comercial'], marketing: ['📣', 'Marketing'] };
+  const IF_SEM = { verde: ['🟢', 'Bien'], amarillo: ['🟡', 'Atento'], rojo: ['🔴', 'Complicado'] };
+  const IF_EST = { PENDIENTE: 'Pendiente', EN_CURSO: 'En curso', HECHA: 'Hecha', DESCARTADA: 'Descartada' };
+  const ifRango = (d, h) => `${fmtDia(d).slice(0, 5)} al ${fmtDia(h)}`;
+  const ifPct = (v) => (v == null ? '—' : `<span class="${v < 0 ? 'cp-neg' : 'cp-desc'}">${v > 0 ? '+' : ''}${String(v).replace('.', ',')} %</span>`);
+  const ifMon = (v) => (v == null ? '—' : `<span class="${v < 0 ? 'cp-neg' : ''}">${v < 0 ? '−' : ''}${pesos2(Math.abs(v))}</span>`);
+  let ifPoll = null;
+
+  VIEWS.informes = async (main) => {
+    clearTimeout(ifPoll);
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const L = await api('/api/informes');
+    const id = Number(qs.get('id')) || (L.informes[0] && L.informes[0].id) || null;
+    const semanas = []; for (let i = 0; i < 10; i++) { const d = new Date(`${L.ultima_semana}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 7 * i); const x = d.toISOString().slice(0, 10); const h = new Date(d); h.setUTCDate(h.getUTCDate() + 6); semanas.push([x, h.toISOString().slice(0, 10)]); }
+    main.innerHTML = `<div class="if-cab"><div><h1>Informe semanal</h1><p class="sub">Un agente analiza la semana de los dos locales con cinco miradas (contable, logística, económica, comercial y marketing) y propone mejoras con su resultado en plata. Sale solo cada lunes a la mañana.</p></div>
+        <div class="if-acc"><select id="if-sel">${L.informes.map((i) => `<option value="${i.id}" ${i.id === id ? 'selected' : ''}>${i.semaforo ? IF_SEM[i.semaforo][0] + ' ' : ''}Semana ${ifRango(i.desde, i.hasta)}${i.estado === 'GENERANDO' ? ' (generando…)' : i.estado === 'ERROR' ? ' (error)' : ''}</option>`).join('') || '<option>Todavía no hay informes</option>'}</select>
+        <button class="btn" id="if-gen">✦ Generar informe</button></div></div>
+      ${L.clave_claude ? '' : '<div class="card hs-aviso">Para que el agente funcione falta cargar la clave de Claude en <a href="#/integraciones">Integraciones y claves</a>.</div>'}
+      <div id="if-body">${id ? '<p class="muted">Cargando…</p>' : '<div class="card empty"><b>Todavía no hay informes.</b><br>Tocá «Generar informe» para que el agente analice la última semana. Tarda un par de minutos.</div>'}</div>`;
+    $('#if-sel').onchange = (e) => { location.hash = `#/informes?id=${e.target.value}`; };
+    $('#if-gen').onclick = () => {
+      modal(`<h2>Generar informe</h2><p class="muted">El agente lee las ventas, gastos, productos, personal, reservas y bancos de la semana y escribe el informe. Tarda entre 1 y 3 minutos; te avisamos cuando esté.</p>
+        <div class="f"><label>Semana (lunes a domingo)</label><select id="ig-s">${semanas.map(([d, h]) => `<option value="${d}">${ifRango(d, h)}${L.informes.some((i) => i.desde === d && i.estado === 'LISTO') ? ' · ya tiene informe (se rehace)' : ''}</option>`).join('')}</select></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="ig-ok">Generar</button></div>`);
+      $('#ig-ok').onclick = async () => { try { const r = await api('/api/informes', { method: 'POST', body: { desde: $('#ig-s').value } }); closeModal(); location.hash = `#/informes?id=${r.id}`; } catch (e) { toast(e.message, true); } };
+    };
+    if (id) ifVer($('#if-body'), id);
+  };
+
+  async function ifVer(body, id) {
+    const I = await api(`/api/informes/${id}`);
+    if (I.estado === 'GENERANDO') {
+      body.innerHTML = `<div class="card if-gen"><div class="if-spin"></div><b>El agente está analizando la semana del ${ifRango(I.desde, I.hasta)}…</b><p class="muted">Lee ventas, gastos, productos, personal y reservas de los dos locales. Tarda entre 1 y 3 minutos.</p></div>`;
+      ifPoll = setTimeout(() => { if (location.hash.startsWith('#/informes')) ifVer(body, id).then(() => { const o = $(`#if-sel option[value="${id}"]`); if (o) o.textContent = o.textContent.replace(' (generando…)', ''); }); }, 5000);
+      return;
+    }
+    if (I.estado === 'ERROR') { body.innerHTML = `<div class="card hs-aviso"><b>No se pudo generar el informe.</b><br>${esc(I.error || '')}<br><br><button class="btn sec" id="if-re">Volver a intentar</button> <button class="btn ghost" id="if-del">Borrar</button></div>`;
+      $('#if-re').onclick = async () => { const r = await api('/api/informes', { method: 'POST', body: { desde: I.desde } }); location.hash = `#/informes?id=${r.id}`; };
+      $('#if-del').onclick = async () => { await api(`/api/informes/${id}`, { method: 'DELETE' }); location.hash = '#/informes'; }; return; }
+    const R = I.informe || {}, D = I.datos || { locales: [], conjunto: {} };
+    const secs = R.secciones || [];
+    const locs = ['Conjunto', ...D.locales.map((l) => l.nombre)];
+    const ifNorm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/vinilo|[^a-z]/g, '');
+    const secDe = (nom) => nom === 'Conjunto' ? (secs.find((s) => /conjunto|dos|total|ambos/.test(ifNorm(s.local))) || secs[0]) : secs.find((s) => ifNorm(s.local) && (ifNorm(s.local).includes(ifNorm(nom)) || ifNorm(nom).includes(ifNorm(s.local))));
+    const impTot = I.propuestas.filter((p) => p.estado !== 'DESCARTADA').reduce((t, p) => t + (p.impacto_mensual || 0), 0);
+    const sem = IF_SEM[R.semaforo] || IF_SEM.amarillo;
+    const C = D.conjunto;
+    const cols = [{ nom: 'Los dos', v: { ventas: C.ventas, var1: C.var_semana_anterior_pct, var4: C.var_promedio_4s_pct, tickets: C.tickets, ticket: C.ticket_promedio, merc: C.mercaderia, otros: C.otros_gastos, caja: C.resultado_caja, cmv: C.costo_mercaderia_pct_4s, est: C.resultado_estimado, margen: C.margen_pct, pe: C.punto_equilibrio_semanal, horas: C.horas_fichadas, vxh: C.horas_fichadas ? Math.round(C.ventas / C.horas_fichadas) : null } },
+      ...D.locales.map((l) => ({ nom: l.nombre, v: { ventas: l.ventas.semana, var1: l.ventas.var_semana_anterior_pct, var4: l.ventas.var_promedio_4s_pct, tickets: l.ventas.tickets, ticket: l.ventas.ticket_promedio, merc: l.economia.mercaderia, otros: l.economia.otros_gastos, caja: l.economia.resultado_caja, cmv: l.economia.costo_mercaderia_pct_4s, est: l.economia.resultado_estimado, margen: l.economia.margen_pct, pe: l.economia.punto_equilibrio_semanal, horas: l.personal.horas_fichadas, vxh: l.personal.ventas_por_hora_trabajada } }))];
+    const FIL = [['Ventas', 'ventas', ifMon, true], ['vs. semana anterior', 'var1', ifPct], ['vs. promedio 4 semanas', 'var4', ifPct], ['Tickets', 'tickets', (v) => fmtN(v)], ['Ticket promedio', 'ticket', ifMon],
+      ['Compras de mercadería', 'merc', ifMon], ['Otros gastos (fijos)', 'otros', ifMon], ['Resultado de caja de la semana', 'caja', ifMon, true], ['Costo de mercadería (4 sem.)', 'cmv', (v) => (v == null ? '—' : String(v).replace('.', ',') + ' %')],
+      ['Resultado estimado', 'est', ifMon, true], ['Margen', 'margen', (v) => (v == null ? '—' : String(v).replace('.', ',') + ' %')], ['Punto de equilibrio semanal', 'pe', ifMon], ['Horas fichadas', 'horas', (v) => (v == null ? '—' : fmtN(v))], ['Ventas por hora trabajada', 'vxh', ifMon]];
+    const tend = (l) => { const t = l.ventas.tendencia_8_semanas || []; const mx = Math.max(1, ...t.map((x) => x.ventas));
+      return `<div class="if-tend" title="Ventas de las últimas 8 semanas">${t.map((x, i) => `<i style="height:${Math.max(3, (x.ventas / mx) * 100)}%" class="${i === t.length - 1 ? 'on' : ''}" title="Semana del ${fmtDia(x.semana_del)}: ${pesos2(x.ventas)}"></i>`).join('')}</div>`; };
+    body.innerHTML = `<div class="card if-res if-${R.semaforo || 'amarillo'}"><div class="if-res-top"><span class="if-sem">${sem[0]} ${sem[1]}</span><small>Semana del ${ifRango(I.desde, I.hasta)} · ${I.origen === 'AUTO' ? 'automático' : 'pedido a mano'} · ${fmtFecha(I.terminado_en)}</small>
+        <button class="btn ghost sm" id="if-pdf">⬇ PDF</button></div><p class="if-resumen">${esc(R.resumen_ejecutivo || '')}</p></div>
+      <h2 class="if-h">💰 Resultados económicos</h2>
+      <div class="if-tends">${D.locales.map((l) => `<div class="card"><small>${esc(l.nombre)} · últimas 8 semanas</small>${tend(l)}</div>`).join('')}</div>
+      <div class="tbl-wrap"><table class="if-tbl"><thead><tr><th></th>${cols.map((c) => `<th class="num">${esc(c.nom)}</th>`).join('')}</tr></thead><tbody>
+        ${FIL.map(([t, k, f, fuerte]) => `<tr class="${fuerte ? 'fu' : ''}"><td>${t}</td>${cols.map((c) => `<td class="num">${f(c.v[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <p class="stock-hint">Calculado por la app con lo cargado en Fudo. «Resultado estimado» usa el costo de mercadería y los gastos fijos promedio de 4 semanas (para que una compra grande no distorsione la semana). Lo que no se carga en Fudo (por ejemplo, el alquiler pagado por banco) no está.</p>
+      <h2 class="if-h">🔎 Diagnóstico</h2>
+      <div class="tabs gf-tabs if-tabs">${locs.map((l, i) => `<a href="javascript:void 0" data-loc="${i}" class="${i ? '' : 'on'}">${l === 'Conjunto' ? 'Los dos juntos' : esc(l)}</a>`).join('')}</div>
+      <div id="if-sec"></div>
+      <h2 class="if-h">🚀 Propuestas <small class="muted">· mejora potencial ${pesos2(impTot)} por mes</small></h2>
+      <div class="su-pres" id="if-pf"><button class="vp-cat on" data-f="">Todas</button>${locs.map((l) => `<button class="vp-cat" data-f="${esc(l)}">${l === 'Conjunto' ? 'Los dos' : esc(l)}</button>`).join('')}</div>
+      <div id="if-props"></div>
+      ${(R.seguimiento || []).length ? `<h2 class="if-h">🔁 Seguimiento de la semana anterior</h2><div class="card"><ul class="if-ul">${R.seguimiento.map((s) => `<li><b>${esc(s.titulo || '')}</b> — ${esc(s.comentario || '')}</li>`).join('')}</ul></div>` : ''}
+      ${(R.datos_faltantes || []).length ? `<h2 class="if-h">🧩 Datos que faltan para un mejor análisis</h2><div class="card"><ul class="if-ul">${R.datos_faltantes.map((d) => `<li><b>${esc(d.que || '')}</b>${d.para_que ? ` — ${esc(d.para_que)}` : ''}${d.como ? `<br><small class="muted">Cómo: ${esc(d.como)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}
+      <p class="muted if-pie">Informe generado por el agente (${esc(I.modelo || '')}) con los datos de la app. Las estimaciones de impacto son aproximadas: revisá los supuestos antes de decidir.</p>`;
+    const pintarSec = (i) => {
+      $$('[data-loc]', body).forEach((a) => a.classList.toggle('on', Number(a.dataset.loc) === i));
+      const s = secDe(locs[i]);
+      if (!s) { $('#if-sec').innerHTML = '<p class="muted">El agente no escribió esta sección.</p>'; return; }
+      $('#if-sec').innerHTML = `<div class="card"><p class="if-sit">${s.semaforo ? IF_SEM[s.semaforo][0] + ' ' : ''}${esc(s.situacion || '')}</p>
+        ${(s.indicadores || []).length ? `<div class="if-inds">${s.indicadores.map((x) => `<div class="if-ind if-${x.estado || 'atento'}"><small>${esc(x.nombre)}</small><b>${esc(x.valor)}</b>${x.comparacion ? `<span>${esc(x.comparacion)}</span>` : ''}${x.lectura ? `<em>${esc(x.lectura)}</em>` : ''}</div>`).join('')}</div>` : ''}
+        ${(s.alertas || []).length ? `<div class="card hs-aviso">${s.alertas.map((a) => '⚠️ ' + esc(a)).join('<br>')}</div>` : ''}</div>
+        <div class="if-miradas">${Object.entries(IF_AREA).map(([k, [ic, t]]) => (s.miradas && (s.miradas[k] || []).length ? `<div class="card"><h4>${ic} ${t}</h4><ul class="if-ul">${s.miradas[k].map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '')).join('')}</div>`;
+    };
+    $$('[data-loc]', body).forEach((a) => (a.onclick = () => pintarSec(Number(a.dataset.loc))));
+    pintarSec(0);
+    let filtro = '';
+    const coincideLoc = (p, f) => !f || p.local === f || (f === 'Conjunto' ? /conjunto|dos|total|ambos/.test(ifNorm(p.local)) : ifNorm(p.local).includes(ifNorm(f)) || ifNorm(f).includes(ifNorm(p.local)));
+    const pintarProps = () => {
+      const lista = I.propuestas.filter((p) => coincideLoc(p, filtro));
+      $('#if-props').innerHTML = lista.map((p) => `<div class="card if-prop if-p-${p.prioridad || 'media'} ${p.estado === 'HECHA' || p.estado === 'DESCARTADA' ? 'off' : ''}" data-pid="${p.id}">
+        <div class="if-prop-top"><span class="badge if-pr">${p.prioridad === 'alta' ? '⬆ Alta' : p.prioridad === 'baja' ? 'Baja' : 'Media'}</span><span class="if-tag">${(IF_AREA[p.area] || ['', p.area])[0]} ${(IF_AREA[p.area] || ['', p.area])[1]}</span><span class="if-tag">📍 ${esc(p.local)}</span>
+          <select data-est>${Object.entries(IF_EST).map(([k, t]) => `<option value="${k}" ${p.estado === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <h3>${p.n || p.orden}. ${esc(p.titulo)}</h3>
+        <div class="if-prop-g"><div><p><b>Por qué:</b> ${esc(p.por_que || '')}</p>
+          <b>Cómo aplicarla:</b><ol>${(p.como || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+          <p class="if-meta">${p.responsable ? `👤 ${esc(p.responsable)}` : ''}${p.plazo ? ` · ⏱ ${esc(p.plazo)}` : ''}${p.costo_estimado_pesos ? ` · Costo: ${pesos2(p.costo_estimado_pesos)}` : ' · Sin costo'}${p.indicador_seguimiento ? ` · 📏 ${esc(p.indicador_seguimiento)}` : ''}</p></div>
+          <div class="if-imp"><small>Resultado esperado</small><b>${p.impacto_mensual ? '+' + pesos2(p.impacto_mensual) : '—'}</b><small>por mes</small><em>${esc(p.calculo_impacto || '')}</em></div></div>
+        <input class="if-nota" data-nota placeholder="Nota (qué se hizo, quién, cuándo…)" value="${esc(p.nota || '')}">${p.actualizado_nombre ? `<small class="muted"> · ${esc(p.actualizado_nombre)}, ${fmtFecha(p.actualizado_en)}</small>` : ''}</div>`).join('') || '<p class="muted">No hay propuestas para este local.</p>';
+      $$('[data-pid]', body).forEach((c) => {
+        const pid = Number(c.dataset.pid), p = I.propuestas.find((x) => x.id === pid);
+        $('[data-est]', c).onchange = async (e) => { try { await api(`/api/informes/propuestas/${pid}`, { method: 'POST', body: { estado: e.target.value } }); p.estado = e.target.value; c.classList.toggle('off', p.estado === 'HECHA' || p.estado === 'DESCARTADA'); toast(`Propuesta: ${IF_EST[p.estado].toLowerCase()}`); } catch (x) { toast(x.message, true); } };
+        $('[data-nota]', c).onchange = async (e) => { try { await api(`/api/informes/propuestas/${pid}`, { method: 'POST', body: { nota: e.target.value } }); p.nota = e.target.value; toast('Nota guardada'); } catch (x) { toast(x.message, true); } };
+      });
+    };
+    $$('#if-pf [data-f]', body).forEach((b) => (b.onclick = () => { filtro = b.dataset.f; $$('#if-pf [data-f]', body).forEach((x) => x.classList.toggle('on', x === b)); pintarProps(); }));
+    pintarProps();
+    $('#if-pdf').onclick = () => ifPdf(I, cols, FIL, locs, secDe, impTot);
+  }
+
+  function ifPdf(I, cols, FIL, locs, secDe, impTot) {
+    const R = I.informe || {}, w = window.open('', '_blank');
+    if (!w) return toast('Permití las ventanas emergentes para descargar el PDF', true);
+    const sec = (l) => { const s = secDe(l); if (!s) return ''; return `<h3>${l === 'Conjunto' ? 'Los dos juntos' : esc(l)}</h3><p>${esc(s.situacion || '')}</p>
+      ${(s.indicadores || []).length ? `<table><tbody>${s.indicadores.map((x) => `<tr><td>${esc(x.nombre)}</td><td><b>${esc(x.valor)}</b></td><td>${esc(x.comparacion || '')}</td><td>${esc(x.lectura || '')}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${Object.entries(IF_AREA).map(([k, [ic, t]]) => (s.miradas && (s.miradas[k] || []).length ? `<p><b>${t}:</b></p><ul>${s.miradas[k].map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')).join('')}
+      ${(s.alertas || []).length ? `<p><b>Alertas:</b> ${s.alertas.map(esc).join(' · ')}</p>` : ''}`; };
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe semanal ${I.desde}</title><style>
+      body{font:11pt/1.45 -apple-system,Segoe UI,Roboto,sans-serif;color:#1d2433;max-width:820px;margin:24px auto;padding:0 18px}h1{font-size:19pt;margin:0}h2{font-size:14pt;margin:22px 0 6px;border-bottom:2px solid #13355a;color:#13355a}h3{font-size:12pt;margin:14px 0 4px}
+      table{width:100%;border-collapse:collapse;margin:6px 0;font-size:10pt}td,th{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}.n{text-align:right}.res{background:#f4f6fa;padding:10px 12px;border-radius:8px}
+      .p{border:1px solid #ddd;border-radius:8px;padding:8px 12px;margin:8px 0;page-break-inside:avoid}.imp{float:right;font-weight:700;color:#1a7a4c}small{color:#666}ul,ol{margin:4px 0 4px 18px;padding:0}@media print{body{margin:0}}</style></head><body>
+      <h1>Informe semanal · ${ifRango(I.desde, I.hasta)}</h1><small>Vinilo Bar y Vinilo Galpón · ${(IF_SEM[R.semaforo] || IF_SEM.amarillo).join(' ')}</small>
+      <p class="res">${esc(R.resumen_ejecutivo || '')}</p>
+      <h2>Resultados económicos</h2><table><thead><tr><th></th>${cols.map((c) => `<th class="n">${esc(c.nom)}</th>`).join('')}</tr></thead><tbody>${FIL.map(([t, k, f]) => `<tr><td>${t}</td>${cols.map((c) => `<td class="n">${f(c.v[k]).replace(/<[^>]+>/g, '')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <h2>Diagnóstico</h2>${locs.map(sec).join('')}
+      <h2>Propuestas · mejora potencial ${pesos2(impTot)}/mes</h2>${I.propuestas.map((p) => `<div class="p"><span class="imp">${p.impacto_mensual ? '+' + pesos2(p.impacto_mensual) + '/mes' : ''}</span><b>${p.n || p.orden}. ${esc(p.titulo)}</b><br><small>${esc(p.local)} · ${(IF_AREA[p.area] || ['', p.area])[1]} · prioridad ${esc(p.prioridad || '')} · ${IF_EST[p.estado]}</small>
+        <p><b>Por qué:</b> ${esc(p.por_que || '')}</p><ol>${(p.como || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol><small>${[p.responsable && 'Responsable: ' + p.responsable, p.plazo && 'Plazo: ' + p.plazo, p.costo_estimado_pesos ? 'Costo: ' + pesos2(p.costo_estimado_pesos) : '', p.calculo_impacto && 'Cálculo: ' + p.calculo_impacto].filter(Boolean).map(esc).join(' · ')}</small></div>`).join('')}
+      ${(R.datos_faltantes || []).length ? `<h2>Datos que faltan</h2><ul>${R.datos_faltantes.map((d) => `<li><b>${esc(d.que || '')}</b> — ${esc(d.para_que || '')} ${d.como ? '(' + esc(d.como) + ')' : ''}</li>`).join('')}</ul>` : ''}
+      <script>setTimeout(()=>print(),400)<\/script></body></html>`);
+    w.document.close();
   }
 
 

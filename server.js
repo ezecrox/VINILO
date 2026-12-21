@@ -1175,6 +1175,7 @@ require('./src/reseteo')({ route, query, tx, fail, verifyPassword });
 const parametros = require('./src/parametros');
 parametros({ route, query, fail, verifyPassword });
 require('./src/finanzas')({ route, query, fail, permitir, toInt, fechaOk });
+require('./src/informes')({ route, query, fail, permitir, toInt, fechaOk });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });
 
 
