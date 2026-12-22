@@ -626,3 +626,15 @@ Para usuarios ADMIN (y con clave de Claude) Vinilito accede a toda la app (`src/
 - Página pública **/trabaja** (también /trabajo, /empleo, /postulate): datos, puestos, locales, disponibilidad por día y turno, experiencia, CV (PDF, Word o foto, hasta 8 MB) y foto opcional. Consentimiento obligatorio, trampa anti-robots y límite de 5 envíos por hora por IP. Si la misma persona se postula de nuevo en 30 días, se actualiza su postulación.
 - En la app, **Personal → Postulaciones** (permiso `postulaciones`): lista con filtros, estado (nueva, vista, entrevista, contratada, descartada), estrellas, notas, WhatsApp directo, ver/descargar el CV, **resumen del CV con IA** (PDF o foto, `EMPLEO_MODEL`), Excel. Aviso push a los admin con cada postulación.
 - **Búsquedas y página**: abrir/cerrar la recepción, texto de presentación y puestos visibles (`empleo_puestos`).
+
+## Vinilo Ventas (`/vender`)
+
+App aparte para vender desde el celular del mozo o una terminal de caja, con la misma base y las mismas reglas del punto de venta (`/api/pos/*`). Se instala como app ("Agregar a pantalla de inicio") y entra con el mismo usuario y contraseña.
+
+- **Mesas**: plano por sector (libre, ocupada, pidió la cuenta, listo en cocina, reservada). Abrir mesa con cantidad de personas, cargar productos, notas, mandar a cocina, pedir cuenta, cambiar de mesa, descuento, cortesía, anular.
+- **Mostrador** y **Delivery**: ventas rápidas, delivery con cliente, dirección, envío, repartidor y estado; pedidos online nuevos para aceptar (demora) o rechazar.
+- **Cobro**: varios medios, propina, vuelto, factura ARCA si el local tiene certificado, ticket, y suma de **Vinilo Coins** al cliente.
+- **Reservas del día**: confirmar, "llegó: sentar en una mesa" (abre la venta), no vino, nueva reserva.
+- **Caja**: abrir con fondo, ingresos/retiros, cierre con arqueo por medio.
+
+Cada pestaña aparece según los permisos del rol: `posVender`, `posCobrar`, `posCaja`, `posAnular`, `reservas`, `coins`.

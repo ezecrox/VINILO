@@ -72,6 +72,7 @@ function serveStatic(req, res, pathname) {
   if (pathname === '/karts' || pathname === '/karts/') file = path.join(PUBLIC_DIR, 'karts.html'); // Gran Premio Delivery
   if (pathname === '/presupuesto' || pathname === '/presupuesto/') file = path.join(PUBLIC_DIR, 'presupuesto.html'); // presupuesto de evento para el cliente
   if (pathname === '/pedir' || pathname === '/pedir/') file = path.join(PUBLIC_DIR, 'pedir.html'); // pedido online de clientes
+  if (['/vender', '/vender/', '/ventas', '/ventas/'].includes(pathname)) file = path.join(PUBLIC_DIR, 'vender.html'); // app de ventas (celular y terminal)
   if (['/trabaja', '/trabaja/', '/trabajo', '/empleo', '/postulate', '/rrhh'].includes(pathname)) file = path.join(PUBLIC_DIR, 'trabaja.html'); // Trabajá con nosotros (postulaciones)
   if (['/web', '/web/', '/reserva', '/reserva/', '/reservas', '/carta'].includes(pathname)) file = path.join(PUBLIC_DIR, 'web.html'); // página web para clientes
   if (pathname === '/canillas-tv' || pathname === '/canillas-tv/') file = path.join(PUBLIC_DIR, 'canillas-tv.html'); // pizarra de canillas para la TV
