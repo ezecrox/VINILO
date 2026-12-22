@@ -1493,6 +1493,16 @@ CREATE TABLE IF NOT EXISTS ventas_pe_config (
   fijos_extra  NUMERIC(14,2) NOT NULL DEFAULT 0
 );
 
+-- inflación mensual (IPC nacional INDEC, % de variación) para ajustar el Índice Vinilo; se carga/corrige desde el tablero semanal
+CREATE TABLE IF NOT EXISTS ipc_mensual (
+  mes            CHAR(7) PRIMARY KEY,
+  var_pct        NUMERIC(6,2) NOT NULL,
+  fuente         VARCHAR(10) NOT NULL DEFAULT 'INDEC',
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO ipc_mensual (mes, var_pct) VALUES ('2026-01',2.9),('2026-02',2.9),('2026-03',3.4),('2026-04',2.6),('2026-05',2.1),('2026-06',1.9),('2026-07',2.1),('2026-08',1.7),('2026-09',1.9),('2026-10',2.2),('2026-11',1.5)
+  ON CONFLICT (mes) DO NOTHING;
+
 -- Gastos cargados desde la app con la foto del comprobante (se crean en Fudo con POST /expenses)
 CREATE TABLE IF NOT EXISTS gastos_foto (
   id            SERIAL PRIMARY KEY,

@@ -641,3 +641,7 @@ Cada pestaña aparece según los permisos del rol: `posVender`, `posCobrar`, `po
 
 ### Video de presentación en /trabaja
 El postulante puede grabar un video de hasta 30 segundos desde la página (cámara frontal, ~1 Mbps, unos 4 MB) o subir uno del celular (máx. 10 MB). Se envía aparte con un token de un solo uso que devuelve `/api/empleo/postular` (`POST /api/empleo/video`). En la app se ve con «▶ Ver video» en la ficha; la lista marca 🎥 a quienes lo mandaron.
+
+### Índice Vinilo: inflación y semana en curso
+- **Ajustado por inflación** (por defecto): cada semana se lleva a precios de hoy con el IPC nacional del INDEC (tabla `ipc_mensual`, cada mes ubicado a mitad de mes e interpolado). Los meses todavía no publicados se estiman con el último dato. Los datos se cargan o corrigen desde «Ver o cargar inflación». Botón para ver en pesos corrientes.
+- **Semana en curso**: se proyecta según cuánto pesa cada día de la semana en las últimas 26 semanas de cada local (no lo que va ÷ días × 7). Si lo corrido suele ser menos del 5 % de la semana, no se proyecta.

@@ -1286,3 +1286,7 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 @media (max-width: 760px) { .po-g { grid-template-columns: 1fr; } .po-d .badge { font-size: .7rem; } }
 .po-vbadge { font-size: .72rem; font-weight: 800; background: #141010; color: #f5c232; border-radius: 99px; padding: 1px 8px; vertical-align: middle; }
 .po-video video { width: 100%; max-width: 340px; max-height: 460px; border-radius: 14px; background: #141010; display: block; }
+.vs-ix-modo { display: inline-flex; border: 1px solid #d8dee6; border-radius: 99px; overflow: hidden; margin-right: 6px; }
+.vs-ix-modo button { border: 0; background: #fff; padding: 4px 12px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; color: #4a5a6a; }
+.vs-ix-modo button.on { background: #1d3b53; color: #fff; } .vs-ix-modo button[disabled] { opacity: .4; cursor: default; }
+.vs-ipc-est { color: #8a5a00; }

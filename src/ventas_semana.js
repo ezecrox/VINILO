@@ -193,6 +193,21 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     const indice = []; for (let w = 26; w >= 0; w--) { const l = sumarDias(lunesHoy, -7 * w), porSuc = {}; for (const s2 of sucs) { let t = 0; for (let i = 0; i < 7; i++) { const c = celdas.get(sumarDias(l, i) + '|' + s2); if (c) t += c.total; } porSuc[s2] = Math.round(t); }
       const diasCorridos = l === lunesHoy ? Math.max(1, Math.round((Date.parse(hoy) - Date.parse(l)) / 864e5)) : 7;   // la semana en curso se cuenta hasta ayer
       indice.push({ lunes: l, porSuc, dias: diasCorridos, en_curso: l === lunesHoy }); }
+    // La semana en curso se proyecta según cuánto pesa cada día en una semana típica de ese local
+    // (no "lo que va ÷ días × 7": el lunes vende mucho menos que el sábado)
+    { const cur = indice[indice.length - 1], peso = {};
+      for (const s2 of sucs) {
+        const dia = [0, 0, 0, 0, 0, 0, 0]; let tot = 0;
+        for (const w of indice) { if (w.en_curso) continue; for (let i = 0; i < 7; i++) { const c = celdas.get(sumarDias(w.lunes, i) + '|' + s2); if (c) { dia[i] += c.total; tot += c.total; } } }
+        peso[s2] = tot > 0 ? dia.map((x) => x / tot) : null;
+      }
+      cur.proy = {}; cur.fraccion = {};
+      for (const s2 of sucs) {
+        const p = peso[s2]; const f = p ? p.slice(0, cur.dias).reduce((a, x) => a + x, 0) : cur.dias / 7;
+        cur.fraccion[s2] = Math.round(f * 1000) / 1000;
+        cur.proy[s2] = f >= 0.05 ? Math.round(cur.porSuc[s2] / f) : null;   // con muy poca semana corrida no se proyecta
+      } }
+    const { rows: ipc } = await query("SELECT mes, var_pct::float AS var_pct, fuente FROM ipc_mensual ORDER BY mes").catch(() => ({ rows: [] }));
     // ---- punto de equilibrio: 6 meses completos + el mes en curso ----
     const { rows: gas } = await query(`SELECT to_char(fecha, 'YYYY-MM') AS mes, sucursal_id, categoria, MAX(financiera) AS financiera, SUM(monto)::float AS monto FROM ventas_imp_gastos
       WHERE fecha >= $1 AND sucursal_id = ANY(string_to_array($2, ',')::int[]) GROUP BY 1,2,3`, [mesIni, lista]).catch(() => ({ rows: [] }));
@@ -214,7 +229,7 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     const categorias = [...new Set(gas.map((g) => g.categoria))].map((c) => { const g = gas.find((x) => x.categoria === c); const auto = tipoGasto(c, g.financiera);
       return { categoria: c, financiera: g.financiera, auto, fijo: tipoFijoG.get(c) || null, monto: Math.round(gas.filter((x) => x.categoria === c).reduce((a2, x) => a2 + num(x.monto), 0)) }; }).sort((a2, b2) => b2.monto - a2.monto);
     const equilibrio = { meses: mesesOut, categorias, fijos_extra: Object.fromEntries(sucs.map((s2) => [s2, num((cfg.find((c) => Number(c.sucursal_id) === s2) || {}).fijos_extra)])) };
-    return { dias, tendencia, indice, equilibrio };
+    return { dias, tendencia, indice, equilibrio, ipc: ipc.map((r) => ({ mes: String(r.mes).trim(), var_pct: num(r.var_pct), fuente: r.fuente })) };
   }
 
   async function sucursalesDe(user) {
@@ -270,6 +285,16 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
       const v = Math.max(0, Math.min(1e11, Number(body.fijos_extra) || 0));
       await query('INSERT INTO ventas_pe_config (sucursal_id, fijos_extra) VALUES ($1,$2) ON CONFLICT (sucursal_id) DO UPDATE SET fijos_extra = EXCLUDED.fijos_extra', [suc, v]);
     }
+    return { ok: true };
+  });
+
+  // Inflación mensual para el Índice Vinilo ajustado
+  route('PUT', '/api/ventas-semana/ipc', async ({ user, body }) => {
+    permitir(user, 'ventasSemana');
+    const mes = String(body.mes || ''); if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(mes)) fail(400, 'Mes inválido');
+    if (body.var_pct === null || body.var_pct === '') { await query('DELETE FROM ipc_mensual WHERE mes = $1', [mes]); return { ok: true }; }
+    const v = Number(String(body.var_pct).replace(',', '.')); if (!Number.isFinite(v) || v < -10 || v > 50) fail(400, 'Poné el porcentaje del mes (por ejemplo 1,5)');
+    await query("INSERT INTO ipc_mensual (mes, var_pct, fuente) VALUES ($1,$2,'MANUAL') ON CONFLICT (mes) DO UPDATE SET var_pct = EXCLUDED.var_pct, fuente = 'MANUAL', actualizado_en = now()", [mes, v]);
     return { ok: true };
   });
 

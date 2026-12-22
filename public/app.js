@@ -6236,7 +6236,7 @@
       <p class="muted vs-ult" id="vs-ult"></p>
       <div class="co-tiles vs-tiles" id="vs-tiles"></div>
       <div class="card mt vs-card"><div class="vs-cab"><h3>Por día y tipo de cobro</h3><div class="vs-ley" id="vs-ley"></div></div><div id="vs-graf" class="vs-graf"></div></div>
-      <div class="card mt vs-card"><div class="vs-cab"><div><h3>Índice Vinilo</h3><p class="muted vs-nota">Como un índice de bolsa: cada semana vale sus ventas contra el promedio de las últimas 26 semanas (base 100).</p></div><div class="vs-ley" id="vs-ix-ley"></div></div><div id="vs-ix"></div></div>
+      <div class="card mt vs-card"><div class="vs-cab"><div><h3>Índice Vinilo</h3><p class="muted vs-nota" id="vs-ix-nota">Como un índice de bolsa: cada semana vale sus ventas contra el promedio de las últimas 26 semanas (base 100).</p></div><div class="vs-ley" id="vs-ix-ley"></div></div><div id="vs-ix"></div></div>
       <div class="card mt vs-card"><div class="vs-cab"><div><h3>Punto de equilibrio</h3><p class="muted vs-nota">Cuánto hay que vender por mes para cubrir los gastos, con los últimos 6 meses de ventas y gastos de Fudo.</p></div><button class="btn sec sm" id="vs-pe-cfg">⚙ Gastos</button></div><div id="vs-pe"></div></div>
       <div class="vs-2">
         <div class="card mt vs-card"><h3>Participación de cada tipo de cobro</h3><div id="vs-part"></div></div>
@@ -6340,19 +6340,45 @@
     const fmtIx = (v) => v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     function pintarIndice() {
       const el = $('#vs-ix'); if (!D.indice) { el.innerHTML = ''; return; }
-      const serie = D.indice.map((w) => { const t = sucsSel().reduce((a, sx) => a + (w.porSuc[sx.id] || 0), 0); return { ...w, total: t, ventas7: w.en_curso ? t / w.dias * 7 : t }; });
+      // inflación: nivel de precios por fecha a partir del IPC mensual (cada mes se ubica a mitad de mes y se interpola)
+      const ipc = (D.ipc || []).slice().sort((a, b) => a.mes.localeCompare(b.mes));
+      let ajustar = true; try { ajustar = localStorage.getItem('vs_ix_real') !== '0'; } catch (_) { /* sin storage */ }
+      if (!ipc.length) ajustar = false;
+      const DIA = 864e5, MES = 30.44 * DIA;
+      const ipcPts = []; { let L = 1; for (const m of ipc) { L *= 1 + m.var_pct / 100; ipcPts.push({ t: Date.UTC(Number(m.mes.slice(0, 4)), Number(m.mes.slice(5, 7)) - 1, 15), L, r: m.var_pct / 100 }); } }
+      const nivel = (f) => { const t = Date.parse(f + 'T12:00:00Z');
+        if (t <= ipcPts[0].t) return ipcPts[0].L * Math.pow(1 + ipcPts[0].r, (t - ipcPts[0].t) / MES);
+        const u = ipcPts[ipcPts.length - 1]; if (t >= u.t) return u.L * Math.pow(1 + u.r, (t - u.t) / MES);
+        const i = ipcPts.findIndex((x) => x.t >= t), a = ipcPts[i - 1], b = ipcPts[i]; return a.L * Math.pow(b.L / a.L, (t - a.t) / (b.t - a.t)); };
+      const ultMes = ipc.length ? ipc[ipc.length - 1] : null;
+      const mesesEstimados = ultMes ? (() => { const out = []; const d = new Date(Date.UTC(Number(ultMes.mes.slice(0, 4)), Number(ultMes.mes.slice(5, 7)), 1)); while (d.toISOString().slice(0, 7) <= D.hoy.slice(0, 7)) { out.push(d.toISOString().slice(0, 7)); d.setUTCMonth(d.getUTCMonth() + 1); } return out; })() : [];
+      const factor = (w) => (ajustar ? nivel(D.hoy) / nivel(sumarDiasF(w.lunes, 3)) : 1);
+      const serie = D.indice.map((w) => {
+        const sel = sucsSel(), t = sel.reduce((a, sx) => a + (w.porSuc[sx.id] || 0), 0);
+        let ventas7 = t, frac = null;
+        if (w.en_curso) { const pr = sel.map((sx) => (w.proy ? w.proy[sx.id] : t / w.dias * 7)); ventas7 = pr.some((x) => x == null) ? 0 : pr.reduce((a, x) => a + x, 0);
+          frac = w.fraccion && t > 0 ? sel.reduce((a, sx) => a + (w.porSuc[sx.id] || 0), 0) / Math.max(1, ventas7) : null; }
+        const k = factor(w);
+        return { ...w, total: t, ventas7, frac, k, real: ventas7 * k };
+      });
       const completas = serie.filter((w) => !w.en_curso), conDatos = completas.filter((w) => w.total > 0);
       if (conDatos.length < 3) { el.innerHTML = '<div class="bv-vacio">Hacen falta al menos 3 semanas con ventas importadas. Los últimos 6 meses se traen solos de Fudo; si recién se actualizó la app, volvé en unos minutos.</div>'; $('#vs-ix-ley').innerHTML = ''; return; }
       const primera = serie.findIndex((w) => w.total > 0), vis = serie.slice(primera);
-      const base = conDatos.reduce((a, w) => a + w.total, 0) / conDatos.length;
-      vis.forEach((w) => { w.ix = w.ventas7 / base * 100; });
+      const base = conDatos.reduce((a, w) => a + w.real, 0) / conDatos.length;
+      vis.forEach((w) => { w.ix = w.real / base * 100; });
       vis.forEach((w, i) => { const v = vis.slice(Math.max(0, i - 3), i + 1).filter((x) => !x.en_curso); w.mm = v.length === 4 ? v.reduce((a, x) => a + x.ix, 0) / 4 : null; });
-      if (vis[vis.length - 1].en_curso && !(vis[vis.length - 1].total > 0)) vis.pop();
+      if (vis[vis.length - 1].en_curso && !(vis[vis.length - 1].total > 0 && vis[vis.length - 1].ventas7 > 0)) vis.pop();
       const ult = [...vis].reverse().find((w) => !w.en_curso), ant = vis[vis.indexOf(ult) - 1], cur = vis[vis.length - 1].en_curso ? vis[vis.length - 1] : null;
       const var1 = ant ? (ult.ix - ant.ix) / ant.ix * 100 : null;
       const cIx = vis.filter((w) => !w.en_curso), mx = cIx.reduce((a, w) => (w.ix > a.ix ? w : a)), mn = cIx.reduce((a, w) => (w.ix < a.ix ? w : a));
       const sube = var1 == null || var1 >= 0;
-      $('#vs-ix-ley').innerHTML = '<span><i style="background:#1d3b53"></i>Índice semanal</span><span><i class="vs-ley-dash"></i>Promedio móvil 4 semanas</span>';
+      $('#vs-ix-ley').innerHTML = `<div class="vs-ix-modo"><button data-ixm="1" class="${ajustar ? 'on' : ''}" ${ipc.length ? '' : 'disabled'}>Ajustado por inflación</button><button data-ixm="0" class="${ajustar ? '' : 'on'}">Pesos corrientes</button></div><span><i style="background:#1d3b53"></i>Índice semanal</span><span><i class="vs-ley-dash"></i>Promedio móvil 4 semanas</span>`;
+      $$('[data-ixm]').forEach((b) => (b.onclick = () => { try { localStorage.setItem('vs_ix_real', b.dataset.ixm); } catch (_) { /* nada */ } pintarIndice(); }));
+      const acum = ajustar ? (nivel(D.hoy) / nivel(sumarDiasF(vis[0].lunes, 3)) - 1) * 100 : 0;
+      $('#vs-ix-nota').innerHTML = ajustar
+        ? `Cada semana vale sus ventas contra el promedio de las últimas 26 semanas (base 100), <b>descontando la inflación</b>: todo se lleva a precios de hoy con el IPC del INDEC (los precios subieron ${fmtIx(acum)}% en el período). ${mesesEstimados.length ? `<span class="vs-ipc-est">${(() => { const t = mesesEstimados.map((m) => mesNom(m)).join(' y '); return t[0].toUpperCase() + t.slice(1); })()} ${mesesEstimados.length > 1 ? 'estimados' : 'estimado'} con ${fmtIx(ultMes.var_pct)}% (último dato: ${mesNom(ultMes.mes)}).</span> ` : ''}<a href="#" id="vs-ipc-ed">Ver o cargar inflación</a>`
+        : `Cada semana vale sus ventas en pesos corrientes contra el promedio de las últimas 26 semanas (base 100). Sin descontar inflación: las semanas recientes salen más altas sólo por precios. ${ipc.length ? '' : '<a href="#" id="vs-ipc-ed">Cargar inflación</a>'}`;
+      if ($('#vs-ipc-ed')) $('#vs-ipc-ed').onclick = (e) => { e.preventDefault(); editarIpc(ipc); };
       const angosto = (el.clientWidth || 760) < 560, W = angosto ? Math.max(320, el.clientWidth) : 760, H = 250, m = { l: angosto ? 34 : 44, r: angosto ? 40 : 58, t: 16, b: 30 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
       const vals = vis.map((w) => w.ix).concat(vis.map((w) => w.mm).filter((x) => x != null)), lo = Math.floor(Math.min(90, ...vals) / 10) * 10, hi = Math.ceil(Math.max(110, ...vals) / 10) * 10;
       const X = (i) => m.l + (vis.length === 1 ? pw / 2 : i / (vis.length - 1) * pw), Y = (v) => m.t + ph - (v - lo) / (hi - lo) * ph;
@@ -6376,10 +6402,24 @@
       vis.forEach((w, i) => { g += `<rect x="${X(i) - pw / vis.length / 2}" y="${m.t}" width="${pw / vis.length}" height="${ph}" fill="transparent" data-w="${i}" class="vs-ix-hit"/>`; });
       g += '</svg>';
       el.innerHTML = `<div class="vs-tick"><div class="vs-tick-v"><small>ÍNDICE VINILO · semana del ${vsDia(ult.lunes)}</small><b>${fmtIx(ult.ix)}</b><em class="${sube ? 'sube' : 'baja'}">${var1 == null ? '' : `${sube ? '▲' : '▼'} ${fmtIx(Math.abs(var1))}% vs semana anterior`}</em></div>
-        <div class="vs-tick-d"><span>Máx. 6 meses <b>${fmtIx(mx.ix)}</b></span><span>Mín. 6 meses <b>${fmtIx(mn.ix)}</b></span><span>Prom. móvil 4 sem. <b>${ult.mm != null ? fmtIx(ult.mm) : '—'}</b></span>${cur ? `<span>Semana en curso <b>${fmtIx(cur.ix)}</b> <small>(proyectada, ${cur.dias} ${cur.dias === 1 ? 'día' : 'días'})</small></span>` : ''}<span>Base 100 = <b>${pesos(base)}</b> por semana</span></div></div>${g}`;
+        <div class="vs-tick-d"><span>Máx. 6 meses <b>${fmtIx(mx.ix)}</b></span><span>Mín. 6 meses <b>${fmtIx(mn.ix)}</b></span><span>Prom. móvil 4 sem. <b>${ult.mm != null ? fmtIx(ult.mm) : '—'}</b></span>${cur ? `<span>Semana en curso <b>${fmtIx(cur.ix)}</b> <small>(proyectada con ${cur.dias} ${cur.dias === 1 ? 'día' : 'días'}${cur.frac ? `, que suelen ser el ${Math.round(cur.frac * 100)}% de la semana` : ''})</small></span>` : ''}<span>Base 100 = <b>${pesos(base)}</b>${ajustar ? ' a precios de hoy' : ''} por semana</span></div></div>${g}`;
       $$('#vs-ix .vs-ix-hit').forEach((r) => { r.addEventListener('mousemove', (e) => { const w = vis[Number(r.dataset.w)], prev = vis[Number(r.dataset.w) - 1];
-        verTip(e, `<b>Semana del ${vsDia(w.lunes)}${w.en_curso ? ' (en curso)' : ''}</b><div>Índice<span>${fmtIx(w.ix)}</span></div><div>Ventas<span>${pesos(w.total)}${w.en_curso ? ` en ${w.dias} días` : ''}</span></div>${prev ? `<div>Vs. semana anterior<span>${w.ix >= prev.ix ? '▲' : '▼'} ${fmtIx(Math.abs((w.ix - prev.ix) / prev.ix * 100))}%</span></div>` : ''}${w.mm != null ? `<div>Prom. móvil 4 sem.<span>${fmtIx(w.mm)}</span></div>` : ''}`); });
+        verTip(e, `<b>Semana del ${vsDia(w.lunes)}${w.en_curso ? ' (en curso)' : ''}</b><div>Índice<span>${fmtIx(w.ix)}</span></div><div>Ventas<span>${pesos(w.total)}${w.en_curso ? ` en ${w.dias} ${w.dias === 1 ? 'día' : 'días'}` : ''}</span></div>${w.en_curso ? `<div>Proyección de la semana<span>${pesos(w.ventas7)}</span></div>` : ''}${ajustar && Math.abs(w.k - 1) > 0.002 ? `<div>A precios de hoy<span>${pesos(w.real)}</span></div>` : ''}${prev ? `<div>Vs. semana anterior<span>${w.ix >= prev.ix ? '▲' : '▼'} ${fmtIx(Math.abs((w.ix - prev.ix) / prev.ix * 100))}%</span></div>` : ''}${w.mm != null ? `<div>Prom. móvil 4 sem.<span>${fmtIx(w.mm)}</span></div>` : ''}`); });
         r.addEventListener('mouseleave', ocultarTip); r.addEventListener('click', () => { lunes = vis[Number(r.dataset.w)].lunes; cargar(); }); });
+    }
+
+    function sumarDiasF(f, n) { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+    function editarIpc(ipc) {
+      const meses = []; { const d = new Date(D.hoy.slice(0, 7) + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 12); for (let k = 0; k < 13; k++) { meses.push(d.toISOString().slice(0, 7)); d.setUTCMonth(d.getUTCMonth() + 1); } }
+      const de = (m) => ipc.find((x) => x.mes === m);
+      const md = modal(`<h2>Inflación mensual (IPC INDEC)</h2><p class="muted">El índice se ajusta con la variación mensual del IPC nacional. El INDEC publica cada mes cerca del día 15; cuando salga, cargalo acá. Los meses sin dato se estiman con el último publicado.</p>
+        <div class="tbl-wrap"><table><thead><tr><th>Mes</th><th class="num">Inflación %</th><th>Origen</th></tr></thead><tbody>${meses.reverse().map((m) => { const x = de(m); return `<tr><td>${mesNom(m)} ${m.slice(0, 4)}</td><td class="num"><input data-ipc="${m}" inputmode="decimal" style="width:90px;text-align:right" value="${x ? String(x.var_pct).replace('.', ',') : ''}" placeholder="—"></td><td><small class="muted">${x ? (x.fuente === 'MANUAL' ? 'cargado a mano' : 'INDEC') : 'sin dato'}</small></td></tr>`; }).join('')}</tbody></table></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`);
+      $$('[data-ipc]', md).forEach((inp) => (inp.onchange = async () => {
+        try { await api('/api/ventas-semana/ipc', { method: 'PUT', body: { mes: inp.dataset.ipc, var_pct: inp.value.trim() === '' ? null : inp.value.trim() } });
+          const v = inp.value.trim() === '' ? null : Number(inp.value.replace(',', '.')); const i = D.ipc.findIndex((x) => x.mes === inp.dataset.ipc);
+          if (v == null) { if (i >= 0) D.ipc.splice(i, 1); } else if (i >= 0) Object.assign(D.ipc[i], { var_pct: v, fuente: 'MANUAL' }); else D.ipc.push({ mes: inp.dataset.ipc, var_pct: v, fuente: 'MANUAL' });
+          toast('Guardado'); pintarIndice(); ipc = D.ipc; } catch (e) { toast(e.message, true); } }));
     }
 
     // ---------- Punto de equilibrio (6 meses) ----------
