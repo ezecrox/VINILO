@@ -6040,12 +6040,12 @@
           ${R.proveedores.length ? `<div class="tbl-wrap"><table class="vs-tbl gf-tbl gf-cc"><thead><tr><th>Proveedor</th><th class="num">Saldo</th><th class="num">Vencido</th><th class="num gf-oc">0–30</th><th class="num gf-oc">31–60</th><th class="num gf-oc">61–90</th><th class="num gf-oc">+90</th><th class="gf-oc">Próx. vto.</th><th class="num gf-oc">Compras 90 d</th></tr></thead><tbody id="gf-ccb"></tbody>
             <tfoot><tr><td><b>Total</b></td><td class="num"><b>${pesos(R.total)}</b></td><td class="num"><b>${pesos(R.vencido)}</b></td>${R.tramos.map((v) => `<td class="num gf-oc">${pesos(v)}</td>`).join('')}<td class="gf-oc"></td><td class="gf-oc"></td></tr></tfoot></table></div>`
             : '<div class="gf-vacio">🎉 No hay deudas con proveedores en Fudo.</div>'}
-          <p class="muted gf-chico">Sale de los gastos de Fudo que están <b>a pagar</b> (con lo pagado a cuenta descontado). Los pagos se registran en Fudo.</p></div>`;
+          <p class="muted gf-chico">Saldo = <b>todo lo comprado − todo lo pagado</b> a cada proveedor${R.desde ? ` desde el ${fmtDia(R.desde)}` : ''}, sin importar el estado de cada gasto ni a qué factura se imputó el pago. Los pagos cargados en Fudo como «pago a proveedor / a cuenta» descuentan del saldo. Lo vencido y la antigüedad aplican los pagos a las compras más viejas.</p></div>`;
       const filas = (q) => {
         const L = R.proveedores.filter((o) => !q || String(o.proveedor).toLowerCase().includes(q) || String(o.cuit || '').includes(q));
         $('#gf-ccb').innerHTML = L.map((o) => `<tr class="gf-cc-f" data-pv="${esc(o.proveedor_id || '')}">
           <td><b>${esc(o.proveedor)}</b>${o.proveedor_id ? ' <span class="gf-ir">›</span>' : ''}<div class="muted gf-chico">${o.comprobantes} comp.<span class="gf-oc"> · el más viejo de hace ${o.dias} día${o.dias === 1 ? '' : 's'}</span></div></td>
-          <td class="num"><b>${pesos(o.saldo)}</b></td><td class="num ${o.vencido ? 'gf-rojo' : 'muted'}">${o.vencido ? pesos(o.vencido) : '—'}</td>
+          <td class="num ${o.saldo < 0 ? 'gf-verde' : ''}"><b>${o.saldo < 0 ? pesos(-o.saldo) + ' a favor' : pesos(o.saldo)}</b></td><td class="num ${o.vencido ? 'gf-rojo' : 'muted'}">${o.vencido ? pesos(o.vencido) : '—'}</td>
           ${o.tramos.map((v) => `<td class="num gf-oc ${v ? '' : 'muted'}">${v ? pesos(v) : '—'}</td>`).join('')}
           <td class="gf-oc">${o.proximo_vto ? fmtDia(o.proximo_vto) : '—'}</td><td class="num gf-oc muted">${pesos(o.compras_90)}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin resultados</td></tr>';
         $$('#gf-ccb [data-pv]').forEach((tr) => { if (tr.dataset.pv) tr.onclick = () => cuentaProveedor(tr.dataset.pv); });
@@ -6063,11 +6063,11 @@
       let C; try { C = await api(`/api/gastos/proveedores/${encodeURIComponent(pid)}?cuenta=${encodeURIComponent(cuenta)}&meses=${meses}`); } catch (err) { md.innerHTML = `<p>⚠️ ${esc(err.message)}</p><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`; $$('[data-close]', md).forEach((b) => (b.onclick = closeModal)); return; }
       md.innerHTML = `<div class="gf-cab gf-cc-cab"><h2>🧾 ${esc(C.proveedor.nombre)}</h2><span class="muted">${C.proveedor.cuit ? 'CUIT ' + esc(C.proveedor.cuit) + ' · ' : ''}${esc(nomCuenta(cuenta))}</span></div>
         <div class="gf-tiles gf-tiles-3">
-          <div class="gf-tile"><span>Saldo a pagar</span><b>${pesos(C.saldo)}</b><small>${C.impagos.length} comprobante${C.impagos.length === 1 ? '' : 's'}</small></div>
+          <div class="gf-tile"><span>${C.saldo < 0 ? 'Saldo a favor' : 'Saldo a pagar'}</span><b>${pesos(Math.abs(C.saldo))}</b><small>compras − pagos · ${C.impagos.length} comprobante${C.impagos.length === 1 ? '' : 's'} abierto${C.impagos.length === 1 ? '' : 's'}</small></div>
           <div class="gf-tile ${C.vencido ? 'gf-t-mal' : ''}"><span>Vencido</span><b>${pesos(C.vencido)}</b><small>${C.impagos.filter((g) => g.vencido).length} vencido${C.impagos.filter((g) => g.vencido).length === 1 ? '' : 's'}</small></div>
           <div class="gf-tile"><span>Compras ${C.meses} meses</span><b>${pesos(C.compras)}</b><small>pagado ${pesos(C.pagos)}</small></div>
         </div>
-        <h3 class="mt">A pagar</h3>
+        <h3 class="mt">Compras sin cubrir <small class="muted">(los pagos se aplican a lo más viejo)</small></h3>
         ${C.impagos.length ? `<div class="tbl-wrap"><table class="vs-tbl gf-tbl"><thead><tr><th>Fecha</th><th class="gf-oc">Detalle</th><th class="num gf-oc">Monto</th><th class="num gf-oc">Pagado</th><th class="num">Saldo</th><th>Vence</th><th></th></tr></thead><tbody>${C.impagos.map((g) => `<tr>
           <td>${fmtDia(g.fecha)}<div class="muted gf-chico">${esc(g.comprobante || '')} · hace ${g.dias} d</div></td><td class="gf-oc"><div class="gf-corta">${esc([g.categoria, g.descripcion].filter(Boolean).join(' · ') || '—')}</div></td>
           <td class="num gf-oc">${pesos2(g.monto)}</td><td class="num gf-oc muted">${g.pagado ? pesos2(g.pagado) : '—'}</td><td class="num"><b>${pesos2(g.saldo)}</b></td>

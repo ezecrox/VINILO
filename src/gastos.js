@@ -79,14 +79,42 @@ async function gastosConPagos(c, filtros, medios = []) {
   return r.data.filter((x) => !(x.attributes || {}).canceled).map((x) => {
     const a = x.attributes || {}, monto = Number(a.amount) || 0;
     const rel = x.relationships && x.relationships.payments && x.relationships.payments.data;
-    const ps = (Array.isArray(rel) ? rel : []).map((p) => pagos.get(String(p.id))).filter((p) => p && !p.anulado && !ctaCte.has(p.medio_id));
-    const pagado = conPagos && ps.length ? Math.min(monto, ps.reduce((t, p) => t + p.monto, 0)) : (a.status === 'UNPAID' ? 0 : monto);
-    return { fudo_id: String(x.id), fecha: a.date, monto, pagado, saldo: Math.max(0, Math.round((monto - pagado) * 100) / 100), estado: a.status || null,
+    const todos = (Array.isArray(rel) ? rel : []).map((p) => pagos.get(String(p.id))).filter((p) => p && !p.anulado);
+    const ps = todos.filter((p) => !ctaCte.has(p.medio_id));
+    const medioGasto = relId(x, 'paymentMethod');
+    // Lo pagado sale de los pagos reales (no de cuenta corriente). Si el gasto no trae pagos: a cuenta corriente = nada pagado; si no, pagado en el momento.
+    let pagado;
+    if (conPagos && todos.length) pagado = ps.reduce((t, p) => t + p.monto, 0);
+    else if (medioGasto && ctaCte.has(medioGasto)) pagado = 0;
+    else if (conPagos && !todos.length && a.status === 'UNPAID') pagado = 0;
+    else if (!conPagos) pagado = a.status === 'UNPAID' ? 0 : monto;
+    else pagado = monto;
+    return { fudo_id: String(x.id), fecha: a.date, monto, pagado, saldo: Math.round((monto - pagado) * 100) / 100, estado: a.status || null,
       vence: a.dueDate || (a.status === 'UNPAID' ? a.paymentDate : null) || null, comprobante: a.receiptNumber || null, descripcion: a.description || '',
       proveedor_id: relId(x, 'provider'), categoria_id: relId(x, 'expenseCategory'), medio_id: relId(x, 'paymentMethod'), pagos: ps };
   });
 }
 const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+// Cuenta corriente sin imputación: saldo = todo lo comprado − todo lo pagado (sin importar el estado de cada gasto).
+// Para la antigüedad y los vencimientos, los pagos se aplican a las compras más viejas primero.
+function abiertoFIFO(gastos) {
+  const orden = [...gastos].sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+  let pagos = orden.reduce((t, g) => t + g.pagado, 0);
+  return orden.map((g) => { const aplicado = Math.min(g.monto, Math.max(0, pagos)); pagos -= aplicado; return { ...g, abierto: Math.round((g.monto - aplicado) * 100) / 100 }; }).filter((g) => g.abierto > 0.5);
+}
+const CC_MESES = () => Math.min(Math.max(Number(process.env.CTACTE_MESES) || 18, 1), 60);
+const ccCache = new Map();
+// Un gasto cargado como pago al proveedor (categoría o descripción "pago a proveedor", "pago a cuenta", "cancelación"…) es solo un pago, no una compra
+const ES_PAGO = /\bpagos? (a|al|de) (proveedor|cuenta|cta|factura|saldo)|\bpago a cuenta\b|\bcancelaci[oó]n\b|\bentrega a cuenta\b/i;
+async function gastosCtaCte(c, cat, hoy, provId) {
+  const medios = cat.medios, catN = new Map((cat.categorias || []).map((x) => [x.id, x.nombre]));
+  const desde = new Date(Date.parse(hoy) - CC_MESES() * 30.5 * 86400000).toISOString().slice(0, 10);
+  const k = `${c.id}|${provId || '*'}|${desde}`; const h = ccCache.get(k);
+  if (h && h.t > Date.now() - 3 * 60000) return { desde, gastos: h.v };
+  const f = { 'filter[date]': `and(gte.${desde},lte.${hoy})` }; if (provId) f['filter[providerId]'] = `eq.${provId}`;
+  const v = (await gastosConPagos(c, f, medios)).map((g) => (ES_PAGO.test(`${catN.get(g.categoria_id) || ''} ${g.descripcion || ''}`) ? { ...g, monto: 0, es_pago: true } : g));
+  ccCache.set(k, { t: Date.now(), v }); return { desde, gastos: v };
+}
 
 const cache = {};
 async function catalogo(c) {
@@ -421,40 +449,37 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     return { imagen: `data:${rows[0].mime};base64,${String(rows[0].b64).replace(/\s/g, '')}` };
   });
 
-  // Cuentas corrientes de proveedores: lo que se les debe (gastos impagos de Fudo), vencimientos y antigüedad
+  // Cuentas corrientes de proveedores: saldo = compras − pagos (sin imputación ni estado del gasto), vencimientos y antigüedad (pagos aplicados a lo más viejo)
   route('GET', '/api/gastos/proveedores', async ({ user, url }) => {
     permitir(user, 'gastos');
     const c = await cuentaDe(user, url.searchParams.get('cuenta'));
     const cat = await catalogo(c), hoy = hoyAR();
-    const desde90 = new Date(Date.parse(hoy) - 90 * 86400000).toISOString().slice(0, 10);
-    let impagos, recientes;
-    try {
-      [impagos, recientes] = await Promise.all([
-        gastosConPagos(c, { 'filter[status]': 'eq.UNPAID' }, cat.medios),
-        todo(c.get, '/expenses', { 'filter[date]': `and(gte.${desde90},lte.${hoy})`, 'fields[expense]': 'amount,canceled,date,provider' }, 30),
-      ]);
-    } catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
+    let todos;
+    try { todos = (await gastosCtaCte(c, cat, hoy, null)).gastos; } catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
     const provN = new Map(cat.proveedores.map((x) => [x.id, x]));
-    const compras90 = new Map();
-    recientes.filter((x) => !(x.attributes || {}).canceled).forEach((x) => { const k = relId(x, 'provider') || '—'; compras90.set(k, (compras90.get(k) || 0) + (Number(x.attributes.amount) || 0)); });
-    const porProv = new Map();
-    for (const g of impagos) {
-      if (!(g.saldo > 0)) continue;
-      const k = g.proveedor_id || '—';
-      const o = porProv.get(k) || { proveedor_id: g.proveedor_id, proveedor: g.proveedor_id ? (provN.get(g.proveedor_id) || {}).nombre || `Proveedor #${g.proveedor_id}` : 'Sin proveedor',
-        cuit: g.proveedor_id ? (provN.get(g.proveedor_id) || {}).cuit || null : null, saldo: 0, vencido: 0, vence_7: 0, comprobantes: 0, mas_antigua: null, proximo_vto: null, tramos: [0, 0, 0, 0] };
-      o.saldo += g.saldo; o.comprobantes += 1;
-      if (g.vence && g.vence < hoy) o.vencido += g.saldo;
-      else if (g.vence && diasEntre(hoy, g.vence) <= 7) o.vence_7 += g.saldo;
-      if (g.vence && g.vence >= hoy && (!o.proximo_vto || g.vence < o.proximo_vto)) o.proximo_vto = g.vence;
-      if (!o.mas_antigua || g.fecha < o.mas_antigua) o.mas_antigua = g.fecha;
-      const d = diasEntre(g.fecha, hoy); o.tramos[d <= 30 ? 0 : d <= 60 ? 1 : d <= 90 ? 2 : 3] += g.saldo;
+    const desde90 = new Date(Date.parse(hoy) - 90 * 86400000).toISOString().slice(0, 10);
+    const grupos = new Map();
+    for (const g of todos) { if (!g.proveedor_id) continue; if (!grupos.has(g.proveedor_id)) grupos.set(g.proveedor_id, []); grupos.get(g.proveedor_id).push(g); }
+    const porProv = new Map(), compras90 = new Map();
+    for (const [k, gs] of grupos) {
+      compras90.set(k, gs.filter((g) => g.fecha >= desde90).reduce((t, g) => t + g.monto, 0));
+      const compras = gs.reduce((t, g) => t + g.monto, 0), pagos = gs.reduce((t, g) => t + g.pagado, 0), saldoP = Math.round((compras - pagos) * 100) / 100;
+      if (Math.abs(saldoP) < 1) continue;
+      const o = { proveedor_id: k, proveedor: (provN.get(k) || {}).nombre || `Proveedor #${k}`, cuit: (provN.get(k) || {}).cuit || null, saldo: saldoP, compras, pagos, vencido: 0, vence_7: 0, comprobantes: 0, mas_antigua: null, proximo_vto: null, tramos: [0, 0, 0, 0] };
+      for (const g of abiertoFIFO(gs)) {
+        o.comprobantes += 1;
+        if (g.vence && g.vence < hoy) o.vencido += g.abierto;
+        else if (g.vence && diasEntre(hoy, g.vence) <= 7) o.vence_7 += g.abierto;
+        if (g.vence && g.vence >= hoy && (!o.proximo_vto || g.vence < o.proximo_vto)) o.proximo_vto = g.vence;
+        if (!o.mas_antigua || g.fecha < o.mas_antigua) o.mas_antigua = g.fecha;
+        const d = diasEntre(g.fecha, hoy); o.tramos[d <= 30 ? 0 : d <= 60 ? 1 : d <= 90 ? 2 : 3] += g.abierto;
+      }
       porProv.set(k, o);
     }
     const lista = [...porProv.values()].map((o) => ({ ...o, dias: o.mas_antigua ? diasEntre(o.mas_antigua, hoy) : null, compras_90: compras90.get(o.proveedor_id || '—') || 0 }))
       .sort((a, b) => b.saldo - a.saldo);
     const sum = (k) => lista.reduce((t, o) => t + o[k], 0);
-    return { cuenta: c.id, cuenta_nombre: c.nombre, hoy, total: sum('saldo'), vencido: sum('vencido'), vence_7: sum('vence_7'), proveedores: lista,
+    return { cuenta: c.id, cuenta_nombre: c.nombre, hoy, desde: new Date(Date.parse(hoy) - CC_MESES() * 30.5 * 86400000).toISOString().slice(0, 10), total: sum('saldo'), vencido: sum('vencido'), vence_7: sum('vence_7'), proveedores: lista,
       tramos: [0, 1, 2, 3].map((i) => lista.reduce((t, o) => t + o.tramos[i], 0)) };
   });
 
@@ -466,13 +491,9 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     const pid = String(params.id).replace(/\D/g, ''); if (!pid) fail(400, 'Proveedor inválido');
     const meses = Math.min(Math.max(toInt(url.searchParams.get('meses')) || 12, 1), 36);
     const desde = new Date(Date.parse(hoy) - meses * 30.5 * 86400000).toISOString().slice(0, 10);
-    let gastos, impagos;
-    try {
-      [gastos, impagos] = await Promise.all([
-        gastosConPagos(c, { 'filter[providerId]': `eq.${pid}`, 'filter[date]': `and(gte.${desde},lte.${hoy})` }, cat.medios),
-        gastosConPagos(c, { 'filter[providerId]': `eq.${pid}`, 'filter[status]': 'eq.UNPAID' }, cat.medios),
-      ]);
-    } catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
+    let todos;
+    try { todos = (await gastosCtaCte(c, cat, hoy, pid)).gastos; } catch (e) { fail(502, 'No se pudieron leer los gastos de Fudo: ' + e.message); }
+    const gastos = todos.filter((g) => g.fecha >= desde);
     const catN = new Map(cat.categorias.map((x) => [x.id, x.nombre])), medN = new Map(cat.medios.map((x) => [x.id, x.nombre]));
     const { rows: app } = await query('SELECT fudo_id, id FROM gastos_foto WHERE cuenta = $1 AND fudo_id IS NOT NULL', [c.id]);
     const deApp = new Map(app.map((r) => [String(r.fudo_id), Number(r.id)]));
@@ -480,17 +501,18 @@ module.exports = function registrarGastos({ route, query, fail, permitir, toInt,
     // movimientos: cada gasto es un cargo; cada pago (o el gasto pagado en el momento) es un pago
     const movs = [];
     for (const g of gastos) {
-      movs.push({ fecha: g.fecha, tipo: 'COMPRA', detalle: [g.comprobante, catN.get(g.categoria_id), g.descripcion].filter(Boolean).join(' · '), debe: g.monto, haber: 0, fudo_id: g.fudo_id, app_id: deApp.get(g.fudo_id) || null });
+      if (!g.es_pago) movs.push({ fecha: g.fecha, tipo: 'COMPRA', detalle: [g.comprobante, catN.get(g.categoria_id), g.descripcion].filter(Boolean).join(' · '), debe: g.monto, haber: 0, fudo_id: g.fudo_id, app_id: deApp.get(g.fudo_id) || null });
       if (g.pagos.length) g.pagos.forEach((p) => movs.push({ fecha: p.fecha || g.fecha, tipo: 'PAGO', detalle: [medN.get(p.medio_id), g.comprobante ? `de ${g.comprobante}` : null].filter(Boolean).join(' · '), debe: 0, haber: p.monto, fudo_id: g.fudo_id }));
       else if (g.pagado > 0 && !esCtaCte(cat.medios.find((m) => m.id === g.medio_id))) movs.push({ fecha: g.fecha, tipo: 'PAGO', detalle: [medN.get(g.medio_id) || 'Pagado', g.comprobante ? `de ${g.comprobante}` : null].filter(Boolean).join(' · '), debe: 0, haber: g.pagado, fudo_id: g.fudo_id });
     }
     movs.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.tipo === 'COMPRA' ? -1 : 1));
-    // saldo al inicio del período = impagos de antes del período
-    const previo = impagos.filter((g) => g.fecha < desde).reduce((t, g) => t + g.saldo, 0);
+    // saldo al inicio del período = compras − pagos de antes del período (sin imputación)
+    const previo = Math.round(todos.filter((g) => g.fecha < desde).reduce((t, g) => t + g.monto - g.pagado, 0) * 100) / 100;
     let saldo = previo; movs.forEach((m) => { saldo += m.debe - m.haber; m.saldo = Math.round(saldo * 100) / 100; });
-    const imp = impagos.filter((g) => g.saldo > 0).sort((a, b) => (a.fecha < b.fecha ? -1 : 1)).map((g) => ({ fudo_id: g.fudo_id, fecha: g.fecha, comprobante: g.comprobante, descripcion: g.descripcion,
-      categoria: catN.get(g.categoria_id) || null, monto: g.monto, pagado: g.pagado, saldo: g.saldo, vence: g.vence, vencido: !!(g.vence && g.vence < hoy), dias: diasEntre(g.fecha, hoy), app_id: deApp.get(g.fudo_id) || null }));
-    return { proveedor: prov, hoy, desde, meses, saldo_inicial: previo, saldo: imp.reduce((t, g) => t + g.saldo, 0), vencido: imp.filter((g) => g.vencido).reduce((t, g) => t + g.saldo, 0),
+    const imp = abiertoFIFO(todos).map((g) => ({ fudo_id: g.fudo_id, fecha: g.fecha, comprobante: g.comprobante, descripcion: g.descripcion,
+      categoria: catN.get(g.categoria_id) || null, monto: g.monto, pagado: Math.round((g.monto - g.abierto) * 100) / 100, saldo: g.abierto, vence: g.vence, vencido: !!(g.vence && g.vence < hoy), dias: diasEntre(g.fecha, hoy), app_id: deApp.get(g.fudo_id) || null }));
+    const saldoTotal = Math.round(todos.reduce((t, g) => t + g.monto - g.pagado, 0) * 100) / 100;
+    return { proveedor: prov, hoy, desde, meses, saldo_inicial: previo, saldo: saldoTotal, vencido: imp.filter((g) => g.vencido).reduce((t, g) => t + g.saldo, 0),
       compras: gastos.reduce((t, g) => t + g.monto, 0), pagos: movs.reduce((t, m) => t + m.haber, 0), impagos: imp, movimientos: movs.reverse() };
   });
 
