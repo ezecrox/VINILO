@@ -1,10 +1,12 @@
 // Trabajá con nosotros: página pública /trabaja donde la gente se postula y sube su CV;
 // los que tienen el permiso "postulaciones" las ven, califican y manejan las búsquedas desde la app.
+const crypto = require('crypto');
 const push = require('./push');
 
 const ESTADOS = ['NUEVA', 'VISTA', 'ENTREVISTA', 'CONTRATADA', 'DESCARTADA'];
 const DIAS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'];
 const TURNOS = ['manana', 'tarde', 'noche'];
+const VIDEO_MB = 10; // en base64 entra en el límite de 15 MB por pedido
 const CV_MIME = /^(application\/pdf|image\/(jpeg|png|webp)|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/;
 const iso = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const js = (v, d) => { if (v == null) return d; if (typeof v === 'string') { try { return JSON.parse(v); } catch (_) { return d; } } return v; };
@@ -71,15 +73,31 @@ module.exports = function registrarEmpleo({ route, query, fail, permitir, toInt,
     }
     const { rows: us } = await query("SELECT u.id FROM usuarios u LEFT JOIN roles r ON r.codigo = u.rol WHERE u.activo AND (u.rol = 'ADMIN' OR (',' || coalesce(r.permisos,'') || ',') LIKE '%,postulaciones,%')").catch(() => ({ rows: [] }));
     push.enviarAUsuarios(us.map((u) => Number(u.id)), { title: '🧑‍🍳 Nueva postulación', body: `${nombre} ${apellido}${puestos.length ? ' · ' + puestos.join(', ') : ''}`, url: `/#/postulaciones?id=${id}`, tag: 'postulacion' }).catch(() => {});
+    const video_token = crypto.randomBytes(16).toString('hex');
+    await query('UPDATE postulaciones SET video_token = $2 WHERE id = $1', [id, video_token]);
+    return { ok: true, id, video_token };
+  }, { auth: false });
+
+  // El video va en un segundo envío (pesa más que el resto): sólo con el token que devolvió la postulación
+  route('POST', '/api/empleo/video', async ({ req, body }) => {
+    limitar('empv:' + ipDe(req), 8, 3600e3);
+    const id = toInt(body.id), token = String(body.token || '');
+    if (!id || token.length !== 32) fail(400, 'Datos inválidos');
+    const m = /^data:(video\/[\w.+-]+)[^,]*?;base64,(.+)$/.exec(String(body.video || ''));
+    if (!m) fail(400, 'El video no es válido');
+    if (m[2].length * 0.75 > VIDEO_MB * 1024 * 1024) fail(413, `El video pesa más de ${VIDEO_MB} MB: grabalo desde esta página o acortalo`);
+    const seg = Math.max(1, Math.min(600, Math.round(Number(body.segundos) || 0))) || null;
+    const { rows } = await query("UPDATE postulaciones SET video_mime = $3, video = decode($4, 'base64'), video_seg = $5, video_token = NULL, actualizado_en = now() WHERE id = $1 AND video_token = $2 RETURNING id", [id, token, m[1].slice(0, 60), m[2], seg]);
+    if (!rows.length) fail(403, 'Este video ya se subió o el enlace venció');
     return { ok: true };
   }, { auth: false });
 
   // ----- App -----
   const salida = (r) => ({ id: Number(r.id), nombre: r.nombre, apellido: r.apellido, dni: r.dni, nacimiento: iso(r.nacimiento), edad: r.nacimiento ? Math.floor((Date.now() - Date.parse(iso(r.nacimiento))) / (365.25 * 864e5)) : null,
     celular: r.celular, email: r.email, localidad: r.localidad, instagram: r.instagram, locales: js(r.locales, []), puestos: js(r.puestos, []), disponibilidad: js(r.disponibilidad, {}),
-    experiencia: r.experiencia, mensaje: r.mensaje, cv_nombre: r.cv_nombre, cv_mime: r.cv_mime, tiene_foto: !!r.foto_mime, estado: r.estado, estrellas: r.estrellas == null ? null : Number(r.estrellas),
+    experiencia: r.experiencia, mensaje: r.mensaje, cv_nombre: r.cv_nombre, cv_mime: r.cv_mime, tiene_foto: !!r.foto_mime, tiene_video: !!r.video_mime, video_seg: r.video_seg == null ? null : Number(r.video_seg), estado: r.estado, estrellas: r.estrellas == null ? null : Number(r.estrellas),
     notas: r.notas, resumen_ia: r.resumen_ia, creado_en: r.creado_en, actualizado_en: r.actualizado_en });
-  const COLS = 'id, nombre, apellido, dni, nacimiento, celular, email, localidad, instagram, locales, puestos, disponibilidad, experiencia, mensaje, cv_nombre, cv_mime, foto_mime, estado, estrellas, notas, resumen_ia, creado_en, actualizado_en';
+  const COLS = 'id, nombre, apellido, dni, nacimiento, celular, email, localidad, instagram, locales, puestos, disponibilidad, experiencia, mensaje, cv_nombre, cv_mime, foto_mime, video_mime, video_seg, estado, estrellas, notas, resumen_ia, creado_en, actualizado_en';
   route('GET', '/api/postulaciones', async ({ user }) => {
     permitir(user, 'postulaciones');
     const { rows } = await query(`SELECT ${COLS} FROM postulaciones ORDER BY creado_en DESC LIMIT 1000`);
@@ -90,8 +108,9 @@ module.exports = function registrarEmpleo({ route, query, fail, permitir, toInt,
   });
   route('GET', '/api/postulaciones/:id/archivo', async ({ user, params, url }) => {
     permitir(user, 'postulaciones');
-    const foto = url.searchParams.get('que') === 'foto';
-    const { rows } = await query(`SELECT ${foto ? "foto_mime AS mime, 'foto' AS nombre, encode(foto, 'base64') AS b64" : "cv_mime AS mime, cv_nombre AS nombre, encode(cv, 'base64') AS b64"} FROM postulaciones WHERE id = $1`, [toInt(params.id)]);
+    const que = url.searchParams.get('que');
+    const sel = que === 'foto' ? "foto_mime AS mime, 'foto' AS nombre, encode(foto, 'base64') AS b64" : que === 'video' ? "video_mime AS mime, 'video' AS nombre, encode(video, 'base64') AS b64" : "cv_mime AS mime, cv_nombre AS nombre, encode(cv, 'base64') AS b64";
+    const { rows } = await query(`SELECT ${sel} FROM postulaciones WHERE id = $1`, [toInt(params.id)]);
     if (!rows[0] || !rows[0].b64) fail(404, 'No hay archivo');
     await query("UPDATE postulaciones SET estado = 'VISTA', visto_por = $2 WHERE id = $1 AND estado = 'NUEVA'", [toInt(params.id), user.id]);
     return { mime: rows[0].mime, nombre: rows[0].nombre, archivo: `data:${rows[0].mime};base64,${String(rows[0].b64).replace(/\s/g, '')}` };

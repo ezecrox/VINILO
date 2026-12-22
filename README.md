@@ -638,3 +638,6 @@ App aparte para vender desde el celular del mozo o una terminal de caja, con la 
 - **Caja**: abrir con fondo, ingresos/retiros, cierre con arqueo por medio.
 
 Cada pestaña aparece según los permisos del rol: `posVender`, `posCobrar`, `posCaja`, `posAnular`, `reservas`, `coins`.
+
+### Video de presentación en /trabaja
+El postulante puede grabar un video de hasta 30 segundos desde la página (cámara frontal, ~1 Mbps, unos 4 MB) o subir uno del celular (máx. 10 MB). Se envía aparte con un token de un solo uso que devuelve `/api/empleo/postular` (`POST /api/empleo/video`). En la app se ve con «▶ Ver video» en la ficha; la lista marca 🎥 a quienes lo mandaron.

@@ -1912,6 +1912,11 @@ CREATE TABLE IF NOT EXISTS postulaciones (
   actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS postulaciones_creado ON postulaciones (creado_en DESC);
+-- video de presentación (30 segundos), se sube aparte después de la postulación con un token de un solo uso
+ALTER TABLE postulaciones ADD COLUMN IF NOT EXISTS video_mime VARCHAR(60);
+ALTER TABLE postulaciones ADD COLUMN IF NOT EXISTS video BYTEA;
+ALTER TABLE postulaciones ADD COLUMN IF NOT EXISTS video_seg SMALLINT;
+ALTER TABLE postulaciones ADD COLUMN IF NOT EXISTS video_token VARCHAR(40);
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM empleo_puestos) THEN
     INSERT INTO empleo_puestos (nombre, descripcion, orden) VALUES

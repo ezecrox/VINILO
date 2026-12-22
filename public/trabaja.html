@@ -71,6 +71,20 @@ textarea { min-height: 96px; resize: vertical; }
 .gracias { text-align: center; padding: 40px 10px; }
 .gracias .ok { width: 84px; height: 84px; border-radius: 50%; background: var(--oro); display: grid; place-items: center; font-size: 42px; margin: 0 auto 16px; box-shadow: 0 0 0 6px #8a5a00 inset; }
 .cerrado { text-align: center; padding: 30px 10px; }
+.vid { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 18px; align-items: start; }
+.vid-cam { position: relative; aspect-ratio: 3 / 4; background: var(--negro); border-radius: 18px; overflow: hidden; display: grid; place-items: center; color: #e6d6cb; text-align: center; font-weight: 800; }
+.vid-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vid-cam video.espejo { transform: scaleX(-1); }
+.vid-cam .reloj { position: absolute; top: 10px; left: 10px; background: var(--rojo); color: #fff; border-radius: 99px; padding: 3px 12px; font-weight: 900; font-size: 15px; display: none; }
+.vid-cam .reloj.on { display: block; animation: lat 1s infinite; }
+@keyframes lat { 50% { opacity: .65; } }
+.vid-cam .barra { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--oro); width: 0; transition: width .25s linear; }
+.vid-tips { margin: 0 0 14px; padding-left: 20px; color: var(--gris); font-size: 15px; } .vid-tips li { margin-bottom: 4px; }
+.vid-bts { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn2 { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 18px; border-radius: 99px; border: 2px solid var(--tinta); background: #fff; font: inherit; font-weight: 900; font-size: 15.5px; cursor: pointer; color: var(--tinta); }
+.btn2.rojo { background: var(--rojo); border-color: var(--rojo); color: #fff; } .btn2.oro { background: var(--oro); border-color: var(--oro2); }
+.vid-ok { color: var(--verde); font-weight: 800; margin-top: 10px; display: none; }
+@media (max-width: 640px) { .vid { grid-template-columns: 1fr; } .vid-cam { max-width: 280px; margin: 0 auto; width: 100%; } }
 footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 0 40px; }
 @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .card { padding: 18px; border-radius: 18px; } .hero::after { width: 200px; height: 200px; right: -100px; } .hero::before { display: none; } }
 </style>
@@ -93,6 +107,70 @@ footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 
   const DIAS = [['lun', 'Lunes'], ['mar', 'Martes'], ['mie', 'Miércoles'], ['jue', 'Jueves'], ['vie', 'Viernes'], ['sab', 'Sábado'], ['dom', 'Domingo']];
   const TURNOS = [['manana', 'Mañana'], ['tarde', 'Tarde'], ['noche', 'Noche']];
   let cv = null, foto = null;
+  // ----- Video de presentación: se graba en la página (cámara frontal, 30 s) o se sube uno del celular -----
+  const SEG = 30, VMAX = 10 * 1024 * 1024;
+  const V = { blob: null, seg: 0, stream: null, rec: null, url: null, timer: null };
+  const puedeGrabar = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const tipoVideo = () => ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => { try { return MediaRecorder.isTypeSupported(t); } catch (_) { return false; } }) || '';
+  function apagarCam() { if (V.stream) V.stream.getTracks().forEach((t) => t.stop()); V.stream = null; clearInterval(V.timer); }
+  function vBotones(estado) {
+    const b = $('#v-bts'); if (!b) return;
+    const subir = '<button type="button" class="btn2" id="v-sub">📁 Subir un video</button>';
+    b.innerHTML = estado === 'listo' ? '<button type="button" class="btn2" id="v-otra">🔁 Grabar de nuevo</button><button type="button" class="btn2" id="v-del">🗑️ Quitar</button>'
+      : estado === 'camara' ? '<button type="button" class="btn2 rojo" id="v-go">● Empezar a grabar</button><button type="button" class="btn2" id="v-can">Cancelar</button>'
+      : estado === 'grabando' ? '<button type="button" class="btn2 oro" id="v-stop">■ Terminar</button>'
+      : `${puedeGrabar ? '<button type="button" class="btn2 rojo" id="v-cam-b">🎥 Grabar video</button>' : ''}${subir}`;
+    const on = (id, fn) => { const x = $('#' + id); if (x) x.onclick = fn; };
+    on('v-cam-b', prenderCam); on('v-otra', () => { quitarVideo(); if (puedeGrabar) prenderCam(); else { vBotones(); $('#v-file').click(); } }); on('v-del', () => { quitarVideo(); vBotones(); });
+    on('v-go', grabar); on('v-can', () => { apagarCam(); vVacio(); vBotones(); }); on('v-stop', () => V.rec && V.rec.state === 'recording' && V.rec.stop());
+    on('v-sub', () => $('#v-file').click());
+  }
+  function vVacio(msg) { $('#v-cam').firstElementChild.outerHTML = `<span id="v-msg">${msg || 'Tocá «Grabar video»<br>para prender la cámara'}</span>`; $('#v-barra').style.width = '0'; }
+  function quitarVideo() { V.blob = null; V.seg = 0; if (V.url) URL.revokeObjectURL(V.url); V.url = null; $('#v-ok').style.display = 'none'; vVacio(); }
+  function mostrarVideo() {
+    V.url = URL.createObjectURL(V.blob);
+    $('#v-cam').firstElementChild.outerHTML = `<video id="v-ver" src="${V.url}" controls playsinline></video>`;
+    $('#v-ok').textContent = `✔ Video listo (${V.seg ? V.seg + ' s · ' : ''}${(V.blob.size / 1048576).toFixed(1)} MB). Se manda junto con la postulación.`; $('#v-ok').style.display = 'block';
+    vBotones('listo');
+  }
+  async function prenderCam() {
+    try {
+      V.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } }, audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (e) { vVacio('No pudimos usar la cámara.<br>Dale permiso en el navegador<br>o subí un video.'); vBotones(); return; }
+    $('#v-cam').firstElementChild.outerHTML = '<video id="v-vivo" class="espejo" autoplay muted playsinline></video>';
+    $('#v-vivo').srcObject = V.stream; vBotones('camara');
+  }
+  function grabar() {
+    const tipo = tipoVideo(); const partes = [];
+    try { V.rec = new MediaRecorder(V.stream, { mimeType: tipo || undefined, videoBitsPerSecond: 900000, audioBitsPerSecond: 64000 }); } catch (_) { V.rec = new MediaRecorder(V.stream); }
+    V.rec.ondataavailable = (e) => { if (e.data && e.data.size) partes.push(e.data); };
+    const t0 = Date.now();
+    V.rec.onstop = () => {
+      clearInterval(V.timer); $('#v-reloj').classList.remove('on');
+      V.seg = Math.min(SEG, Math.round((Date.now() - t0) / 1000));
+      const mime = (V.rec.mimeType || tipo || 'video/webm').split(';')[0];
+      V.blob = new Blob(partes, { type: mime }); apagarCam();
+      if (V.seg < 3) { V.blob = null; vVacio('Fue muy cortito 😅<br>Probá de nuevo'); vBotones(); return; }
+      mostrarVideo();
+    };
+    V.rec.start(1000); vBotones('grabando');
+    const r = $('#v-reloj'); r.classList.add('on'); r.textContent = '● 0:30';
+    V.timer = setInterval(() => { const s = (Date.now() - t0) / 1000, q = Math.max(0, Math.ceil(SEG - s));
+      r.textContent = `● 0:${String(q).padStart(2, '0')}`; $('#v-barra').style.width = Math.min(100, (s / SEG) * 100) + '%';
+      if (s >= SEG && V.rec.state === 'recording') V.rec.stop(); }, 250);
+  }
+  async function videoDeArchivo(f) {
+    if (!/^video\//.test(f.type)) throw new Error('Elegí un archivo de video');
+    if (f.size > VMAX) throw new Error(`Ese video pesa ${(f.size / 1048576).toFixed(0)} MB y el máximo es 10 MB. Grabalo desde acá con «Grabar video» (sale más liviano) o elegí uno más corto.`);
+    const seg = await new Promise((ok) => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => { ok(v.duration); URL.revokeObjectURL(v.src); }; v.onerror = () => ok(0); v.src = URL.createObjectURL(f); });
+    if (seg && isFinite(seg) && seg > SEG + 10) throw new Error(`El video dura ${Math.round(seg)} segundos: tiene que durar hasta 30.`);
+    quitarVideo(); V.blob = f; V.seg = seg && isFinite(seg) ? Math.round(seg) : 0; mostrarVideo();
+  }
+  async function subirVideo(r) {
+    const data = (await leer(V.blob)).replace(/^data:[^;,]*/, 'data:' + ((V.blob.type || 'video/mp4').split(';')[0]));
+    const res = await fetch('/api/empleo/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id, token: r.video_token, video: data, segundos: V.seg }) });
+    const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || 'No se pudo subir el video');
+  }
   const leer = (file) => new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => mal(new Error('No se pudo leer el archivo')); fr.readAsDataURL(file); });
   async function achicar(file, max = 1600) {
     let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { return leer(file); }
@@ -122,6 +200,11 @@ footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 
       <div class="card"><h2>Disponibilidad</h2><p class="sub">Tocá los días y turnos en los que podrías trabajar.</p>
         <table class="disp-tbl"><thead><tr><th></th>${TURNOS.map(([, t]) => `<th>${t}</th>`).join('')}</tr></thead><tbody>
         ${DIAS.map(([d, n]) => `<tr><td>${n}</td>${TURNOS.map(([t]) => `<td><label><input type="checkbox" data-d="${d}" data-t="${t}"><span></span></label></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="card"><h2>🎥 Presentate en 30 segundos</h2><p class="sub">Opcional, pero nos ayuda un montón a conocerte. Grabá un video corto con el celular mirando a cámara.</p>
+        <div class="vid"><div class="vid-cam" id="v-cam"><span id="v-msg">Tocá «Grabar video»<br>para prender la cámara</span><span class="reloj" id="v-reloj">● 0:30</span><span class="barra" id="v-barra"></span></div>
+          <div><ul class="vid-tips"><li>Decí tu nombre, tu edad y de dónde sos.</li><li>Contanos qué experiencia tenés (o qué te gustaría aprender).</li><li>¿Por qué te gustaría trabajar en Vinilo?</li><li>Buscá un lugar con luz y sin ruido. ¡Relajate, no es un casting! 😉</li></ul>
+            <div class="vid-bts" id="v-bts"></div><div class="vid-ok" id="v-ok"></div>
+            <input type="file" id="v-file" accept="video/*" hidden></div></div></div>
       <div class="card"><h2>Experiencia y CV</h2>
         <div class="f full" style="margin-bottom:12px"><label for="experiencia">Contanos tu experiencia</label><textarea id="experiencia" placeholder="Dónde trabajaste, cuánto tiempo y qué hacías. Si es tu primer trabajo, contanos igual qué sabés hacer."></textarea></div>
         <div class="f full" style="margin-bottom:14px"><label for="mensaje">¿Algo más que quieras contarnos?</label><textarea id="mensaje" style="min-height:70px"></textarea></div>
@@ -141,6 +224,8 @@ footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 
       if (ext && !/^data:(application\/(pdf|msword|vnd\.openxml)|image\/)/.test(cv.data)) cv.data = cv.data.replace(/^data:[^;]*;/, `data:${MIMES[ext.toLowerCase()]};`);
       if (!/^data:(application\/(pdf|msword|vnd\.openxml)|image\/)/.test(cv.data)) throw new Error('El CV tiene que ser PDF, Word o una foto');
       $('#cv-t').textContent = '✔ ' + f.name; $('#cv-l').classList.add('ok'); } catch (x) { alert(x.message); } };
+    vBotones();
+    $('#v-file').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { apagarCam(); await videoDeArchivo(f); } catch (x) { alert(x.message); vBotones(V.blob ? 'listo' : undefined); } };
     $('#foto').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; foto = await achicar(f, 900); $('#foto-t').textContent = '✔ ' + f.name; $('#foto-l').classList.add('ok'); };
     $('#f').onsubmit = async (e) => {
       e.preventDefault(); const err = $('#err'); err.style.display = 'none';
@@ -155,7 +240,18 @@ footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 
         const r = await fetch('/api/empleo/postular', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || 'No se pudo enviar. Probá de nuevo.');
-        $('#app').innerHTML = `<div class="card gracias"><div class="ok">✓</div><h2>¡Gracias, ${esc(body.nombre.trim())}!</h2><p class="sub" style="margin-top:8px">Recibimos tu postulación. Si tu perfil encaja con lo que buscamos, te escribimos por WhatsApp.</p><p style="margin-top:18px"><a href="/web" style="font-weight:800">Conocé los locales →</a></p></div>`;
+        let avisoVideo = '';
+        if (V.blob && j.video_token) {
+          b.textContent = 'Subiendo tu video…';
+          try { await subirVideo(j); } catch (x) { avisoVideo = x.message; }
+        }
+        apagarCam();
+        if (avisoVideo) {
+          $('#app').innerHTML = `<div class="card gracias"><div class="ok">✓</div><h2>¡Recibimos tus datos, ${esc(body.nombre.trim())}!</h2><p class="sub" style="margin-top:8px">Pero el video no se pudo subir (${esc(avisoVideo)}).</p><p style="margin-top:14px"><button class="btn" id="v-re" style="width:auto">Reintentar el video</button></p></div>`;
+          $('#v-re').onclick = async (ev) => { ev.target.disabled = true; ev.target.textContent = 'Subiendo…'; try { await subirVideo(j); $('#app').innerHTML = `<div class="card gracias"><div class="ok">✓</div><h2>¡Listo, ${esc(body.nombre.trim())}!</h2><p class="sub" style="margin-top:8px">Recibimos tu postulación y tu video. Si tu perfil encaja, te escribimos por WhatsApp.</p></div>`; } catch (x) { ev.target.disabled = false; ev.target.textContent = 'Reintentar el video'; alert(x.message); } };
+          return;
+        }
+        $('#app').innerHTML = `<div class="card gracias"><div class="ok">✓</div><h2>¡Gracias, ${esc(body.nombre.trim())}!</h2><p class="sub" style="margin-top:8px">Recibimos tu postulación${V.blob ? ' y tu video' : ''}. Si tu perfil encaja con lo que buscamos, te escribimos por WhatsApp.</p><p style="margin-top:18px"><a href="/web" style="font-weight:800">Conocé los locales →</a></p></div>`;
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (x) { err.textContent = x.message; err.style.display = 'block'; b.disabled = false; b.textContent = 'Enviar postulación'; }
     };

@@ -8532,7 +8532,7 @@
         && (!f.local || p.locales.includes(Number(f.local))) && (!f.q || `${p.nombre} ${p.apellido} ${p.celular} ${p.localidad || ''} ${p.experiencia || ''}`.toLowerCase().includes(f.q)));
       $('#po-l').innerHTML = L.map((p) => `<div class="card po-it ${p.estado === 'NUEVA' ? 'nueva' : ''}" data-p="${p.id}">
           <div class="po-av">${p.tiene_foto ? `<img data-foto="${p.id}" alt="">` : esc((p.nombre[0] || '?').toUpperCase())}</div>
-          <div class="po-t"><b>${esc(p.nombre)} ${esc(p.apellido)}</b>${p.edad ? ` <small class="muted">${p.edad} años</small>` : ''}
+          <div class="po-t"><b>${esc(p.nombre)} ${esc(p.apellido)}</b>${p.edad ? ` <small class="muted">${p.edad} años</small>` : ''}${p.tiene_video ? ' <span class="po-vbadge" title="Mandó video de presentación">🎥 video</span>' : ''}
             <small>${esc(p.puestos.join(', ') || 'Sin puesto elegido')}${p.localidad ? ' · ' + esc(p.localidad) : ''}</small>
             <small class="muted">${esc(poDisp(p.disponibilidad))}</small></div>
           <div class="po-d"><span class="badge po-${p.estado.toLowerCase()}">${PO_EST[p.estado][0]} ${PO_EST[p.estado][1]}</span>${p.estrellas ? `<span class="po-es">${poEstr(p.estrellas)}</span>` : ''}<small class="muted">${fmtFecha(p.creado_en)}</small></div></div>`).join('') || '<div class="card empty">No hay postulaciones con ese filtro.</div>';
@@ -8551,8 +8551,8 @@
     $('#po-e').onchange = (e) => { f.est = e.target.value; pintar(); }; $('#po-pu').onchange = (e) => { f.puesto = e.target.value; pintar(); };
     if ($('#po-lo')) $('#po-lo').onchange = (e) => { f.local = e.target.value; pintar(); };
     $('#po-q').oninput = (e) => { f.q = e.target.value.trim().toLowerCase(); pintar(); };
-    $('#po-xls').onclick = () => descargarExcel(`Postulaciones ${new Date().toISOString().slice(0, 10)}.xlsx`, [{ nombre: 'Postulaciones', filas: [['Fecha', 'Nombre', 'Apellido', 'Edad', 'Celular', 'Email', 'Localidad', 'Puestos', 'Locales', 'Disponibilidad', 'Experiencia', 'Estado', 'Estrellas', 'Notas'],
-      ...R.postulaciones.map((p) => [fmtFecha(p.creado_en), p.nombre, p.apellido, p.edad || '', p.celular, p.email || '', p.localidad || '', p.puestos.join(', '), p.locales.map((id) => (R.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', '), poDisp(p.disponibilidad), p.experiencia || '', PO_EST[p.estado][1], p.estrellas || '', p.notas || ''])] }]);
+    $('#po-xls').onclick = () => descargarExcel(`Postulaciones ${new Date().toISOString().slice(0, 10)}.xlsx`, [{ nombre: 'Postulaciones', filas: [['Fecha', 'Nombre', 'Apellido', 'Edad', 'Celular', 'Email', 'Localidad', 'Puestos', 'Locales', 'Disponibilidad', 'Experiencia', 'Video', 'Estado', 'Estrellas', 'Notas'],
+      ...R.postulaciones.map((p) => [fmtFecha(p.creado_en), p.nombre, p.apellido, p.edad || '', p.celular, p.email || '', p.localidad || '', p.puestos.join(', '), p.locales.map((id) => (R.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', '), poDisp(p.disponibilidad), p.experiencia || '', p.tiene_video ? 'Sí' : '', PO_EST[p.estado][1], p.estrellas || '', p.notas || ''])] }]);
     pintar();
     if (qs.get('id')) { const p = R.postulaciones.find((x) => x.id === Number(qs.get('id'))); if (p) poVer(p, R, pintar); }
   };
@@ -8565,6 +8565,7 @@
       <div class="po-g"><div>
         <p><b>Puestos:</b> ${esc(p.puestos.join(', ') || '—')}<br><b>Locales:</b> ${esc(p.locales.map((id) => (R.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', ') || '—')}</p>
         <div class="po-disp">${PO_DIAS.map(([k, t]) => `<div><small>${t}</small>${['manana', 'tarde', 'noche'].map((x) => `<i class="${(p.disponibilidad[k] || []).includes(x) ? 'on' : ''}" title="${x}">${PO_TUR[x]}</i>`).join('')}</div>`).join('')}</div>
+        ${p.tiene_video ? `<h4>🎥 Video de presentación${p.video_seg ? ` <small class="muted">${p.video_seg} s</small>` : ''}</h4><div class="po-video" id="pv-vid"><button class="btn sec sm" id="pv-vb">▶ Ver video</button></div>` : ''}
         ${p.experiencia ? `<h4>Experiencia</h4><p class="po-tx">${esc(p.experiencia)}</p>` : ''}${p.mensaje ? `<h4>Mensaje</h4><p class="po-tx">${esc(p.mensaje)}</p>` : ''}
         <h4>CV <small class="muted">${esc(p.cv_nombre || '')}</small></h4><div class="po-cvb"><button class="btn sec sm" id="pv-cv">📄 Ver CV</button>${/pdf|image/.test(p.cv_mime || '') ? `<button class="btn ghost sm" id="pv-ia" ${R.clave_claude ? '' : 'disabled title="Falta la clave de Claude"'}>✨ Resumir con IA</button>` : ''}</div>
         <div id="pv-res" class="po-res">${p.resumen_ia ? mdLite(p.resumen_ia) : ''}</div>
@@ -8581,6 +8582,14 @@
     $$('[data-st]', md).forEach((b) => (b.onclick = () => { const n = Number(b.dataset.st) === p.estrellas ? null : Number(b.dataset.st); $$('[data-st]', md).forEach((x) => x.classList.toggle('on', n && Number(x.dataset.st) <= n)); guardar({ estrellas: n }); }));
     $('#pv-n', md).onchange = (e) => guardar({ notas: e.target.value }, 'Notas guardadas');
     $('#pv-del', md).onclick = async () => { if (!confirm(`¿Borrar la postulación de ${p.nombre} ${p.apellido} con su CV?`)) return; await api(`/api/postulaciones/${p.id}`, { method: 'DELETE' }); R.postulaciones.splice(R.postulaciones.indexOf(p), 1); closeModal(); repintar(); };
+    if ($('#pv-vb', md)) $('#pv-vb', md).onclick = async (e) => {
+      e.target.disabled = true; e.target.textContent = 'Cargando video…';
+      try {
+        const a = await api(`/api/postulaciones/${p.id}/archivo?que=video`);
+        const blob = await (await fetch(a.archivo)).blob();
+        $('#pv-vid', md).innerHTML = `<video src="${URL.createObjectURL(blob)}" controls autoplay playsinline></video>`;
+      } catch (x) { toast(x.message, true); e.target.disabled = false; e.target.textContent = '▶ Ver video'; }
+    };
     $('#pv-cv', md).onclick = async () => {
       const a = await api(`/api/postulaciones/${p.id}/archivo`);
       if (/pdf/.test(a.mime)) { const w = window.open(); if (w) { w.document.write(`<title>${esc(a.nombre)}</title><iframe src="${a.archivo}" style="border:0;position:fixed;inset:0;width:100%;height:100%"></iframe>`); w.document.close(); } else { const l = document.createElement('a'); l.href = a.archivo; l.download = a.nombre || 'cv.pdf'; l.click(); } }
