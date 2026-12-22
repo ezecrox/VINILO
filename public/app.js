@@ -8390,7 +8390,6 @@
     ['Contacto', [['domicilio', 'Domicilio (calle, número, piso)'], ['localidad', 'Localidad'], ['telefono', 'Celular', 'tel'], ['email', 'Email', 'email']]],
     ['Contacto de emergencia', [['emergencia_nombre', 'Nombre'], ['emergencia_vinculo', 'Vínculo', ['', 'Madre', 'Padre', 'Pareja', 'Hermano/a', 'Hijo/a', 'Amigo/a', 'Otro']], ['emergencia_tel', 'Teléfono', 'tel']]],
     ['Salud', [['obra_social', 'Obra social / prepaga'], ['afiliado', 'N.º de afiliado'], ['salud_notas', 'Alergias o algo importante en una emergencia (opcional)']]],
-    ['Para cobrar', [['cbu_alias', 'CBU o alias'], ['banco', 'Banco o billetera']]],
     ['Otros', [['estudios', 'Estudios', ['', 'Primario', 'Secundario incompleto', 'Secundario completo', 'Terciario / universitario en curso', 'Terciario / universitario completo']], ['talle_remera', 'Talle de remera', ['', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']],
       ['talle_pantalon', 'Talle de pantalón'], ['calzado', 'Calzado (n.º)'], ['manipulador_vence', 'Vence el carnet de manipulador', 'date']]],
   ];
@@ -8418,7 +8417,7 @@
 
   // Pantalla del legajo (sirve para "Mi legajo" y para el de otra persona)
   function lgPantalla(box, L, { gestion = false, sucursales = [], alGuardar } = {}) {
-    const uid = L.usuario_id, obl = L.obligatorios || ['apellido', 'nombres', 'dni', 'cuil', 'nacimiento', 'domicilio', 'localidad', 'telefono', 'emergencia_nombre', 'emergencia_tel', 'cbu_alias'];
+    const uid = L.usuario_id, obl = L.obligatorios || ['apellido', 'nombres', 'dni', 'cuil', 'nacimiento', 'domicilio', 'localidad', 'telefono', 'emergencia_nombre', 'emergencia_tel'];
     const docsObl = ['DNI_FRENTE', 'DNI_DORSO'];
     const NOMB = {}; LG_GRUPOS.forEach(([, cs]) => cs.forEach(([k, t]) => { NOMB[k] = t; })); NOMB.emergencia_nombre = 'Contacto de emergencia'; NOMB.emergencia_tel = 'Teléfono de emergencia'; NOMB.telefono = 'Celular';
     box.innerHTML = `<div class="card lg-cab"><div><b>${esc(L.nombre)}</b><small>${L.nro_legajo ? `Legajo n.º ${esc(L.nro_legajo)} · ` : ''}${esc(L.sucursal || '')}${L.confirmado_en ? ` · confirmado el ${fmtDia(String(L.confirmado_en).slice(0, 10))}` : ''}</small></div>

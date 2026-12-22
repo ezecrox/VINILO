@@ -4,10 +4,10 @@ const push = require('./push');
 
 // Campos que completa el empleado (y los obligatorios para que el legajo esté "completo")
 const PERSONALES = ['apellido', 'nombres', 'dni', 'cuil', 'nacimiento', 'nacionalidad', 'estado_civil', 'domicilio', 'localidad', 'telefono', 'email',
-  'emergencia_nombre', 'emergencia_vinculo', 'emergencia_tel', 'obra_social', 'afiliado', 'salud_notas', 'cbu_alias', 'banco', 'estudios',
+  'emergencia_nombre', 'emergencia_vinculo', 'emergencia_tel', 'obra_social', 'afiliado', 'salud_notas', 'estudios',
   'talle_remera', 'talle_pantalon', 'calzado', 'manipulador_vence', 'hijos'];
 const LABORALES = ['ingreso', 'puesto', 'sucursal_id', 'contratacion', 'categoria', 'egreso', 'egreso_motivo', 'notas_rrhh'];
-const OBLIGATORIOS = ['apellido', 'nombres', 'dni', 'cuil', 'nacimiento', 'domicilio', 'localidad', 'telefono', 'emergencia_nombre', 'emergencia_tel', 'cbu_alias'];
+const OBLIGATORIOS = ['apellido', 'nombres', 'dni', 'cuil', 'nacimiento', 'domicilio', 'localidad', 'telefono', 'emergencia_nombre', 'emergencia_tel'];
 const DOCS_OBLIG = ['DNI_FRENTE', 'DNI_DORSO'];
 const FECHAS = new Set(['nacimiento', 'manipulador_vence', 'ingreso', 'egreso']);
 const LARGO = { apellido: 80, nombres: 80, dni: 15, cuil: 15, nacionalidad: 40, estado_civil: 20, domicilio: 160, localidad: 80, telefono: 30, email: 120, emergencia_nombre: 100, emergencia_vinculo: 40, emergencia_tel: 30,

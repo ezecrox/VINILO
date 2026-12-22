@@ -617,7 +617,7 @@ Para usuarios ADMIN (y con clave de Claude) Vinilito accede a toda la app (`src/
 
 ## Legajo del personal
 
-- **Mi legajo** (todos menos proveedores): datos personales, contacto, emergencia, salud, CBU/alias, talles, carnet de manipulador y documentos (DNI frente/dorso, CUIL, carnet, CV, certificados). **Autocompletar**: con la foto del DNI, Claude (`LEGAJO_MODEL`, por defecto `claude-sonnet-5-5`) lee apellido, nombres, DNI, CUIL, nacimiento, nacionalidad y domicilio y los completa para revisar. Porcentaje de completitud (11 datos obligatorios + DNI frente y dorso) y casilla «confirmo que mis datos son correctos».
+- **Mi legajo** (todos menos proveedores): datos personales, contacto, emergencia, salud, talles, carnet de manipulador y documentos (DNI frente/dorso, CUIL, carnet, CV, certificados). **Autocompletar**: con la foto del DNI, Claude (`LEGAJO_MODEL`, por defecto `claude-sonnet-5-5`) lee apellido, nombres, DNI, CUIL, nacimiento, nacionalidad y domicilio y los completa para revisar. Porcentaje de completitud (10 datos obligatorios + DNI frente y dorso) y casilla «confirmo que mis datos son correctos».
 - **Legajos del personal** (permiso `legajos`): lista con completitud, vencimiento del carnet de manipulador, datos laborales (ingreso, puesto, local, contratación, categoría, egreso, notas internas), descarga a Excel y aviso push «Completá tu legajo» a quienes les falta.
 - Tablas `personal_legajos` y `personal_documentos` (archivos en la base, hasta 8 MB, las fotos se achican en el navegador).
 
