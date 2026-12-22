@@ -434,6 +434,8 @@
     solicitudes: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="m16 11 2 2 4-4"/>',
     'mis-horas': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     sueldos: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
+    'mi-legajo': '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 18c.8-2.2 2.5-3.3 4.5-3.3s3.7 1.1 4.5 3.3"/>',
+    legajos: '<path d="M3 7h6l2 2h10v10H3z"/><circle cx="12" cy="13" r="2"/><path d="M9 18c.5-1.5 1.6-2.2 3-2.2s2.5.7 3 2.2"/>',
     'mis-recibos': '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h3"/><circle cx="15.5" cy="16" r="1.5"/>',
     'mis-consumos': '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     'consumos-personal': '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4h5v9l-1.5-1-1 1-1-1-1.5 1z"/>',
@@ -510,8 +512,10 @@
     { id: 'mis-horas', lbl: 'Mis horas', ok: () => puede('misHoras') },
     { id: 'fichar', lbl: 'Fichar', ok: () => S.user.rol !== 'PROVEEDOR' && !puede('portalProveedor') },
     { id: 'mis-consumos', lbl: 'Mis consumos', ok: () => S.user.rol !== 'PROVEEDOR' },
+    { id: 'mi-legajo', lbl: 'Mi legajo', ok: () => S.user.rol !== 'PROVEEDOR' },
     { id: 'mis-recibos', lbl: 'Mis recibos de sueldo', ok: () => S.user.rol !== 'PROVEEDOR' && (puede('misHoras') || puede('solicitudes') || puede('sueldos')) },
     { id: 'sueldos', lbl: 'Liquidación de sueldos', ok: () => puede('sueldos') },
+    { id: 'legajos', lbl: 'Legajos del personal', ok: () => puede('legajos') },
     { id: 'consumos-personal', lbl: 'Consumo del personal', ok: () => S.user.rol === 'ADMIN' || puede('verHoras') || puede('usuarios') },
     { id: 'solicitudes', lbl: 'Solicitudes del personal', ok: () => puede('gestionarSolicitudes'), pillSolG: true },
     { id: 'programacion', lbl: 'Programación', ok: () => puede('programacion') },
@@ -546,7 +550,7 @@
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
-    movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
+    movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', 'mi-legajo': 'Tus datos, contacto de emergencia y documentos', legajos: 'Datos y documentos de todo el personal', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
     productos: 'Maestro, categorías y subcategorías', costos: 'Costo de ingredientes, fichas y costo %', almacenes: 'Depósitos y barras', sucursales: 'Los locales', notificaciones: 'Avisos programados al celular', usuarios: 'Accesos y permisos',
     integraciones: 'Claves de Fudo, reloj, Mercado Pago, WhatsApp, ARCA e IA', reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
@@ -696,9 +700,9 @@
       ['Proveedores', ['compras', 'proveedores']],
       ['Gastos', ['gastos']]] },
     { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Lo tuyo, el local y el equipo', grupos: [
-      ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos']],
+      ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos', 'mi-legajo']],
       ['En el local', ['checklist', 'programacion']],
-      ['El equipo', ['horas', 'solicitudes', 'consumos-personal', 'sueldos']]] },
+      ['El equipo', ['horas', 'solicitudes', 'consumos-personal', 'sueldos', 'legajos']]] },
     { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Informe semanal, tableros, ventas, bancos y avisos', grupos: [
       ['Informe del agente', ['informes']],
       ['Tableros', ['tablero', 'ventas-semana', 'ventas-producto']],
@@ -8375,6 +8379,134 @@
       catch (e) { toast(e.message, true); }
     }));
   }
+
+
+  // ===== Legajo del personal =====
+  const LG_GRUPOS = [
+    ['Datos personales', [['apellido', 'Apellido'], ['nombres', 'Nombres'], ['dni', 'DNI', 'numeric'], ['cuil', 'CUIL', 'numeric', 'XX-XXXXXXXX-X'], ['nacimiento', 'Fecha de nacimiento', 'date'],
+      ['nacionalidad', 'Nacionalidad'], ['estado_civil', 'Estado civil', ['', 'Soltero/a', 'En pareja', 'Casado/a', 'Divorciado/a', 'Viudo/a']], ['hijos', 'Hijos a cargo', 'number']]],
+    ['Contacto', [['domicilio', 'Domicilio (calle, número, piso)'], ['localidad', 'Localidad'], ['telefono', 'Celular', 'tel'], ['email', 'Email', 'email']]],
+    ['Contacto de emergencia', [['emergencia_nombre', 'Nombre'], ['emergencia_vinculo', 'Vínculo', ['', 'Madre', 'Padre', 'Pareja', 'Hermano/a', 'Hijo/a', 'Amigo/a', 'Otro']], ['emergencia_tel', 'Teléfono', 'tel']]],
+    ['Salud', [['obra_social', 'Obra social / prepaga'], ['afiliado', 'N.º de afiliado'], ['salud_notas', 'Alergias o algo importante en una emergencia (opcional)']]],
+    ['Para cobrar', [['cbu_alias', 'CBU o alias'], ['banco', 'Banco o billetera']]],
+    ['Otros', [['estudios', 'Estudios', ['', 'Primario', 'Secundario incompleto', 'Secundario completo', 'Terciario / universitario en curso', 'Terciario / universitario completo']], ['talle_remera', 'Talle de remera', ['', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']],
+      ['talle_pantalon', 'Talle de pantalón'], ['calzado', 'Calzado (n.º)'], ['manipulador_vence', 'Vence el carnet de manipulador', 'date']]],
+  ];
+  const LG_LAB = [['ingreso', 'Fecha de ingreso', 'date'], ['puesto', 'Puesto', ['', 'Mozo/a', 'Barra / bartender', 'Cocina', 'Ayudante de cocina', 'Bachero/a', 'Cajero/a', 'Encargado/a', 'Delivery', 'Limpieza', 'Administración', 'Otro']],
+    ['sucursal_id', 'Local', 'suc'], ['contratacion', 'Contratación', ['', 'Relación de dependencia', 'Monotributo', 'Eventual', 'Pasantía', 'Informal']], ['categoria', 'Categoría del convenio'],
+    ['egreso', 'Fecha de egreso', 'date'], ['egreso_motivo', 'Motivo del egreso'], ['notas_rrhh', 'Notas internas', 'area']];
+  const lgCampo = (k, t, tipo, ph, v, sucs, obl) => {
+    const val = v == null ? '' : v;
+    const req = obl && obl.includes(k) ? ' <i class="lg-ob" title="Obligatorio">*</i>' : '';
+    if (Array.isArray(tipo)) return `<div class="f"><label>${t}${req}</label><select data-lg="${k}">${(tipo.includes(val) ? tipo : [...tipo, val]).map((o) => `<option value="${esc(o)}" ${String(o) === String(val) ? 'selected' : ''}>${esc(o || '—')}</option>`).join('')}</select></div>`;
+    if (tipo === 'suc') return `<div class="f"><label>${t}</label><select data-lg="${k}"><option value="">—</option>${(sucs || []).map((s) => `<option value="${s.id}" ${Number(val) === s.id ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>`;
+    if (tipo === 'area') return `<div class="f lg-ancho"><label>${t}</label><textarea data-lg="${k}" rows="3">${esc(val)}</textarea></div>`;
+    const it = tipo === 'numeric' ? 'text" inputmode="numeric' : tipo || 'text';
+    return `<div class="f"><label>${t}${req}</label><input type="${it}" data-lg="${k}" value="${esc(val)}" ${ph ? `placeholder="${esc(ph)}"` : ''} autocomplete="off"></div>`;
+  };
+  const lgLeer = (box) => { const o = {}; $$('[data-lg]', box).forEach((x) => { o[x.dataset.lg] = x.value.trim(); }); return o; };
+  async function lgComprimir(file) {
+    if (file.type === 'application/pdf') { if (file.size > 8 * 1024 * 1024) throw new Error('El PDF pesa más de 8 MB'); return new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => mal(new Error('No se pudo leer el archivo')); fr.readAsDataURL(file); }); }
+    let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { bmp = await new Promise((ok, mal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => mal(new Error('No se pudo abrir la foto')); im.src = URL.createObjectURL(file); }); }
+    const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.85);
+  }
+  const lgBarra = (p) => `<div class="lg-barra"><i style="width:${p}%" class="${p === 100 ? 'ok' : ''}"></i></div>`;
+
+  // Pantalla del legajo (sirve para "Mi legajo" y para el de otra persona)
+  function lgPantalla(box, L, { gestion = false, sucursales = [], alGuardar } = {}) {
+    const uid = L.usuario_id, obl = L.obligatorios || ['apellido', 'nombres', 'dni', 'cuil', 'nacimiento', 'domicilio', 'localidad', 'telefono', 'emergencia_nombre', 'emergencia_tel', 'cbu_alias'];
+    const docsObl = ['DNI_FRENTE', 'DNI_DORSO'];
+    const NOMB = {}; LG_GRUPOS.forEach(([, cs]) => cs.forEach(([k, t]) => { NOMB[k] = t; })); NOMB.emergencia_nombre = 'Contacto de emergencia'; NOMB.emergencia_tel = 'Teléfono de emergencia'; NOMB.telefono = 'Celular';
+    box.innerHTML = `<div class="card lg-cab"><div><b>${esc(L.nombre)}</b><small>${L.nro_legajo ? `Legajo n.º ${esc(L.nro_legajo)} · ` : ''}${esc(L.sucursal || '')}${L.confirmado_en ? ` · confirmado el ${fmtDia(String(L.confirmado_en).slice(0, 10))}` : ''}</small></div>
+        <div class="lg-prog"><b>${L.completo}%</b> completo ${lgBarra(L.completo)}</div></div>
+      ${L.faltan.length || L.faltan_docs.length ? `<div class="card hs-aviso">Falta: ${[...L.faltan.map((k) => NOMB[k] || k), ...L.faltan_docs.map((t) => (L.tipos_doc || {})[t] || t)].map(esc).join(', ')}.</div>` : ''}
+      <div class="card lg-auto"><div><b>✨ Autocompletar con tu DNI</b><p class="muted">Sacale una foto al frente y al dorso del DNI: la app lee los datos y los completa. Revisalos antes de guardar. Las fotos quedan en el legajo.</p></div>
+        <div class="lg-auto-b"><label class="btn sec">📷 Frente<input type="file" accept="image/*" capture="environment" data-dni="DNI_FRENTE" hidden></label><label class="btn sec">📷 Dorso<input type="file" accept="image/*" capture="environment" data-dni="DNI_DORSO" hidden></label><span id="lg-auto-st" class="muted"></span></div></div>
+      <form id="lg-form" autocomplete="on">${LG_GRUPOS.map(([g, cs]) => `<div class="card"><h3>${g}</h3><div class="lg-grid">${cs.map(([k, t, tipo, ph]) => lgCampo(k, t, tipo, ph, L.datos[k], sucursales, obl)).join('')}</div></div>`).join('')}
+        ${gestion ? `<div class="card lg-lab"><h3>🔒 Datos laborales <small class="muted">(solo los ve quien gestiona legajos)</small></h3><div class="lg-grid">${LG_LAB.map(([k, t, tipo]) => lgCampo(k, t, tipo, '', L.datos[k], sucursales)).join('')}</div></div>`
+          : (L.datos.ingreso || L.datos.puesto) ? `<div class="card"><h3>Datos laborales</h3><p>${[L.datos.puesto, L.sucursal, L.datos.ingreso ? 'desde el ' + fmtDia(L.datos.ingreso) : null, L.datos.contratacion].filter(Boolean).map(esc).join(' · ')}</p></div>` : ''}
+      </form>
+      <div class="card"><h3>Documentos</h3>
+        <div class="lg-docs">${L.documentos.map((d) => `<div class="lg-doc"><span>${d.mime === 'application/pdf' ? '📄' : '🖼️'}</span><div><b>${esc(d.tipo_nombre)}</b><small>${esc(d.nombre || '')}${d.vence ? ` · vence ${fmtDia(d.vence)}` : ''} · ${fmtDia(String(d.creado_en).slice(0, 10))}</small></div>
+          <button class="btn ghost sm" data-dv="${d.id}">Ver</button><button class="btn ghost sm" data-dx="${d.id}">✕</button></div>`).join('') || '<p class="muted">Todavía no hay documentos.</p>'}</div>
+        <div class="row lg-subir"><div class="f"><label>Subir</label><select id="lg-dt">${Object.entries(L.tipos_doc || {}).map(([k, t]) => `<option value="${k}">${esc(t)}${docsObl.includes(k) ? ' *' : ''}</option>`).join('')}</select></div>
+          <div class="f" id="lg-dv-w" hidden><label>Vence</label><input type="date" id="lg-dv"></div>
+          <label class="btn sec">📎 Elegir foto o PDF<input type="file" id="lg-df" accept="image/*,application/pdf" hidden></label></div></div>
+      <div class="lg-pie"><button class="btn" id="lg-ok">Guardar</button>${gestion ? '' : '<label class="check"><input type="checkbox" id="lg-conf"> Confirmo que mis datos son correctos</label>'}</div>`;
+    const subir = async (tipo, file, vence) => {
+      const archivo = await lgComprimir(file);
+      await api(`/api/legajos/${uid}/documentos`, { method: 'POST', body: { tipo, nombre: file.name, archivo, vence } });
+      return archivo;
+    };
+    const fotosDni = {};
+    $$('[data-dni]', box).forEach((inp) => (inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return; const st = $('#lg-auto-st');
+      try {
+        st.textContent = 'Subiendo la foto…'; fotosDni[inp.dataset.dni] = await subir(inp.dataset.dni, f);
+        st.textContent = 'Leyendo el DNI…';
+        const r = await api('/api/legajo/leer-dni', { method: 'POST', body: { imagenes: Object.values(fotosDni) } });
+        let n = 0; for (const [k, v] of Object.entries(r.datos || {})) { const el = $(`[data-lg="${k}"]`, box); if (el && v && el.value !== String(v)) { el.value = v; el.classList.add('lg-auto-ok'); n++; } }
+        st.innerHTML = n ? `✔ Completé ${n} dato${n === 1 ? '' : 's'} (en verde). Revisalos y tocá <b>Guardar</b>.` : 'Guardé la foto, pero no pude leer datos nuevos. Completalos a mano.';
+        if (!fotosDni.DNI_DORSO && inp.dataset.dni === 'DNI_FRENTE') st.innerHTML += ' Sacale también al dorso (trae el domicilio y el CUIL).';
+      } catch (e) { st.innerHTML = `<span class="cp-neg">${esc(e.message)}</span>`; }
+    }));
+    $('#lg-dt').onchange = (e) => { $('#lg-dv-w').hidden = !['MANIPULADOR', 'CERTIFICADO', 'CONTRATO'].includes(e.target.value); };
+    $('#lg-df').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { toast('Subiendo…'); await subir($('#lg-dt').value, f, $('#lg-dv').value || null); toast('Documento guardado'); alGuardar(); } catch (x) { toast(x.message, true); } };
+    $$('[data-dv]', box).forEach((b) => (b.onclick = async () => { const d = await api(`/api/legajos/documentos/${b.dataset.dv}`);
+      modal(d.mime === 'application/pdf' ? `<h2>${esc(d.nombre || '')}</h2><iframe src="${d.archivo}" class="lg-pdf"></iframe><div class="form-actions"><a class="btn sec" download="${esc(d.nombre || 'documento.pdf')}" href="${d.archivo}">Descargar</a><button class="btn" data-close>Cerrar</button></div>`
+        : `<img src="${d.archivo}" class="lg-img"><div class="form-actions"><a class="btn sec" download="${esc(d.nombre || 'documento.jpg')}" href="${d.archivo}">Descargar</a><button class="btn" data-close>Cerrar</button></div>`, { wide: true }); }));
+    $$('[data-dx]', box).forEach((b) => (b.onclick = async () => { if (!confirm('¿Borrar este documento?')) return; await api(`/api/legajos/documentos/${b.dataset.dx}`, { method: 'DELETE' }); alGuardar(); }));
+    $('#lg-ok').onclick = async () => {
+      const datos = lgLeer($('#lg-form', box)); if ($('#lg-conf') && $('#lg-conf').checked) datos.confirmar = true;
+      try { await api(gestion ? `/api/legajos/${uid}` : '/api/legajo', { method: 'PUT', body: datos }); toast('Legajo guardado'); alGuardar(); } catch (e) { toast(e.message, true); }
+    };
+  }
+
+  VIEWS['mi-legajo'] = async (main) => {
+    main.innerHTML = '<h1>Mi legajo</h1><p class="sub">Tus datos para la empresa: completalos una vez y mantenelos al día. Los obligatorios tienen <i class="lg-ob">*</i>.</p><div id="lg-b"><p class="muted">Cargando…</p></div>';
+    const cargar = async () => { const L = await api('/api/legajo'); lgPantalla($('#lg-b'), L, { alGuardar: cargar }); };
+    await cargar();
+  };
+
+  VIEWS.legajos = async (main) => {
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const uid = Number(qs.get('u'));
+    if (uid) {
+      main.innerHTML = '<p><a href="#/legajos">← Todos los legajos</a></p><h1>Legajo</h1><div id="lg-b"><p class="muted">Cargando…</p></div>';
+      const R = await api('/api/legajos');
+      const cargar = async () => { const L = await api(`/api/legajos/${uid}`); lgPantalla($('#lg-b'), { ...L, obligatorios: R.obligatorios }, { gestion: true, sucursales: R.sucursales, alGuardar: cargar }); };
+      return cargar();
+    }
+    main.innerHTML = '<h1>Legajos del personal</h1><p class="sub">Cada persona completa su legajo desde «Mi legajo» (con el DNI se autocompleta). Acá ves cómo vienen, completás los datos laborales y les pedís que terminen.</p><div id="lg-l"><p class="muted">Cargando…</p></div>';
+    const R = await api('/api/legajos');
+    const hoy = new Date().toISOString().slice(0, 10), en30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const activos = R.legajos.filter((l) => l.activo);
+    const incompletos = activos.filter((l) => l.completo < 100 && l.rol !== 'ADMIN');
+    const venc = activos.filter((l) => l.datos.manipulador_vence && l.datos.manipulador_vence <= en30);
+    let filtro = 'activos', q = '';
+    const pintar = () => {
+      const lista = R.legajos.filter((l) => (filtro === 'todos' || (filtro === 'activos' ? l.activo : filtro === 'incompletos' ? l.activo && l.completo < 100 : !l.activo)) && (!q || `${l.nombre} ${l.datos.dni || ''} ${l.nro_legajo || ''}`.toLowerCase().includes(q)));
+      $('#lg-tb').innerHTML = lista.map((l) => `<tr data-u="${l.usuario_id}" class="${l.activo ? '' : 'muted'}"><td><b>${esc(l.nombre)}</b><small class="muted"> ${l.nro_legajo ? 'n.º ' + esc(l.nro_legajo) : ''}</small>${l.activo ? '' : ' <span class="badge b-CANCELADO">inactivo</span>'}</td>
+        <td>${esc(l.datos.dni || '—')}</td><td class="lg-oc">${esc(l.datos.puesto || '—')}${l.sucursal ? ` · ${esc(l.sucursal)}` : ''}</td><td class="lg-oc">${l.datos.ingreso ? fmtDia(l.datos.ingreso) : '—'}</td>
+        <td class="lg-oc">${l.datos.manipulador_vence ? `<span class="${l.datos.manipulador_vence < hoy ? 'cp-neg' : l.datos.manipulador_vence <= en30 ? 'lg-am' : ''}">${fmtDia(l.datos.manipulador_vence)}</span>` : '—'}</td>
+        <td><div class="lg-mini">${lgBarra(l.completo)}<small>${l.completo}%</small></div></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nadie con ese filtro</td></tr>';
+      $$('#lg-tb [data-u]').forEach((tr) => (tr.onclick = () => { location.hash = `#/legajos?u=${tr.dataset.u}`; }));
+    };
+    $('#lg-l').innerHTML = `<div class="co-tiles"><div class="co-tile"><small>Personal activo</small><b>${activos.length}</b></div><div class="co-tile"><small>Legajos completos</small><b>${activos.filter((l) => l.completo === 100).length}</b><span class="muted">de ${activos.length}</span></div>
+        <div class="co-tile"><small>Para completar</small><b class="${incompletos.length ? 'cp-neg' : ''}">${incompletos.length}</b></div><div class="co-tile"><small>Carnet de manipulador vencido o por vencer</small><b class="${venc.length ? 'cp-neg' : ''}">${venc.length}</b></div></div>
+      <div class="toolbar"><div class="su-pres">${[['activos', 'Activos'], ['incompletos', 'Para completar'], ['inactivos', 'Inactivos'], ['todos', 'Todos']].map(([k, t]) => `<button class="vp-cat ${k === filtro ? 'on' : ''}" data-fl="${k}">${t}</button>`).join('')}</div>
+        <input id="lg-q" placeholder="Buscar nombre, DNI o n.º…"><button class="btn sec" id="lg-pedir" ${incompletos.length ? '' : 'disabled'}>🔔 Pedir que completen (${incompletos.length})</button><button class="btn ghost" id="lg-xls">⬇ Descargar</button></div>
+      <div class="tbl-wrap"><table class="lg-tbl"><thead><tr><th>Persona</th><th>DNI</th><th class="lg-oc">Puesto · local</th><th class="lg-oc">Ingreso</th><th class="lg-oc">Manipulador</th><th>Completo</th></tr></thead><tbody id="lg-tb"></tbody></table></div>`;
+    $$('[data-fl]').forEach((b) => (b.onclick = () => { filtro = b.dataset.fl; $$('[data-fl]').forEach((x) => x.classList.toggle('on', x === b)); pintar(); }));
+    $('#lg-q').oninput = (e) => { q = e.target.value.trim().toLowerCase(); pintar(); };
+    $('#lg-pedir').onclick = async () => { try { const r = await api('/api/legajos/pedir', { method: 'POST', body: {} }); toast(r.avisados ? `Avisamos a ${r.avisados} persona${r.avisados === 1 ? '' : 's'} en el celular` : 'Nadie para avisar (o no tienen las notificaciones activadas)'); } catch (e) { toast(e.message, true); } };
+    $('#lg-xls').onclick = () => { const C = [...LG_GRUPOS.flatMap(([, cs]) => cs), ...LG_LAB.filter(([k]) => k !== 'notas_rrhh')];
+      descargarExcel(`Legajos del personal ${new Date().toISOString().slice(0, 10)}.xlsx`, [{ nombre: 'Legajos', filas: [['Nombre', 'N.º legajo', 'Activo', 'Completo %', ...C.map(([, t]) => t)],
+        ...R.legajos.map((l) => [l.nombre, l.nro_legajo || '', l.activo ? 'Sí' : 'No', l.completo, ...C.map(([k, , tipo]) => { const v = l.datos[k]; return v == null ? '' : tipo === 'date' ? fmtDia(v) : k === 'sucursal_id' ? (R.sucursales.find((s) => s.id === v) || {}).nombre || '' : v; })])] }]); };
+    pintar();
+  };
 
 
   boot();

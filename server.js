@@ -1199,6 +1199,7 @@ parametros({ route, query, fail, verifyPassword });
 require('./src/finanzas')({ route, query, fail, permitir, toInt, fechaOk });
 require('./src/informes')({ route, query, fail, permitir, toInt, fechaOk });
 require('./src/wa_agente')({ route, query, fail, permitir, toInt, str });
+require('./src/legajos')({ route, query, fail, permitir, toInt, fechaOk });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });
 
 

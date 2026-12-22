@@ -1239,3 +1239,27 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .vn-conf { margin-top: 8px; border: 1px solid #f0d98a; background: #fffbe9; border-radius: 10px; padding: 8px 10px; font-size: .86rem; display: flex; flex-direction: column; gap: 6px; }
 .vn-conf > div { display: flex; gap: 6px; }
 .vn-conf.hecha { background: #f4f6f8; border-color: var(--line); }
+
+/* ===== Legajos ===== */
+.lg-cab { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+.lg-cab > div:first-child { display: flex; flex-direction: column; } .lg-cab small { color: var(--muted); }
+.lg-prog { min-width: 200px; font-size: .9rem; }
+.lg-barra { height: 8px; background: #e7ebf0; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+.lg-barra i { display: block; height: 100%; background: #e0a400; border-radius: 6px; } .lg-barra i.ok { background: #2e9e6b; }
+.lg-mini { display: flex; align-items: center; gap: 8px; min-width: 120px; } .lg-mini .lg-barra { flex: 1; margin: 0; }
+.lg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; }
+.lg-grid .f input, .lg-grid .f select, .lg-grid .f textarea { width: 100%; } .lg-ancho { grid-column: 1 / -1; }
+.lg-ob { color: #c0392b; font-style: normal; font-weight: 700; }
+.lg-auto { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: linear-gradient(135deg, #f5f9ff, #f7fff9); }
+.lg-auto > div:first-child { flex: 1 1 300px; } .lg-auto p { margin: 4px 0 0; font-size: .88rem; }
+.lg-auto-b { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } #lg-auto-st { font-size: .88rem; flex-basis: 100%; }
+.lg-auto-ok { background: #eafaf0 !important; border-color: #2e9e6b !important; }
+.lg-lab { border-left: 4px solid #13355a; }
+.lg-docs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.lg-doc { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.lg-doc > div { flex: 1; display: flex; flex-direction: column; } .lg-doc small { color: var(--muted); font-size: .78rem; }
+.lg-subir { align-items: flex-end; flex-wrap: wrap; }
+.lg-pie { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 6px 0 30px; position: sticky; bottom: 0; background: var(--bg, #f6f7f9); padding: 10px 0; }
+.lg-img { max-width: 100%; max-height: 75vh; display: block; margin: 0 auto; } .lg-pdf { width: 100%; height: 70vh; border: 0; }
+.lg-tbl tr[data-u] { cursor: pointer; } .lg-am { color: #a86b00; font-weight: 600; }
+@media (max-width: 700px) { .lg-oc { display: none; } }

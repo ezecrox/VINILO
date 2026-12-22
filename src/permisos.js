@@ -47,6 +47,7 @@ const CATALOGO = [
   { grupo: 'General', clave: 'whatsapp', menu: 'WhatsApp', desc: 'Ver las conversaciones de WhatsApp de los clientes, responder a mano, pausar el agente y configurar lo que sabe' },
   { grupo: 'General', clave: 'informes', menu: 'Informe semanal', desc: 'Ver el informe semanal del agente (los dos locales: números, diagnóstico y propuestas de mejora) y marcar el avance de las propuestas' },
   { grupo: 'Compras', clave: 'finanzas', menu: 'Bancos y billeteras', desc: 'Ver y clasificar los movimientos de bancos y billeteras (Mercado Pago), importar extractos y ver saldos' },
+  { grupo: 'Personal', clave: 'legajos', menu: 'Legajos del personal', desc: 'Ver y completar los legajos de todo el personal (datos personales, laborales y documentos) y pedirles que completen lo que falta' },
   { grupo: 'Personal', clave: 'sueldos', menu: 'Liquidación de sueldos', desc: 'Configurar cómo cobra cada empleado, armar, cerrar y pagar liquidaciones de sueldo (ve montos de todos)' },
   { grupo: 'Personal', clave: 'verHoras', menu: 'Horas del personal', desc: 'Ver fichadas y horas trabajadas (CrossChex) y sincronizar el reloj' },
   { grupo: 'Parametrización', clave: 'productos', menu: 'Productos', desc: 'Maestro de productos e ingredientes, categorías y subcategorías, alertas e importación' },

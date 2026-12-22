@@ -614,3 +614,9 @@ Para usuarios ADMIN (y con clave de Claude) Vinilito accede a toda la app (`src/
 - `ver_tablas` / `consultar_base`: SQL SELECT en una transacción de solo lectura (15 s, hasta 200 filas); no deja leer contraseñas, tokens ni claves.
 - `buscar_funciones` / `ver_funcion` / `usar_funcion`: usa las rutas de la API con el usuario que pregunta (`ejecutarRuta` en server.js). Las GET se ejecutan; las que cambian datos quedan como botón «Confirmar» en el chat (`POST /api/vinilito/confirmar/:id`, misma persona, 20 min). Bloqueadas: login, parámetros/claves, reseteo, contraseñas, ver como, webhooks.
 - El resto de los usuarios sigue con el Vinilito de siempre (solo lectura de stock, pedidos y tareas).
+
+## Legajo del personal
+
+- **Mi legajo** (todos menos proveedores): datos personales, contacto, emergencia, salud, CBU/alias, talles, carnet de manipulador y documentos (DNI frente/dorso, CUIL, carnet, CV, certificados). **Autocompletar**: con la foto del DNI, Claude (`LEGAJO_MODEL`, por defecto `claude-sonnet-5-5`) lee apellido, nombres, DNI, CUIL, nacimiento, nacionalidad y domicilio y los completa para revisar. Porcentaje de completitud (11 datos obligatorios + DNI frente y dorso) y casilla «confirmo que mis datos son correctos».
+- **Legajos del personal** (permiso `legajos`): lista con completitud, vencimiento del carnet de manipulador, datos laborales (ingreso, puesto, local, contratación, categoría, egreso, notas internas), descarga a Excel y aviso push «Completá tu legajo» a quienes les falta.
+- Tablas `personal_legajos` y `personal_documentos` (archivos en la base, hasta 8 MB, las fotos se achican en el navegador).

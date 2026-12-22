@@ -1816,3 +1816,58 @@ CREATE TABLE IF NOT EXISTS wa_mensajes (
   creado_en       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS wa_msj_conv ON wa_mensajes (conversacion_id, id);
+
+-- ===== Legajo del personal (cada empleado completa sus datos; RR. HH. completa los laborales) =====
+CREATE TABLE IF NOT EXISTS personal_legajos (
+  usuario_id        INT PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+  -- datos personales (los completa el empleado)
+  apellido          VARCHAR(80),
+  nombres           VARCHAR(80),
+  dni               VARCHAR(15),
+  cuil              VARCHAR(15),
+  nacimiento        DATE,
+  nacionalidad      VARCHAR(40),
+  estado_civil      VARCHAR(20),
+  domicilio         VARCHAR(160),
+  localidad         VARCHAR(80),
+  telefono          VARCHAR(30),
+  email             VARCHAR(120),
+  emergencia_nombre VARCHAR(100),
+  emergencia_vinculo VARCHAR(40),
+  emergencia_tel    VARCHAR(30),
+  obra_social       VARCHAR(80),
+  afiliado          VARCHAR(40),
+  salud_notas       VARCHAR(300),             -- alergias o algo que haya que saber en una emergencia (opcional)
+  cbu_alias         VARCHAR(60),
+  banco             VARCHAR(60),
+  estudios          VARCHAR(60),
+  talle_remera      VARCHAR(10),
+  talle_pantalon    VARCHAR(10),
+  calzado           VARCHAR(10),
+  manipulador_vence DATE,                     -- carnet de manipulador de alimentos
+  hijos             SMALLINT,
+  -- datos laborales (solo quien gestiona legajos)
+  ingreso           DATE,
+  puesto            VARCHAR(60),
+  sucursal_id       INT REFERENCES sucursales(id) ON DELETE SET NULL,
+  contratacion      VARCHAR(20),              -- Relación de dependencia, Monotributo, Eventual, Pasantía
+  categoria         VARCHAR(60),              -- categoría del convenio
+  egreso            DATE,
+  egreso_motivo     VARCHAR(120),
+  notas_rrhh        TEXT,
+  confirmado_en     TIMESTAMPTZ,              -- el empleado confirmó que sus datos están bien
+  actualizado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_por   INT REFERENCES usuarios(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS personal_documentos (
+  id          SERIAL PRIMARY KEY,
+  usuario_id  INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  tipo        VARCHAR(30) NOT NULL,            -- DNI_FRENTE, DNI_DORSO, CUIL, MANIPULADOR, CV, CERTIFICADO, CONTRATO, OTRO
+  nombre      VARCHAR(160),
+  mime        VARCHAR(80) NOT NULL,
+  archivo     BYTEA NOT NULL,
+  vence       DATE,
+  subido_por  INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS personal_documentos_usuario ON personal_documentos (usuario_id);
