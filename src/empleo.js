@@ -93,7 +93,13 @@ module.exports = function registrarEmpleo({ route, query, fail, permitir, toInt,
   }, { auth: false });
 
   // ----- App -----
-  const salida = (r) => ({ id: Number(r.id), nombre: r.nombre, apellido: r.apellido, dni: r.dni, nacimiento: iso(r.nacimiento), edad: r.nacimiento ? Math.floor((Date.now() - Date.parse(iso(r.nacimiento))) / (365.25 * 864e5)) : null,
+  // mismo puntaje que ve el postulante en /trabaja (0 a 100, 20 puntos = 1 estrella)
+  const completitud = (r) => {
+    const disp = js(r.disponibilidad, {}), nDisp = Object.values(disp).reduce((a, t) => a + (Array.isArray(t) ? t.length : 0), 0), exp = String(r.experiencia || '').trim().length;
+    return Math.round(10 + (r.cv_mime ? 12 : 0) + (r.video_mime ? 15 : 0) + (exp >= 120 ? 15 : exp >= 25 ? 7.5 : 0) + (js(r.puestos, []).length ? 10 : 0) + (nDisp >= 6 ? 10 : nDisp ? 5 : 0)
+      + (r.foto_mime ? 5 : 0) + (r.email ? 5 : 0) + (r.nacimiento ? 5 : 0) + (String(r.dni || '').length >= 7 ? 4 : 0) + (r.localidad ? 4 : 0) + (String(r.mensaje || '').trim().length >= 15 ? 3 : 0) + (String(r.instagram || '').length >= 3 ? 2 : 0));
+  };
+  const salida = (r) => ({ completitud: completitud(r), id: Number(r.id), nombre: r.nombre, apellido: r.apellido, dni: r.dni, nacimiento: iso(r.nacimiento), edad: r.nacimiento ? Math.floor((Date.now() - Date.parse(iso(r.nacimiento))) / (365.25 * 864e5)) : null,
     celular: r.celular, email: r.email, localidad: r.localidad, instagram: r.instagram, locales: js(r.locales, []), puestos: js(r.puestos, []), disponibilidad: js(r.disponibilidad, {}),
     experiencia: r.experiencia, mensaje: r.mensaje, cv_nombre: r.cv_nombre, cv_mime: r.cv_mime, tiene_foto: !!r.foto_mime, tiene_video: !!r.video_mime, video_seg: r.video_seg == null ? null : Number(r.video_seg), estado: r.estado, estrellas: r.estrellas == null ? null : Number(r.estrellas),
     notas: r.notas, resumen_ia: r.resumen_ia, creado_en: r.creado_en, actualizado_en: r.actualizado_en });

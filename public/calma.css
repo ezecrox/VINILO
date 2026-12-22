@@ -1290,3 +1290,6 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .vs-ix-modo button { border: 0; background: #fff; padding: 4px 12px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; color: #4a5a6a; }
 .vs-ix-modo button.on { background: #1d3b53; color: #fff; } .vs-ix-modo button[disabled] { opacity: .4; cursor: default; }
 .vs-ipc-est { color: #8a5a00; }
+.po-compl { font-size: .74rem; color: #6b7a88; white-space: nowrap; vertical-align: middle; }
+.po-compl-e { position: relative; color: #d8dee6; letter-spacing: 1px; } .po-compl-e i { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: #4f9d69; font-style: normal; }
+.po-n { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .po-n small { white-space: nowrap; }

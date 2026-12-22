@@ -85,6 +85,16 @@ textarea { min-height: 96px; resize: vertical; }
 .btn2.rojo { background: var(--rojo); border-color: var(--rojo); color: #fff; } .btn2.oro { background: var(--oro); border-color: var(--oro2); }
 .vid-ok { color: var(--verde); font-weight: 800; margin-top: 10px; display: none; }
 @media (max-width: 640px) { .vid { grid-template-columns: 1fr; } .vid-cam { max-width: 280px; margin: 0 auto; width: 100%; } }
+.cal { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--negro); color: var(--crema); box-shadow: 0 -8px 24px rgba(0,0,0,.18); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); transform: translateY(110%); transition: transform .3s; }
+.cal.on { transform: none; }
+.cal .wrap { display: flex; align-items: center; gap: 14px; }
+.cal-es { position: relative; font-size: 26px; line-height: 1; letter-spacing: 2px; flex: none; color: #4a3c36; }
+.cal-es span { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: var(--oro); transition: width .4s; }
+.cal-t { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+.cal-t b { color: var(--oro); font-size: 15px; } .cal-t small { display: block; color: #d6c6bb; }
+.cal-p { font-family: 'Lilita One', sans-serif; font-size: 22px; color: var(--oro); flex: none; }
+body.con-cal footer { padding-bottom: 110px; }
+@media (max-width: 640px) { .cal-es { font-size: 21px; letter-spacing: 1px; } .cal-p { display: none; } .cal-t { font-size: 13px; } }
 footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 0 40px; }
 @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .card { padding: 18px; border-radius: 18px; } .hero::after { width: 200px; height: 200px; right: -100px; } .hero::before { display: none; } }
 </style>
@@ -100,6 +110,7 @@ footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 
   <div class="card"><p>Cargando…</p></div>
 </main>
 <footer>Vinilo · Junín, Buenos Aires</footer>
+<div class="cal" id="cal" aria-live="polite"><div class="wrap"><div class="cal-es" aria-hidden="true">★★★★★<span id="cal-e">★★★★★</span></div><div class="cal-t" id="cal-t"></div><div class="cal-p" id="cal-p"></div></div></div>
 <script>
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -126,12 +137,37 @@ footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 
     on('v-sub', () => $('#v-file').click());
   }
   function vVacio(msg) { $('#v-cam').firstElementChild.outerHTML = `<span id="v-msg">${msg || 'Tocá «Grabar video»<br>para prender la cámara'}</span>`; $('#v-barra').style.width = '0'; }
-  function quitarVideo() { V.blob = null; V.seg = 0; if (V.url) URL.revokeObjectURL(V.url); V.url = null; $('#v-ok').style.display = 'none'; vVacio(); }
+  // ----- Medidor de calidad: cuántos datos completó (en estrellas), con la próxima cosa que más suma -----
+  const PESOS = [
+    ['basicos', 10, 'Completá nombre, apellido y celular'], ['cv', 12, 'Subí tu CV'], ['video', 15, 'Grabá tu video de 30 segundos'], ['experiencia', 15, 'Contanos tu experiencia (unas líneas)'],
+    ['puestos', 10, 'Elegí qué puesto te interesa'], ['disp', 10, 'Marcá tu disponibilidad (al menos 6 turnos)'], ['foto', 5, 'Sumá una foto tuya'], ['email', 5, 'Dejanos tu email'],
+    ['nacimiento', 5, 'Poné tu fecha de nacimiento'], ['dni', 4, 'Poné tu DNI'], ['localidad', 4, 'Contanos dónde vivís'], ['mensaje', 3, 'Dejanos un mensaje'], ['instagram', 2, 'Sumá tu Instagram']];
+  function calidad() {
+    const v = (id) => ($('#' + id) ? $('#' + id).value.trim() : '');
+    const nDisp = $$('[data-d]:checked').length, exp = v('experiencia').length;
+    const ok = { basicos: v('nombre') && v('apellido') && v('celular').replace(/\D/g, '').length >= 8 ? 1 : 0, cv: cv ? 1 : 0, video: V.blob ? 1 : 0,
+      experiencia: exp >= 120 ? 1 : exp >= 25 ? 0.5 : 0, puestos: $$('[name="puesto"]:checked').length ? 1 : 0, disp: nDisp >= 6 ? 1 : nDisp ? 0.5 : 0, foto: foto ? 1 : 0,
+      email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email')) ? 1 : 0, nacimiento: v('nacimiento') ? 1 : 0, dni: v('dni').replace(/\D/g, '').length >= 7 ? 1 : 0,
+      localidad: v('localidad') ? 1 : 0, mensaje: v('mensaje').length >= 15 ? 1 : 0, instagram: v('instagram').length >= 3 ? 1 : 0 };
+    const pts = Math.round(PESOS.reduce((a, [k, p]) => a + p * ok[k], 0));
+    const falta = !ok.basicos ? PESOS[0] : PESOS.filter(([k, , t]) => t && ok[k] < 1).sort((a, b) => b[1] * (1 - ok[b[0]]) - a[1] * (1 - ok[a[0]]))[0];
+    return { pts, falta: falta && { txt: falta[2], suma: Math.round(falta[1] * (1 - ok[falta[0]])) } };
+  }
+  function pintarCalidad() {
+    if (!$('#f') || !$('#cal')) return;
+    const { pts, falta } = calidad(), est = pts / 20;
+    const nivel = pts >= 100 ? '¡Postulación completa! 🎉' : pts >= 80 ? 'Excelente' : pts >= 60 ? 'Muy bien' : pts >= 40 ? 'Bien' : pts >= 20 ? 'Básica' : 'Recién empezás';
+    $('#cal-e').style.width = (est / 5 * 100) + '%';
+    $('#cal-p').textContent = pts + '%';
+    $('#cal-t').innerHTML = `<b>${nivel}</b> · ${est.toLocaleString('es-AR', { maximumFractionDigits: 1 })} de 5 estrellas<small>${pts >= 100 ? 'Tenemos todo para conocerte. ¡Mucha suerte!' : `Cuanto más completa, más chances de que te llamemos.${falta ? ` Próximo paso: ${falta.txt} (+${falta.suma}%).` : ''}`}</small>`;
+    $('#cal').classList.add('on'); document.body.classList.add('con-cal');
+  }
+  function quitarVideo() { V.blob = null; V.seg = 0; if (V.url) URL.revokeObjectURL(V.url); V.url = null; $('#v-ok').style.display = 'none'; vVacio(); pintarCalidad(); }
   function mostrarVideo() {
     V.url = URL.createObjectURL(V.blob);
     $('#v-cam').firstElementChild.outerHTML = `<video id="v-ver" src="${V.url}" controls playsinline></video>`;
     $('#v-ok').textContent = `✔ Video listo (${V.seg ? V.seg + ' s · ' : ''}${(V.blob.size / 1048576).toFixed(1)} MB). Se manda junto con la postulación.`; $('#v-ok').style.display = 'block';
-    vBotones('listo');
+    vBotones('listo'); pintarCalidad();
   }
   async function prenderCam() {
     try {
@@ -223,10 +259,11 @@ footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 
       const ext = (f.name.match(/\.(pdf|docx?)$/i) || [])[1]; const MIMES = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
       if (ext && !/^data:(application\/(pdf|msword|vnd\.openxml)|image\/)/.test(cv.data)) cv.data = cv.data.replace(/^data:[^;]*;/, `data:${MIMES[ext.toLowerCase()]};`);
       if (!/^data:(application\/(pdf|msword|vnd\.openxml)|image\/)/.test(cv.data)) throw new Error('El CV tiene que ser PDF, Word o una foto');
-      $('#cv-t').textContent = '✔ ' + f.name; $('#cv-l').classList.add('ok'); } catch (x) { alert(x.message); } };
+      $('#cv-t').textContent = '✔ ' + f.name; $('#cv-l').classList.add('ok'); pintarCalidad(); } catch (x) { alert(x.message); } };
     vBotones();
     $('#v-file').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { apagarCam(); await videoDeArchivo(f); } catch (x) { alert(x.message); vBotones(V.blob ? 'listo' : undefined); } };
-    $('#foto').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; foto = await achicar(f, 900); $('#foto-t').textContent = '✔ ' + f.name; $('#foto-l').classList.add('ok'); };
+    $('#foto').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; foto = await achicar(f, 900); $('#foto-t').textContent = '✔ ' + f.name; $('#foto-l').classList.add('ok'); pintarCalidad(); };
+    $('#f').addEventListener('input', pintarCalidad); $('#f').addEventListener('change', pintarCalidad); pintarCalidad();
     $('#f').onsubmit = async (e) => {
       e.preventDefault(); const err = $('#err'); err.style.display = 'none';
       const disp = {}; $$('[data-d]:checked').forEach((x) => { (disp[x.dataset.d] = disp[x.dataset.d] || []).push(x.dataset.t); });
@@ -245,7 +282,7 @@ footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 
           b.textContent = 'Subiendo tu video…';
           try { await subirVideo(j); } catch (x) { avisoVideo = x.message; }
         }
-        apagarCam();
+        apagarCam(); $('#cal').classList.remove('on'); document.body.classList.remove('con-cal');
         if (avisoVideo) {
           $('#app').innerHTML = `<div class="card gracias"><div class="ok">✓</div><h2>¡Recibimos tus datos, ${esc(body.nombre.trim())}!</h2><p class="sub" style="margin-top:8px">Pero el video no se pudo subir (${esc(avisoVideo)}).</p><p style="margin-top:14px"><button class="btn" id="v-re" style="width:auto">Reintentar el video</button></p></div>`;
           $('#v-re').onclick = async (ev) => { ev.target.disabled = true; ev.target.textContent = 'Subiendo…'; try { await subirVideo(j); $('#app').innerHTML = `<div class="card gracias"><div class="ok">✓</div><h2>¡Listo, ${esc(body.nombre.trim())}!</h2><p class="sub" style="margin-top:8px">Recibimos tu postulación y tu video. Si tu perfil encaja, te escribimos por WhatsApp.</p></div>`; } catch (x) { ev.target.disabled = false; ev.target.textContent = 'Reintentar el video'; alert(x.message); } };

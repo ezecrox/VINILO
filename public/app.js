@@ -8572,7 +8572,7 @@
         && (!f.local || p.locales.includes(Number(f.local))) && (!f.q || `${p.nombre} ${p.apellido} ${p.celular} ${p.localidad || ''} ${p.experiencia || ''}`.toLowerCase().includes(f.q)));
       $('#po-l').innerHTML = L.map((p) => `<div class="card po-it ${p.estado === 'NUEVA' ? 'nueva' : ''}" data-p="${p.id}">
           <div class="po-av">${p.tiene_foto ? `<img data-foto="${p.id}" alt="">` : esc((p.nombre[0] || '?').toUpperCase())}</div>
-          <div class="po-t"><b>${esc(p.nombre)} ${esc(p.apellido)}</b>${p.edad ? ` <small class="muted">${p.edad} años</small>` : ''}${p.tiene_video ? ' <span class="po-vbadge" title="Mandó video de presentación">🎥 video</span>' : ''}
+          <div class="po-t"><span class="po-n"><b>${esc(p.nombre)} ${esc(p.apellido)}</b>${p.edad ? `<small class="muted">${p.edad} años</small>` : ''}${p.tiene_video ? '<span class="po-vbadge" title="Mandó video de presentación">🎥 video</span>' : ''}${poCompl(p)}</span>
             <small>${esc(p.puestos.join(', ') || 'Sin puesto elegido')}${p.localidad ? ' · ' + esc(p.localidad) : ''}</small>
             <small class="muted">${esc(poDisp(p.disponibilidad))}</small></div>
           <div class="po-d"><span class="badge po-${p.estado.toLowerCase()}">${PO_EST[p.estado][0]} ${PO_EST[p.estado][1]}</span>${p.estrellas ? `<span class="po-es">${poEstr(p.estrellas)}</span>` : ''}<small class="muted">${fmtFecha(p.creado_en)}</small></div></div>`).join('') || '<div class="card empty">No hay postulaciones con ese filtro.</div>';
@@ -8591,16 +8591,22 @@
     $('#po-e').onchange = (e) => { f.est = e.target.value; pintar(); }; $('#po-pu').onchange = (e) => { f.puesto = e.target.value; pintar(); };
     if ($('#po-lo')) $('#po-lo').onchange = (e) => { f.local = e.target.value; pintar(); };
     $('#po-q').oninput = (e) => { f.q = e.target.value.trim().toLowerCase(); pintar(); };
-    $('#po-xls').onclick = () => descargarExcel(`Postulaciones ${new Date().toISOString().slice(0, 10)}.xlsx`, [{ nombre: 'Postulaciones', filas: [['Fecha', 'Nombre', 'Apellido', 'Edad', 'Celular', 'Email', 'Localidad', 'Puestos', 'Locales', 'Disponibilidad', 'Experiencia', 'Video', 'Estado', 'Estrellas', 'Notas'],
-      ...R.postulaciones.map((p) => [fmtFecha(p.creado_en), p.nombre, p.apellido, p.edad || '', p.celular, p.email || '', p.localidad || '', p.puestos.join(', '), p.locales.map((id) => (R.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', '), poDisp(p.disponibilidad), p.experiencia || '', p.tiene_video ? 'Sí' : '', PO_EST[p.estado][1], p.estrellas || '', p.notas || ''])] }]);
+    $('#po-xls').onclick = () => descargarExcel(`Postulaciones ${new Date().toISOString().slice(0, 10)}.xlsx`, [{ nombre: 'Postulaciones', filas: [['Fecha', 'Nombre', 'Apellido', 'Edad', 'Celular', 'Email', 'Localidad', 'Puestos', 'Locales', 'Disponibilidad', 'Experiencia', 'Video', 'Completa %', 'Estado', 'Estrellas', 'Notas'],
+      ...R.postulaciones.map((p) => [fmtFecha(p.creado_en), p.nombre, p.apellido, p.edad || '', p.celular, p.email || '', p.localidad || '', p.puestos.join(', '), p.locales.map((id) => (R.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', '), poDisp(p.disponibilidad), p.experiencia || '', p.tiene_video ? 'Sí' : '', p.completitud, PO_EST[p.estado][1], p.estrellas || '', p.notas || ''])] }]);
     pintar();
     if (qs.get('id')) { const p = R.postulaciones.find((x) => x.id === Number(qs.get('id'))); if (p) poVer(p, R, pintar); }
   };
 
+  // cuán completa vino la postulación (mismas estrellas que ve el postulante); no confundir con la calificación del encargado
+  function poCompl(p, largo) {
+    if (p.completitud == null) return '';
+    const w = Math.max(0, Math.min(100, p.completitud));
+    return ` <span class="po-compl" title="Postulación completa al ${w}% (datos, CV, video, foto…)"><span class="po-compl-e">★★★★★<i style="width:${w}%">★★★★★</i></span>${largo ? ` Postulación completa al ${w}%` : ` ${w}%`}</span>`;
+  }
   async function poVer(p, R, repintar) {
     const wa = `https://wa.me/${String(p.celular).replace(/\D/g, '').replace(/^0/, '').replace(/^(?!54)/, '549')}?text=${encodeURIComponent(`¡Hola ${p.nombre}! Te escribimos de Vinilo por tu postulación${p.puestos.length ? ' para ' + p.puestos.join(' / ') : ''}. ¿Podés venir a una entrevista?`)}`;
     const md = modal(`<div class="po-cab"><div class="po-av grande" id="pv-av">${esc((p.nombre[0] || '?').toUpperCase())}</div><div><h2>${esc(p.nombre)} ${esc(p.apellido)}</h2>
-        <small class="muted">${[p.edad && `${p.edad} años`, p.localidad, p.dni && `DNI ${p.dni}`].filter(Boolean).map(esc).join(' · ')} · se postuló el ${fmtFecha(p.creado_en)}</small></div></div>
+        <small class="muted">${[p.edad && `${p.edad} años`, p.localidad, p.dni && `DNI ${p.dni}`].filter(Boolean).map(esc).join(' · ')} · se postuló el ${fmtFecha(p.creado_en)}</small><div style="margin-top:4px">${poCompl(p, true)}</div></div></div>
       <div class="po-acc"><a class="btn" href="${wa}" target="_blank" rel="noopener">💬 WhatsApp</a>${p.email ? `<a class="btn sec" href="mailto:${esc(p.email)}">✉️ Email</a>` : ''}<a class="btn sec" href="tel:${esc(p.celular)}">📞 ${esc(p.celular)}</a>${p.instagram ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://instagram.com/${esc(p.instagram.replace(/^@/, ''))}">${esc(p.instagram)}</a>` : ''}</div>
       <div class="po-g"><div>
         <p><b>Puestos:</b> ${esc(p.puestos.join(', ') || '—')}<br><b>Locales:</b> ${esc(p.locales.map((id) => (R.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', ') || '—')}</p>

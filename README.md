@@ -645,3 +645,6 @@ El postulante puede grabar un video de hasta 30 segundos desde la página (cáma
 ### Índice Vinilo: inflación y semana en curso
 - **Ajustado por inflación** (por defecto): cada semana se lleva a precios de hoy con el IPC nacional del INDEC (tabla `ipc_mensual`, cada mes ubicado a mitad de mes e interpolado). Los meses todavía no publicados se estiman con el último dato. Los datos se cargan o corrigen desde «Ver o cargar inflación». Botón para ver en pesos corrientes.
 - **Semana en curso**: se proyecta según cuánto pesa cada día de la semana en las últimas 26 semanas de cada local (no lo que va ÷ días × 7). Si lo corrido suele ser menos del 5 % de la semana, no se proyecta.
+
+### Medidor de postulación completa
+En /trabaja una barra fija abajo muestra, en estrellas (0 a 5), qué tan completa va la postulación y cuál es el próximo dato que más suma (video 15, experiencia 15, CV 12, puestos 10, disponibilidad 10, datos básicos 10, foto/email/nacimiento 5, DNI/localidad 4, mensaje 3, Instagram 2). El mismo puntaje (`completitud`) se ve en la app con estrellas verdes, distintas de la calificación del encargado (doradas), y en el Excel.
