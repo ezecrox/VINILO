@@ -435,6 +435,7 @@
     'mis-horas': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     sueldos: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
     'mi-legajo': '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 18c.8-2.2 2.5-3.3 4.5-3.3s3.7 1.1 4.5 3.3"/>',
+    postulaciones: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><circle cx="11" cy="13" r="2.2"/><path d="M7.5 18c.6-1.6 1.9-2.4 3.5-2.4s2.9.8 3.5 2.4"/>',
     legajos: '<path d="M3 7h6l2 2h10v10H3z"/><circle cx="12" cy="13" r="2"/><path d="M9 18c.5-1.5 1.6-2.2 3-2.2s2.5.7 3 2.2"/>',
     'mis-recibos': '<path d="M6 3h12v18H6z"/><path d="M9 7h6M9 11h6M9 15h3"/><circle cx="15.5" cy="16" r="1.5"/>',
     'mis-consumos': '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
@@ -516,6 +517,7 @@
     { id: 'mis-recibos', lbl: 'Mis recibos de sueldo', ok: () => S.user.rol !== 'PROVEEDOR' && (puede('misHoras') || puede('solicitudes') || puede('sueldos')) },
     { id: 'sueldos', lbl: 'Liquidación de sueldos', ok: () => puede('sueldos') },
     { id: 'legajos', lbl: 'Legajos del personal', ok: () => puede('legajos') },
+    { id: 'postulaciones', lbl: 'Postulaciones', ok: () => puede('postulaciones') },
     { id: 'consumos-personal', lbl: 'Consumo del personal', ok: () => S.user.rol === 'ADMIN' || puede('verHoras') || puede('usuarios') },
     { id: 'solicitudes', lbl: 'Solicitudes del personal', ok: () => puede('gestionarSolicitudes'), pillSolG: true },
     { id: 'programacion', lbl: 'Programación', ok: () => puede('programacion') },
@@ -550,7 +552,7 @@
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
-    movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', 'mi-legajo': 'Tus datos, contacto de emergencia y documentos', legajos: 'Datos y documentos de todo el personal', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
+    movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', 'mi-legajo': 'Tus datos, contacto de emergencia y documentos', legajos: 'Datos y documentos de todo el personal', postulaciones: 'CV que llegan desde «Trabajá con nosotros»', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
     productos: 'Maestro, categorías y subcategorías', costos: 'Costo de ingredientes, fichas y costo %', almacenes: 'Depósitos y barras', sucursales: 'Los locales', notificaciones: 'Avisos programados al celular', usuarios: 'Accesos y permisos',
     integraciones: 'Claves de Fudo, reloj, Mercado Pago, WhatsApp, ARCA e IA', reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
@@ -702,7 +704,7 @@
     { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Lo tuyo, el local y el equipo', grupos: [
       ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos', 'mi-legajo']],
       ['En el local', ['checklist', 'programacion']],
-      ['El equipo', ['horas', 'solicitudes', 'consumos-personal', 'sueldos', 'legajos']]] },
+      ['El equipo', ['horas', 'solicitudes', 'consumos-personal', 'sueldos', 'legajos', 'postulaciones']]] },
     { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Informe semanal, tableros, ventas, bancos y avisos', grupos: [
       ['Informe del agente', ['informes']],
       ['Tableros', ['tablero', 'ventas-semana', 'ventas-producto']],
@@ -8507,6 +8509,112 @@
         ...R.legajos.map((l) => [l.nombre, l.nro_legajo || '', l.activo ? 'Sí' : 'No', l.completo, ...C.map(([k, , tipo]) => { const v = l.datos[k]; return v == null ? '' : tipo === 'date' ? fmtDia(v) : k === 'sucursal_id' ? (R.sucursales.find((s) => s.id === v) || {}).nombre || '' : v; })])] }]); };
     pintar();
   };
+
+
+  // ===== Postulaciones (Trabajá con nosotros) =====
+  const PO_EST = { NUEVA: ['🆕', 'Nueva'], VISTA: ['👀', 'Vista'], ENTREVISTA: ['🗓️', 'Entrevista'], CONTRATADA: ['✅', 'Contratada'], DESCARTADA: ['✕', 'Descartada'] };
+  const PO_DIAS = [['lun', 'Lu'], ['mar', 'Ma'], ['mie', 'Mi'], ['jue', 'Ju'], ['vie', 'Vi'], ['sab', 'Sá'], ['dom', 'Do']];
+  const PO_TUR = { manana: 'M', tarde: 'T', noche: 'N' };
+  const poEstr = (n) => '★★★★★'.slice(0, n || 0) + '☆☆☆☆☆'.slice(0, 5 - (n || 0));
+  const poDisp = (d) => PO_DIAS.filter(([k]) => d[k]).map(([k, t]) => `${t} ${d[k].map((x) => PO_TUR[x]).join('')}`).join(' · ') || 'Sin indicar';
+  VIEWS.postulaciones = async (main) => {
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    const tab = qs.get('t') || 'lista';
+    const url = `${location.origin}/trabaja`;
+    main.innerHTML = `<h1>Postulaciones</h1><p class="sub">Lo que llega desde la página <b>Trabajá con nosotros</b>: <a href="${url}" target="_blank" rel="noopener">${url.replace(/^https?:\/\//, '')}</a> <button class="btn ghost sm" id="po-cp">Copiar link</button></p>
+      <div class="tabs gf-tabs">${[['lista', 'Postulaciones'], ['busquedas', 'Búsquedas y página']].map(([k, t]) => `<a class="${tab === k ? 'on' : ''}" href="#/postulaciones?t=${k}">${t}</a>`).join('')}</div><div id="po-b"><p class="muted">Cargando…</p></div>`;
+    $('#po-cp').onclick = () => navigator.clipboard.writeText(url).then(() => toast('Link copiado: compartilo en Instagram o por WhatsApp'));
+    const R = await api('/api/postulaciones');
+    const body = $('#po-b');
+    if (tab === 'busquedas') return poBusquedas(body, R);
+    let f = { est: 'activas', puesto: '', local: '', q: '' };
+    const pintar = () => {
+      const L = R.postulaciones.filter((p) => (f.est === 'activas' ? !['DESCARTADA', 'CONTRATADA'].includes(p.estado) : !f.est || p.estado === f.est) && (!f.puesto || p.puestos.includes(f.puesto))
+        && (!f.local || p.locales.includes(Number(f.local))) && (!f.q || `${p.nombre} ${p.apellido} ${p.celular} ${p.localidad || ''} ${p.experiencia || ''}`.toLowerCase().includes(f.q)));
+      $('#po-l').innerHTML = L.map((p) => `<div class="card po-it ${p.estado === 'NUEVA' ? 'nueva' : ''}" data-p="${p.id}">
+          <div class="po-av">${p.tiene_foto ? `<img data-foto="${p.id}" alt="">` : esc((p.nombre[0] || '?').toUpperCase())}</div>
+          <div class="po-t"><b>${esc(p.nombre)} ${esc(p.apellido)}</b>${p.edad ? ` <small class="muted">${p.edad} años</small>` : ''}
+            <small>${esc(p.puestos.join(', ') || 'Sin puesto elegido')}${p.localidad ? ' · ' + esc(p.localidad) : ''}</small>
+            <small class="muted">${esc(poDisp(p.disponibilidad))}</small></div>
+          <div class="po-d"><span class="badge po-${p.estado.toLowerCase()}">${PO_EST[p.estado][0]} ${PO_EST[p.estado][1]}</span>${p.estrellas ? `<span class="po-es">${poEstr(p.estrellas)}</span>` : ''}<small class="muted">${fmtFecha(p.creado_en)}</small></div></div>`).join('') || '<div class="card empty">No hay postulaciones con ese filtro.</div>';
+      $$('[data-p]', body).forEach((c) => (c.onclick = () => poVer(R.postulaciones.find((x) => x.id === Number(c.dataset.p)), R, pintar)));
+      $$('[data-foto]', body).forEach(async (im) => { try { const a = await api(`/api/postulaciones/${im.dataset.foto}/archivo?que=foto`); im.src = a.archivo; } catch (_) { /* sin foto */ } });
+    };
+    const cuenta = (e) => R.postulaciones.filter((p) => p.estado === e).length;
+    body.innerHTML = `<div class="co-tiles"><div class="co-tile"><small>Nuevas</small><b class="${cuenta('NUEVA') ? 'cp-neg' : ''}">${cuenta('NUEVA')}</b></div><div class="co-tile"><small>Para entrevistar</small><b>${cuenta('ENTREVISTA')}</b></div>
+        <div class="co-tile"><small>Contratadas</small><b>${cuenta('CONTRATADA')}</b></div><div class="co-tile"><small>Total recibidas</small><b>${R.postulaciones.length}</b></div></div>
+      ${R.config.activo ? '' : '<div class="card hs-aviso">La página está <b>cerrada</b>: no se reciben postulaciones. Abrila en «Búsquedas y página».</div>'}
+      <div class="toolbar"><select id="po-e"><option value="activas">Abiertas</option>${Object.entries(PO_EST).map(([k, [, t]]) => `<option value="${k}">${t}</option>`).join('')}<option value="">Todas</option></select>
+        <select id="po-pu"><option value="">Todos los puestos</option>${R.puestos.map((p) => `<option>${esc(p.nombre)}</option>`).join('')}</select>
+        ${R.sucursales.length > 1 ? `<select id="po-lo"><option value="">Los dos locales</option>${R.sucursales.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select>` : ''}
+        <input id="po-q" placeholder="Buscar nombre, celular, experiencia…"><button class="btn ghost" id="po-xls">⬇ Descargar</button></div>
+      <div id="po-l"></div>`;
+    $('#po-e').onchange = (e) => { f.est = e.target.value; pintar(); }; $('#po-pu').onchange = (e) => { f.puesto = e.target.value; pintar(); };
+    if ($('#po-lo')) $('#po-lo').onchange = (e) => { f.local = e.target.value; pintar(); };
+    $('#po-q').oninput = (e) => { f.q = e.target.value.trim().toLowerCase(); pintar(); };
+    $('#po-xls').onclick = () => descargarExcel(`Postulaciones ${new Date().toISOString().slice(0, 10)}.xlsx`, [{ nombre: 'Postulaciones', filas: [['Fecha', 'Nombre', 'Apellido', 'Edad', 'Celular', 'Email', 'Localidad', 'Puestos', 'Locales', 'Disponibilidad', 'Experiencia', 'Estado', 'Estrellas', 'Notas'],
+      ...R.postulaciones.map((p) => [fmtFecha(p.creado_en), p.nombre, p.apellido, p.edad || '', p.celular, p.email || '', p.localidad || '', p.puestos.join(', '), p.locales.map((id) => (R.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', '), poDisp(p.disponibilidad), p.experiencia || '', PO_EST[p.estado][1], p.estrellas || '', p.notas || ''])] }]);
+    pintar();
+    if (qs.get('id')) { const p = R.postulaciones.find((x) => x.id === Number(qs.get('id'))); if (p) poVer(p, R, pintar); }
+  };
+
+  async function poVer(p, R, repintar) {
+    const wa = `https://wa.me/${String(p.celular).replace(/\D/g, '').replace(/^0/, '').replace(/^(?!54)/, '549')}?text=${encodeURIComponent(`¡Hola ${p.nombre}! Te escribimos de Vinilo por tu postulación${p.puestos.length ? ' para ' + p.puestos.join(' / ') : ''}. ¿Podés venir a una entrevista?`)}`;
+    const md = modal(`<div class="po-cab"><div class="po-av grande" id="pv-av">${esc((p.nombre[0] || '?').toUpperCase())}</div><div><h2>${esc(p.nombre)} ${esc(p.apellido)}</h2>
+        <small class="muted">${[p.edad && `${p.edad} años`, p.localidad, p.dni && `DNI ${p.dni}`].filter(Boolean).map(esc).join(' · ')} · se postuló el ${fmtFecha(p.creado_en)}</small></div></div>
+      <div class="po-acc"><a class="btn" href="${wa}" target="_blank" rel="noopener">💬 WhatsApp</a>${p.email ? `<a class="btn sec" href="mailto:${esc(p.email)}">✉️ Email</a>` : ''}<a class="btn sec" href="tel:${esc(p.celular)}">📞 ${esc(p.celular)}</a>${p.instagram ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://instagram.com/${esc(p.instagram.replace(/^@/, ''))}">${esc(p.instagram)}</a>` : ''}</div>
+      <div class="po-g"><div>
+        <p><b>Puestos:</b> ${esc(p.puestos.join(', ') || '—')}<br><b>Locales:</b> ${esc(p.locales.map((id) => (R.sucursales.find((s) => s.id === id) || {}).nombre).filter(Boolean).join(', ') || '—')}</p>
+        <div class="po-disp">${PO_DIAS.map(([k, t]) => `<div><small>${t}</small>${['manana', 'tarde', 'noche'].map((x) => `<i class="${(p.disponibilidad[k] || []).includes(x) ? 'on' : ''}" title="${x}">${PO_TUR[x]}</i>`).join('')}</div>`).join('')}</div>
+        ${p.experiencia ? `<h4>Experiencia</h4><p class="po-tx">${esc(p.experiencia)}</p>` : ''}${p.mensaje ? `<h4>Mensaje</h4><p class="po-tx">${esc(p.mensaje)}</p>` : ''}
+        <h4>CV <small class="muted">${esc(p.cv_nombre || '')}</small></h4><div class="po-cvb"><button class="btn sec sm" id="pv-cv">📄 Ver CV</button>${/pdf|image/.test(p.cv_mime || '') ? `<button class="btn ghost sm" id="pv-ia" ${R.clave_claude ? '' : 'disabled title="Falta la clave de Claude"'}>✨ Resumir con IA</button>` : ''}</div>
+        <div id="pv-res" class="po-res">${p.resumen_ia ? mdLite(p.resumen_ia) : ''}</div>
+      </div><div class="po-lat">
+        <label>Estado</label><div class="po-ests">${Object.entries(PO_EST).map(([k, [i, t]]) => `<button class="vp-cat ${p.estado === k ? 'on' : ''}" data-est="${k}">${i} ${t}</button>`).join('')}</div>
+        <label>Calificación</label><div class="po-star">${[1, 2, 3, 4, 5].map((n) => `<button data-st="${n}" class="${(p.estrellas || 0) >= n ? 'on' : ''}">★</button>`).join('')}</div>
+        <label>Notas</label><textarea id="pv-n" rows="5" placeholder="Cómo fue la entrevista, referencias…">${esc(p.notas || '')}</textarea>
+        <button class="btn ghost sm" id="pv-del">Borrar postulación</button></div></div>
+      <div class="form-actions"><button class="btn" data-close>Cerrar</button></div>`, { wide: true });
+    const guardar = async (b, msg) => { try { await api(`/api/postulaciones/${p.id}`, { method: 'PUT', body: b }); Object.assign(p, b); if (msg) toast(msg); repintar(); } catch (e) { toast(e.message, true); } };
+    if (p.estado === 'NUEVA') guardar({ estado: 'VISTA' });
+    if (p.tiene_foto) api(`/api/postulaciones/${p.id}/archivo?que=foto`).then((a) => { $('#pv-av', md).innerHTML = `<img src="${a.archivo}" alt="">`; }).catch(() => {});
+    $$('[data-est]', md).forEach((b) => (b.onclick = () => { $$('[data-est]', md).forEach((x) => x.classList.toggle('on', x === b)); guardar({ estado: b.dataset.est }, `Marcada como ${PO_EST[b.dataset.est][1].toLowerCase()}`); }));
+    $$('[data-st]', md).forEach((b) => (b.onclick = () => { const n = Number(b.dataset.st) === p.estrellas ? null : Number(b.dataset.st); $$('[data-st]', md).forEach((x) => x.classList.toggle('on', n && Number(x.dataset.st) <= n)); guardar({ estrellas: n }); }));
+    $('#pv-n', md).onchange = (e) => guardar({ notas: e.target.value }, 'Notas guardadas');
+    $('#pv-del', md).onclick = async () => { if (!confirm(`¿Borrar la postulación de ${p.nombre} ${p.apellido} con su CV?`)) return; await api(`/api/postulaciones/${p.id}`, { method: 'DELETE' }); R.postulaciones.splice(R.postulaciones.indexOf(p), 1); closeModal(); repintar(); };
+    $('#pv-cv', md).onclick = async () => {
+      const a = await api(`/api/postulaciones/${p.id}/archivo`);
+      if (/pdf/.test(a.mime)) { const w = window.open(); if (w) { w.document.write(`<title>${esc(a.nombre)}</title><iframe src="${a.archivo}" style="border:0;position:fixed;inset:0;width:100%;height:100%"></iframe>`); w.document.close(); } else { const l = document.createElement('a'); l.href = a.archivo; l.download = a.nombre || 'cv.pdf'; l.click(); } }
+      else if (/^image\//.test(a.mime)) { const w = window.open(); if (w) { w.document.write(`<title>${esc(a.nombre)}</title><img src="${a.archivo}" style="max-width:100%">`); w.document.close(); } }
+      else { const l = document.createElement('a'); l.href = a.archivo; l.download = a.nombre || 'cv.docx'; l.click(); toast('CV descargado (Word)'); }
+    };
+    if ($('#pv-ia', md)) $('#pv-ia', md).onclick = async (e) => { e.target.disabled = true; e.target.textContent = 'Leyendo el CV…'; try { const r = await api(`/api/postulaciones/${p.id}/resumir`, { method: 'POST' }); p.resumen_ia = r.resumen; $('#pv-res', md).innerHTML = mdLite(r.resumen); } catch (x) { toast(x.message, true); } e.target.disabled = false; e.target.textContent = '✨ Resumir con IA'; };
+  }
+
+  function poBusquedas(body, R) {
+    body.innerHTML = `<div class="card"><h3>Página «Trabajá con nosotros»</h3>
+        <label class="check"><input type="checkbox" id="pc-a" ${R.config.activo ? 'checked' : ''}> Recibiendo postulaciones</label>
+        <div class="f"><label>Texto de presentación (arriba de la página)</label><textarea id="pc-t" rows="3" placeholder="Buscamos gente con buena onda, ganas de aprender y de laburar en equipo…">${esc(R.config.texto)}</textarea></div>
+        <div class="form-actions"><a class="btn ghost" href="/trabaja" target="_blank" rel="noopener">Ver la página</a><button class="btn" id="pc-ok">Guardar</button></div></div>
+      <div class="card"><div class="gf-cab"><h3>Puestos que se muestran</h3><button class="btn sec sm" id="pp-n">+ Agregar puesto</button></div>
+        <div class="tbl-wrap"><table><thead><tr><th>Puesto</th><th>Local</th><th class="num">Postulados</th><th>Visible</th><th></th></tr></thead><tbody>
+        ${R.puestos.map((p) => `<tr class="${p.activo ? '' : 'muted'}"><td><b>${esc(p.nombre)}</b>${p.descripcion ? `<br><small class="muted">${esc(p.descripcion)}</small>` : ''}</td><td>${esc(p.local || 'Cualquiera')}</td><td class="num">${p.n}</td>
+          <td><label class="check"><input type="checkbox" data-vis="${p.id}" ${p.activo ? 'checked' : ''}></label></td><td class="num nw"><button class="btn ghost sm" data-ed="${p.id}">Editar</button><button class="btn ghost sm" data-del="${p.id}">✕</button></td></tr>`).join('')}</tbody></table></div>
+        <p class="stock-hint">Destildá «Visible» para sacar un puesto de la página sin borrarlo.</p></div>`;
+    $('#pc-ok').onclick = async () => { try { await api('/api/empleo/config', { method: 'PUT', body: { activo: $('#pc-a').checked, texto: $('#pc-t').value } }); toast('Guardado'); } catch (e) { toast(e.message, true); } };
+    const form = (p) => {
+      p = p || { activo: true };
+      modal(`<h2>${p.id ? 'Editar puesto' : 'Nuevo puesto'}</h2><div class="f"><label>Puesto</label><input id="pp-nom" value="${esc(p.nombre || '')}" placeholder="Ej.: Mozo/a de fin de semana"></div>
+        <div class="f"><label>Descripción corta</label><input id="pp-des" value="${esc(p.descripcion || '')}" placeholder="Ej.: viernes y sábados de 20 a 3"></div>
+        <div class="f"><label>Local</label><select id="pp-suc"><option value="">Cualquiera</option>${R.sucursales.map((s) => `<option value="${s.id}" ${p.sucursal_id === s.id ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>
+        <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="pp-ok">Guardar</button></div>`);
+      $('#pp-ok').onclick = async () => { try { await api('/api/empleo/puestos', { method: 'POST', body: { id: p.id, nombre: $('#pp-nom').value, descripcion: $('#pp-des').value, sucursal_id: $('#pp-suc').value || null, activo: p.activo !== false } }); closeModal(); VIEWS.postulaciones($('#main')); } catch (e) { toast(e.message, true); } };
+    };
+    $('#pp-n').onclick = () => form();
+    $$('[data-ed]', body).forEach((b) => (b.onclick = () => form(R.puestos.find((x) => x.id === Number(b.dataset.ed)))));
+    $$('[data-vis]', body).forEach((c) => (c.onchange = async () => { const p = R.puestos.find((x) => x.id === Number(c.dataset.vis)); await api('/api/empleo/puestos', { method: 'POST', body: { ...p, activo: c.checked } }); p.activo = c.checked; c.closest('tr').classList.toggle('muted', !c.checked); }));
+    $$('[data-del]', body).forEach((b) => (b.onclick = async () => { if (!confirm('¿Borrar este puesto?')) return; await api(`/api/empleo/puestos/${b.dataset.del}`, { method: 'DELETE' }); VIEWS.postulaciones($('#main')); }));
+  }
 
 
   boot();

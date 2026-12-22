@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trabajá con nosotros · Vinilo</title>
+<meta name="description" content="Sumate al equipo de Vinilo Bar y El Galpón (Junín). Dejanos tus datos y tu CV.">
+<meta name="theme-color" content="#141010">
+<meta property="og:title" content="Trabajá con nosotros · Vinilo">
+<meta property="og:description" content="Sumate al equipo de Vinilo Bar y El Galpón. Dejanos tus datos y tu CV.">
+<meta property="og:image" content="/fotos/pizzas.jpg">
+<link rel="icon" href="/gato.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root { --crema: #f6ede3; --crema2: #efe2d3; --negro: #141010; --tinta: #231815; --gris: #6b5a52; --rojo: #c8281e; --rojo2: #a81f17; --oro: #f5c232; --oro2: #d9a520; --linea: #e3d3c6; --verde: #2f855a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--crema); color: var(--tinta); font-family: Nunito, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 17px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+.disp { font-family: 'Lilita One', 'Nunito', sans-serif; font-weight: 400; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+.nav { background: var(--negro); color: var(--crema); }
+.nav .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+.marca { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.marca img { width: 38px; height: 38px; object-fit: contain; background: #fff; border-radius: 10px; padding: 3px; }
+.marca b { font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 22px; letter-spacing: .04em; }
+.nav a.web { margin-left: auto; font-weight: 800; font-size: 15px; text-decoration: none; color: #e6d6cb; }
+.hero { background: var(--negro); color: var(--crema); padding: 34px 0 70px; position: relative; overflow: hidden; }
+.hero::after { content: ''; position: absolute; right: -90px; top: -60px; width: 300px; height: 300px; border-radius: 50%; background: repeating-radial-gradient(circle, #d9a520 0 2px, #f5c232 2px 5px); box-shadow: 0 0 0 8px #8a5a00 inset; opacity: .9; }
+.hero::before { content: ''; position: absolute; right: 20px; top: 50px; width: 80px; height: 80px; border-radius: 50%; background: var(--rojo); z-index: 1; }
+.hero .wrap { position: relative; z-index: 2; }
+.eyebrow { font-weight: 900; letter-spacing: .16em; font-size: 13px; text-transform: uppercase; color: var(--oro); }
+.hero h1 { font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: clamp(38px, 8vw, 64px); line-height: 1; margin: 10px 0 14px; max-width: 560px; }
+.hero p { max-width: 540px; color: #e6d6cb; font-size: 18px; }
+.card { background: #fff; border: 1px solid var(--linea); border-radius: 22px; padding: 24px; margin: -44px 0 24px; position: relative; z-index: 3; box-shadow: 0 18px 40px rgba(35,24,21,.08); }
+.card + .card { margin-top: 0; }
+h2 { font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 26px; margin-bottom: 4px; }
+.sub { color: var(--gris); font-size: 15px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.f { display: flex; flex-direction: column; gap: 5px; } .f.full { grid-column: 1 / -1; }
+label { font-weight: 800; font-size: 14px; }
+label i { color: var(--rojo); font-style: normal; }
+input, select, textarea { font: inherit; font-size: 16px; padding: 12px 14px; border: 2px solid var(--linea); border-radius: 14px; background: #fffdfa; color: var(--tinta); width: 100%; }
+input:focus, select:focus, textarea:focus { border-color: var(--oro2); outline: none; }
+textarea { min-height: 96px; resize: vertical; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip span { display: inline-flex; flex-direction: column; padding: 10px 16px; border: 2px solid var(--linea); border-radius: 14px; background: #fffdfa; font-weight: 800; cursor: pointer; user-select: none; }
+.chip span small { font-weight: 600; color: var(--gris); font-size: 12.5px; }
+.chip input:checked + span { border-color: var(--rojo); background: #fff1ee; box-shadow: 0 3px 0 var(--rojo2); }
+.disp-tbl { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; } .disp-tbl th:first-child, .disp-tbl td:first-child { width: 34%; }
+.disp-tbl th { font-size: 12.5px; color: var(--gris); font-weight: 800; }
+.disp-tbl td:first-child { font-weight: 800; font-size: 14px; }
+.disp-tbl label { display: block; }
+.disp-tbl input { display: none; }
+.disp-tbl label span { display: block; height: 38px; border-radius: 10px; border: 2px solid var(--linea); background: #fffdfa; cursor: pointer; }
+.disp-tbl input:checked + span { background: var(--oro); border-color: var(--oro2); }
+.subir { border: 2px dashed var(--linea); border-radius: 16px; padding: 18px; text-align: center; cursor: pointer; background: #fffdfa; display: block; }
+.subir.ok { border-color: var(--verde); background: #f0faf4; }
+.subir b { display: block; } .subir small { color: var(--gris); }
+.acepta { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; font-size: 14px; color: var(--gris); }
+.acepta input { width: 22px; height: 22px; flex: none; margin-top: 2px; accent-color: var(--rojo); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; padding: 0 30px; border-radius: 99px; border: 0; font: inherit; font-weight: 900; font-size: 18px; background: var(--rojo); color: #fff; box-shadow: 0 4px 0 var(--rojo2); cursor: pointer; width: 100%; }
+.btn[disabled] { opacity: .6; cursor: wait; }
+.error { background: #fff1ee; color: var(--rojo2); border-radius: 12px; padding: 12px 14px; font-weight: 700; margin-top: 12px; display: none; }
+.trampa { position: absolute; left: -5000px; }
+.gracias { text-align: center; padding: 40px 10px; }
+.gracias .ok { width: 84px; height: 84px; border-radius: 50%; background: var(--oro); display: grid; place-items: center; font-size: 42px; margin: 0 auto 16px; box-shadow: 0 0 0 6px #8a5a00 inset; }
+.cerrado { text-align: center; padding: 30px 10px; }
+footer { color: var(--gris); font-size: 14px; text-align: center; padding: 10px 0 40px; }
+@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .card { padding: 18px; border-radius: 18px; } .hero::after { width: 200px; height: 200px; right: -100px; } .hero::before { display: none; } }
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="marca" href="/web"><img src="/gato.png" alt=""><b>VINILO</b></a><a class="web" href="/web">Conocé los locales →</a></div></header>
+<section class="hero"><div class="wrap">
+  <div class="eyebrow">Vinilo Bar · El Galpón · Junín</div>
+  <h1>Trabajá con nosotros</h1>
+  <p id="intro">Buscamos gente con buena onda, ganas de aprender y de laburar en equipo. Dejanos tus datos y tu CV: si hay una búsqueda que encaje con vos, te escribimos.</p>
+</div></section>
+<main class="wrap" id="app">
+  <div class="card"><p>Cargando…</p></div>
+</main>
+<footer>Vinilo · Junín, Buenos Aires</footer>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const DIAS = [['lun', 'Lunes'], ['mar', 'Martes'], ['mie', 'Miércoles'], ['jue', 'Jueves'], ['vie', 'Viernes'], ['sab', 'Sábado'], ['dom', 'Domingo']];
+  const TURNOS = [['manana', 'Mañana'], ['tarde', 'Tarde'], ['noche', 'Noche']];
+  let cv = null, foto = null;
+  const leer = (file) => new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => mal(new Error('No se pudo leer el archivo')); fr.readAsDataURL(file); });
+  async function achicar(file, max = 1600) {
+    let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { return leer(file); }
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.85);
+  }
+  async function iniciar() {
+    let I; try { I = await (await fetch('/api/empleo/info')).json(); } catch (_) { $('#app').innerHTML = '<div class="card"><p>No pudimos cargar la página. Probá de nuevo en un rato.</p></div>'; return; }
+    if (I.texto) $('#intro').textContent = I.texto;
+    if (!I.activo) { $('#app').innerHTML = '<div class="card cerrado"><h2>Por ahora no estamos buscando gente</h2><p class="sub">Seguinos en las redes: cuando abramos una búsqueda la vas a ver acá.</p></div>'; return; }
+    $('#app').innerHTML = `<form id="f" novalidate autocomplete="on">
+      <div class="card"><h2>Tus datos</h2><p class="sub">Los campos con <i style="color:var(--rojo);font-style:normal">*</i> son obligatorios.</p>
+        <div class="grid">
+          <div class="f"><label for="nombre">Nombre <i>*</i></label><input id="nombre" name="given-name" autocomplete="given-name" required></div>
+          <div class="f"><label for="apellido">Apellido <i>*</i></label><input id="apellido" name="family-name" autocomplete="family-name" required></div>
+          <div class="f"><label for="celular">Celular (WhatsApp) <i>*</i></label><input id="celular" type="tel" name="tel" autocomplete="tel" placeholder="236 4123456" required></div>
+          <div class="f"><label for="email">Email</label><input id="email" type="email" name="email" autocomplete="email"></div>
+          <div class="f"><label for="nacimiento">Fecha de nacimiento</label><input id="nacimiento" type="date" autocomplete="bday"></div>
+          <div class="f"><label for="dni">DNI</label><input id="dni" inputmode="numeric"></div>
+          <div class="f"><label for="localidad">¿Dónde vivís?</label><input id="localidad" autocomplete="address-level2" placeholder="Junín"></div>
+          <div class="f"><label for="instagram">Instagram (opcional)</label><input id="instagram" placeholder="@usuario"></div>
+        </div></div>
+      <div class="card"><h2>¿Qué te gustaría hacer?</h2><p class="sub">Elegí uno o más puestos.</p>
+        <div class="chips">${I.puestos.map((p) => `<label class="chip"><input type="checkbox" name="puesto" value="${p.id}"><span>${esc(p.nombre)}${p.descripcion || p.local ? `<small>${esc([p.descripcion, p.local].filter(Boolean).join(' · '))}</small>` : ''}</span></label>`).join('') || '<p class="sub">Contanos abajo qué te gustaría hacer.</p>'}</div>
+        ${I.locales.length > 1 ? `<p class="sub" style="margin:18px 0 8px">¿En qué local?</p><div class="chips">${I.locales.map((l) => `<label class="chip"><input type="checkbox" name="local" value="${l.id}" checked><span>${esc(l.nombre)}</span></label>`).join('')}</div>` : ''}
+      </div>
+      <div class="card"><h2>Disponibilidad</h2><p class="sub">Tocá los días y turnos en los que podrías trabajar.</p>
+        <table class="disp-tbl"><thead><tr><th></th>${TURNOS.map(([, t]) => `<th>${t}</th>`).join('')}</tr></thead><tbody>
+        ${DIAS.map(([d, n]) => `<tr><td>${n}</td>${TURNOS.map(([t]) => `<td><label><input type="checkbox" data-d="${d}" data-t="${t}"><span></span></label></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="card"><h2>Experiencia y CV</h2>
+        <div class="f full" style="margin-bottom:12px"><label for="experiencia">Contanos tu experiencia</label><textarea id="experiencia" placeholder="Dónde trabajaste, cuánto tiempo y qué hacías. Si es tu primer trabajo, contanos igual qué sabés hacer."></textarea></div>
+        <div class="f full" style="margin-bottom:14px"><label for="mensaje">¿Algo más que quieras contarnos?</label><textarea id="mensaje" style="min-height:70px"></textarea></div>
+        <div class="grid">
+          <label class="subir" id="cv-l"><input type="file" id="cv" accept=".pdf,.doc,.docx,image/*" hidden><b>📄 Subí tu CV <i style="color:var(--rojo);font-style:normal">*</i></b><small id="cv-t">PDF, Word o una foto · hasta 8 MB</small></label>
+          <label class="subir" id="foto-l"><input type="file" id="foto" accept="image/*" hidden><b>🙂 Una foto tuya</b><small id="foto-t">Opcional</small></label>
+        </div>
+        <input class="trampa" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="acepta" style="margin-top:16px"><input type="checkbox" id="acepta"> Acepto que Vinilo guarde mis datos y mi CV para esta y futuras búsquedas de personal. Puedo pedir que los borren cuando quiera.</label>
+        <div class="error" id="err"></div>
+        <button class="btn" id="enviar" style="margin-top:18px" type="submit">Enviar postulación</button>
+      </div></form>`;
+    $('#cv').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try {
+      if (f.size > 8 * 1024 * 1024 && !/^image\//.test(f.type)) throw new Error('El CV pesa más de 8 MB');
+      cv = { nombre: f.name, data: /^image\//.test(f.type) ? await achicar(f) : await leer(f) };
+      const ext = (f.name.match(/\.(pdf|docx?)$/i) || [])[1]; const MIMES = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+      if (ext && !/^data:(application\/(pdf|msword|vnd\.openxml)|image\/)/.test(cv.data)) cv.data = cv.data.replace(/^data:[^;]*;/, `data:${MIMES[ext.toLowerCase()]};`);
+      if (!/^data:(application\/(pdf|msword|vnd\.openxml)|image\/)/.test(cv.data)) throw new Error('El CV tiene que ser PDF, Word o una foto');
+      $('#cv-t').textContent = '✔ ' + f.name; $('#cv-l').classList.add('ok'); } catch (x) { alert(x.message); } };
+    $('#foto').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; foto = await achicar(f, 900); $('#foto-t').textContent = '✔ ' + f.name; $('#foto-l').classList.add('ok'); };
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault(); const err = $('#err'); err.style.display = 'none';
+      const disp = {}; $$('[data-d]:checked').forEach((x) => { (disp[x.dataset.d] = disp[x.dataset.d] || []).push(x.dataset.t); });
+      const body = { nombre: $('#nombre').value, apellido: $('#apellido').value, celular: $('#celular').value, email: $('#email').value, nacimiento: $('#nacimiento').value, dni: $('#dni').value,
+        localidad: $('#localidad').value, instagram: $('#instagram').value, puestos: $$('[name="puesto"]:checked').map((x) => Number(x.value)), locales: $$('[name="local"]:checked').map((x) => Number(x.value)),
+        disponibilidad: disp, experiencia: $('#experiencia').value, mensaje: $('#mensaje').value, cv: cv && cv.data, cv_nombre: cv && cv.nombre, foto, acepta: $('#acepta').checked, web: $('#web').value };
+      const falta = !body.nombre.trim() ? 'Completá tu nombre' : !body.apellido.trim() ? 'Completá tu apellido' : body.celular.replace(/\D/g, '').length < 8 ? 'Poné tu celular con código de área' : !cv ? 'Adjuntá tu CV' : !body.acepta ? 'Tenés que aceptar que guardemos tus datos' : null;
+      if (falta) { err.textContent = falta; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      const b = $('#enviar'); b.disabled = true; b.textContent = 'Enviando…';
+      try {
+        const r = await fetch('/api/empleo/postular', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'No se pudo enviar. Probá de nuevo.');
+        $('#app').innerHTML = `<div class="card gracias"><div class="ok">✓</div><h2>¡Gracias, ${esc(body.nombre.trim())}!</h2><p class="sub" style="margin-top:8px">Recibimos tu postulación. Si tu perfil encaja con lo que buscamos, te escribimos por WhatsApp.</p><p style="margin-top:18px"><a href="/web" style="font-weight:800">Conocé los locales →</a></p></div>`;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (x) { err.textContent = x.message; err.style.display = 'block'; b.disabled = false; b.textContent = 'Enviar postulación'; }
+    };
+  }
+  iniciar();
+})();
+</script>
+</body>
+</html>

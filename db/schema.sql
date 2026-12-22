@@ -1871,3 +1871,51 @@ CREATE TABLE IF NOT EXISTS personal_documentos (
   creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS personal_documentos_usuario ON personal_documentos (usuario_id);
+
+-- ===== Trabajá con nosotros: búsquedas y postulaciones (página pública /trabaja) =====
+CREATE TABLE IF NOT EXISTS empleo_puestos (
+  id          SERIAL PRIMARY KEY,
+  nombre      VARCHAR(60) NOT NULL,
+  descripcion VARCHAR(400),
+  sucursal_id INT REFERENCES sucursales(id) ON DELETE SET NULL,   -- vacío = cualquiera de los locales
+  activo      BOOLEAN NOT NULL DEFAULT TRUE,
+  orden       INT NOT NULL DEFAULT 100,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS postulaciones (
+  id             SERIAL PRIMARY KEY,
+  nombre         VARCHAR(80) NOT NULL,
+  apellido       VARCHAR(80) NOT NULL,
+  dni            VARCHAR(15),
+  nacimiento     DATE,
+  celular        VARCHAR(30) NOT NULL,
+  email          VARCHAR(120),
+  localidad      VARCHAR(80),
+  instagram      VARCHAR(60),
+  locales        JSONB NOT NULL DEFAULT '[]',
+  puestos        JSONB NOT NULL DEFAULT '[]',
+  disponibilidad JSONB NOT NULL DEFAULT '{}',
+  experiencia    TEXT,
+  mensaje        TEXT,
+  cv_nombre      VARCHAR(160),
+  cv_mime        VARCHAR(120),
+  cv             BYTEA,
+  foto_mime      VARCHAR(40),
+  foto           BYTEA,
+  estado         VARCHAR(12) NOT NULL DEFAULT 'NUEVA' CHECK (estado IN ('NUEVA','VISTA','ENTREVISTA','CONTRATADA','DESCARTADA')),
+  estrellas      SMALLINT,
+  notas          TEXT,
+  resumen_ia     TEXT,
+  ip             VARCHAR(60),
+  visto_por      INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS postulaciones_creado ON postulaciones (creado_en DESC);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM empleo_puestos) THEN
+    INSERT INTO empleo_puestos (nombre, descripcion, orden) VALUES
+      ('Mozo/a', 'Atención en el salón', 1), ('Barra / bartender', 'Tragos, cervezas y canillas', 2), ('Cocina', 'Cocinero/a y ayudante de cocina', 3),
+      ('Bachero/a', 'Lavado y orden de cocina', 4), ('Cajero/a', 'Caja y atención en mostrador', 5), ('Delivery', 'Reparto con moto propia', 6);
+  END IF;
+END $$;

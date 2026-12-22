@@ -620,3 +620,9 @@ Para usuarios ADMIN (y con clave de Claude) Vinilito accede a toda la app (`src/
 - **Mi legajo** (todos menos proveedores): datos personales, contacto, emergencia, salud, CBU/alias, talles, carnet de manipulador y documentos (DNI frente/dorso, CUIL, carnet, CV, certificados). **Autocompletar**: con la foto del DNI, Claude (`LEGAJO_MODEL`, por defecto `claude-sonnet-5-5`) lee apellido, nombres, DNI, CUIL, nacimiento, nacionalidad y domicilio y los completa para revisar. Porcentaje de completitud (11 datos obligatorios + DNI frente y dorso) y casilla «confirmo que mis datos son correctos».
 - **Legajos del personal** (permiso `legajos`): lista con completitud, vencimiento del carnet de manipulador, datos laborales (ingreso, puesto, local, contratación, categoría, egreso, notas internas), descarga a Excel y aviso push «Completá tu legajo» a quienes les falta.
 - Tablas `personal_legajos` y `personal_documentos` (archivos en la base, hasta 8 MB, las fotos se achican en el navegador).
+
+## Trabajá con nosotros (postulaciones)
+
+- Página pública **/trabaja** (también /trabajo, /empleo, /postulate): datos, puestos, locales, disponibilidad por día y turno, experiencia, CV (PDF, Word o foto, hasta 8 MB) y foto opcional. Consentimiento obligatorio, trampa anti-robots y límite de 5 envíos por hora por IP. Si la misma persona se postula de nuevo en 30 días, se actualiza su postulación.
+- En la app, **Personal → Postulaciones** (permiso `postulaciones`): lista con filtros, estado (nueva, vista, entrevista, contratada, descartada), estrellas, notas, WhatsApp directo, ver/descargar el CV, **resumen del CV con IA** (PDF o foto, `EMPLEO_MODEL`), Excel. Aviso push a los admin con cada postulación.
+- **Búsquedas y página**: abrir/cerrar la recepción, texto de presentación y puestos visibles (`empleo_puestos`).
