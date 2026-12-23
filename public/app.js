@@ -601,7 +601,7 @@
     function conAnim(fn) {
       if (window.GalponAnim) return fn();
       let sc = document.getElementById('galpon-anim-js');
-      if (!sc) { sc = document.createElement('script'); sc.id = 'galpon-anim-js'; sc.src = '/navidad-anim.js?v=3'; document.head.appendChild(sc); }
+      if (!sc) { sc = document.createElement('script'); sc.id = 'galpon-anim-js'; sc.src = '/navidad-anim.js?v=4'; document.head.appendChild(sc); }
       sc.addEventListener('load', () => fn(), { once: true });
     }
     function saludo(main) {
