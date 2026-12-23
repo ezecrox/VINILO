@@ -601,7 +601,7 @@
     function conAnim(fn) {
       if (window.GalponAnim) return fn();
       let sc = document.getElementById('galpon-anim-js');
-      if (!sc) { sc = document.createElement('script'); sc.id = 'galpon-anim-js'; sc.src = '/navidad-anim.js?v=4'; document.head.appendChild(sc); }
+      if (!sc) { sc = document.createElement('script'); sc.id = 'galpon-anim-js'; sc.src = '/navidad-anim.js?v=5'; document.head.appendChild(sc); }
       sc.addEventListener('load', () => fn(), { once: true });
     }
     function saludo(main) {
@@ -617,7 +617,7 @@
       conAnim(() => window.GalponAnim.montar($('.xa-cv', ban)));
       $('.xa-ver', ban).onclick = () => {
         const m = modal(`<div class="xa-grande"><canvas class="xa-cv2" width="1280" height="788" role="img" aria-label="Ilustraciones animadas de los locales en Navidad"></canvas>
-          <div class="xa-clima" role="group" aria-label="Local">${[['alternar', 'Los dos (alternando)'], ['0', 'Galpón Vinilo'], ['1', 'Vinilo Bar']].map(([k, t], i) => `<button class="vp-cat ${i ? '' : 'on'}" data-e="${k}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
+          <div class="xa-clima" role="group" aria-label="Local">${[['alternar', 'Película completa'], ['0', 'Galpón Vinilo'], ['1', 'Vinilo Bar']].map(([k, t], i) => `<button class="vp-cat ${i ? '' : 'on'}" data-e="${k}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
           <div class="xa-clima" role="group" aria-label="Clima">${[['auto', 'Automático'], ['calma', 'Despejado'], ['viento', 'Viento'], ['lluvia', 'Lluvia']].map(([k, t], i) => `<button class="vp-cat ${i ? '' : 'on'}" data-m="${k}" aria-pressed="${!i}">${t}</button>`).join('')}<span class="spacer"></span><button class="btn sec sm" data-close>Cerrar</button></div></div>`, { wide: true });
         conAnim(() => { const an = window.GalponAnim.montar($('.xa-cv2', m), { etiqueta: true });
           $$('.xa-clima [data-m]', m).forEach((bt) => (bt.onclick = () => { an.modo(bt.dataset.m); $$('.xa-clima [data-m]', m).forEach((x) => { x.classList.toggle('on', x === bt); x.setAttribute('aria-pressed', String(x === bt)); }); }));
