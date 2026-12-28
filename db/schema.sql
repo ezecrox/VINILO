@@ -1538,6 +1538,103 @@ ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS enviado_en TIMESTAMPTZ;
 ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS anulado_por INT REFERENCES usuarios(id);
 ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS anulado_en TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_gastos_foto_estado ON gastos_foto (estado, cuenta);
+-- ===== Gastos propios de la app (no dependen de Fudo) =====
+-- clase: EVENTUAL (ya comprado y pagado) / PROVEEDOR (factura, remito, etc.) / SALDO (saldo inicial de cuenta corriente). NULL = cargado antes en Fudo.
+-- Las notas de crédito se guardan con el monto en negativo.
+ALTER TABLE gastos_foto ALTER COLUMN cuenta DROP NOT NULL;
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS clase VARCHAR(10);
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS comprobante_tipo VARCHAR(10);    -- FACTURA / TICKET / REMITO / NC / NINGUNO
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS prov_id INT REFERENCES proveedores(id);
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS medio_id INT;                    -- pos_medios
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS vence DATE;
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS almacen_id INT REFERENCES almacenes(id);
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS movimiento_id INT REFERENCES movimientos(id) ON DELETE SET NULL;
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS caja_mov_id INT;                 -- egreso de caja (pos_caja_movs)
+ALTER TABLE gastos_foto ADD COLUMN IF NOT EXISTS clave VARCHAR(40);               -- evita cargarlo dos veces si se corta la señal
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gastos_foto_clave ON gastos_foto (clave) WHERE clave IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_gastos_foto_prov ON gastos_foto (sucursal_id, prov_id, fecha) WHERE clase IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_gastos_foto_fecha ON gastos_foto (fecha, sucursal_id) WHERE clase IS NOT NULL;
+CREATE TABLE IF NOT EXISTS gasto_items (
+  id            SERIAL PRIMARY KEY,
+  gasto_id      INT NOT NULL REFERENCES gastos_foto(id) ON DELETE CASCADE,
+  orden         INT NOT NULL DEFAULT 0,
+  detalle       VARCHAR(200) NOT NULL,             -- como figura en el comprobante
+  producto_id   INT REFERENCES productos(id) ON DELETE SET NULL,
+  creado        BOOLEAN NOT NULL DEFAULT FALSE,    -- el producto se creó con este gasto
+  cantidad_comp NUMERIC(14,3),                     -- cantidad del comprobante (cajas, bolsas, kg…)
+  factor        NUMERIC(14,4),                     -- cuántas unidades de stock trae cada una
+  cantidad      INT,                               -- lo que entró al stock, en la unidad del producto
+  importe       NUMERIC(14,2)
+);
+CREATE INDEX IF NOT EXISTS idx_gasto_items_gasto ON gasto_items (gasto_id);
+CREATE INDEX IF NOT EXISTS idx_gasto_items_prod ON gasto_items (producto_id);
+-- Costos que cambió cada gasto (para poder volver atrás si se anula)
+CREATE TABLE IF NOT EXISTS gasto_costos (
+  gasto_id    INT NOT NULL REFERENCES gastos_foto(id) ON DELETE CASCADE,
+  producto_id INT NOT NULL REFERENCES productos(id) ON DELETE CASCADE,
+  costo_antes NUMERIC(14,2),
+  manual_antes BOOLEAN NOT NULL DEFAULT FALSE,
+  costo       NUMERIC(14,2) NOT NULL,
+  PRIMARY KEY (gasto_id, producto_id)
+);
+-- Lo aprendido: cómo llama cada proveedor a cada producto y cuántas unidades de stock trae cada unidad comprada
+CREATE TABLE IF NOT EXISTS gasto_equivalencias (
+  prov_id        INT NOT NULL DEFAULT 0,           -- 0 = compras sin proveedor
+  texto          VARCHAR(200) NOT NULL,            -- detalle normalizado
+  producto_id    INT REFERENCES productos(id) ON DELETE CASCADE,  -- NULL = no va al stock
+  factor         NUMERIC(14,4) NOT NULL DEFAULT 1,
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (prov_id, texto)
+);
+-- Pagos a proveedores: cancelan los comprobantes en cuenta corriente del más viejo al más nuevo
+CREATE TABLE IF NOT EXISTS gasto_pagos (
+  id           SERIAL PRIMARY KEY,
+  sucursal_id  INT NOT NULL REFERENCES sucursales(id),
+  prov_id      INT NOT NULL REFERENCES proveedores(id),
+  fecha        DATE NOT NULL,
+  monto        NUMERIC(14,2) NOT NULL CHECK (monto > 0),
+  medio_id     INT,
+  medio        VARCHAR(80),
+  nota         VARCHAR(200),
+  aplicado     JSONB,                              -- a qué comprobantes se aplicó al registrarlo
+  mime         VARCHAR(40),
+  foto         BYTEA,
+  caja_mov_id  INT,
+  clave        VARCHAR(40),
+  estado       VARCHAR(10) NOT NULL DEFAULT 'ACTIVO' CHECK (estado IN ('ACTIVO','ANULADO')),
+  creado_por   INT REFERENCES usuarios(id),
+  creado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  anulado_por  INT REFERENCES usuarios(id),
+  anulado_en   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_gasto_pagos_prov ON gasto_pagos (sucursal_id, prov_id, fecha);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gasto_pagos_clave ON gasto_pagos (clave) WHERE clave IS NOT NULL;
+-- Categorías de gasto propias. Arrancan con las que ya venían en el historial; después se editan en la app.
+CREATE TABLE IF NOT EXISTS gasto_categorias (
+  id         SERIAL PRIMARY KEY,
+  nombre     VARCHAR(120) NOT NULL UNIQUE,
+  financiera VARCHAR(40),                          -- GOODS-PURCHASES (mercadería) / OPERATIONAL-EXPENSES / ADMINISTRATIVE-EXPENSES
+  activa     BOOLEAN NOT NULL DEFAULT TRUE
+);
+INSERT INTO gasto_categorias (nombre, financiera)
+  SELECT categoria, MAX(financiera) FROM ventas_imp_gastos
+   WHERE categoria <> 'Sin categoría' AND NOT EXISTS (SELECT 1 FROM gasto_categorias) GROUP BY categoria
+  ON CONFLICT (nombre) DO NOTHING;
+INSERT INTO gasto_categorias (nombre, financiera)
+  SELECT v.n, v.f FROM (VALUES ('Mercadería','GOODS-PURCHASES'),('Bebidas','GOODS-PURCHASES'),('Verdulería','GOODS-PURCHASES'),('Limpieza','OPERATIONAL-EXPENSES'),
+    ('Servicios','OPERATIONAL-EXPENSES'),('Mantenimiento','OPERATIONAL-EXPENSES'),('Impuestos','ADMINISTRATIVE-EXPENSES'),('Otros gastos','OPERATIONAL-EXPENSES')) v(n, f)
+   WHERE NOT EXISTS (SELECT 1 FROM gasto_categorias)
+  ON CONFLICT (nombre) DO NOTHING;
+-- Desde esta fecha los informes y el punto de equilibrio usan los gastos de la app; antes, el historial importado
+INSERT INTO app_config (clave, valor) VALUES ('gastos_propios_desde', '2027-01-01') ON CONFLICT (clave) DO NOTHING;
+CREATE OR REPLACE VIEW gastos_diarios AS
+  SELECT fecha, sucursal_id, categoria::varchar AS categoria, financiera::varchar AS financiera, monto::numeric AS monto, gastos::int AS gastos
+    FROM ventas_imp_gastos WHERE fecha < (SELECT valor::date FROM app_config WHERE clave = 'gastos_propios_desde')
+  UNION ALL
+  SELECT g.fecha, g.sucursal_id, COALESCE(g.categoria, 'Sin categoría')::varchar, MAX(c.financiera)::varchar, SUM(g.monto)::numeric, COUNT(*)::int
+    FROM gastos_foto g LEFT JOIN gasto_categorias c ON c.nombre = g.categoria
+   WHERE g.clase IN ('EVENTUAL','PROVEEDOR') AND g.estado = 'CREADO' AND g.fecha >= (SELECT valor::date FROM app_config WHERE clave = 'gastos_propios_desde')
+   GROUP BY g.fecha, g.sucursal_id, COALESCE(g.categoria, 'Sin categoría');
 
 -- Tablero Kanban de logística: etapas de las notas de pedido y tareas libres
 ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS etapa VARCHAR(20);

@@ -31,7 +31,7 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
     const ini8 = sumar(desde, -7 * 8);
     const { rows: sucs } = await query(`SELECT s.id, s.nombre FROM sucursales s WHERE s.activo AND EXISTS (SELECT 1 FROM ventas_imp_dias d WHERE d.sucursal_id = s.id AND d.fecha >= $1) ORDER BY s.id`, [ini8]);
     const { rows: vd } = await query('SELECT fecha, sucursal_id, sum(tickets)::int AS tickets, sum(total) AS total FROM ventas_imp_dias WHERE fecha BETWEEN $1 AND $2 GROUP BY 1,2', [ini8, hasta]);
-    const { rows: gd } = await query('SELECT fecha, sucursal_id, categoria, financiera, monto FROM ventas_imp_gastos WHERE fecha BETWEEN $1 AND $2', [sumar(desde, -28), hasta]);
+    const { rows: gd } = await query('SELECT fecha, sucursal_id, categoria, financiera, monto FROM gastos_diarios WHERE fecha BETWEEN $1 AND $2', [sumar(desde, -28), hasta]);
     const { rows: gt } = await query('SELECT categoria, tipo FROM ventas_gasto_tipo').catch(() => ({ rows: [] }));
     const tipoMan = new Map(gt.map((x) => [x.categoria, x.tipo]));
     const { rows: pe } = await query('SELECT sucursal_id, fijos_extra FROM ventas_pe_config').catch(() => ({ rows: [] }));
@@ -146,8 +146,8 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
 
     return { periodo: { desde, hasta, semana_del_anio: Math.ceil((new Date(`${desde}T12:00:00Z`) - new Date(`${desde.slice(0, 4)}-01-01T12:00:00Z`)) / 864e5 / 7) + 1 },
       feriados_semana_y_proximas_dos: fer.map((f) => ({ fecha: iso(f.fecha), nombre: f.nombre })), locales, conjunto: conj, productos, logistica, seguimiento_semana_anterior: seguimiento,
-      notas_de_datos: ['Ventas y gastos salen de Fudo (jornada de 6 a 6). Los gastos son los cargados en Fudo: lo que no se carga ahí no está.',
-        'La categoría financiera GOODS-PURCHASES de Fudo se toma como costo de mercadería (variable); el resto de gastos operativos como fijos.',
+      notas_de_datos: ['Los gastos salen del módulo Gastos de la app (para fechas anteriores al cambio, del historial importado): lo que no se carga ahí no está.',
+        'La categoría financiera GOODS-PURCHASES se toma como costo de mercadería (variable); el resto de gastos operativos como fijos.',
         'El resultado estimado usa el costo de mercadería y los fijos promedio de 4 semanas para suavizar compras grandes.'] };
   }
   const isT = (v) => v === true || v === 't';

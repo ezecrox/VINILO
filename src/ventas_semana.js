@@ -209,7 +209,7 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
       } }
     const { rows: ipc } = await query("SELECT mes, var_pct::float AS var_pct, fuente FROM ipc_mensual ORDER BY mes").catch(() => ({ rows: [] }));
     // ---- punto de equilibrio: 6 meses completos + el mes en curso ----
-    const { rows: gas } = await query(`SELECT to_char(fecha, 'YYYY-MM') AS mes, sucursal_id, categoria, MAX(financiera) AS financiera, SUM(monto)::float AS monto FROM ventas_imp_gastos
+    const { rows: gas } = await query(`SELECT to_char(fecha, 'YYYY-MM') AS mes, sucursal_id, categoria, MAX(financiera) AS financiera, SUM(monto)::float AS monto FROM gastos_diarios
       WHERE fecha >= $1 AND sucursal_id = ANY(string_to_array($2, ',')::int[]) GROUP BY 1,2,3`, [mesIni, lista]).catch(() => ({ rows: [] }));
     const { rows: gtipo } = await query('SELECT categoria, tipo FROM ventas_gasto_tipo').catch(() => ({ rows: [] }));
     const tipoFijoG = new Map(gtipo.map((g) => [g.categoria, g.tipo]));

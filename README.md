@@ -487,19 +487,20 @@ En Salón → ✏️ Editar plano → **⇩ Copiar las mesas de Fudo** se trae e
 
 En Logística → **Stock desde texto** el botón **🎤 Dictar** usa el micrófono del celular o la compu (Web Speech API, español de Argentina): cada frase dicha queda en un renglón y diciendo "siguiente" (o "próximo", "nueva línea") se pasa al otro producto. Se entienden los números dichos en palabras ("tres kilos de harina", "veinticinco latas de coca", "doce y medio", "media docena de huevos", "mil quinientos gramos"). Al tocar **⏹ Terminar** busca los productos solo y muestra la propuesta para confirmar. Si el navegador no permite dictar, se puede usar el micrófono del teclado del celular sobre la lista.
 
-## Gastos (con foto, borradores y resumen; van a Fudo)
+## Gastos (propio de la app)
 
-Menú **Compras → Gastos**. Dos permisos: *Gastos* (todo) y *Fotos de tickets* (solo subir fotos como borrador, por ejemplo para encargados o mozos).
+Menú **Compras → Gastos**. No lee ni manda nada a Fudo. `src/gastos.js`, `public/gastos.js` (se carga al entrar) y `public/gastos.css`; pensado primero para el celular. Dos permisos: *Gastos* (todo) y *Fotos de tickets* (solo subir fotos como borrador). Además se respetan *Recepción* (para sumar stock), *Costos* y *Productos* (para crear).
 
-- **Nuevo:** se saca una foto del ticket o la factura y la app arma el gasto. Si no hay tiempo, **Guardar solo la foto (borrador)** (también varias fotos de la galería juntas, con una nota opcional).
-- **Lectura del ticket sin IA:** el celular lee el texto de la foto (Tesseract en español, se descarga la primera vez) y la app lo interpreta (`src/ticket_texto.js`): comercio, CUIT, tipo y número, fecha, vencimiento, total, forma de pago, ítems y una categoría sugerida por lo que se compró. En facturas electrónicas también lee el **QR de ARCA** (Chrome en Android).
-- **Lectura con IA** (si está cargada `ANTHROPIC_API_KEY` en Render; modelo `GASTOS_MODEL`, por defecto `claude-sonnet-5-5`): lee cualquier ticket, factura o remito.
-- El proveedor se busca en Fudo por CUIT o por nombre, y la categoría se toma del último gasto de ese proveedor en Fudo.
-- **Borradores:** fotos subidas sin completar o formularios a medio cargar (💾 Guardar borrador). Se abren, se revisan y **Crear gasto en Fudo** (`POST /expenses`). El aviso del menú muestra cuántos hay.
-- **Cargados:** los gastos mandados desde la app, con filtros, foto y **Anular** (lo anula en Fudo).
-- **Cuentas corrientes:** lo que se les debe a los proveedores según Fudo (gastos *a pagar*, descontando pagos a cuenta): total, vencido, lo que vence en 7 días, antigüedad (0–30, 31–60, 61–90, +90 días) y saldo por proveedor (con CSV). Tocando un proveedor: comprobantes impagos con vencimiento y movimientos (compras y pagos) con saldo. Los pagos se registran en Fudo.
-- **Resumen del mes:** todos los gastos de Fudo del local (cargados desde la app o desde Fudo): total, mercadería, a pagar, por categoría, proveedor y medio de pago, y la lista completa.
-- Antes de crear avisa si ya está cargado (en la app o en Fudo, mismo proveedor y día con el mismo monto o número). Las fotos quedan en la tabla `gastos_foto` y el gasto se suma enseguida al punto de equilibrio del tablero semanal.
+- **Gasto eventual:** ya se compró y se pagó. **Comprobante de proveedor:** factura, remito, ticket, nota de crédito o nada; pagado en el momento o a cuenta corriente (con vencimiento opcional). Las notas de crédito se guardan en negativo.
+- **Foto:** la IA (`ANTHROPIC_API_KEY`, modelo `GASTOS_MODEL`) lee el encabezado y los renglones, y propone producto, cantidad por bulto y costo. El QR de ARCA manda sobre la IA. Sin IA, el celular lee el texto (Tesseract, `src/ticket_texto.js`).
+- **Renglones:** cada uno se asigna a un producto o ingrediente, se crea uno nuevo o no va al stock. Cantidad comprada × contenido = lo que entra. El stock va en enteros (se avisa si redondea); el costo usa la cantidad exacta. Costos como figuran, sin IVA o con IVA. Si el producto tiene ficha, receta o canilla, su costo no se toca.
+- **Aprende:** `gasto_equivalencias` recuerda, por proveedor, qué producto es cada detalle y cuánto trae.
+- **Siempre muestra antes lo que va a pasar:** `POST /api/gastos/plan` devuelve el gasto, la cuenta corriente, el stock, los costos, lo que se crea y los avisos (repetidos, remito + factura de lo mismo, renglones que no suman, costos que saltan). `POST /api/gastos` exige la `firma` de ese plan, lo recalcula en la transacción y graba todo junto. `clave` evita cargarlo dos veces si se corta la señal.
+- **Pagos** (`gasto_pagos`): cancelan los comprobantes en cuenta corriente del más viejo al más nuevo (se calcula en vivo, `cuentaCorriente()`); lo que sobra queda a favor. También muestran antes qué cancelan.
+- **Saldo inicial** (`clase = 'SALDO'`): lo que ya se debía. No cuenta como gasto.
+- **Anular** un gasto descuenta el stock que entró (hasta lo que quede) y vuelve el costo anterior si no cambió después. Si salió de una caja abierta, la plata vuelve a la caja.
+- **Categorías** propias (`gasto_categorias`), que arrancan con las del historial.
+- **Informes:** el punto de equilibrio y el informe semanal leen la vista `gastos_diarios`: historial importado antes de `app_config.gastos_propios_desde` (1/1/2027, se cambia en Resumen) y gastos de la app desde esa fecha.
 
 ## Logística: tablero Kanban
 

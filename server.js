@@ -1191,7 +1191,7 @@ require('./src/costos')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/canillas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/reservas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/ventas_semana')({ route, query, tx, fail, permitir, toInt, str });
-require('./src/gastos')({ route, query, fail, permitir, toInt, str });
+require('./src/gastos')({ route, query, tx, fail, permitir, toInt, str, registrarMovimiento, veAlmacen, sqlProdSuc });
 require('./src/kanban')({ route, query, fail, toInt, str });
 require('./src/plano_fudo')({ route, query, tx, fail, permitir, toInt });
 require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });

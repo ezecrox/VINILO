@@ -78,8 +78,9 @@ module.exports = function registrarFusion({ route, query, tx, fail, toInt }) {
         }
       }
       // Historial: movimientos, pedidos, órdenes de compra e importaciones de Fudo
+      await q('DELETE FROM gasto_costos o WHERE o.producto_id = $2 AND $1::int IS NOT NULL');
       const historial = {};
-      for (const t of ['movimiento_items', 'pedido_items', 'oc_items', 'consumo_import_items', 'consumos_personal']) {
+      for (const t of ['movimiento_items', 'pedido_items', 'oc_items', 'consumo_import_items', 'consumos_personal', 'gasto_items', 'gasto_equivalencias']) {
         const r = await q(`UPDATE ${t} SET producto_id = $1 WHERE producto_id = $2 RETURNING 1`);
         historial[t] = r.rows.length;
       }
