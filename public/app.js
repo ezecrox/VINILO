@@ -5095,7 +5095,7 @@
     let F = { tipo: 'PRODUCTO', suc: '', cat: '', sub: '', ver: '' };
     try { F = { ...F, ...JSON.parse(localStorage.getItem(FKEY) || '{}') }; } catch (_) { /* sin storage */ }
     if (/[?&]tipo=INGREDIENTE/.test(location.hash)) F = { ...F, tipo: 'INGREDIENTE', cat: '', sub: '' };
-    let q = '', AB = new Set(); try { AB = new Set(JSON.parse(localStorage.getItem('vinilo_pr_abiertas') || '[]')); } catch (_) { /* sin storage */ }
+    let q = '';
     const corto = (x) => x.replace(/^VINILO\s*/i, '');
     const esAmbos = (p) => !(p.sucursales || []).length || sucs.every((x) => p.sucursales.includes(x.id));
     const enSuc = (p) => !F.suc || (F.suc === 'ambos' ? esAmbos(p) : !esAmbos(p) && p.sucursales.includes(Number(F.suc)));
@@ -5104,66 +5104,118 @@
     const $n = (v) => '$ ' + Number(v).toLocaleString('es-AR', { maximumFractionDigits: 2 });
     const sucIds = (p) => (esAmbos(p) ? sucs : sucs.filter((x) => p.sucursales.includes(x.id))).filter((x) => visS.includes(x));
     const sinPrecio = (p) => sucIds(p).some((x) => !(p.precios && p.precios[x.id] > 0));
-    const VER = { PRODUCTO: [['', 'Todos los activos'], ['precio', 'Sin precio en algún local'], ['ficha', 'Se preparan y no tienen receta'], ['alerta', 'Con alertas'], ['inactivos', 'Inactivos']],
-      INGREDIENTE: [['', 'Todos los activos'], ['costo', 'Sin costo'], ['envase', 'Falta cuánto trae el envase'], ['alerta', 'Con alertas'], ['inactivos', 'Inactivos']] };
     const pasaVer = (p) => (F.ver === 'inactivos' ? !p.activo : p.activo && (F.ver === '' || (F.ver === 'precio' ? sinPrecio(p) : F.ver === 'ficha' ? !p.gestion_stock && !p.con_ficha : F.ver === 'costo' ? p.costo == null : F.ver === 'envase' ? p.costo_envase != null && !p.contenido : tieneAlerta(p))));
-    main.innerHTML = `<div class="pm-cab"><div><h1>Productos e ingredientes</h1><p class="sub">Tocá un renglón para ver o cambiar todo.</p></div><button class="btn" id="pm-new"></button></div>
-      <div class="pr-tabs" role="tablist"><button data-tipo="PRODUCTO" role="tab">🍕 Productos <span></span></button><button data-tipo="INGREDIENTE" role="tab">🥫 Ingredientes <span></span></button><span class="spacer"></span>
-        <details class="pm-mas"><summary class="btn sec sm">⋯ Más</summary><div>${puede('productos') ? '<button id="pr-cats">🗂 Categorías</button>' : ''}${S.user.rol === 'ADMIN' ? '<button id="pr-fus">🔗 Unir repetidos</button>' : ''}${puede('costos') ? '<a href="#/costos">💲 Costos y recetas</a>' : ''}<button id="pr-imp">⬆ Importar maestro</button><button id="pr-tpl">⬇ Plantilla CSV</button></div></details></div>
-      <div class="pm-filtros"><input id="pr-q" type="search" placeholder="🔍 Buscar por nombre, código o descripción…" autocomplete="off">
-        <select id="pr-suc" aria-label="Sucursal"><option value="">Sucursal: todas</option>${visS.map((x) => `<option value="${x.id}">${esc(x.nombre)}</option>`).join('')}<option value="ambos">AMBOS</option></select>
-        <select id="pr-cat" aria-label="Categoría"></select><select id="pr-sub" aria-label="Subcategoría"></select><select id="pr-ver" aria-label="Mostrar"></select></div>
-      <div id="pr-tbl"></div>`;
-    const guardar = () => { try { localStorage.setItem(FKEY, JSON.stringify(F)); } catch (_) { /* sin storage */ } };
-    const sel = (el, vacio, ops, v) => { el.innerHTML = `<option value="">${vacio}</option>` + ops.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join(''); el.value = ops.some(([k]) => k === v) ? v : ''; return el.value; };
+    F.cat = /[?&]c=/.test(location.hash) ? decodeURIComponent(location.hash.split('c=')[1].split('&')[0]) : ''; F.sub = F.cat ? F.sub : ''; F.ver = '';
+    const compu = matchMedia('(min-width: 1000px)');
+    const logoS = (x, t = 18) => (/galp/i.test(x.nombre) ? `<img class="pv-lg" src="/logo.png" alt="Galpón" width="${t}" height="${t}">` : `<img class="pv-lg r" src="/gato.png" alt="Bar" width="${t}" height="${t}">`);
+    main.innerHTML = `<div class="pv" id="pv">
+      <div class="pv-cab"><button class="pv-volver" id="pv-volver" aria-label="Volver a las categorías">${'<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"></path></svg>'}</button><h1 id="pv-tit"></h1>
+        <div class="pv-tabs pr-tabs" role="tablist"><button data-tipo="PRODUCTO" role="tab">Productos</button><button data-tipo="INGREDIENTE" role="tab">Ingredientes</button></div>
+        <input id="pr-q" class="pv-q" type="search" placeholder="Buscar…" aria-label="Buscar" autocomplete="off">
+        <details class="pm-mas"><summary class="pv-redondo" aria-label="Más opciones">⋯</summary><div><button data-ver="inactivos">Ver inactivos</button><button data-ver="alerta">Ver con alertas</button>${puede('productos') ? '<button id="pr-cats">Editar categorías</button>' : ''}${S.user.rol === 'ADMIN' ? '<button id="pr-fus">Unir repetidos</button>' : ''}${puede('costos') ? '<a href="#/costos">Costos y recetas</a>' : ''}<button id="pr-imp">Importar maestro</button><button id="pr-tpl">Plantilla CSV</button></div></details>
+        <button class="btn pv-new" id="pm-new">+ Nuevo</button></div>
+      <div class="pv-sucs" id="pv-sucs" role="group" aria-label="Sucursal">${[['', 'Todas', ''], ...visS.map((x) => [String(x.id), corto(x.nombre), logoS(x, 24)]), ...(sucs.length > 1 ? [['ambos', 'Ambos', sucs.map((x) => logoS(x, 20)).join('')]] : [])].map(([v, t, l]) => `<button data-s="${v}">${l}<span>${esc(t)}</span></button>`).join('')}</div>
+      <div id="pv-aviso"></div>
+      <div class="pv-cuerpo"><nav id="pv-cats" class="pv-cats" aria-label="Categorías"></nav><div class="pv-medio"><div id="pv-subs" class="pv-subs"></div><div id="pr-tbl"></div></div><aside id="pv-ficha" class="pv-ficha" hidden></aside></div></div>`;
+    const guardar = () => { try { localStorage.setItem(FKEY, JSON.stringify({ tipo: F.tipo, suc: F.suc, sub: F.sub })); } catch (_) { /* sin storage */ } };
     // Un renglón por producto; las variantes (simple / doble, pinta / jarra) van juntas
     const agrupar = (ps) => { const m = new Map(); ps.forEach((p) => { const k = p.variante_grupo && p.tipo !== 'INGREDIENTE' ? 'g' + p.variante_grupo : 'p' + p.id; if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
       return [...m.values()].map((ps2) => { const g = ps2[0].variante_grupo, vs = [...ps2].sort((a, b) => Object.values(a.precios || {})[0] - Object.values(b.precios || {})[0] || a.id - b.id); return { p: ps2[0], vs: g ? vs : null, nombre: g || ps2[0].nombre }; }); };
-    const precios = (p) => sucIds(p).map((x) => { const v = p.precios && p.precios[x.id]; return `<span class="pm-pr ${v > 0 ? '' : 'no'}"><small>${esc(corto(x.nombre))}</small> ${v > 0 ? $n(v) : 'sin precio'}</span>`; }).join('');
-    const stockTxt = (p) => (p.gestion_stock ? `<span class="pm-st">📦 ${fmtN(p.stock)} ${esc(p.unidad)}</span>` : p.con_ficha ? '<span class="pm-st">🧾 Por receta</span>' : '<span class="pm-st falta">🧾 Falta la receta</span>');
-    const chipS = (p) => (esAmbos(p) ? '<span class="badge suc-chip">AMBOS</span>' : chipsSuc(p, sucs));
-    const costoTxt = (p) => (p.costo != null ? `<span class="pm-pr">${$n(p.costo)} <small>por ${esc(p.unidad)}</small></span>` : p.costo_envase != null ? `<span class="pm-pr no">${$n(p.costo_envase)} <small>el envase · falta cuánto trae</small></span>` : '<span class="pm-pr no">sin costo</span>');
-    const fila = ({ p, vs, nombre }) => {
-      const cab = `<span class="pm-n"><b>${esc(nombre)}</b>${badgesAlerta(p)}${p.descripcion ? `<em>${esc(p.descripcion)}</em>` : ''}</span>`;
-      if (vs) return `<div class="pm-f pm-g"><div class="pm-gt">${cab}<span class="pm-s">${chipS(p)}</span></div>${vs.map((v) => `<button class="pm-v" data-ed="${v.id}"><span class="pm-vn">${esc(v.variante)}</span><span class="pm-p">${precios(v)}</span>${stockTxt(v)}</button>`).join('')}</div>`;
-      return `<button class="pm-f" data-ed="${p.id}">${cab}<span class="pm-s">${chipS(p)}</span><span class="pm-p">${p.tipo === 'INGREDIENTE' ? costoTxt(p) : precios(p)}</span>${stockTxt(p)}</button>`;
-    };
+    const precios = (p) => sucIds(p).map((x) => { const v = p.precios && p.precios[x.id]; return `<span class="pv-pr ${v > 0 ? '' : 'no'}">${logoS(x)}${v > 0 ? $n(v) : 'sin precio'}</span>`; }).join('');
+    const TAM = /^(.*\S)\s+((?:\d+[.,]?\d*\s?(?:ML|L|G|KG|CC))|LATA|MEDIDA|PORCIÓN)$/;
+    const partes = (n) => { const m = TAM.exec(n); return m ? [m[1], m[2].charAt(0) + m[2].slice(1).toLowerCase().replace(/\bl$/, 'L')] : [n, '']; };
+    const stockTxt = (p) => (p.gestion_stock ? `<span class="pv-st">${fmtN(p.stock)} ${p.unidad === 'UN' ? 'u' : esc(String(p.unidad).toLowerCase())}</span>` : p.con_ficha ? `<span class="pv-st" title="Descuenta por receta">${VIC.svg('receta', 24)}</span>` : `<span class="pv-st falta" title="Falta la receta">${VIC.svg('receta', 24)}<small>falta</small></span>`);
+    const costoTxt = (p) => (p.costo != null ? `<span class="pv-pr">${$n(p.costo)} <small>por ${esc(String(p.unidad).toLowerCase())}</small></span>` : p.costo_envase != null ? `<span class="pv-pr no">${$n(p.costo_envase)} el envase, falta cuánto trae</span>` : '<span class="pv-pr no">sin costo</span>');
+    const dibujo = (g, t) => VIC.svg(VIC.de({ ...g.p, nombre: g.nombre, grupo: !!g.vs }), t);
+    const kDe = (g) => (g.vs ? 'g' + g.nombre : 'p' + g.p.id);
+    let elegido = null, gruposVistos = new Map();
+    const fila = (g) => { const { p, vs, nombre } = g, [n1, n2] = partes(nombre); gruposVistos.set(kDe(g), g);
+      return `<button class="pv-f ${kDe(g) === elegido ? 'on' : ''}" data-k="${esc(kDe(g))}">${dibujo(g, 44)}<span class="pv-n"><b>${esc(n1)}${n2 ? ` <small>${esc(n2)}</small>` : ''}</b>${badgesAlerta(p)}
+        ${vs ? vs.map((v) => `<span class="pv-ps"><i>${esc(v.variante.charAt(0) + v.variante.slice(1).toLowerCase())}</i>${precios(v)}</span>`).join('') : `<span class="pv-ps">${p.tipo === 'INGREDIENTE' ? costoTxt(p) : precios(p)}</span>`}</span>${stockTxt(vs ? vs.find((v) => !v.gestion_stock && !v.con_ficha) || p : p)}</button>`; };
+    // Lo que falta completar
+    const FALTA = () => { const pr = productos.filter((p) => p.activo && p.tipo !== 'INGREDIENTE'), ig = productos.filter((p) => p.activo && p.tipo === 'INGREDIENTE');
+      return [['precio', 'PRODUCTO', 'precio', 'Sin precio en algún local', agrupar(pr.filter(sinPrecio)).length], ['litro', 'INGREDIENTE', 'envase', 'Falta cuánto trae el envase', ig.filter((p) => p.costo_envase != null && !p.contenido).length],
+        ['costo', 'INGREDIENTE', 'costo', 'Ingredientes sin costo', ig.filter((p) => p.costo == null).length], ['receta', 'PRODUCTO', 'ficha', 'Se preparan y no tienen receta', agrupar(pr.filter((p) => !p.gestion_stock && !p.con_ficha)).length]].filter((x) => x[4]); };
+    const NOMV = { precio: 'Sin precio en algún local', envase: 'Falta cuánto trae el envase', costo: 'Ingredientes sin costo', ficha: 'Se preparan y no tienen receta', alerta: 'Con alertas', inactivos: 'Inactivos' };
+    const irCat = (c) => { F.cat = c; F.sub = ''; F.ver = ''; q = ''; $('#pr-q').value = ''; elegido = null; history[compu.matches ? 'replaceState' : 'pushState'](null, '', c ? `#/productos?c=${encodeURIComponent(c)}` : '#/productos'); pintar(); window.scrollTo(0, 0); };
     const pintar = () => {
-      const ing = F.tipo === 'INGREDIENTE', ord = ORD[F.tipo], pos = (c) => (c === SIN ? 9999 : ord.has(c) ? ord.get(c) : 999);
-      $$('.pr-tabs [data-tipo]').forEach((b) => { b.classList.toggle('on', b.dataset.tipo === F.tipo); b.querySelector('span').textContent = fmtN(agrupar(productos.filter((p) => p.activo && p.tipo === b.dataset.tipo)).length); });
-      $('#pm-new').textContent = ing ? '+ Nuevo ingrediente' : '+ Nuevo producto';
-      F.ver = sel($('#pr-ver'), VER[F.tipo][0][1], VER[F.tipo].slice(1), F.ver); $('#pr-suc').value = F.suc; if ($('#pr-suc').value !== F.suc) $('#pr-suc').value = F.suc = '';
-      const b1 = productos.filter((p) => p.tipo === F.tipo && pasaVer(p) && enSuc(p));
-      const cuenta = (ps, f) => { const m = new Map(); agrupar(ps).forEach((g) => { const k = f(g.p); m.set(k, (m.get(k) || 0) + 1); }); return m; };
-      const cc = cuenta(b1, top); F.cat = sel($('#pr-cat'), 'Categoría: todas', [...cc.keys()].sort((x, y) => pos(x) - pos(y) || x.localeCompare(y, 'es')).map((c) => [c, `${c} (${cc.get(c)})`]), F.cat);
-      const b2 = b1.filter((p) => !F.cat || top(p) === F.cat);
-      const cs = F.cat && !ing ? cuenta(b2, subDe) : new Map(); $('#pr-sub').hidden = ing; $('#pr-sub').disabled = !cs.size;
-      F.sub = sel($('#pr-sub'), F.cat ? 'Subcategoría: todas' : 'Subcategoría', [...cs.keys()].filter(Boolean).sort((x, y) => x.localeCompare(y, 'es')).map((c) => [c, `${c} (${cs.get(c)})`]), F.sub);
-      guardar();
-      // Buscar mira todo el tipo elegido, sin importar los filtros de categoría y sucursal
-      const ws = norm(q).split(/\s+/).filter(Boolean);
-      const ps = ws.length ? productos.filter((p) => p.tipo === F.tipo && pasaVer(p) && ws.every((w) => norm(`${p.nombre} ${p.codigo} ${p.categoria} ${p.descripcion}`).includes(w))) : b2.filter((p) => !F.sub || subDe(p) === F.sub);
-      const gs = agrupar(ps).sort((a, b) => pos(top(a.p)) - pos(top(b.p)) || top(a.p).localeCompare(top(b.p), 'es') || subDe(a.p).localeCompare(subDe(b.p), 'es') || a.nombre.localeCompare(b.nombre, 'es'));
-      const otro = F.tipo === 'PRODUCTO' ? 'INGREDIENTE' : 'PRODUCTO', nOtro = ws.length ? productos.filter((p) => p.tipo === otro && p.activo && ws.every((w) => norm(p.nombre).includes(w))).length : 0;
-      // Categorías y subcategorías que se abren y se cierran; se recuerda lo que quedó abierto. Al buscar o filtrar, se ve todo abierto
-      const arbol = new Map(); gs.forEach((g) => { const c = top(g.p), x = subDe(g.p); if (!arbol.has(c)) arbol.set(c, new Map()); const m = arbol.get(c); if (!m.has(x)) m.set(x, []); m.get(x).push(g); });
-      const clave = (c, x) => `${F.tipo}|${c}${x === undefined ? '' : '|' + x}`, abierto = (k, forzar) => (forzar || AB.has(k) ? 'open' : ''), todo = ws.length > 0;
-      const lista = (l) => `<div class="pm-l">${l.map(fila).join('')}</div>`, tot = (m) => [...m.values()].reduce((t, l) => t + l.length, 0);
-      const html = [...arbol].map(([c, m]) => `<details class="pm-c" data-k="${esc(clave(c))}" ${abierto(clave(c), todo || !!F.cat)}><summary><b>${esc(c)}</b><i>${tot(m)}</i></summary>${m.size === 1 && m.has('') ? lista(m.get('')) : [...m].map(([x, l]) => `<details class="pm-sc" data-k="${esc(clave(c, x))}" ${abierto(clave(c, x), todo || !!F.sub || m.size === 1)}><summary><b>${esc(x || 'SIN SUBCATEGORÍA')}</b><i>${l.length}</i></summary>${lista(l)}</details>`).join('')}</details>`).join('');
-      const cab = ws.length ? `<p class="stock-hint">${gs.length} ${gs.length === 1 ? 'resultado' : 'resultados'}${nOtro ? ` · <a href="#" id="pm-otro">${nOtro} más en ${otro === 'PRODUCTO' ? 'Productos' : 'Ingredientes'}</a>` : ''}</p>` : gs.length ? '<div class="pm-ac"><button type="button" class="btn ghost sm" id="pm-abrir">Abrir todo</button><button type="button" class="btn ghost sm" id="pm-cerrar">Cerrar todo</button></div>' : '';
-      $('#pr-tbl').innerHTML = cab + (html || '<div class="card empty">No hay nada con esos filtros.</div>');
-      const recordar = () => { try { localStorage.setItem('vinilo_pr_abiertas', JSON.stringify([...AB])); } catch (_) { /* sin storage */ } };
-      const ds = $$('#pr-tbl details[data-k]');
-      ds.forEach((d) => d.querySelector('summary').addEventListener('click', () => { if (ws.length) return; if (d.open) AB.delete(d.dataset.k); else AB.add(d.dataset.k); recordar(); }));
-      const todas = (v) => { ds.forEach((d) => { d.open = v; if (v) AB.add(d.dataset.k); else AB.delete(d.dataset.k); }); recordar(); };
-      if ($('#pm-abrir')) { $('#pm-abrir').onclick = () => todas(true); $('#pm-cerrar').onclick = () => todas(false); }
-      if ($('#pm-otro')) $('#pm-otro').onclick = (e) => { e.preventDefault(); F = { ...F, tipo: otro, cat: '', sub: '', ver: '' }; pintar(); };
-      $$('#pr-tbl [data-ed]').forEach((b) => (b.onclick = () => editarProducto(productos.find((p) => p.id === Number(b.dataset.ed)), { productos })));
+      const ing = F.tipo === 'INGREDIENTE', ord = ORD[F.tipo], pos = (c) => (c === SIN ? 9999 : ord.has(c) ? ord.get(c) : 999), ws = norm(q).split(/\s+/).filter(Boolean), lista = ws.length > 0 || !!F.ver;
+      if (F.suc && !$$('#pv-sucs [data-s]').some((b) => b.dataset.s === F.suc)) F.suc = '';
+      $$('.pv-tabs [data-tipo]').forEach((b) => b.classList.toggle('on', b.dataset.tipo === F.tipo)); $$('#pv-sucs [data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === F.suc));
+      const base = productos.filter((p) => p.tipo === F.tipo && pasaVer(p) && enSuc(p)), porCat = new Map();
+      agrupar(base).forEach((g) => { const c = top(g.p); if (!porCat.has(c)) porCat.set(c, []); porCat.get(c).push(g); });
+      if (!F.ver) for (const c of ord.keys()) if (!porCat.has(c)) porCat.set(c, []);
+      const cats = [...porCat.keys()].sort((x, y) => pos(x) - pos(y) || x.localeCompare(y, 'es'));
+      if (F.cat && !porCat.has(F.cat)) F.cat = '';
+      if (compu.matches && !F.cat && !lista) F.cat = cats.find((c) => porCat.get(c).length) || '';
+      const enInicio = !F.cat && !lista;
+      $('#pv').className = `pv ${enInicio ? 'en-inicio' : 'en-lista'} ${lista ? 'buscando' : ''}`;
+      $('#pr-q').placeholder = `Buscar entre ${fmtN(agrupar(productos.filter((p) => p.activo && p.tipo === F.tipo)).length)} ${ing ? 'ingredientes' : 'productos'}`;
+      $('#pv-tit').innerHTML = compu.matches || enInicio || lista ? 'Productos' : `${VIC.svg(VIC.cat(F.cat), 38)}<span>${esc(F.cat)}</span>`;
+      const chicos = ing ? [] : ['EVENTOS', 'ENVIOS', 'OTROS'];
+      $('#pv-cats').innerHTML = cats.map((c) => `<button data-cat="${esc(c)}" class="${chicos.includes(c) ? 'ch' : ''} ${c === F.cat && !lista ? 'on' : ''}" style="--c:${VIC.color(c)}">${VIC.svg(VIC.cat(c), 92)}<span><b>${esc(c)}</b><i>${porCat.get(c).length}</i></span></button>`).join('');
+      $$('#pv-cats [data-cat]').forEach((b) => (b.onclick = () => irCat(b.dataset.cat)));
+      // Aviso de lo que falta, o el filtro puesto
+      const falta = FALTA();
+      $('#pv-aviso').innerHTML = F.ver ? `<div class="pv-filtro"><b>${NOMV[F.ver]}</b><button id="pv-x">Quitar ✕</button></div>` : enInicio || compu.matches ? (falta.length && !ws.length ? `<button class="pv-falta" id="pv-falta">${VIC.svg('receta', 36)}<span>Falta completar recetas, costos o precios</span><b>Ver</b></button>` : '') : '';
+      if ($('#pv-x')) $('#pv-x').onclick = () => { F.ver = ''; elegido = null; pintar(); window.scrollTo(0, 0); };
+      if ($('#pv-falta')) $('#pv-falta').onclick = () => { const m = modal(`<h2>Lo que falta completar</h2><div class="pv-tareas">${falta.map(([ico, t, v, tx, n]) => `<button data-t="${t}" data-v="${v}">${VIC.svg(ico, 42)}<span>${tx}</span><b>${fmtN(n)}</b></button>`).join('')}</div><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`); $$('[data-v]', m).forEach((b) => (b.onclick = () => { closeModal(); F = { ...F, tipo: b.dataset.t, ver: b.dataset.v, cat: '', sub: '', suc: '' }; q = ''; $('#pr-q').value = ''; elegido = null; pintar(); })); };
+      // Subcategorías con dibujo
+      const enCat = F.cat && !lista ? porCat.get(F.cat) || [] : [], subs = [...new Set(enCat.map((g) => subDe(g.p)))].sort((x, y) => x.localeCompare(y, 'es'));
+      if (!subs.includes(F.sub)) F.sub = subs[0] || '';
+      $('#pv-subs').innerHTML = !ing && subs.length > 1 ? subs.map((x) => `<button data-sub="${esc(x)}" class="${x === F.sub ? 'on' : ''}" style="--c:${VIC.color(F.cat)}">${VIC.svg(VIC.sub(x, F.cat), 42)}<span>${esc(x || 'SIN SUBCATEGORÍA')} <i>${enCat.filter((g) => subDe(g.p) === x).length}</i></span></button>`).join('') : '';
+      $$('#pv-subs [data-sub]').forEach((b) => (b.onclick = () => { const x = $('#pv-subs').scrollLeft; F.sub = b.dataset.sub; elegido = null; pintar(); $('#pv-subs').scrollLeft = x; }));
+      { const on = $('#pv-subs .on'); if (on && on.offsetLeft + on.offsetWidth > $('#pv-subs').clientWidth) $('#pv-subs').scrollLeft = on.offsetLeft - 40; }
+      guardar(); gruposVistos = new Map();
+      let html = '';
+      if (lista) { // Buscar mira todo, sin importar la sucursal elegida
+        const ps = ws.length ? productos.filter((p) => p.tipo === F.tipo && pasaVer(p) && ws.every((w) => norm(`${p.nombre} ${p.codigo} ${p.categoria} ${p.descripcion}`).includes(w))) : base, gs = agrupar(ps), g2 = new Map();
+        gs.sort((a, b) => pos(top(a.p)) - pos(top(b.p)) || String(a.p.categoria).localeCompare(String(b.p.categoria), 'es') || a.nombre.localeCompare(b.nombre, 'es')).forEach((g) => { const t = g.p.categoria || SIN; if (!g2.has(t)) g2.set(t, []); g2.get(t).push(g); });
+        const otro = ing ? 'PRODUCTO' : 'INGREDIENTE', nO = ws.length ? productos.filter((p) => p.tipo === otro && p.activo && ws.every((w) => norm(p.nombre).includes(w))).length : 0;
+        html = `<p class="stock-hint">${fmtN(gs.length)} ${gs.length === 1 ? 'resultado' : 'resultados'}${nO ? ` · <a href="#" id="pm-otro">${nO} más en ${ing ? 'Productos' : 'Ingredientes'}</a>` : ''}</p>` + ([...g2].map(([t, l]) => `<h2 class="pv-h">${esc(t.replace(' / ', ' › '))}</h2><div class="pv-l">${l.map(fila).join('')}</div>`).join('') || '<div class="card empty">No hay nada con ese nombre.</div>');
+      } else if (F.cat) { const l = enCat.filter((g) => ing || subDe(g.p) === F.sub).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')); html = l.length ? `<div class="pv-l">${l.map(fila).join('')}</div>` : '<div class="card empty">Todavía no hay nada acá. Tocá “+ Nuevo” para cargar.</div>'; }
+      $('#pr-tbl').innerHTML = html;
+      if ($('#pm-otro')) $('#pm-otro').onclick = (e) => { e.preventDefault(); F = { ...F, tipo: ing ? 'PRODUCTO' : 'INGREDIENTE', ver: '', cat: '', sub: '' }; pintar(); };
+      $$('#pr-tbl [data-k]').forEach((b) => (b.onclick = () => { elegido = b.dataset.k; $$('#pr-tbl .pv-f').forEach((x) => x.classList.toggle('on', x === b)); ficha(gruposVistos.get(elegido)); }));
+      const panel = $('#pv-ficha'); if (compu.matches && elegido && gruposVistos.has(elegido)) ficha(gruposVistos.get(elegido)); else { panel.hidden = true; panel.innerHTML = ''; }
+    };
+    // Ficha rápida: precios (o costo) y stock. En la computadora va al costado; en el celular, abajo
+    const ficha = (g) => {
+      const { p, vs, nombre } = g, todos = vs || [p], ing = p.tipo === 'INGREDIENTE', verP = puede('posConfig') && !ing, verC = puede('costos') && ing, edita = puede('productos'), sin = todos.filter((v) => !v.gestion_stock && !v.con_ficha);
+      const inp = (n, v, ph = '') => `<input name="${n}" type="number" min="0" step="any" inputmode="decimal" value="${v ?? ''}" placeholder="${ph}">`;
+      const cuerpo = `<div class="pv-fc"><span class="pv-fi" style="--c:${VIC.color(top(p))}">${dibujo(g, 70)}</span><div><h2>${esc(nombre)}</h2><small>${esc((p.categoria || SIN).replace(' / ', ' › '))}</small></div></div>${p.descripcion && !norm(nombre).replace(/[^a-z0-9]/g, '').includes(norm(p.descripcion).replace(/[^a-z0-9]/g, '')) ? `<p class="pv-fd">${esc(p.descripcion)}</p>` : ''}
+        <form id="pv-form">${verP ? todos.map((v) => `${vs ? `<h3>${esc(v.variante)}</h3>` : ''}<div class="pv-campos">${sucIds(v).map((x) => `<label>${logoS(x, 20)} ${esc(corto(x.nombre))}${inp(`p_${v.id}_${x.id}`, v.precios && v.precios[x.id], 'Sin precio')}</label>`).join('')}</div>`).join('') : !ing ? todos.map((v) => `<div class="pv-ps">${vs ? `<i>${esc(v.variante)}</i>` : ''}${precios(v)}</div>`).join('') : ''}
+        ${verC ? `<div class="pv-campos"><label>El envase cuesta ($)${inp('costo_envase', p.costo_envase, 'La botella, la bolsa…')}</label><label>Trae (${esc(String(p.unidad).toLowerCase())})${inp('contenido', p.contenido, 'Ej.: 0.750')}</label></div>${p.unidad === 'LT' ? '<div class="pv-tams">' + [[0.7, '700 ml'], [0.75, '750 ml'], [1, '1 litro']].map(([v, t]) => `<button type="button" data-tam="${v}">${t}</button>`).join('') + '</div>' : ''}<div class="pv-campos"><label>Costo por ${esc(String(p.unidad).toLowerCase())} ($)${inp('costo', p.costo, 'Sin costo')}</label></div>` : ''}
+        ${p.gestion_stock ? `<div class="pv-stock"><span><b>Stock</b><small>${ing ? 'Baja con cada uso' : 'Baja con cada venta'}</small></span><strong>${fmtN(p.stock)}${p.unidad === 'UN' ? '' : ` ${esc(String(p.unidad).toLowerCase())}`}</strong>${puede('ajustar') ? '<button type="button" class="btn sec sm" id="pv-contar">Contar</button>' : ''}</div>` : `<div class="pv-stock ${sin.length ? 'falta' : ''}">${VIC.svg('receta', 36)}<span><b>${sin.length ? 'Falta la receta' : 'Tiene receta'}</b><small>${sin.length ? 'Por ahora la venta no descuenta nada' : 'La venta descuenta sus ingredientes'}</small></span></div>${puede('costos') ? `<div class="pv-recs">${todos.map((v) => `<button type="button" class="btn sec sm" data-rec="${v.id}">${v.con_ficha ? 'Ver' : 'Cargar'} receta${vs ? ` · ${esc(v.variante.toLowerCase())}` : ''}</button>`).join('')}</div>` : ''}`}
+        ${edita ? `<div class="pv-mas">${todos.map((v) => `<button type="button" data-mas="${v.id}">Editar todo${vs ? ` · ${esc(v.variante.toLowerCase())}` : ''}</button>`).join('')}</div>` : ''}
+        ${verP || verC ? `<button class="btn pv-guardar">Guardar</button>` : ''}</form>`;
+      let E; if (compu.matches) { E = $('#pv-ficha'); E.hidden = false; E.innerHTML = cuerpo; } else { E = modal(`<button type="button" class="pv-cerrar" data-close aria-label="Cerrar">✕</button>${cuerpo}`); E.parentElement.classList.add('pv-hoja'); }
+      const f = $('#pv-form', E), num = (x) => (x.value === '' ? null : Number(x.value));
+      const calc = () => { const e = num(f.costo_envase), t = num(f.contenido); if (e != null && t > 0) f.costo.value = Math.round((e / t) * 100) / 100; $$('[data-tam]', E).forEach((b) => b.classList.toggle('on', Number(b.dataset.tam) === t)); };
+      if (verC) { f.costo_envase.oninput = f.contenido.oninput = calc; $$('[data-tam]', E).forEach((b) => (b.onclick = () => { f.contenido.value = b.dataset.tam; calc(); })); calc(); }
+      $$('[data-mas]', E).forEach((b) => (b.onclick = () => editarProducto(todos.find((v) => v.id === Number(b.dataset.mas)), { productos })));
+      $$('[data-rec]', E).forEach((b) => (b.onclick = () => fichaCosto(Number(b.dataset.rec), sucIds(p)[0] && sucIds(p)[0].id, () => router())));
+      if ($('#pv-contar', E)) $('#pv-contar', E).onclick = () => contar(p);
+      f.onsubmit = async (e) => { e.preventDefault(); const bt = $('.pv-guardar', E); if (!bt) return; bt.disabled = true;
+        try {
+          for (const v of todos) if (verP) for (const x of sucIds(v)) { const nv = num(f[`p_${v.id}_${x.id}`]), an = v.precios && v.precios[x.id] != null ? Number(v.precios[x.id]) : null; if (nv !== an) { await api(`/api/pos/precios/${v.id}`, { method: 'PUT', body: { sucursal_id: x.id, precio: nv } }); v.precios = { ...v.precios }; if (nv == null) delete v.precios[x.id]; else v.precios[x.id] = nv; } }
+          if (verC) { const b = { costo: num(f.costo), contenido: num(f.contenido), costo_envase: num(f.costo_envase) }; await api(`/api/costos/ingrediente/${p.id}`, { method: 'PUT', body: b }); Object.assign(p, b); }
+          toast('Guardado'); if (!compu.matches) closeModal(); const y = window.scrollY; pintar(); window.scrollTo(0, y);
+        } catch (err) { toast(err.message, true); } bt.disabled = false; };
+    };
+    // Contar: deja el stock de un almacén en lo que se contó
+    const contar = async (p) => {
+      let d; try { d = await api('/api/stock'); } catch (err) { return toast(err.message, true); }
+      const ids = sucIds(p).map((x) => x.id), it = (d.productos || []).find((x) => x.id === p.id), als = (d.almacenes || []).filter((a) => a.activo && (!a.sucursal_id || ids.includes(a.sucursal_id)));
+      if (!als.length) return toast('No tenés almacenes para contar', true);
+      const m = modal(`<h2>Contar ${esc(p.nombre)}</h2><form id="pv-ct"><div class="pv-campos">${als.map((a) => `<label>${esc(a.nombre)}<input name="a_${a.id}" type="number" min="0" step="any" inputmode="decimal" value="${(it && it.stock && it.stock[a.id]) || 0}"></label>`).join('')}</div><div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button><button class="btn">Guardar conteo</button></div></form>`);
+      $('#pv-ct', m).onsubmit = async (e) => { e.preventDefault(); try { let tot = 0; for (const a of als) { const nv = Number(e.target[`a_${a.id}`].value || 0), an = (it && it.stock && it.stock[a.id]) || 0; tot += nv - an; if (nv !== an) await api('/api/movimientos', { method: 'POST', body: { tipo: 'AJUSTE', origen_id: a.id, items: [{ producto_id: p.id, cantidad: nv }], observacion: 'Conteo desde Productos' } }); } p.stock = Math.round((p.stock + tot) * 1000) / 1000; closeModal(); toast('Stock actualizado'); pintar(); } catch (err) { toast(err.message, true); } };
     };
     $('#pr-q').oninput = () => { q = $('#pr-q').value; pintar(); };
-    $('#pr-suc').onchange = () => { F.suc = $('#pr-suc').value; pintar(); }; $('#pr-ver').onchange = () => { F.ver = $('#pr-ver').value; pintar(); };
-    $('#pr-cat').onchange = () => { F.cat = $('#pr-cat').value; F.sub = ''; pintar(); }; $('#pr-sub').onchange = () => { F.sub = $('#pr-sub').value; pintar(); };
-    $$('.pr-tabs [data-tipo]').forEach((b) => (b.onclick = () => { F = { ...F, tipo: b.dataset.tipo, cat: '', sub: '', ver: '' }; pintar(); }));
+    $('#pv-volver').onclick = () => { if (F.ver || q) { F.ver = ''; q = ''; $('#pr-q').value = ''; F.cat = ''; pintar(); } else irCat(''); };
+    $$('#pv-sucs [data-s]').forEach((b) => (b.onclick = () => { F.suc = b.dataset.s; elegido = null; pintar(); }));
+    $$('.pv-tabs [data-tipo]').forEach((b) => (b.onclick = () => { F.tipo = b.dataset.tipo; irCat(''); }));
+    $$('.pm-mas [data-ver]').forEach((b) => (b.onclick = () => { b.closest('details').open = false; F.ver = b.dataset.ver; F.cat = ''; elegido = null; pintar(); }));
     if ($('#pr-cats')) $('#pr-cats').onclick = () => gestorCategorias(F.tipo, () => router());
     $('#pm-new').hidden = !puede('productos');
     $('#pm-new').onclick = () => editarProducto(null, { productos, tipo: F.tipo, categoria: F.cat && F.cat !== SIN ? F.cat + (F.sub ? ' / ' + F.sub : '') : '', suc: F.suc });
