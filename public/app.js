@@ -5095,7 +5095,7 @@
     let F = { tipo: 'PRODUCTO', suc: '', cat: '', sub: '', ver: '' };
     try { F = { ...F, ...JSON.parse(localStorage.getItem(FKEY) || '{}') }; } catch (_) { /* sin storage */ }
     if (/[?&]tipo=INGREDIENTE/.test(location.hash)) F = { ...F, tipo: 'INGREDIENTE', cat: '', sub: '' };
-    let q = '';
+    let q = '', AB = new Set(); try { AB = new Set(JSON.parse(localStorage.getItem('vinilo_pr_abiertas') || '[]')); } catch (_) { /* sin storage */ }
     const corto = (x) => x.replace(/^VINILO\s*/i, '');
     const esAmbos = (p) => !(p.sucursales || []).length || sucs.every((x) => p.sucursales.includes(x.id));
     const enSuc = (p) => !F.suc || (F.suc === 'ambos' ? esAmbos(p) : !esAmbos(p) && p.sucursales.includes(Number(F.suc)));
@@ -5145,10 +5145,18 @@
       const ps = ws.length ? productos.filter((p) => p.tipo === F.tipo && pasaVer(p) && ws.every((w) => norm(`${p.nombre} ${p.codigo} ${p.categoria} ${p.descripcion}`).includes(w))) : b2.filter((p) => !F.sub || subDe(p) === F.sub);
       const gs = agrupar(ps).sort((a, b) => pos(top(a.p)) - pos(top(b.p)) || top(a.p).localeCompare(top(b.p), 'es') || subDe(a.p).localeCompare(subDe(b.p), 'es') || a.nombre.localeCompare(b.nombre, 'es'));
       const otro = F.tipo === 'PRODUCTO' ? 'INGREDIENTE' : 'PRODUCTO', nOtro = ws.length ? productos.filter((p) => p.tipo === otro && p.activo && ws.every((w) => norm(p.nombre).includes(w))).length : 0;
-      let ult = null; const html = [];
-      gs.forEach((g) => { const t = g.p.categoria || SIN; if (t !== ult) { if (ult !== null) html.push('</div>'); html.push(`<h3 class="pm-t">${esc(t.replace(' / ', ' › '))} <i>${gs.filter((x) => (x.p.categoria || SIN) === t).length}</i></h3><div class="pm-l">`); ult = t; } html.push(fila(g)); });
-      if (gs.length) html.push('</div>');
-      $('#pr-tbl').innerHTML = `${ws.length ? `<p class="stock-hint">${gs.length} ${gs.length === 1 ? 'resultado' : 'resultados'}${nOtro ? ` · <a href="#" id="pm-otro">${nOtro} más en ${otro === 'PRODUCTO' ? 'Productos' : 'Ingredientes'}</a>` : ''}</p>` : ''}${gs.length ? html.join('') : '<div class="card empty">No hay nada con esos filtros.</div>'}`;
+      // Categorías y subcategorías que se abren y se cierran; se recuerda lo que quedó abierto. Al buscar o filtrar, se ve todo abierto
+      const arbol = new Map(); gs.forEach((g) => { const c = top(g.p), x = subDe(g.p); if (!arbol.has(c)) arbol.set(c, new Map()); const m = arbol.get(c); if (!m.has(x)) m.set(x, []); m.get(x).push(g); });
+      const clave = (c, x) => `${F.tipo}|${c}${x === undefined ? '' : '|' + x}`, abierto = (k, forzar) => (forzar || AB.has(k) ? 'open' : ''), todo = ws.length > 0;
+      const lista = (l) => `<div class="pm-l">${l.map(fila).join('')}</div>`, tot = (m) => [...m.values()].reduce((t, l) => t + l.length, 0);
+      const html = [...arbol].map(([c, m]) => `<details class="pm-c" data-k="${esc(clave(c))}" ${abierto(clave(c), todo || !!F.cat)}><summary><b>${esc(c)}</b><i>${tot(m)}</i></summary>${m.size === 1 && m.has('') ? lista(m.get('')) : [...m].map(([x, l]) => `<details class="pm-sc" data-k="${esc(clave(c, x))}" ${abierto(clave(c, x), todo || !!F.sub || m.size === 1)}><summary><b>${esc(x || 'SIN SUBCATEGORÍA')}</b><i>${l.length}</i></summary>${lista(l)}</details>`).join('')}</details>`).join('');
+      const cab = ws.length ? `<p class="stock-hint">${gs.length} ${gs.length === 1 ? 'resultado' : 'resultados'}${nOtro ? ` · <a href="#" id="pm-otro">${nOtro} más en ${otro === 'PRODUCTO' ? 'Productos' : 'Ingredientes'}</a>` : ''}</p>` : gs.length ? '<div class="pm-ac"><button type="button" class="btn ghost sm" id="pm-abrir">Abrir todo</button><button type="button" class="btn ghost sm" id="pm-cerrar">Cerrar todo</button></div>' : '';
+      $('#pr-tbl').innerHTML = cab + (html || '<div class="card empty">No hay nada con esos filtros.</div>');
+      const recordar = () => { try { localStorage.setItem('vinilo_pr_abiertas', JSON.stringify([...AB])); } catch (_) { /* sin storage */ } };
+      const ds = $$('#pr-tbl details[data-k]');
+      ds.forEach((d) => d.querySelector('summary').addEventListener('click', () => { if (ws.length) return; if (d.open) AB.delete(d.dataset.k); else AB.add(d.dataset.k); recordar(); }));
+      const todas = (v) => { ds.forEach((d) => { d.open = v; if (v) AB.add(d.dataset.k); else AB.delete(d.dataset.k); }); recordar(); };
+      if ($('#pm-abrir')) { $('#pm-abrir').onclick = () => todas(true); $('#pm-cerrar').onclick = () => todas(false); }
       if ($('#pm-otro')) $('#pm-otro').onclick = (e) => { e.preventDefault(); F = { ...F, tipo: otro, cat: '', sub: '', ver: '' }; pintar(); };
       $$('#pr-tbl [data-ed]').forEach((b) => (b.onclick = () => editarProducto(productos.find((p) => p.id === Number(b.dataset.ed)), { productos })));
     };
