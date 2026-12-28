@@ -101,7 +101,8 @@
         <button type="button" class="gs-op2 alto" data-nuevo="PROVEEDOR"><i>🚚</i><b>De un proveedor</b><small>Factura, remito o nada. Pagado o a cuenta corriente</small></button>
       </div>
       <h3 class="gs-tit">¿Sin tiempo ahora?</h3>
-      ${rapidoHtml('Guardar solo la foto', 'Queda como borrador para completar después.')}`
+      ${rapidoHtml('Guardar solo la foto', 'Queda como borrador para completar después.')}
+      <p class="gs-ayuda centro"><a class="gs-link" href="#/manuales?m=gastos&video=1">▶ Ver cómo se usa</a> · <a class="gs-link" href="/manuales/manual-gastos.pdf" target="_blank" rel="noopener">📖 Manual</a></p>`
       : `<p class="gs-ayuda">Sacale una foto al ticket o a la factura. La administración la completa y la carga.</p>${rapidoHtml('Sacar foto del ticket', 'Entero, derecho y con buena luz.', true)}`;
     if (O.completo) {
       const abrir = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) desdeFoto(f); };

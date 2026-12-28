@@ -501,6 +501,7 @@ Menú **Compras → Gastos**. No lee ni manda nada a Fudo. `src/gastos.js`, `pub
 - **Anular** un gasto descuenta el stock que entró (hasta lo que quede) y vuelve el costo anterior si no cambió después. Si salió de una caja abierta, la plata vuelve a la caja.
 - **Categorías** propias (`gasto_categorias`), que arrancan con las del historial.
 - **Informes:** el punto de equilibrio y el informe semanal leen la vista `gastos_diarios`: historial importado antes de `app_config.gastos_propios_desde` (1/1/2027, se cambia en Resumen) y gastos de la app desde esa fecha.
+- **Manual y video:** `public/manuales/manual-gastos.pdf` y `video-gastos.mp4` (vertical), en Configuración → Manuales y desde la pantalla Cargar.
 
 ## Logística: tablero Kanban
 

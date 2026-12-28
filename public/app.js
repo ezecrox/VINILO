@@ -3895,6 +3895,7 @@
 
   // ---------- Manuales ----------
   const MANUALES = [
+    { id: 'gastos', titulo: 'Gastos y pagos a proveedores', para: 'Quien carga compras y pagos', desc: 'Cargar gastos con una foto, sumar stock y actualizar costos, cuentas corrientes de proveedores, pagos, borradores y cómo anular.', paginas: 10, video: { src: '/manuales/video-gastos.mp4', poster: '/manuales/video-gastos.jpg', dur: '1:23' }, ok: () => true },
     { id: 'fichar', titulo: 'Fichar con QR', para: 'Todo el personal y encargados', desc: 'Fichar la entrada y la salida escaneando el QR del local, ver tus horas, qué hacer si no se registra y cómo poner la pantalla o el QR impreso.', paginas: 8, video: { src: '/manuales/video-fichar.mp4', poster: '/manuales/video-fichar.jpg', dur: '55 s' }, ok: () => true },
     { id: 'empleado', titulo: 'Manual del Empleado', para: 'Todo el personal', desc: 'Ingresar a la app, pedir adelantos, vacaciones y licencias, seguir las solicitudes y ver las horas trabajadas.', paginas: 7, ok: () => true },
     { id: 'programador', titulo: 'Manual del Programador de días', para: 'Quien arma la programación', desc: 'Sucursales, asignación de empleados, grilla semanal, programar uno o varios días y copiar la semana.', paginas: 9, ok: () => puede('programacion') || puede('sucursales') },
@@ -5756,7 +5757,7 @@
 
   // Módulo Gastos (public/gastos.js se carga al entrar)
   VIEWS.gastos = async (main) => {
-    await cargarScript('/gastos.js?v=1');
+    await cargarScript('/gastos.js?v=2');
     window.GASTOS.init({ api, $, $$, esc, toast, S, puede, prepararFoto, leerTexto, fechaHora, descargarExcel, actualizarPill });
     return window.GASTOS.vista(main);
   };
