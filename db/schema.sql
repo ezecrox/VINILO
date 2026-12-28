@@ -1619,14 +1619,10 @@ CREATE OR REPLACE VIEW gastos_diarios AS
    WHERE g.clase IN ('EVENTUAL','PROVEEDOR') AND g.estado = 'CREADO'
    GROUP BY g.fecha, g.sucursal_id, COALESCE(g.categoria, 'Sin categoría');
 DELETE FROM app_config WHERE clave = 'gastos_propios_desde';
--- Los gastos que se importaban de Fudo ya no se usan: la app no los lee. Queda solo una copia de respaldo.
-DO $$
-BEGIN
-  IF to_regclass('public.ventas_imp_gastos') IS NOT NULL AND to_regclass('public.respaldo_gastos_fudo') IS NULL THEN
-    ALTER TABLE ventas_imp_gastos RENAME TO respaldo_gastos_fudo;
-    COMMENT ON TABLE respaldo_gastos_fudo IS 'Copia vieja de gastos importados de Fudo. NO usar para informes ni consultas: los gastos están en gastos_foto y gastos_diarios.';
-  END IF;
-END $$;
+-- Gastos de Fudo: se borraron del todo el 28/12/2026 (importados y cargados en Fudo desde la app), a pedido
+DROP TABLE IF EXISTS ventas_imp_gastos;
+DROP TABLE IF EXISTS respaldo_gastos_fudo;
+DELETE FROM gastos_foto WHERE fudo_id IS NOT NULL AND clase IS NULL AND estado <> 'BORRADOR';
 
 -- Tablero Kanban de logística: etapas de las notas de pedido y tareas libres
 ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS etapa VARCHAR(20);

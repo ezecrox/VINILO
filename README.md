@@ -500,7 +500,7 @@ Menú **Compras → Gastos**. No lee ni manda nada a Fudo. `src/gastos.js`, `pub
 - **Saldo inicial** (`clase = 'SALDO'`): lo que ya se debía. No cuenta como gasto.
 - **Anular** un gasto descuenta el stock que entró (hasta lo que quede) y vuelve el costo anterior si no cambió después. Si salió de una caja abierta, la plata vuelve a la caja.
 - **Categorías** propias (`gasto_categorias`).
-- **Informes:** el punto de equilibrio y el informe semanal leen la vista `gastos_diarios` (solo gastos de la app). Un mes entra al equilibrio si se cargaban gastos desde el principio, y el resultado estimado aparece con 4 semanas de gastos. Los gastos que se importaban de Fudo se quitaron el 28/12/2026; queda una copia sin uso en `respaldo_gastos_fudo`.
+- **Informes:** el punto de equilibrio y el informe semanal leen la vista `gastos_diarios` (solo gastos de la app). Un mes entra al equilibrio si se cargaban gastos desde el principio, y el resultado estimado aparece con 4 semanas de gastos. Los gastos que se importaban de Fudo se borraron el 28/12/2026.
 - **Manual y video:** `public/manuales/manual-gastos.pdf` y `video-gastos.mp4` (vertical), en Configuración → Manuales y desde la pantalla Cargar.
 
 ## Logística: tablero Kanban
