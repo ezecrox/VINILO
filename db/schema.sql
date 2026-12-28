@@ -2107,3 +2107,6 @@ DO $$ BEGIN
     INSERT INTO app_config (clave, valor) VALUES ('mig_cartas_mayuscula', '1');
   END IF;
 END $$;
+-- TEMPORAL: borra el ingrediente de prueba y su categoría (pedido del 28/12/2026)
+DELETE FROM productos WHERE id = 905 AND codigo = 'BI56' AND nombre = 'INGREDIENTE DE PRUEBA' AND tipo = 'INGREDIENTE';
+DELETE FROM categorias c WHERE c.tipo = 'INGREDIENTE' AND c.nombre = 'PRUEBA' AND NOT EXISTS (SELECT 1 FROM productos p WHERE p.tipo = 'INGREDIENTE' AND p.categoria = 'PRUEBA');
