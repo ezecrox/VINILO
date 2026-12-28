@@ -1294,8 +1294,9 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 .po-compl-e { position: relative; color: #d8dee6; letter-spacing: 1px; } .po-compl-e i { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: #4f9d69; font-style: normal; }
 .po-n { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .po-n small { white-space: nowrap; }
 
-.pr-gru-t { font-size: .82rem; letter-spacing: .06em; color: var(--muted); margin: 20px 0 8px; }
-.pr-grus { margin: 0 0 14px; }
-.gc-nueva { flex-wrap: wrap; }
-.gc-nueva input { min-width: 180px; }
-.gc-nueva select { flex: 1 1 150px; width: auto; }
+.pr-sg { display: none; }
+@media (max-width: 700px) { .pr-ng { display: none; } .pr-sg { display: block; } }
+.ps-cats[hidden] { display: none; } .ps-subcats { padding-top: 0; } .ps-subcats button { font-size: .86rem; padding: 4px 11px; }
+#f-prod [name=nombre], #f-prod [name=descripcion], #f-prod [name=nota_alerta], .gc-nueva input, .gc-ed [name=nombre] { text-transform: uppercase; } #f-prod ::placeholder, .gc-nueva ::placeholder { text-transform: none; }
+.ps-prods { grid-auto-rows: minmax(80px, auto) !important; }
+.ps-prod { height: auto !important; min-height: 80px; } .ps-prod span { font-size: .84rem; overflow-wrap: anywhere; }

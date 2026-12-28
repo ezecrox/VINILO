@@ -2050,22 +2050,60 @@ CREATE OR REPLACE VIEW ventas_cobros AS
 -- Consumos del personal descontados del sueldo: saldan la cuenta corriente del empleado
 ALTER TABLE pos_cc_movs ADD COLUMN IF NOT EXISTS liquidacion_id INT REFERENCES liquidaciones(id) ON DELETE CASCADE;
 
--- Categoría general (nivel superior) de las categorías de productos. Las subcategorías heredan la de su categoría, salvo que tengan una propia.
-ALTER TABLE categorias ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
+-- Productos: SUCURSAL (Bar, Galpón o ambos) > CATEGORÍA > SUBCATEGORÍA > producto. Ingredientes: SUCURSAL > CATEGORÍA > ingrediente.
+-- Una sola vez: las categorías de antes pasan a subcategoría de Entrantes, Principal, Postre, Bebidas, Eventos, Envios u Otros.
+ALTER TABLE categorias DROP COLUMN IF EXISTS grupo;
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM app_config WHERE clave = 'mig_categorias_grupo') AND EXISTS (SELECT 1 FROM categorias WHERE tipo = 'PRODUCTO') THEN
-    INSERT INTO categorias (tipo, nombre) SELECT DISTINCT 'PRODUCTO', categoria FROM productos WHERE tipo = 'PRODUCTO' AND lower(categoria) = 'dia junin' ON CONFLICT DO NOTHING;
-    UPDATE categorias SET grupo = CASE
-        WHEN lower(nombre) IN ('entrantes', 'picoteo', 'papas', 'empanadas', 'ensaladas') THEN 'ENTRANTES'
-        WHEN lower(nombre) IN ('platos principales', 'pizzas', 'hamburguesas', 'crispys', 'sandwiches', 'panchos') THEN 'PRINCIPAL'
-        WHEN lower(nombre) = 'postres' THEN 'POSTRE'
-        WHEN lower(nombre) IN ('bebidas', 'bebidas sin alcohol', 'café', 'cervezas en canilla', 'tragos', 'vinos', 'vinos seleccionados - cava de vinilo') THEN 'BEBIDAS'
-        WHEN lower(nombre) IN ('eventos', 'dia junin') THEN 'EVENTOS'
-        WHEN lower(nombre) = 'pedidos ya' THEN 'ENVIOS'
-        ELSE 'OTROS' END
-      WHERE tipo = 'PRODUCTO' AND padre_id IS NULL AND grupo IS NULL;
-    UPDATE categorias SET grupo = CASE WHEN lower(nombre) IN ('envios', '1pedidos ya') THEN 'ENVIOS' ELSE 'ENTRANTES' END
-      WHERE tipo = 'PRODUCTO' AND padre_id IS NOT NULL AND grupo IS NULL AND lower(nombre) IN ('envios', '1pedidos ya', 'pinxos', 'montaditos');
-    INSERT INTO app_config (clave, valor) VALUES ('mig_categorias_grupo', '1');
+  IF NOT EXISTS (SELECT 1 FROM app_config WHERE clave = 'mig_categorias_niveles') AND EXISTS (SELECT 1 FROM productos WHERE tipo = 'PRODUCTO') THEN
+    CREATE TEMP TABLE mapa_cat ON COMMIT DROP AS
+      SELECT de, CASE
+        WHEN de = 'Entrantes' THEN 'ENTRANTES / Entrantes'
+        WHEN split_part(de, ' / ', 1) IN ('Picoteo', 'Papas', 'Empanadas', 'Ensaladas') THEN 'ENTRANTES / ' || hoja
+        WHEN split_part(de, ' / ', 1) IN ('Platos Principales', 'Pizzas', 'Hamburguesas', 'Crispys', 'Sandwiches', 'Panchos') THEN 'PRINCIPAL / ' || hoja
+        WHEN de = 'Postres' THEN 'POSTRE / Postres'
+        WHEN split_part(de, ' / ', 1) IN ('Bebidas', 'Bebidas sin Alcohol', 'CAFÉ', 'Cervezas en Canilla', 'Tragos', 'Vinos', 'Vinos Seleccionados - Cava de Vinilo') THEN 'BEBIDAS / ' || hoja
+        WHEN de = 'Eventos' THEN 'EVENTOS / Eventos'
+        WHEN de = 'DIA JUNIN' THEN 'EVENTOS / DIA JUNIN'
+        WHEN de IN ('Pedidos Ya', 'Pedidos Ya / Productos', 'Otros / 1PEDIDOS YA') THEN 'ENVIOS / Pedidos Ya'
+        WHEN de = 'Pedidos Ya / Opciones' THEN 'ENVIOS / Opciones Pedidos Ya'
+        WHEN de = 'Otros / Envios' THEN 'ENVIOS / Envios'
+        ELSE 'OTROS / ' || hoja END AS a
+      FROM (SELECT DISTINCT categoria AS de, CASE WHEN strpos(categoria, ' / ') > 0 THEN substr(categoria, strpos(categoria, ' / ') + 3) ELSE categoria END AS hoja
+            FROM productos WHERE tipo = 'PRODUCTO' AND categoria <> '') t
+      WHERE split_part(de, ' / ', 1) NOT IN ('ENTRANTES', 'PRINCIPAL', 'POSTRE', 'BEBIDAS', 'EVENTOS', 'ENVIOS', 'OTROS');
+    UPDATE productos p SET categoria = m.a, actualizado_en = now() FROM mapa_cat m WHERE p.tipo = 'PRODUCTO' AND p.categoria = m.de;
+    -- El árbol se arma de nuevo con lo que usan los productos
+    DELETE FROM categorias WHERE tipo = 'PRODUCTO';
+    INSERT INTO categorias (tipo, nombre, orden) SELECT 'PRODUCTO', n, o FROM unnest(ARRAY['ENTRANTES', 'PRINCIPAL', 'POSTRE', 'BEBIDAS', 'EVENTOS', 'ENVIOS', 'OTROS']) WITH ORDINALITY AS t(n, o);
+    INSERT INTO categorias (tipo, nombre, padre_id)
+      SELECT DISTINCT 'PRODUCTO', substr(p.categoria, strpos(p.categoria, ' / ') + 3), c.id FROM productos p JOIN categorias c ON c.tipo = 'PRODUCTO' AND c.padre_id IS NULL AND c.nombre = split_part(p.categoria, ' / ', 1)
+      WHERE p.tipo = 'PRODUCTO' AND strpos(p.categoria, ' / ') > 0 ON CONFLICT DO NOTHING;
+    -- Sin sucursal = de los dos locales: queda explícito
+    INSERT INTO producto_sucursales (producto_id, sucursal_id) SELECT p.id, s.id FROM productos p CROSS JOIN sucursales s
+      WHERE s.activo AND NOT EXISTS (SELECT 1 FROM producto_sucursales x WHERE x.producto_id = p.id) ON CONFLICT DO NOTHING;
+    DELETE FROM app_config WHERE clave = 'mig_categorias_grupo';
+    INSERT INTO app_config (clave, valor) VALUES ('mig_categorias_niveles', '1');
+  END IF;
+END $$;
+
+-- Productos, ingredientes y categorías: nombre, descripción y notas siempre en MAYÚSCULA, vengan de donde vengan
+CREATE OR REPLACE FUNCTION productos_mayuscula() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+  NEW.nombre := upper(NEW.nombre); NEW.categoria := upper(NEW.categoria); NEW.descripcion := upper(NEW.descripcion); NEW.nota_alerta := upper(NEW.nota_alerta);
+  RETURN NEW; END $$;
+CREATE OR REPLACE FUNCTION categorias_mayuscula() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.nombre := upper(NEW.nombre); RETURN NEW; END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'tr_productos_mayuscula') THEN
+    CREATE TRIGGER tr_productos_mayuscula BEFORE INSERT OR UPDATE ON productos FOR EACH ROW EXECUTE FUNCTION productos_mayuscula();
+    CREATE TRIGGER tr_categorias_mayuscula BEFORE INSERT OR UPDATE ON categorias FOR EACH ROW EXECUTE FUNCTION categorias_mayuscula();
+  END IF;
+  UPDATE categorias SET nombre = nombre WHERE nombre <> upper(nombre);
+  UPDATE productos SET nombre = nombre WHERE nombre <> upper(nombre) OR categoria <> upper(categoria) OR descripcion <> upper(descripcion) OR nota_alerta <> upper(nota_alerta);
+END $$;
+-- Secciones de las cartas, también en mayúscula (una sola vez)
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_config WHERE clave = 'mig_cartas_mayuscula') THEN
+    UPDATE pos_carta_items SET seccion = upper(seccion) WHERE seccion <> upper(seccion);
+    UPDATE pos_cartas SET secciones = upper(secciones) WHERE secciones IS NOT NULL;
+    INSERT INTO app_config (clave, valor) VALUES ('mig_cartas_mayuscula', '1');
   END IF;
 END $$;

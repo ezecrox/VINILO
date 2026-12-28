@@ -280,7 +280,7 @@
       <div class="ps-ed-top"><button class="btn ghost" id="ed-volver">← ${volver === 'salon' ? 'Salón' : volver === 'delivery' ? 'Delivery' : volver === 'ventas' ? 'Ventas' : 'Mostrador'}</button><div id="ed-tit" class="ps-ed-tit"></div></div>
       <div class="ps-ed-tabs"><button data-t="carta" class="on">Carta</button><button data-t="pedido">Pedido <b id="ed-n"></b></button></div>
       <div class="ps-ed-body">
-        <section class="ps-carta"><div class="ps-busca"><input id="ed-q" placeholder="Buscar producto…" autocomplete="off"><select id="ed-carta" class="ps-carta-sel" hidden aria-label="Carta"></select></div><div class="ps-cats" id="ed-cats"></div><div class="ps-prods" id="ed-prods"></div></section>
+        <section class="ps-carta"><div class="ps-busca"><input id="ed-q" placeholder="Buscar producto…" autocomplete="off"><select id="ed-carta" class="ps-carta-sel" hidden aria-label="Carta"></select></div><div class="ps-cats" id="ed-cats"></div><div class="ps-cats ps-subcats" id="ed-subs" hidden></div><div class="ps-prods" id="ed-prods"></div></section>
         <section class="ps-pedido"><div id="ed-lineas" class="ps-lineas"></div><div id="ed-tot" class="ps-tot"></div><div id="ed-acc" class="ps-acc"></div></section>
       </div></div>`;
     const raiz = main.firstElementChild;
@@ -297,15 +297,25 @@
     };
     pintarSelCarta();
     const abierta = () => ['ABIERTA', 'CUENTA'].includes(v.estado);
+    const ORDEN_CAT = ['ENTRANTES', 'PRINCIPAL', 'POSTRE', 'BEBIDAS', 'EVENTOS', 'ENVIOS', 'OTROS'];
+    const arribaDe = (c) => c.split(' / ')[0], enCat = (c) => !catSel || c === catSel || c.startsWith(catSel + ' / ');
     function pintarCats() {
-      if (catSel && !cat.categorias.some((c) => c.nombre === catSel)) catSel = '';
-      $('#ed-cats').innerHTML = `<button class="${!catSel ? 'on' : ''}" data-c="">Todo</button>` + cat.categorias.map((c) => `<button class="${c.nombre === catSel ? 'on' : ''}" data-c="${esc(c.nombre)}" ${c.color ? `style="--cc:${c.color}"` : ''}>${esc(c.nombre)}</button>`).join('');
-      $$('#ed-cats button').forEach((b) => (b.onclick = () => { catSel = b.dataset.c; localStorage.setItem('pos_cat', catSel); pintarCats(); pintarProds(); }));
+      if (catSel && !cat.categorias.some((c) => c.nombre === catSel || arribaDe(c.nombre) === catSel)) catSel = '';
+      const pos = (x) => { const i = ORDEN_CAT.indexOf(x); return i < 0 ? 99 : i; }, sel = catSel ? arribaDe(catSel) : '';
+      const tops = [...new Set(cat.categorias.map((c) => arribaDe(c.nombre)))].sort((x, y) => pos(x) - pos(y));
+      const subs = sel ? cat.categorias.filter((c) => c.nombre.startsWith(sel + ' / ')) : [];
+      const bot = (n, txt, on, color) => `<button class="${on ? 'on' : ''}" data-c="${esc(n)}" ${color ? `style="--cc:${color}"` : ''}>${esc(txt)}</button>`;
+      const col = (n) => (cat.categorias.find((c) => c.nombre === n) || {}).color;
+      $('#ed-cats').innerHTML = bot('', 'Todo', !catSel) + tops.map((n) => bot(n, n, n === sel, col(n))).join('');
+      $('#ed-subs').hidden = subs.length < 2;
+      $('#ed-subs').innerHTML = subs.length < 2 ? '' : bot(sel, 'Todas', catSel === sel) + subs.map((c) => bot(c.nombre, c.nombre.slice(sel.length + 3), c.nombre === catSel, c.color)).join('');
+      ['#ed-cats', '#ed-subs'].forEach((k) => { const c = $(k), on = $('.on', c); if (on) c.scrollLeft = on.offsetLeft - c.offsetLeft - 40; });
+      $$('#ed-cats button, #ed-subs button').forEach((b) => (b.onclick = () => { catSel = b.dataset.c; localStorage.setItem('pos_cat', catSel); pintarCats(); pintarProds(); }));
     }
     function pintarProds() {
       const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
       const q = norm(busca);
-      const lista = cat.productos.filter((p) => (q ? norm(p.nombre).includes(q) || p.codigo_barras === busca : !catSel || p.categoria === catSel)).slice(0, 300);
+      const lista = cat.productos.filter((p) => (q ? norm(p.nombre).includes(q) || p.codigo_barras === busca : enCat(p.categoria))).slice(0, 300);
       const color = new Map(cat.categorias.map((c) => [c.nombre, c.color]));
       $('#ed-prods').innerHTML = lista.length ? lista.map((p) => `<button class="ps-prod" data-p="${p.id}" ${color.get(p.categoria) ? `style="--cc:${color.get(p.categoria)}"` : ''}><span>${esc(p.nombre)}</span><b>${pesos(p.precio)}</b></button>`).join('')
         : `<p class="muted">${cat.productos.length ? 'Sin resultados.' : 'No hay productos con precio en esta sucursal. Cargalos en Configuración del POS → Precios.'}</p>`;

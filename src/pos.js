@@ -36,6 +36,7 @@ const cant = (v) => { const x = n(v); return Number.isInteger(x) ? String(x) : x
 module.exports = function registrarPos({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool }) {
   arca.usarPool(pool);
   // Ajustes por sucursal: producto_pos (IVA, estación, visible) y pos_categorias_suc (estación, orden, color, visible)
+  const hojaCat = (c) => (c && c.includes(' / ') ? c.slice(c.indexOf(' / ') + 3) : c); // "BEBIDAS / Tragos" → "Tragos"
   const JOIN_SUC = (k) => `LEFT JOIN producto_pos ppos ON ppos.producto_id = p.id AND ppos.sucursal_id = $${k} LEFT JOIN pos_categorias_suc pcs ON pcs.sucursal_id = $${k} AND pcs.categoria = p.categoria`;
   const EST_SQL = `COALESCE(ppos.estacion, NULLIF(p.pos_estacion, ''), pcs.estacion, CASE WHEN p.categoria ~* '(bebid|trago|cervez|vino|gin|c[oó]ctel|coctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)' THEN 'BARRA' ELSE 'COCINA' END)`;
   const IVA_SQL = 'COALESCE(ppos.iva, p.iva)';
@@ -1268,7 +1269,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const r = rows[0];
     if (!r || r.visible === false || r.visible === 'f' || r.carta_publica === false || r.carta_publica === 'f') fail(404, 'Carta no disponible');
     const cat = await leerCatalogo(suc, { canal: 'SALON' });
-    return { local: r.nombre, carta: cat.carta ? cat.carta.nombre : null, categorias: cat.categorias.map((c) => c.nombre), productos: cat.productos.map((p) => ({ nombre: p.nombre, descripcion: p.descripcion, categoria: p.categoria, precio: p.precio })) };
+    return { local: r.nombre, carta: cat.carta ? cat.carta.nombre : null, categorias: [...new Set(cat.categorias.map((c) => hojaCat(c.nombre)))], productos: cat.productos.map((p) => ({ nombre: p.nombre, descripcion: p.descripcion, categoria: hojaCat(p.categoria), precio: p.precio })) };
   }, { auth: false });
   route('GET', '/api/online/carta', async ({ url }) => {
     const { suc, local, cfg } = await localPublico(url.searchParams.get('l'));
@@ -1276,7 +1277,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     if (url.searchParams.get('m')) { const { rows } = await query('SELECT id, nombre, sector, forma FROM pos_mesas WHERE id = $1 AND sucursal_id = $2 AND activa', [toInt(url.searchParams.get('m')), suc]); if (rows[0]) mesa = { id: Number(rows[0].id), nombre: rows[0].nombre, sector: rows[0].sector, banqueta: rows[0].forma === 'BANQ' }; }
     const o = onlineCfg(cfg); delete o.auto;
     const cat = await leerCatalogo(suc, { canal: 'ONLINE' });
-    return { local, opciones: o, pagos: PAGOS, mesa, categorias: cat.categorias, productos: cat.productos.map(({ codigo_barras, iva, estacion, ...p }) => p) };
+    return { local, opciones: o, pagos: PAGOS, mesa, categorias: cat.categorias.map((c) => ({ ...c, nombre: hojaCat(c.nombre) })).filter((c, i, l) => l.findIndex((x) => x.nombre === c.nombre) === i), productos: cat.productos.map(({ codigo_barras, iva, estacion, ...p }) => ({ ...p, categoria: hojaCat(p.categoria) })) };
   }, { auth: false });
 
   async function avisarPersonal(suc, titulo, cuerpo, tag) {
