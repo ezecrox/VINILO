@@ -5088,7 +5088,11 @@
   const sucursalesLista = async () => (SUCS_CACHE = SUCS_CACHE || (await api('/api/sucursales').catch(() => [])).filter((s) => s.activo));
   const chipsSuc = (p, sucs) => (p.sucursales || []).map((id) => { const s = sucs.find((x) => x.id === id); return s ? `<span class="badge suc-chip ${/BAR/i.test(s.nombre) ? 'bar' : 'gal'}">${esc(s.nombre.replace(/^VINILO\s*/i, ''))}</span>` : ''; }).join(' ');
   VIEWS.productos = async (main) => {
-    const [productos, sucs] = await Promise.all([api('/api/productos?todos=1'), sucursalesLista()]);
+    const [productos, sucs, arbolCats] = await Promise.all([api('/api/productos?todos=1'), sucursalesLista(), api('/api/categorias?tipo=PRODUCTO').catch(() => ({ grupos: [], categorias: [] }))]);
+    // Categoría general (nivel superior) de cada categoría o "categoría / subcategoría"
+    const GRUPOS = arbolCats.grupos || [], SIN_GRU = 'SIN CLASIFICAR', gruDe = new Map();
+    arbolCats.categorias.forEach((c) => { gruDe.set(c.nombre, c.grupo); c.subs.forEach((x) => gruDe.set(`${c.nombre} / ${x.nombre}`, x.grupo || c.grupo)); });
+    const grupoDe = (p) => gruDe.get(p.categoria) || SIN_GRU;
     const sucsVis = S.user.sucursales ? sucs.filter((x) => S.user.sucursales.includes(x.id)) : sucs;
     main.innerHTML = `
       <h1>Productos e ingredientes</h1><p class="sub">Maestro de productos e ingredientes, categorías y alertas (vencimiento próximo, producto de cuidado, cadena de frío).</p>
@@ -5097,6 +5101,7 @@
       <div class="toolbar">
         <div class="grow"><label>Buscar</label><input id="pr-q" placeholder="Código, nombre o categoría…"></div>
         ${sucs.length ? `<div class="f"><label>Sucursal *</label><select id="pr-suc"><option value="">Elegí sucursal…</option>${sucsVis.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}<option value="ninguna">Sin sucursal (compartidos)</option><option value="todas">${S.user.sucursales ? 'Todas mis sucursales' : 'Todas las sucursales'}</option></select></div>` : ''}
+        <div class="f" id="pr-gru-f"><label>Categoría general</label><select id="pr-gru"><option value="">Todas</option>${[...GRUPOS, SIN_GRU].map((g) => `<option>${g}</option>`).join('')}</select></div>
         <div class="f"><label>Categoría *</label><select id="pr-cat"></select></div>
         <select id="pr-tipo" hidden><option value="PRODUCTO">Productos</option><option value="INGREDIENTE">Ingredientes</option></select>
         <div class="f"><label>Gestión de stock</label><select id="pr-gs"><option value="">Todos</option><option value="si">Con gestión de stock</option><option value="no">Solo maestro (sin gestión)</option><option value="prod">Con gestión de producción</option></select></div>
@@ -5112,12 +5117,14 @@
     const topCat = (c) => (c ? c.split(' / ')[0] : SIN_CAT);
     const subCat = (c) => (c && c.includes(' / ') ? c.slice(c.indexOf(' / ') + 3) : null);
     const tipoDe = (p) => p.tipo || 'PRODUCTO';
+    const enGru = (p) => $('#pr-tipo').value !== 'PRODUCTO' || !$('#pr-gru').value || grupoDe(p) === $('#pr-gru').value;
     let subSel = '';
     const pintarTabs = () => {
       const t = $('#pr-tipo').value, sf = $('#pr-suc') ? $('#pr-suc').value : 'todas', inac = $('#pr-inac').checked;
       $$('.pr-tabs [data-tipo]').forEach((b) => b.classList.toggle('on', b.dataset.tipo === t));
       const cu = (x) => productos.filter((p) => (inac || p.activo) && tipoDe(p) === x && (!sf || enSuc(p, sf))).length;
       $('#pr-nt-P').textContent = cu('PRODUCTO'); $('#pr-nt-I').textContent = cu('INGREDIENTE');
+      $('#pr-gru-f').hidden = t !== 'PRODUCTO';
       $('#pr-new').textContent = t === 'INGREDIENTE' ? '+ Nuevo ingrediente' : '+ Nuevo producto';
     };
     const armarCategorias = (keep) => {
@@ -5126,7 +5133,7 @@
       if (!sf) { sel.innerHTML = '<option value="">Primero elegí la sucursal</option>'; sel.disabled = true; return; }
       const inac = $('#pr-inac').checked;
       const cuenta = new Map();
-      productos.filter((p) => (inac || p.activo) && enSuc(p, sf) && tipoDe(p) === $('#pr-tipo').value).forEach((p) => { const c = topCat(p.categoria); cuenta.set(c, (cuenta.get(c) || 0) + 1); });
+      productos.filter((p) => (inac || p.activo) && enSuc(p, sf) && tipoDe(p) === $('#pr-tipo').value && enGru(p)).forEach((p) => { const c = topCat(p.categoria); cuenta.set(c, (cuenta.get(c) || 0) + 1); });
       const cats = [...cuenta.keys()].sort((a, b) => (a === SIN_CAT) - (b === SIN_CAT) || a.localeCompare(b, 'es'));
       const total = [...cuenta.values()].reduce((a, b) => a + b, 0);
       sel.disabled = false;
@@ -5157,37 +5164,42 @@
         const base = productos.filter((p) => (inac || p.activo) && enSuc(p, sfSel) && (!tipo0 || (p.tipo || 'PRODUCTO') === tipo0)
           && (!gs0 || (gs0 === 'prod' ? p.gestion_produccion : gs0 === 'si' ? p.gestion_stock : !p.gestion_stock))
           && (!al || (al === 'any' && tieneAlerta(p)) || (al === 'venc' && p.alerta_vencimiento) || (al === 'cuid' && p.alerta_cuidado) || (al === 'frio' && p.alerta_frio)));
-        const grupos = new Map();
-        base.forEach((p) => { const c = topCat(p.categoria); if (!grupos.has(c)) grupos.set(c, []); grupos.get(c).push(p); });
-        const cats = [...grupos.keys()].sort((a, b) => (a === SIN_CAT) - (b === SIN_CAT) || a.localeCompare(b, 'es'));
+        const agrupar = (ls) => { const m = new Map(); ls.forEach((p) => { const c = topCat(p.categoria); if (!m.has(c)) m.set(c, []); m.get(c).push(p); }); return m; };
+        const ordenar = (m) => [...m.keys()].sort((a, b) => (a === SIN_CAT) - (b === SIN_CAT) || a.localeCompare(b, 'es'));
+        const conGru = tipo0 === 'PRODUCTO' && GRUPOS.length > 0, gSel = conGru ? $('#pr-gru').value : '';
+        const visibles = base.filter(enGru), grupos = agrupar(visibles), cats = ordenar(grupos);
+        const cuantos = (g) => base.filter((p) => grupoDe(p) === g).length;
         const nomSuc = ($('#pr-suc').selectedOptions[0] || {}).textContent || '';
-        const tarjeta = (c, lista) => {
+        const tarjeta = (c, lista, g) => {
           const nom = c === '*' ? 'Todas las categorías' : c === SIN_CAT ? 'Sin categoría' : c;
           const gst = lista.filter((p) => p.gestion_stock).length, ale = lista.filter(tieneAlerta).length;
           const subs = [...new Set(lista.map((p) => subCat(p.categoria)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
           const muestra = subs.length ? subs.slice(0, 4).map(esc).join(' · ') + (subs.length > 4 ? '…' : '') : lista.slice(0, 3).map((p) => esc(p.nombre)).join(' · ') + (lista.length > 3 ? '…' : '');
           const pal = tipo0 === 'INGREDIENTE' ? ['ingrediente', 'ingredientes'] : ['producto', 'productos'];
-          return `<button class="pr-card pr-cat ${c === '*' ? 'todas' : ''}" data-cat="${esc(c)}"><span class="pr-ini">${c === '*' ? '∑' : esc((nom.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/) || ['?'])[0].toUpperCase())}</span>
+          return `<button class="pr-card pr-cat ${c === '*' ? 'todas' : ''}" data-cat="${esc(c)}" ${g ? `data-g="${esc(g)}"` : ''}><span class="pr-ini">${c === '*' ? '∑' : esc((nom.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/) || ['?'])[0].toUpperCase())}</span>
             <span class="pr-cuerpo"><b>${esc(nom)}</b><small>${fmtN(lista.length)} ${pal[lista.length === 1 ? 0 : 1]}${c !== '*' && subs.length ? ` · ${subs.length} ${subs.length === 1 ? 'subcategoría' : 'subcategorías'}` : ''}</small>
             ${c !== '*' && muestra ? `<em>${muestra}</em>` : ''}
             <span class="pr-chips">${gst ? `<i>📦 ${fmtN(gst)} con stock</i>` : ''}${ale ? `<i class="al">⚠ ${fmtN(ale)}</i>` : ''}</span></span></button>`;
         };
         $('#pr-tbl').innerHTML = `<div class="pr-cab"><h2 class="pr-tit">${esc(nomSuc)} · ${fmtN(cats.length)} categorías</h2><button class="btn ghost sm" id="pr-otra-suc">Cambiar sucursal</button></div>
-          ${cats.length ? `<div class="pr-cards">${tarjeta('*', base)}${cats.map((c) => tarjeta(c, grupos.get(c))).join('')}</div>` : '<div class="card empty">No hay productos con esos filtros.</div>'}`;
-        $$('[data-cat]').forEach((b) => (b.onclick = () => { $('#pr-cat').value = b.dataset.cat; subSel = ''; pintar(); window.scrollTo({ top: $('#pr-tbl').offsetTop - 80, behavior: 'smooth' }); }));
+          ${conGru ? `<div class="pr-subs pr-grus"><button data-gru="" class="${gSel ? '' : 'on'}">Todas <i>${base.length}</i></button>${[...GRUPOS, SIN_GRU].filter((g) => g !== SIN_GRU || cuantos(g)).map((g) => `<button data-gru="${g}" class="${gSel === g ? 'on' : ''}">${g} <i>${cuantos(g)}</i></button>`).join('')}</div>` : ''}
+          ${cats.length ? (conGru ? `<div class="pr-cards">${tarjeta('*', visibles, gSel)}</div>${[...GRUPOS, SIN_GRU].filter((g) => !gSel || g === gSel).map((g) => { const m = agrupar(visibles.filter((p) => grupoDe(p) === g)); return m.size ? `<h3 class="pr-gru-t">${g}</h3><div class="pr-cards">${ordenar(m).map((c) => tarjeta(c, m.get(c), g)).join('')}</div>` : ''; }).join('')}`
+            : `<div class="pr-cards">${tarjeta('*', visibles)}${cats.map((c) => tarjeta(c, grupos.get(c))).join('')}</div>`) : '<div class="card empty">No hay productos con esos filtros.</div>'}`;
+        $$('[data-gru]').forEach((b) => (b.onclick = () => { $('#pr-gru').value = b.dataset.gru; armarCategorias(''); pintar(); }));
+        $$('[data-cat]').forEach((b) => (b.onclick = () => { if (b.dataset.g) { $('#pr-gru').value = b.dataset.g; armarCategorias(''); } $('#pr-cat').value = b.dataset.cat; subSel = ''; pintar(); window.scrollTo({ top: $('#pr-tbl').offsetTop - 80, behavior: 'smooth' }); }));
         $('#pr-otra-suc').onclick = () => { $('#pr-suc').value = ''; armarCategorias(''); pintar(); };
         return;
       }
       const cat = $('#pr-cat').value || '*';
       const gs = $('#pr-gs').value, tipo = $('#pr-tipo').value;
       const enCat = productos.filter((p) => (inac || p.activo) && enSuc(p, sfSel) && (q && !$('#pr-cat').value ? true : tipoDe(p) === tipo)
-        && (cat === '*' || topCat(p.categoria) === cat));
+        && (cat === '*' || topCat(p.categoria) === cat) && (q && !$('#pr-cat').value ? true : enGru(p)));
       const subsCat = cat !== '*' && cat !== SIN_CAT ? [...new Set(enCat.map((p) => subCat(p.categoria) || SIN_CAT))].sort((a, b) => (a === SIN_CAT) - (b === SIN_CAT) || a.localeCompare(b, 'es')) : [];
       if (subSel && !subsCat.includes(subSel)) subSel = '';
       const rows = enCat.filter((p) => (!subSel || (subCat(p.categoria) || SIN_CAT) === subSel) && (!gs || (gs === 'prod' ? p.gestion_produccion : gs === 'si' ? p.gestion_stock : !p.gestion_stock))
         && (!q || `${p.codigo} ${p.nombre} ${p.categoria || ''} ${p.descripcion || ''}`.toLowerCase().includes(q))
         && (!al || (al === 'any' && tieneAlerta(p)) || (al === 'venc' && p.alerta_vencimiento) || (al === 'cuid' && p.alerta_cuidado) || (al === 'frio' && p.alerta_frio)));
-      const nomCat = cat === '*' ? (q && !$('#pr-cat').value ? `Resultados de “${esc($('#pr-q').value.trim())}”` : 'Todas las categorías') : cat === SIN_CAT ? 'Sin categoría' : esc(cat);
+      const nomCat = cat === '*' ? (q && !$('#pr-cat').value ? `Resultados de “${esc($('#pr-q').value.trim())}”` : tipo === 'PRODUCTO' && $('#pr-gru').value ? `Todo ${esc($('#pr-gru').value)}` : 'Todas las categorías') : cat === SIN_CAT ? 'Sin categoría' : esc(cat);
       const chipsSub = subsCat.length > 1 || (subsCat.length === 1 && subsCat[0] !== SIN_CAT) ? `<div class="pr-subs"><button data-sub="" class="${subSel ? '' : 'on'}">Todas <i>${enCat.length}</i></button>${subsCat.map((x) => `<button data-sub="${esc(x)}" class="${subSel === x ? 'on' : ''}">${x === SIN_CAT ? 'Sin subcategoría' : esc(x)} <i>${enCat.filter((p) => (subCat(p.categoria) || SIN_CAT) === x).length}</i></button>`).join('')}</div>` : '';
       const volverCat = `<div class="pr-cab"><button class="btn ghost sm" id="pr-volver">← Categorías</button><h2 class="pr-tit">${nomCat}</h2></div>${chipsSub}`;
       $('#pr-tbl').innerHTML = volverCat + (rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Unidad</th><th>Stock</th><th>Alertas</th><th>Nota</th><th></th></tr></thead><tbody>
@@ -5214,7 +5226,7 @@
       $$('[data-ed]').forEach((b) => b.addEventListener('click', () => editarProducto(productos.find((p) => p.id == b.dataset.ed))));
     };
     ['#pr-q', '#pr-al', '#pr-cat', '#pr-gs', '#pr-tipo'].forEach((s) => $(s) && $(s).addEventListener('input', pintar));
-    ['#pr-suc', '#pr-inac'].forEach((s) => $(s) && $(s).addEventListener('input', () => { armarCategorias($('#pr-cat').value); pintar(); }));
+    ['#pr-suc', '#pr-inac', '#pr-gru'].forEach((s) => $(s) && $(s).addEventListener('input', () => { armarCategorias($('#pr-cat').value); pintar(); }));
     $$('.pr-tabs [data-tipo]').forEach((b) => (b.onclick = () => { $('#pr-tipo').value = b.dataset.tipo; subSel = ''; armarCategorias(''); pintar(); }));
     if ($('#pr-cats')) $('#pr-cats').onclick = () => gestorCategorias($('#pr-tipo').value, () => router());
     $('#pr-new').onclick = () => editarProducto(null, { tipo: $('#pr-tipo').value, categoria: $('#pr-cat').value && $('#pr-cat').value !== '*' && $('#pr-cat').value !== SIN_CAT ? $('#pr-cat').value + (subSel && subSel !== SIN_CAT ? ' / ' + subSel : '') : '' });
@@ -6082,7 +6094,8 @@
     const m = modal('<p class="muted">Cargando…</p>', { wide: true });
     const cerrar = () => { closeModal(); if (cambio && alCerrar) alCerrar(); };
     async function pintar() {
-      const { categorias: cs } = await api(`/api/categorias?tipo=${tipo}`);
+      const { categorias: cs, grupos: GR = [] } = await api(`/api/categorias?tipo=${tipo}`);
+      const selGru = (v, vacio, extra = '') => (GR.length ? `<select name="grupo" aria-label="Categoría general" ${extra}><option value="">${vacio}</option>${GR.map((g) => `<option ${g === v ? 'selected' : ''}>${g}</option>`).join('')}</select>` : '');
       const pal = tipo === 'INGREDIENTE' ? 'ingredientes' : 'productos';
       const fila = (c, padre) => {
         const ed = abierto === c.id;
@@ -6090,27 +6103,29 @@
         if (ed) {
           return `<form class="gc-fila gc-ed ${padre ? 'sub' : ''}" data-id="${c.id}">
             <input name="nombre" value="${esc(c.nombre)}" maxlength="60" required aria-label="Nombre">
+            ${selGru(c.grupo, padre ? `Como ${esc(padre.nombre)}` : 'Sin clasificar')}
             ${padre ? `<select name="padre_id" aria-label="Categoría">${cs.map((x) => `<option value="${x.id}" ${x.id === padre.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}<option value="">— Pasar a categoría principal —</option></select>` : ''}
             ${tipo === 'PRODUCTO' ? `<label class="gc-o">Costo objetivo <input name="objetivo_costo" type="number" min="1" max="99" step="0.5" value="${c.objetivo_costo ?? ''}" placeholder="${padre ? 'el de la categoría' : 'el general'}"> %</label>` : ''}
             <span class="spacer"></span><button type="button" class="btn ghost sm" data-cancel>Cancelar</button><button class="btn sm">Guardar</button></form>`;
         }
-        return `<div class="gc-fila ${padre ? 'sub' : ''}"><span class="gc-nom">${padre ? '↳ ' : ''}<b>${esc(c.nombre)}</b> <span class="muted">${fmtN(padre ? c.productos : c.total)} ${pal}</span></span>${objetivo}
+        return `<div class="gc-fila ${padre ? 'sub' : ''}"><span class="gc-nom">${padre ? '↳ ' : ''}<b>${esc(c.nombre)}</b> <span class="muted">${fmtN(padre ? c.productos : c.total)} ${pal}</span>${padre && c.grupo && c.grupo !== padre.grupo ? ` <span class="badge">${c.grupo}</span>` : ''}</span>${objetivo}
           <span class="spacer"></span>${!padre ? `<button class="btn ghost sm" data-addsub="${c.id}">+ Subcategoría</button>` : ''}<button class="btn ghost sm" data-ed="${c.id}">Editar</button><button class="btn ghost sm" data-del="${c.id}" title="Borrar">🗑</button></div>`;
       };
       m.innerHTML = `<h2>Categorías de ${pal}</h2>
-        <p class="sub" style="margin-top:-4px">Dos niveles: categoría y subcategoría. Al renombrar o mover, los ${pal} pasan solos.${tipo === 'PRODUCTO' ? ' El costo objetivo se usa en Costos (si una subcategoría no tiene, toma el de su categoría y si no, el general).' : ''}</p>
-        <form class="gc-nueva" id="gc-nueva"><input name="nombre" placeholder="Nueva categoría…" maxlength="60" required><button class="btn sm">+ Agregar</button></form>
-        <div class="gc-lista">${cs.length ? cs.map((c) => `<div class="gc-grupo">${fila(c)}${c.subs.map((x) => fila(x, c)).join('')}
+        <p class="sub" style="margin-top:-4px">${GR.length ? 'Tres niveles: categoría general, categoría y subcategoría. Con Editar elegís a qué categoría general pertenece cada una.' : 'Dos niveles: categoría y subcategoría.'} Al renombrar o mover, los ${pal} pasan solos.${tipo === 'PRODUCTO' ? ' El costo objetivo se usa en Costos (si una subcategoría no tiene, toma el de su categoría y si no, el general).' : ''}</p>
+        <form class="gc-nueva" id="gc-nueva"><input name="nombre" placeholder="Nueva categoría…" maxlength="60" required>${selGru('', 'Categoría general…', 'required')}<button class="btn sm">+ Agregar</button></form>
+        <div class="gc-lista">${cs.length ? (GR.length ? [...GR, null].flatMap((g) => cs.filter((c) => (c.grupo || null) === g).map((c, i) => ({ c, t: i ? '' : `<h3 class="pr-gru-t">${g || 'SIN CLASIFICAR'}</h3>` }))) : cs.map((c) => ({ c, t: '' }))).map(({ c, t }) => `${t}<div class="gc-grupo">${fila(c)}${c.subs.map((x) => fila(x, c)).join('')}
           ${abierto === `n${c.id}` ? `<form class="gc-fila gc-ed sub" data-nuevasub="${c.id}"><input name="nombre" placeholder="Nombre de la subcategoría" maxlength="60" required autofocus><span class="spacer"></span><button type="button" class="btn ghost sm" data-cancel>Cancelar</button><button class="btn sm">Agregar</button></form>` : ''}</div>`).join('') : '<p class="muted">Todavía no hay categorías.</p>'}</div>
         <div class="form-actions"><button class="btn" id="gc-listo">Listo</button></div>`;
       $('#gc-listo', m).onclick = cerrar;
-      $('#gc-nueva', m).onsubmit = async (e) => { e.preventDefault(); try { await api('/api/categorias', { method: 'POST', body: { tipo, nombre: e.target.nombre.value } }); cambio = true; toast('Categoría creada'); pintar(); } catch (err) { toast(err.message, true); } };
+      $('#gc-nueva', m).onsubmit = async (e) => { e.preventDefault(); try { await api('/api/categorias', { method: 'POST', body: { tipo, nombre: e.target.nombre.value, grupo: e.target.grupo ? e.target.grupo.value : undefined } }); cambio = true; toast('Categoría creada'); pintar(); } catch (err) { toast(err.message, true); } };
       $$('[data-ed]', m).forEach((b) => (b.onclick = () => { abierto = Number(b.dataset.ed); pintar(); }));
       $$('[data-addsub]', m).forEach((b) => (b.onclick = () => { abierto = `n${b.dataset.addsub}`; pintar(); }));
       $$('[data-cancel]', m).forEach((b) => (b.onclick = () => { abierto = null; pintar(); }));
       $$('form[data-id]', m).forEach((f) => (f.onsubmit = async (e) => {
         e.preventDefault();
         const body = { nombre: f.nombre.value };
+        if (f.grupo) body.grupo = f.grupo.value;
         if (f.padre_id) body.padre_id = f.padre_id.value ? Number(f.padre_id.value) : null;
         if (f.objetivo_costo) body.objetivo_costo = f.objetivo_costo.value;
         try { const r = await api(`/api/categorias/${f.dataset.id}`, { method: 'PUT', body }); cambio = true; abierto = null; toast(r.productos ? `Guardado · ${r.productos} ${pal} actualizados` : 'Guardado'); pintar(); } catch (err) { toast(err.message, true); }
@@ -6195,7 +6210,12 @@
       const t = fp.tipo.value, cs = await arbol(t);
       const cat = texto ? texto.split(SEPC)[0] : '', sub = texto && texto.includes(SEPC) ? texto.slice(texto.indexOf(SEPC) + 3) : '';
       const nombres = cs.map((c) => c.nombre);
-      fp.cat.innerHTML = '<option value="">Sin categoría</option>' + nombres.map((x) => `<option ${x === cat ? 'selected' : ''}>${esc(x)}</option>`).join('') + (cat && !nombres.includes(cat) ? `<option selected>${esc(cat)}</option>` : '');
+      fp.cat.innerHTML = '<option value="">Sin categoría</option>' + (() => {
+        const op = (x) => `<option ${x.nombre === cat ? 'selected' : ''}>${esc(x.nombre)}</option>`;
+        if (t !== 'PRODUCTO') return cs.map(op).join('');
+        const gs = ['ENTRANTES', 'PRINCIPAL', 'POSTRE', 'BEBIDAS', 'EVENTOS', 'ENVIOS', 'OTROS', null];
+        return gs.map((g) => { const l = cs.filter((c) => (c.grupo || null) === g); return l.length ? `<optgroup label="${g || 'SIN CLASIFICAR'}">${l.map(op).join('')}</optgroup>` : ''; }).join('');
+      })() + (cat && !nombres.includes(cat) ? `<option selected>${esc(cat)}</option>` : '');
       const llenarSubs = (sv) => {
         const c = cs.find((x) => x.nombre === fp.cat.value), subs = c ? c.subs.map((x) => x.nombre) : [];
         fp.sub.innerHTML = `<option value="">${subs.length ? 'Sin subcategoría' : '—'}</option>` + subs.map((x) => `<option ${x === sv ? 'selected' : ''}>${esc(x)}</option>`).join('') + (sv && !subs.includes(sv) ? `<option selected>${esc(sv)}</option>` : '');

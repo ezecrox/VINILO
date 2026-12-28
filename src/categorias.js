@@ -3,6 +3,8 @@
 // el POS, los filtros y los reportes; esta tabla ordena ese texto y permite renombrar, mover y borrar.
 const TIPOS = ['PRODUCTO', 'INGREDIENTE'];
 const SEP = ' / ';
+// Categoría general (nivel superior), solo para productos: ordena las categorías; no cambia el texto que guarda el producto
+const GRUPOS = ['ENTRANTES', 'PRINCIPAL', 'POSTRE', 'BEBIDAS', 'EVENTOS', 'ENVIOS', 'OTROS'];
 
 function partir(texto) {
   const t = String(texto || '').trim();
@@ -14,6 +16,8 @@ const ruta = (cat, sub) => (sub ? `${cat}${SEP}${sub}` : cat).slice(0, 80);
 
 module.exports = function categorias({ route, query, tx, fail, permitir, toInt, str }) {
   const tipoOk = (t) => (TIPOS.includes(String(t || '').toUpperCase()) ? String(t).toUpperCase() : 'PRODUCTO');
+
+  const grupoOk = (tipo, g) => { if (tipo !== 'PRODUCTO' || g == null || g === '') return null; const x = String(g).toUpperCase(); if (!GRUPOS.includes(x)) fail(400, 'Categoría general inválida'); return x; };
 
   // Toda categoría usada por algún producto existe en la tabla 
   async function sincronizar(db = { query }) {
@@ -35,14 +39,14 @@ module.exports = function categorias({ route, query, tx, fail, permitir, toInt, 
   }
   async function arbol(tipo) {
     await sincronizar();
-    const { rows } = await query('SELECT id, tipo, nombre, padre_id, orden, objetivo_costo FROM categorias WHERE tipo = $1 ORDER BY orden, lower(nombre)', [tipo]);
+    const { rows } = await query('SELECT id, tipo, nombre, padre_id, orden, objetivo_costo, grupo FROM categorias WHERE tipo = $1 ORDER BY orden, lower(nombre)', [tipo]);
     const { rows: cuenta } = await query('SELECT categoria, count(*)::int AS n, count(*) FILTER (WHERE activo)::int AS activos FROM productos WHERE COALESCE(tipo, \'PRODUCTO\') = $1 AND categoria IS NOT NULL GROUP BY categoria', [tipo]);
     const nPor = new Map(cuenta.map((c) => [c.categoria, Number(c.activos)]));
-    const padres = rows.filter((r) => !r.padre_id).map((r) => ({ id: Number(r.id), nombre: r.nombre, orden: Number(r.orden), objetivo_costo: r.objetivo_costo == null ? null : Number(r.objetivo_costo), productos: nPor.get(r.nombre) || 0, subs: [] }));
+    const padres = rows.filter((r) => !r.padre_id).map((r) => ({ id: Number(r.id), nombre: r.nombre, orden: Number(r.orden), grupo: r.grupo || null, objetivo_costo: r.objetivo_costo == null ? null : Number(r.objetivo_costo), productos: nPor.get(r.nombre) || 0, subs: [] }));
     const porId = new Map(padres.map((p) => [p.id, p]));
     for (const r of rows.filter((x) => x.padre_id)) {
       const p = porId.get(Number(r.padre_id)); if (!p) continue;
-      p.subs.push({ id: Number(r.id), nombre: r.nombre, orden: Number(r.orden), objetivo_costo: r.objetivo_costo == null ? null : Number(r.objetivo_costo), productos: nPor.get(ruta(p.nombre, r.nombre)) || 0 });
+      p.subs.push({ id: Number(r.id), nombre: r.nombre, orden: Number(r.orden), grupo: r.grupo || null, objetivo_costo: r.objetivo_costo == null ? null : Number(r.objetivo_costo), productos: nPor.get(ruta(p.nombre, r.nombre)) || 0 });
     }
     padres.forEach((p) => { p.total = p.productos + p.subs.reduce((a, s) => a + s.productos, 0); });
     return padres;
@@ -70,7 +74,7 @@ module.exports = function categorias({ route, query, tx, fail, permitir, toInt, 
   route('GET', '/api/categorias', async ({ user, url }) => {
     permitir(user, 'verProductos');
     const tipo = tipoOk(url.searchParams.get('tipo'));
-    return { tipo, categorias: await arbol(tipo) };
+    return { tipo, grupos: tipo === 'PRODUCTO' ? GRUPOS : [], categorias: await arbol(tipo) };
   });
 
   route('POST', '/api/categorias', async ({ user, body }) => {
@@ -84,7 +88,7 @@ module.exports = function categorias({ route, query, tx, fail, permitir, toInt, 
     if (rows.length) fail(409, 'Ya existe una categoría con ese nombre');
     const obj = body.objetivo_costo === '' || body.objetivo_costo == null ? null : Number(body.objetivo_costo);
     await query('DELETE FROM categoria_alias WHERE tipo = $1 AND de = $2', [tipo, padre ? ruta(padre.nombre, nombre) : nombre]);
-    const { rows: n } = await query('INSERT INTO categorias (tipo, nombre, padre_id, objetivo_costo) VALUES ($1,$2,$3,$4) RETURNING id', [tipo, nombre, padre ? padre.id : null, Number.isFinite(obj) ? obj : null]);
+    const { rows: n } = await query('INSERT INTO categorias (tipo, nombre, padre_id, objetivo_costo, grupo) VALUES ($1,$2,$3,$4,$5) RETURNING id', [tipo, nombre, padre ? padre.id : null, Number.isFinite(obj) ? obj : null, grupoOk(tipo, body.grupo)]);
     return { id: Number(n[0].id) };
   });
 
@@ -94,7 +98,7 @@ module.exports = function categorias({ route, query, tx, fail, permitir, toInt, 
       const c = await leer(db, toInt(params.id));
       const nombre = body.nombre === undefined ? c.nombre : str(body.nombre, 60);
       if (!nombre) fail(400, 'Poné el nombre de la categoría');
-      if (nombre.includes('/')) fail(400, 'El nombre no puede tener "/"');
+      if (nombre !== c.nombre && nombre.includes('/')) fail(400, 'El nombre no puede tener "/"');
       // Mover: una subcategoría puede pasar a otra categoría o volverse categoría principal
       let padreId = c.padre_id;
       if (body.padre_id !== undefined) {
@@ -113,7 +117,8 @@ module.exports = function categorias({ route, query, tx, fail, permitir, toInt, 
       const obj = body.objetivo_costo === undefined ? c.objetivo_costo : (body.objetivo_costo === '' || body.objetivo_costo == null ? null : Number(body.objetivo_costo));
       if (obj != null && !(Number(obj) > 0 && Number(obj) < 100)) fail(400, 'El costo objetivo va entre 1 y 99 %');
       const orden = body.orden === undefined ? c.orden : (toInt(body.orden) || 100);
-      await db.query('UPDATE categorias SET nombre = $2, padre_id = $3, objetivo_costo = $4, orden = $5 WHERE id = $1', [c.id, nombre, padreId, obj, orden]);
+      const grupo = body.grupo === undefined ? c.grupo : grupoOk(c.tipo, body.grupo);
+      await db.query('UPDATE categorias SET nombre = $2, padre_id = $3, objetivo_costo = $4, orden = $5, grupo = $6 WHERE id = $1', [c.id, nombre, padreId, obj, orden, grupo]);
       // Textos de los productos
       let padreNombre = null;
       if (padreId) { const { rows } = await db.query('SELECT nombre FROM categorias WHERE id = $1', [padreId]); padreNombre = rows[0].nombre; }

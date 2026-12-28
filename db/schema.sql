@@ -2049,3 +2049,23 @@ CREATE OR REPLACE VIEW ventas_cobros AS
   UNION ALL SELECT i.fecha, i.sucursal_id, i.tipo::varchar, i.monto::numeric, i.cobros FROM ventas_imp_cobros i WHERE NOT EXISTS (SELECT 1 FROM app a WHERE a.fecha = i.fecha AND a.sucursal_id = i.sucursal_id);
 -- Consumos del personal descontados del sueldo: saldan la cuenta corriente del empleado
 ALTER TABLE pos_cc_movs ADD COLUMN IF NOT EXISTS liquidacion_id INT REFERENCES liquidaciones(id) ON DELETE CASCADE;
+
+-- Categoría general (nivel superior) de las categorías de productos. Las subcategorías heredan la de su categoría, salvo que tengan una propia.
+ALTER TABLE categorias ADD COLUMN IF NOT EXISTS grupo VARCHAR(20);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_config WHERE clave = 'mig_categorias_grupo') AND EXISTS (SELECT 1 FROM categorias WHERE tipo = 'PRODUCTO') THEN
+    INSERT INTO categorias (tipo, nombre) SELECT DISTINCT 'PRODUCTO', categoria FROM productos WHERE tipo = 'PRODUCTO' AND lower(categoria) = 'dia junin' ON CONFLICT DO NOTHING;
+    UPDATE categorias SET grupo = CASE
+        WHEN lower(nombre) IN ('entrantes', 'picoteo', 'papas', 'empanadas', 'ensaladas') THEN 'ENTRANTES'
+        WHEN lower(nombre) IN ('platos principales', 'pizzas', 'hamburguesas', 'crispys', 'sandwiches', 'panchos') THEN 'PRINCIPAL'
+        WHEN lower(nombre) = 'postres' THEN 'POSTRE'
+        WHEN lower(nombre) IN ('bebidas', 'bebidas sin alcohol', 'café', 'cervezas en canilla', 'tragos', 'vinos', 'vinos seleccionados - cava de vinilo') THEN 'BEBIDAS'
+        WHEN lower(nombre) IN ('eventos', 'dia junin') THEN 'EVENTOS'
+        WHEN lower(nombre) = 'pedidos ya' THEN 'ENVIOS'
+        ELSE 'OTROS' END
+      WHERE tipo = 'PRODUCTO' AND padre_id IS NULL AND grupo IS NULL;
+    UPDATE categorias SET grupo = CASE WHEN lower(nombre) IN ('envios', '1pedidos ya') THEN 'ENVIOS' ELSE 'ENTRANTES' END
+      WHERE tipo = 'PRODUCTO' AND padre_id IS NOT NULL AND grupo IS NULL AND lower(nombre) IN ('envios', '1pedidos ya', 'pinxos', 'montaditos');
+    INSERT INTO app_config (clave, valor) VALUES ('mig_categorias_grupo', '1');
+  END IF;
+END $$;
