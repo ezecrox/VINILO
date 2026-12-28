@@ -86,8 +86,8 @@ module.exports = function registrarConteos({ route, query, tx, fail, permitir, p
     const c = await cargar(idPos(params.id), user);
     if (c.estado !== 'EN_CURSO') fail(409, 'El conteo ya está cerrado');
     const pid = idPos(body.producto_id);
-    const cant = toInt(body.cantidad);
-    if (!Number.isInteger(cant) || cant < 0 || cant > 1000000) fail(400, 'La cantidad debe ser un número entero de 0 en adelante');
+    const cant = require('./cantidad').toCant(body.cantidad);
+    if (!Number.isFinite(cant) || cant < 0 || cant > 1000000) fail(400, 'La cantidad debe ser un número de 0 en adelante');
     const { rows: p } = await query('SELECT id, nombre, gestion_stock FROM productos WHERE id = $1', [pid]);
     if (!p[0]) fail(400, 'Producto inexistente');
     if (!isTrue(p[0].gestion_stock)) fail(400, `"${p[0].nombre}" no tiene gestión de stock`);
@@ -136,7 +136,7 @@ module.exports = function registrarConteos({ route, query, tx, fail, permitir, p
         if (!/no produce cambios/.test(e.message)) throw e; // todo coincidía: se cierra igual, sin movimiento
       }
       await client.query("UPDATE conteos SET estado = 'APLICADO', cerrado_por = $2, cerrado_en = now(), no_contados = $3, movimiento_id = $4 WHERE id = $1", [id, user.id, noContados, movId]);
-      const { rows: d } = movId ? await client.query('SELECT count(*)::int AS n, coalesce(sum(cantidad),0)::int AS neto FROM movimiento_items WHERE movimiento_id = $1', [movId]) : { rows: [{ n: 0, neto: 0 }] };
+      const { rows: d } = movId ? await client.query('SELECT count(*)::int AS n, coalesce(sum(cantidad),0)::float8 AS neto FROM movimiento_items WHERE movimiento_id = $1', [movId]) : { rows: [{ n: 0, neto: 0 }] };
       return { ok: true, movimiento_id: movId, productos_ajustados: Number(d[0].n), diferencia_neta: Number(d[0].neto) };
     });
   });

@@ -389,9 +389,8 @@ module.exports = function registrarGastos({ route, query, tx, fail, permitir, to
         const S = new Map(st.map((s) => [Number(s.producto_id), Number(s.cantidad)]));
         for (const a of paraStock) {
           if (!a.p.gs) { alerta(`"${a.p.nombre}" no lleva control de stock: solo se actualiza el costo.`); continue; }
-          const entra = Math.round(a.stock);
-          if (!entra) { alerta(`"${a.p.nombre}": ${String(a.stock).replace('.', ',')} ${a.p.unidad} es menos de una unidad y el stock va en enteros, así que no suma.`, 'alto'); continue; }
-          if (Math.abs(entra - a.stock) > 0.001) alerta(`"${a.p.nombre}": el stock va en enteros, ${String(a.stock).replace('.', ',')} ${a.p.unidad} entra como ${entra}. El costo se calcula con la cantidad exacta.`);
+          const entra = r3(a.stock);
+          if (!entra) continue;
           const antes = S.get(a.p.id) || 0;
           stock.push({ key: a.p.id, producto: a.p.nombre, unidad: a.p.unidad, antes, suma: entra, despues: antes + entra });
         }
@@ -480,7 +479,7 @@ module.exports = function registrarGastos({ route, query, tx, fail, permitir, to
         for (const [i, it] of plan.items.entries()) {
           const s = it.key != null && it.va_stock ? entro.get(it.key) : null;
           await db.query('INSERT INTO gasto_items (gasto_id, orden, detalle, producto_id, creado, cantidad_comp, factor, cantidad, importe) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-            [id, i, it.detalle, it.key == null ? null : pid(it.key), it.accion === 'CREAR', it.cantidad_comp, it.factor, s ? Math.round(it.real) : null, it.importe]);
+            [id, i, it.detalle, it.key == null ? null : pid(it.key), it.accion === 'CREAR', it.cantidad_comp, it.factor, s ? r3(it.real) : null, it.importe]);
           // se acuerda para la próxima compra a este proveedor
           const texto = normNombre(it.detalle).slice(0, 200);
           if (texto && body.con_stock !== false && g.tipo !== 'NC') await db.query(`INSERT INTO gasto_equivalencias (prov_id, texto, producto_id, factor) VALUES ($1,$2,$3,$4)

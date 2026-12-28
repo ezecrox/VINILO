@@ -91,7 +91,7 @@ module.exports = function crearDatos({ query, user, calcularTareas, sqlAlm, sqlP
     let almId = null;
     if (almacen) { const a = await detectarAlmacen(almacen); if (a) almId = a.id; }
     const { rows } = await query(
-      `SELECT a.nombre AS almacen, pr.nombre AS producto, m.minimo, coalesce(s.cantidad,0)::int AS cantidad
+      `SELECT a.nombre AS almacen, pr.nombre AS producto, m.minimo, coalesce(s.cantidad,0)::float8 AS cantidad
        FROM stock_minimos m JOIN productos pr ON pr.id = m.producto_id AND pr.activo AND pr.gestion_stock JOIN almacenes a ON a.id = m.almacen_id AND a.activo
        LEFT JOIN stock s ON s.almacen_id = m.almacen_id AND s.producto_id = m.producto_id
        WHERE coalesce(s.cantidad,0) < m.minimo ${sqlAlm(user, 'm.almacen_id')} ${sqlProdSuc(user, 'pr.id')} ${almId ? `AND m.almacen_id = ${Number(almId)}` : ''}
@@ -111,7 +111,7 @@ module.exports = function crearDatos({ query, user, calcularTareas, sqlAlm, sqlP
     const d = Math.min(Math.max(Number(dias) || 15, 1), 120);
     const { rows } = await query(
       `SELECT pr.nombre, pr.fecha_vencimiento, (pr.fecha_vencimiento - CURRENT_DATE) AS dias,
-              (SELECT coalesce(sum(cantidad),0)::int FROM stock s WHERE s.producto_id = pr.id ${sqlAlm(user, 's.almacen_id')}) AS total
+              (SELECT coalesce(sum(cantidad),0)::float8 FROM stock s WHERE s.producto_id = pr.id ${sqlAlm(user, 's.almacen_id')}) AS total
        FROM productos pr WHERE pr.activo AND pr.gestion_stock AND pr.alerta_vencimiento AND pr.fecha_vencimiento IS NOT NULL AND pr.fecha_vencimiento <= CURRENT_DATE + ${d} ${sqlProdSuc(user, 'pr.id')}
        ORDER BY pr.fecha_vencimiento`);
     return { dias: d, productos: rows.map((r) => ({ producto: r.nombre, vence: String(r.fecha_vencimiento).slice(0, 10), dias: Number(r.dias), stock: Number(r.total) })) };
@@ -122,7 +122,7 @@ module.exports = function crearDatos({ query, user, calcularTareas, sqlAlm, sqlP
     const est = estado && ['BORRADOR', 'CONFIRMADA', 'PARCIAL', 'RECIBIDA', 'CERRADA', 'ANULADA'].includes(String(estado).toUpperCase()) ? String(estado).toUpperCase() : null;
     const { rows } = await query(
       `SELECT oc.id, oc.estado, oc.fecha_entrega, pr.nombre AS proveedor, a.nombre AS almacen,
-              (SELECT coalesce(sum(GREATEST(i.cantidad - i.cantidad_recibida,0)),0)::int FROM oc_items i WHERE i.oc_id = oc.id) AS pendiente
+              (SELECT coalesce(sum(GREATEST(i.cantidad - i.cantidad_recibida,0)),0)::float8 FROM oc_items i WHERE i.oc_id = oc.id) AS pendiente
        FROM ordenes_compra oc JOIN proveedores pr ON pr.id = oc.proveedor_id JOIN almacenes a ON a.id = oc.almacen_id
        WHERE ${est ? `oc.estado = '${est}'` : "oc.estado IN ('BORRADOR','CONFIRMADA','PARCIAL')"} ${p('compras') ? '' : "AND oc.estado <> 'BORRADOR'"} ${sqlAlm(user, 'oc.almacen_id')}
        ORDER BY oc.fecha_entrega NULLS LAST, oc.id LIMIT 30`);
@@ -166,7 +166,7 @@ module.exports = function crearDatos({ query, user, calcularTareas, sqlAlm, sqlP
       prodFiltro = `AND i.producto_id = ANY('{${ps.map((x) => x.id).join(',')}}'::int[])`;
     }
     const { rows } = await query(
-      `SELECT pr.nombre AS producto, sum(i.cantidad)::int AS unidades, count(DISTINCT m.id)::int AS movimientos
+      `SELECT pr.nombre AS producto, sum(i.cantidad)::float8 AS unidades, count(DISTINCT m.id)::int AS movimientos
        FROM movimientos m JOIN movimiento_items i ON i.movimiento_id = m.id JOIN productos pr ON pr.id = i.producto_id
        WHERE m.tipo = $1 AND m.fecha >= $2 AND m.fecha < $3 ${almFiltro} ${prodFiltro}
        GROUP BY pr.nombre ORDER BY sum(i.cantidad) DESC LIMIT 25`, [t, d.toISOString(), h.toISOString()]);

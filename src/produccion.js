@@ -1,3 +1,4 @@
+const { toCant, r3 } = require('./cantidad');
 // Producción: recetas (insumos por tanda) y órdenes de producción que descuentan insumos y suman lo producido.
 module.exports = function registrarProduccion({ route, query, tx, fail, permitir, permitirAlguno, almacenActivo, exigirAlmacen, isTrue, toInt, str, veAlmacen, sqlProdSuc = () => '' }) {
   async function cargarReceta(productoId, client = { query }) {
@@ -30,8 +31,8 @@ module.exports = function registrarProduccion({ route, query, tx, fail, permitir
       if (!isTrue(p[0].gestion_produccion)) fail(400, 'Activá "Gestión de producción" en el producto para cargarle una receta');
       const vistos = new Set();
       for (const i of insumos) {
-        const iid = toInt(i.insumo_id), cant = toInt(i.cantidad);
-        if (!Number.isInteger(iid) || !Number.isInteger(cant) || cant <= 0) fail(400, 'Cada insumo necesita producto y cantidad entera mayor a 0');
+        const iid = toInt(i.insumo_id), cant = toCant(i.cantidad);
+        if (!Number.isInteger(iid) || !Number.isFinite(cant) || cant <= 0) fail(400, 'Cada insumo necesita producto y cantidad mayor a 0');
         if (iid === pid) fail(400, 'Un producto no puede ser insumo de sí mismo');
         if (vistos.has(iid)) fail(400, 'Hay un insumo repetido');
         vistos.add(iid);
@@ -45,7 +46,7 @@ module.exports = function registrarProduccion({ route, query, tx, fail, permitir
         [pid, rend, str(body.instrucciones, 2000)]);
       await client.query('DELETE FROM receta_insumos WHERE producto_id = $1', [pid]);
       for (const i of insumos) {
-        await client.query('INSERT INTO receta_insumos (producto_id, insumo_id, cantidad) VALUES ($1,$2,$3)', [pid, toInt(i.insumo_id), toInt(i.cantidad)]);
+        await client.query('INSERT INTO receta_insumos (producto_id, insumo_id, cantidad) VALUES ($1,$2,$3)', [pid, toInt(i.insumo_id), toCant(i.cantidad)]);
       }
       return { ok: true };
     });
@@ -67,7 +68,7 @@ module.exports = function registrarProduccion({ route, query, tx, fail, permitir
     const { rows: ult } = await query(
       `SELECT m.id, m.fecha, a.nombre AS almacen, u.nombre AS usuario, m.observacion,
               (SELECT p.nombre FROM movimiento_items i JOIN productos p ON p.id = i.producto_id WHERE i.movimiento_id = m.id AND i.cantidad > 0 LIMIT 1) AS producto,
-              (SELECT coalesce(sum(i.cantidad),0)::int FROM movimiento_items i WHERE i.movimiento_id = m.id AND i.cantidad > 0) AS producido
+              (SELECT coalesce(sum(i.cantidad),0)::float8 FROM movimiento_items i WHERE i.movimiento_id = m.id AND i.cantidad > 0) AS producido
        FROM movimientos m JOIN almacenes a ON a.id = m.destino_id JOIN usuarios u ON u.id = m.usuario_id
        WHERE m.tipo = 'PRODUCCION' ${user.almacenes ? `AND m.destino_id = ANY('{${user.almacenes.join(',')}}'::int[])` : ''}
        ORDER BY m.fecha DESC LIMIT 15`);
@@ -91,17 +92,17 @@ module.exports = function registrarProduccion({ route, query, tx, fail, permitir
       const receta = await cargarReceta(pid, client);
       if (!receta || !receta.insumos.length) fail(400, `"${p[0].nombre}" no tiene receta cargada`);
       // Consumo real: por defecto receta × tandas; se puede corregir por insumo (merma, rendimiento distinto)
-      const reales = new Map((Array.isArray(body.insumos) ? body.insumos : []).map((i) => [toInt(i.insumo_id), toInt(i.cantidad)]));
+      const reales = new Map((Array.isArray(body.insumos) ? body.insumos : []).map((i) => [toInt(i.insumo_id), toCant(i.cantidad)]));
       const consumo = [];
       for (const ins of receta.insumos) {
-        const cant = reales.has(ins.insumo_id) ? reales.get(ins.insumo_id) : ins.cantidad * tandas;
-        if (!Number.isInteger(cant) || cant < 0) fail(400, 'Las cantidades de insumos deben ser enteros mayores o iguales a 0');
+        const cant = reales.has(ins.insumo_id) ? reales.get(ins.insumo_id) : r3(ins.cantidad * tandas);
+        if (!Number.isFinite(cant) || cant < 0) fail(400, 'Las cantidades de insumos deben ser de 0 en adelante');
         if (!ins.gestion_stock) fail(400, `El insumo "${ins.nombre}" no tiene gestión de stock`);
         if (cant > 0) consumo.push({ ...ins, real: cant });
       }
       const producido = body.cantidad_producida !== undefined && body.cantidad_producida !== null && body.cantidad_producida !== ''
-        ? toInt(body.cantidad_producida) : tandas * receta.rendimiento;
-      if (!Number.isInteger(producido) || producido < 1) fail(400, 'La cantidad producida debe ser un entero mayor a 0');
+        ? toCant(body.cantidad_producida) : tandas * receta.rendimiento;
+      if (!(producido > 0)) fail(400, 'La cantidad producida debe ser mayor a 0');
       // Descontar insumos con bloqueo (orden por id para evitar bloqueos cruzados)
       consumo.sort((a, b) => a.insumo_id - b.insumo_id);
       const faltan = [];

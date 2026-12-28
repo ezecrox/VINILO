@@ -5,6 +5,8 @@ const { hashPassword } = require('./auth');
 
 // DATE como texto 'YYYY-MM-DD' (evita corrimientos por zona horaria)
 pg.types.setTypeParser(1082, (v) => v);
+// NUMERIC como número (precios, costos y stock con decimales)
+pg.types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -69,6 +71,7 @@ async function migrate() {
 
   // Copia de los maestros de la app anterior (una sola vez, si está ORIGEN_DATABASE_URL)
   await require('./copia_inicial').copiar(pool);
+  await require('./orden_maestro').ordenar(pool);
 }
 
 module.exports = { pool, query, tx, migrate };

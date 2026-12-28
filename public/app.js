@@ -1287,7 +1287,7 @@
           <div class="row">
             <div class="f w"><label>Producto (buscá por código o nombre)</label><input id="m-prod" list="m-prod-list" autocomplete="off" placeholder="Escribí para buscar…">
               <datalist id="m-prod-list">${productos.map((p) => `<option value="${esc(p.codigo)} — ${esc(p.nombre)}"></option>`).join('')}</datalist></div>
-            <div class="f s"><label>${tipo === 'AJUSTE' ? 'Cant. contada' : 'Cantidad'}</label><input id="m-cant" type="number" min="${tipo === 'AJUSTE' ? 0 : 1}" step="1" inputmode="numeric"></div>
+            <div class="f s"><label>${tipo === 'AJUSTE' ? 'Cant. contada' : 'Cantidad'}</label><input id="m-cant" type="number" min="${tipo === 'AJUSTE' ? 0 : 0.001}" step="any" inputmode="decimal"></div>
             <div><button class="btn sec" id="m-add" type="button">Agregar</button></div>
           </div>
           <div id="m-hint" class="stock-hint mt"></div>
@@ -1323,16 +1323,16 @@
             const bad = (tipo === 'TRANSFERENCIA' || tipo === 'CONSUMO') && d !== null && l.cantidad > d;
             return `<tr><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)}</td><td>${badgesAlerta(p)}</td>
               ${conStock ? `<td class="num">${d === null ? '—' : fmtN(d)}</td>` : ''}
-              <td class="num"><input type="number" min="${tipo === 'AJUSTE' ? 0 : 1}" step="1" value="${l.cantidad}" data-i="${i}" style="width:110px;text-align:right"></td>
+              <td class="num"><input type="number" min="${tipo === 'AJUSTE' ? 0 : 0.001}" step="any" value="${l.cantidad}" data-i="${i}" style="width:110px;text-align:right"></td>
               ${tipo === 'AJUSTE' ? `<td class="num">${d === null ? '—' : ((l.cantidad - d) > 0 ? '+' : '') + fmtN(l.cantidad - d)}</td>` : ''}
               <td class="num">${bad ? '<span class="stock-hint bad">Supera stock</span> ' : ''}<button class="btn ghost sm" data-del="${i}" title="Quitar">✕</button></td></tr>`;
           }).join('')}</tbody></table></div>`;
-        $$('#m-lines input[data-i]').forEach((inp) => inp.addEventListener('change', () => { lineas[inp.dataset.i].cantidad = parseInt(inp.value, 10) || 0; pintar(); }));
+        $$('#m-lines input[data-i]').forEach((inp) => inp.addEventListener('change', () => { lineas[inp.dataset.i].cantidad = parseFloat(inp.value) || 0; pintar(); }));
         $$('#m-lines [data-del]').forEach((b) => b.addEventListener('click', () => { lineas.splice(Number(b.dataset.del), 1); pintar(); }));
       };
       const agregar = () => {
         const p = buscarProducto($('#m-prod').value);
-        const cant = parseInt($('#m-cant').value, 10);
+        const cant = parseFloat($('#m-cant').value);
         if (!p) return toast('Elegí un producto de la lista', true);
         if (!Number.isInteger(cant) || cant < (tipo === 'AJUSTE' ? 0 : 1)) return toast('Ingresá una cantidad válida', true);
         const ex = lineas.find((l) => l.producto_id === p.id);
@@ -1470,7 +1470,7 @@
                 ${l.nTipo === 'PRODUCTO' ? `<input data-np="${i}" type="number" min="0" step="1" inputmode="numeric" value="${l.precio == null ? '' : esc(l.precio)}" placeholder="Precio de venta" aria-label="Precio de venta">` : ''}
                 <div class="stock-hint">Se crea en la sucursal del almacén${l.nTipo === 'PRODUCTO' ? '. Con precio, ya se puede vender' : ''}.</div></div>` : ''}
               ${l.buscando ? `<input class="st-busca" data-b="${i}" list="st-todos" placeholder="Escribí para buscar…" autocomplete="off">` : ''}</td>
-            <td class="num"><input class="st-cant" data-c="${i}" type="number" step="1" min="0" inputmode="numeric" value="${l.cantidad == null ? '' : esc(l.cantidad)}" aria-label="Cantidad" placeholder="${l.descripcion ? 'sin stock' : ''}"> <span class="muted">${c ? esc(c.unidad) : ''}</span></td>
+            <td class="num"><input class="st-cant" data-c="${i}" type="number" step="any" min="0" inputmode="decimal" value="${l.cantidad == null ? '' : esc(l.cantidad)}" aria-label="Cantidad" placeholder="${l.descripcion ? 'sin stock' : ''}"> <span class="muted">${c ? esc(c.unidad) : ''}</span></td>
             <td class="num">${c && c.stock != null ? fmtN(c.stock) : '<span class="muted">—</span>'}</td>
             <td class="num" data-q="${i}">${q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`}</td>
             ${verDesc ? `<td class="st-desc">${l.descripcion != null ? `<textarea data-d="${i}" rows="2" maxlength="2000" aria-label="Descripción nueva">${esc(l.descripcion)}</textarea>
@@ -1604,7 +1604,7 @@
       <h2 class="mt" style="font-size:1rem">Insumos por tanda</h2>
       <div class="row"><div class="f w"><label>Insumo (productos con gestión de stock)</label><input id="rc-prod" list="rc-list" autocomplete="off" placeholder="Buscá el insumo…">
         <datalist id="rc-list">${insumosPosibles.map((x) => `<option value="${esc(x.codigo)} — ${esc(x.nombre)}"></option>`).join('')}</datalist></div>
-        <div class="f s"><label>Cantidad</label><input id="rc-cant" type="number" min="1" step="1"></div>
+        <div class="f s"><label>Cantidad</label><input id="rc-cant" type="number" min="0.001" step="any"></div>
         <div><button class="btn sec" id="rc-add" type="button">Agregar</button></div></div>
       <div id="rc-lines" class="mt"></div>
       <div class="f mt"><label>Instrucciones (opcional)</label><textarea id="rc-ins" maxlength="2000" placeholder="Pasos, tiempos, temperatura…">${esc(rec.instrucciones || '')}</textarea></div>
@@ -1612,13 +1612,13 @@
     const buscar = (t) => { const c = t.split(' — ')[0].trim().toUpperCase(); return insumosPosibles.find((x) => x.codigo.toUpperCase() === c); };
     const pintar = () => {
       $('#rc-lines', m).innerHTML = lineas.length ? `<div class="tbl-wrap"><table><thead><tr><th>Insumo</th><th class="num" style="width:140px">Por tanda</th><th></th></tr></thead><tbody>
-        ${lineas.map((l, i) => `<tr><td><span class="code">${esc(l.codigo)}</span> ${esc(l.nombre)}</td><td class="num"><input type="number" min="1" step="1" value="${l.cantidad}" data-i="${i}" style="width:100px;text-align:right"></td>
+        ${lineas.map((l, i) => `<tr><td><span class="code">${esc(l.codigo)}</span> ${esc(l.nombre)}</td><td class="num"><input type="number" min="0.001" step="any" value="${l.cantidad}" data-i="${i}" style="width:100px;text-align:right"></td>
           <td class="num"><button class="btn ghost sm" data-del="${i}">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Agregá los insumos que lleva una tanda.</p>';
-      $$('#rc-lines [data-i]', m).forEach((inp) => inp.addEventListener('change', () => { lineas[inp.dataset.i].cantidad = Math.max(1, parseInt(inp.value, 10) || 1); }));
+      $$('#rc-lines [data-i]', m).forEach((inp) => inp.addEventListener('change', () => { lineas[inp.dataset.i].cantidad = parseFloat(inp.value) > 0 ? parseFloat(inp.value) : 1; }));
       $$('#rc-lines [data-del]', m).forEach((b) => b.addEventListener('click', () => { lineas.splice(Number(b.dataset.del), 1); pintar(); }));
     };
     const agregar = () => {
-      const x = buscar($('#rc-prod', m).value); const c = parseInt($('#rc-cant', m).value, 10);
+      const x = buscar($('#rc-prod', m).value); const c = parseFloat($('#rc-cant', m).value);
       if (!x) return toast('Elegí un insumo de la lista', true);
       if (!Number.isInteger(c) || c < 1) return toast('Ingresá una cantidad válida', true);
       const ex = lineas.find((l) => l.insumo_id === x.id);
@@ -1679,15 +1679,15 @@
       const producir = tandas * p.receta.rendimiento;
       $('#pd-det').innerHTML = `
         <div class="pd-res"><span>Vas a producir</span><b>${fmtN(producir)}</b><span>${esc(p.unidad)} de ${esc(p.nombre)}</span>
-          <label style="margin-left:auto">Cantidad real obtenida <input type="number" id="pd-real" min="1" step="1" value="${producir}" style="width:110px;display:inline-block;margin-left:6px"></label></div>
+          <label style="margin-left:auto">Cantidad real obtenida <input type="number" id="pd-real" min="0.001" step="any" value="${producir}" style="width:110px;display:inline-block;margin-left:6px"></label></div>
         <div class="tbl-wrap mt"><table><thead><tr><th>Insumo</th><th class="num">Por tanda</th><th class="num">Según receta</th><th class="num">Consumo real</th><th class="num">Stock ${alm ? 'en almacén' : ''}</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>
         ${p.receta.instrucciones ? `<p class="obs mt">📋 ${esc(p.receta.instrucciones)}</p>` : ''}
         <div class="f mt"><label>Observaciones</label><input id="pd-obs" maxlength="1000" placeholder="Ej.: lote de la mañana, merma por…"></div>
         <div class="form-actions"><button class="btn ok" id="pd-ok" ${!alm || !tandas || falta ? 'disabled' : ''}>Producir</button></div>
         ${!alm ? '<p class="stock-hint" style="text-align:right">Elegí el almacén.</p>' : falta ? '<p class="stock-hint bad" style="text-align:right">No alcanzan los insumos en ese almacén.</p>' : ''}`;
-      $$('[data-real]').forEach((inp) => inp.addEventListener('change', () => { reales[inp.dataset.real] = Math.max(0, parseInt(inp.value, 10) || 0); pintar(); }));
+      $$('[data-real]').forEach((inp) => inp.addEventListener('change', () => { reales[inp.dataset.real] = Math.max(0, parseFloat(inp.value) || 0); pintar(); }));
       $('#pd-ok').onclick = async () => {
-        const cant = parseInt($('#pd-real').value, 10);
+        const cant = parseFloat($('#pd-real').value);
         if (!confirm(`Producir ${fmtN(cant)} ${p.unidad} de ${p.nombre} en ${S.almacenes.find((a) => a.id === alm).nombre}?`)) return;
         $('#pd-ok').disabled = true;
         try {
@@ -3330,7 +3330,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=20');
+      await cargarScript('/pos.js?v=21');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };
@@ -4116,7 +4116,7 @@
       return `<div class="ct-row ${p.contado !== null ? 'ok' : ''} ${dif ? 'dif' : ''}" data-p="${p.id}">
         <div class="ct-info"><b>${esc(p.nombre)}</b><small>${esc(p.codigo)}${p.categoria ? ' · ' + esc(p.categoria) : ''}${p.sistema !== null ? ` · sistema <b>${p.sistema}</b>` : ''}</small>
           <small class="ct-est">${p.contado !== null ? `✓ ${esc(p.contado_por || '')}${dif ? ` · <b>${dif > 0 ? '+' : ''}${dif}</b>` : ''}` : ''}</small></div>
-        ${abierto ? `<div class="ct-qty"><button class="ct-b" data-a="-1" aria-label="Restar">−</button><input type="number" inputmode="numeric" min="0" step="1" value="${p.contado ?? ''}" placeholder="—" aria-label="Cantidad contada de ${esc(p.nombre)}"><button class="ct-b" data-a="1" aria-label="Sumar">+</button>
+        ${abierto ? `<div class="ct-qty"><button class="ct-b" data-a="-1" aria-label="Restar">−</button><input type="number" inputmode="decimal" min="0" step="any" value="${p.contado ?? ''}" placeholder="—" aria-label="Cantidad contada de ${esc(p.nombre)}"><button class="ct-b" data-a="1" aria-label="Sumar">+</button>
           <button class="ct-mas" data-sum title="Sumar lo encontrado en otro lugar">＋ sumar</button></div>`
           : `<div class="ct-final"><b>${p.contado ?? '—'}</b>${dif ? `<small style="color:var(--accent)">${dif > 0 ? '+' : ''}${dif}</small>` : ''}</div>`}</div>`;
     };
@@ -5011,7 +5011,7 @@
         <div class="f"><label>Para (destino)</label><select id="n-dest">${optAlmacenes('', { vacio: 'Seleccionar…' })}</select></div></div>
       <div class="row mt"><div class="f w"><label>Producto</label><input id="n-prod" list="n-prod-list" autocomplete="off" placeholder="Código o nombre…">
         <datalist id="n-prod-list">${productos.map((p) => `<option value="${esc(p.codigo)} — ${esc(p.nombre)}"></option>`).join('')}</datalist></div>
-        <div class="f s"><label>Cantidad</label><input id="n-cant" type="number" min="1" step="1" inputmode="numeric"></div>
+        <div class="f s"><label>Cantidad</label><input id="n-cant" type="number" min="0.001" step="any" inputmode="decimal"></div>
         <div><button class="btn sec" id="n-add" type="button">Agregar</button></div></div>
       <div id="n-lines" class="mt"></div>
       <div class="f mt"><label>Observaciones</label><textarea id="n-obs" maxlength="1000" placeholder="Ej.: para el evento del sábado"></textarea></div>
@@ -5025,7 +5025,7 @@
     };
     const agregar = () => {
       const p = buscar($('#n-prod', m).value);
-      const c = parseInt($('#n-cant', m).value, 10);
+      const c = parseFloat($('#n-cant', m).value);
       if (!p) return toast('Elegí un producto de la lista', true);
       if (!Number.isInteger(c) || c < 1) return toast('Ingresá una cantidad válida', true);
       const ex = lineas.find((l) => l.p.id === p.id);
@@ -5057,12 +5057,12 @@
       <div class="tbl-wrap"><table><thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Disponible</th><th class="num">A entregar</th></tr></thead><tbody>
       ${p.items.map((i) => `<tr><td>${esc(i.nombre)} <span class="code">${esc(i.codigo)}</span></td><td class="num">${fmtN(i.cantidad)}</td>
         <td class="num ${i.disponible_origen < i.cantidad ? 'stock-hint bad' : ''}">${fmtN(i.disponible_origen)}</td>
-        <td class="num"><input type="number" min="0" step="1" data-item="${i.id}" value="${Math.min(i.cantidad, i.disponible_origen)}" style="width:100px;text-align:right"></td></tr>`).join('')}
+        <td class="num"><input type="number" min="0" step="any" data-item="${i.id}" value="${Math.min(i.cantidad, i.disponible_origen)}" style="width:100px;text-align:right"></td></tr>`).join('')}
       </tbody></table></div>
       <div class="f mt"><label>Observaciones de la entrega</label><textarea id="a-obs"></textarea></div>
       <div class="form-actions"><button class="btn sec" data-close>Volver</button><button class="btn ok" id="a-ok">Confirmar transferencia</button></div>`, { wide: true });
     $('#a-ok', m).onclick = async () => {
-      const items = $$('[data-item]', m).map((inp) => ({ item_id: Number(inp.dataset.item), cantidad: parseInt(inp.value, 10) || 0 }));
+      const items = $$('[data-item]', m).map((inp) => ({ item_id: Number(inp.dataset.item), cantidad: parseFloat(inp.value) || 0 }));
       try {
         const r = await api(`/api/pedidos/${p.id}/atender`, { method: 'POST', body: { items, observacion: $('#a-obs', m).value } });
         closeModal(); toast(`Pedido #${p.id} completado · Transferencia #${r.movimiento_id}`);
@@ -5088,163 +5088,83 @@
   const sucursalesLista = async () => (SUCS_CACHE = SUCS_CACHE || (await api('/api/sucursales').catch(() => [])).filter((s) => s.activo));
   const chipsSuc = (p, sucs) => (p.sucursales || []).map((id) => { const s = sucs.find((x) => x.id === id); return s ? `<span class="badge suc-chip ${/BAR/i.test(s.nombre) ? 'bar' : 'gal'}">${esc(s.nombre.replace(/^VINILO\s*/i, ''))}</span>` : ''; }).join(' ');
   VIEWS.productos = async (main) => {
-    const [productos, sucs, arbolCats] = await Promise.all([api('/api/productos?todos=1'), sucursalesLista(), api('/api/categorias?tipo=PRODUCTO').catch(() => ({ categorias: [] }))]);
-    const ordCat = new Map(arbolCats.categorias.map((c, i) => [c.nombre, i])); // las categorías van en el orden de la carta; el resto, alfabético
-    const sucsVis = S.user.sucursales ? sucs.filter((x) => S.user.sucursales.includes(x.id)) : sucs;
-    main.innerHTML = `
-      <h1>Productos e ingredientes</h1><p class="sub" id="pr-sub-t"></p>
-      <div class="pr-tabs" role="tablist"><button data-tipo="PRODUCTO" role="tab">🍕 Productos <span id="pr-nt-P"></span></button><button data-tipo="INGREDIENTE" role="tab">🥫 Ingredientes <span id="pr-nt-I"></span></button>
-        <span class="spacer"></span>${puede('productos') ? '<button class="btn sec sm" id="pr-cats">🗂 Categorías</button>' : ''}${puede('costos') ? '<a class="btn sec sm" href="#/costos" style="text-decoration:none">💲 Costos</a>' : ''}</div>
-      <div class="toolbar">
-        <div class="grow"><label>Buscar</label><input id="pr-q" placeholder="Código, nombre o categoría…"></div>
-        ${sucs.length ? `<div class="f"><label>Sucursal *</label><select id="pr-suc"><option value="">Elegí sucursal…</option>${sucsVis.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}<option value="ambos">AMBOS</option><option value="todas">Todas</option></select></div>` : ''}
-        <div class="f"><label>Categoría *</label><select id="pr-cat"></select></div>
-        <div class="f" id="pr-sub-f"><label>Subcategoría</label><select id="pr-sub"></select></div>
-        <select id="pr-tipo" hidden><option value="PRODUCTO">Productos</option><option value="INGREDIENTE">Ingredientes</option></select>
-        <div class="f"><label>Gestión de stock</label><select id="pr-gs"><option value="">Todos</option><option value="si">Con gestión de stock</option><option value="no">Solo maestro (sin gestión)</option><option value="prod">Con gestión de producción</option></select></div>
-        <div class="f"><label>Alerta</label><select id="pr-al"><option value="">Todas</option><option value="any">Con alguna alerta</option><option value="venc">Vencimiento próximo</option><option value="cuid">De cuidado</option><option value="frio">Cadena de frío</option></select></div>
-        <label class="check" style="margin-bottom:10px"><input type="checkbox" id="pr-inac"> Ver inactivos</label>
-        <div class="spacer"></div>
-        ${S.user.rol === 'ADMIN' ? '<button class="btn sec" id="pr-fus" title="Unir dos productos que son el mismo">🔗 Unir repetidos</button>' : ''}<button class="btn sec" id="pr-tpl">Plantilla CSV</button><button class="btn sec" id="pr-imp">Importar maestro</button><button class="btn" id="pr-new">+ Nuevo</button>
-      </div><div id="pr-tbl"></div>`;
-    // Sucursal → Categoría: no se lista nada hasta elegir ambas; las categorías dependen de la sucursal.
-    const FKEY = 'vinilo_pr_filtro';
-    // Cada producto está en un solo lugar: Bar, Galpón o AMBOS (los dos locales)
+    const [productos, sucs, aProd, aIng] = await Promise.all([api('/api/productos?todos=1'), sucursalesLista(), ...['PRODUCTO', 'INGREDIENTE'].map((t) => api(`/api/categorias?tipo=${t}`).catch(() => ({ categorias: [] })))]);
+    const ORD = { PRODUCTO: new Map(aProd.categorias.map((c, i) => [c.nombre, i])), INGREDIENTE: new Map(aIng.categorias.map((c, i) => [c.nombre, i])) };
+    const visS = S.user.sucursales ? sucs.filter((x) => S.user.sucursales.includes(x.id)) : sucs;
+    const FKEY = 'vinilo_pr_filtro2', SIN = 'SIN CATEGORÍA';
+    let F = { tipo: 'PRODUCTO', suc: '', cat: '', sub: '', ver: '' };
+    try { F = { ...F, ...JSON.parse(localStorage.getItem(FKEY) || '{}') }; } catch (_) { /* sin storage */ }
+    if (/[?&]tipo=INGREDIENTE/.test(location.hash)) F = { ...F, tipo: 'INGREDIENTE', cat: '', sub: '' };
+    let q = '';
+    const corto = (x) => x.replace(/^VINILO\s*/i, '');
     const esAmbos = (p) => !(p.sucursales || []).length || sucs.every((x) => p.sucursales.includes(x.id));
-    const enSuc = (p, sf) => !sucs.length || sf === 'todas' || (sf === 'ambos' ? esAmbos(p) : !esAmbos(p) && p.sucursales.includes(Number(sf)));
-    const nomSuc1 = (p) => (esAmbos(p) ? 'AMBOS' : p.sucursales.map((id) => (sucs.find((x) => x.id === id) || {}).nombre).filter(Boolean).join(', '));
-    const SIN_CAT = '__sin__';
-    const topCat = (c) => (c ? c.split(' / ')[0] : SIN_CAT);
-    const subCat = (c) => (c && c.includes(' / ') ? c.slice(c.indexOf(' / ') + 3) : null);
-    const tipoDe = (p) => p.tipo || 'PRODUCTO';
-    const cmpCat = (a, b) => (a === SIN_CAT) - (b === SIN_CAT) || ($('#pr-tipo').value === 'PRODUCTO' ? (ordCat.has(a) ? ordCat.get(a) : 999) - (ordCat.has(b) ? ordCat.get(b) : 999) : 0) || a.localeCompare(b, 'es');
-    const chipSuc = (p) => (esAmbos(p) ? '<span class="badge suc-chip">AMBOS</span>' : chipsSuc(p, sucs));
-    let subSel = '';
-    const pintarTabs = () => {
-      const t = $('#pr-tipo').value, sf = $('#pr-suc') ? $('#pr-suc').value : 'todas', inac = $('#pr-inac').checked;
-      $$('.pr-tabs [data-tipo]').forEach((b) => b.classList.toggle('on', b.dataset.tipo === t));
-      const cu = (x) => productos.filter((p) => (inac || p.activo) && tipoDe(p) === x && (!sf || enSuc(p, sf))).length;
-      $('#pr-nt-P').textContent = cu('PRODUCTO'); $('#pr-nt-I').textContent = cu('INGREDIENTE');
-      $('#pr-sub-f').hidden = t !== 'PRODUCTO'; $('#pr-sub-t').textContent = t === 'INGREDIENTE' ? 'Sucursal → Categoría → Ingrediente' : 'Sucursal → Categoría → Subcategoría → Producto';
-      $('#pr-new').textContent = t === 'INGREDIENTE' ? '+ Nuevo ingrediente' : '+ Nuevo producto';
+    const enSuc = (p) => !F.suc || (F.suc === 'ambos' ? esAmbos(p) : !esAmbos(p) && p.sucursales.includes(Number(F.suc)));
+    const top = (p) => (p.categoria ? p.categoria.split(' / ')[0] : SIN), subDe = (p) => (p.categoria && p.categoria.includes(' / ') ? p.categoria.slice(p.categoria.indexOf(' / ') + 3) : '');
+    const norm = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const $n = (v) => '$ ' + Number(v).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+    const sucIds = (p) => (esAmbos(p) ? sucs : sucs.filter((x) => p.sucursales.includes(x.id))).filter((x) => visS.includes(x));
+    const sinPrecio = (p) => sucIds(p).some((x) => !(p.precios && p.precios[x.id] > 0));
+    const VER = { PRODUCTO: [['', 'Todos los activos'], ['precio', 'Sin precio en algún local'], ['ficha', 'Se preparan y no tienen receta'], ['alerta', 'Con alertas'], ['inactivos', 'Inactivos']],
+      INGREDIENTE: [['', 'Todos los activos'], ['costo', 'Sin costo'], ['envase', 'Falta cuánto trae el envase'], ['alerta', 'Con alertas'], ['inactivos', 'Inactivos']] };
+    const pasaVer = (p) => (F.ver === 'inactivos' ? !p.activo : p.activo && (F.ver === '' || (F.ver === 'precio' ? sinPrecio(p) : F.ver === 'ficha' ? !p.gestion_stock && !p.con_ficha : F.ver === 'costo' ? p.costo == null : F.ver === 'envase' ? p.costo_envase != null && !p.contenido : tieneAlerta(p))));
+    main.innerHTML = `<div class="pm-cab"><div><h1>Productos e ingredientes</h1><p class="sub">Tocá un renglón para ver o cambiar todo.</p></div><button class="btn" id="pm-new"></button></div>
+      <div class="pr-tabs" role="tablist"><button data-tipo="PRODUCTO" role="tab">🍕 Productos <span></span></button><button data-tipo="INGREDIENTE" role="tab">🥫 Ingredientes <span></span></button><span class="spacer"></span>
+        <details class="pm-mas"><summary class="btn sec sm">⋯ Más</summary><div>${puede('productos') ? '<button id="pr-cats">🗂 Categorías</button>' : ''}${S.user.rol === 'ADMIN' ? '<button id="pr-fus">🔗 Unir repetidos</button>' : ''}${puede('costos') ? '<a href="#/costos">💲 Costos y recetas</a>' : ''}<button id="pr-imp">⬆ Importar maestro</button><button id="pr-tpl">⬇ Plantilla CSV</button></div></details></div>
+      <div class="pm-filtros"><input id="pr-q" type="search" placeholder="🔍 Buscar por nombre, código o descripción…" autocomplete="off">
+        <select id="pr-suc" aria-label="Sucursal"><option value="">Sucursal: todas</option>${visS.map((x) => `<option value="${x.id}">${esc(x.nombre)}</option>`).join('')}<option value="ambos">AMBOS</option></select>
+        <select id="pr-cat" aria-label="Categoría"></select><select id="pr-sub" aria-label="Subcategoría"></select><select id="pr-ver" aria-label="Mostrar"></select></div>
+      <div id="pr-tbl"></div>`;
+    const guardar = () => { try { localStorage.setItem(FKEY, JSON.stringify(F)); } catch (_) { /* sin storage */ } };
+    const sel = (el, vacio, ops, v) => { el.innerHTML = `<option value="">${vacio}</option>` + ops.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join(''); el.value = ops.some(([k]) => k === v) ? v : ''; return el.value; };
+    // Un renglón por producto; las variantes (simple / doble, pinta / jarra) van juntas
+    const agrupar = (ps) => { const m = new Map(); ps.forEach((p) => { const k = p.variante_grupo && p.tipo !== 'INGREDIENTE' ? 'g' + p.variante_grupo : 'p' + p.id; if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
+      return [...m.values()].map((ps2) => { const g = ps2[0].variante_grupo, vs = [...ps2].sort((a, b) => Object.values(a.precios || {})[0] - Object.values(b.precios || {})[0] || a.id - b.id); return { p: ps2[0], vs: g ? vs : null, nombre: g || ps2[0].nombre }; }); };
+    const precios = (p) => sucIds(p).map((x) => { const v = p.precios && p.precios[x.id]; return `<span class="pm-pr ${v > 0 ? '' : 'no'}"><small>${esc(corto(x.nombre))}</small> ${v > 0 ? $n(v) : 'sin precio'}</span>`; }).join('');
+    const stockTxt = (p) => (p.gestion_stock ? `<span class="pm-st">📦 ${fmtN(p.stock)} ${esc(p.unidad)}</span>` : p.con_ficha ? '<span class="pm-st">🧾 Por receta</span>' : '<span class="pm-st falta">🧾 Falta la receta</span>');
+    const chipS = (p) => (esAmbos(p) ? '<span class="badge suc-chip">AMBOS</span>' : chipsSuc(p, sucs));
+    const costoTxt = (p) => (p.costo != null ? `<span class="pm-pr">${$n(p.costo)} <small>por ${esc(p.unidad)}</small></span>` : p.costo_envase != null ? `<span class="pm-pr no">${$n(p.costo_envase)} <small>el envase · falta cuánto trae</small></span>` : '<span class="pm-pr no">sin costo</span>');
+    const fila = ({ p, vs, nombre }) => {
+      const cab = `<span class="pm-n"><b>${esc(nombre)}</b>${badgesAlerta(p)}${p.descripcion ? `<em>${esc(p.descripcion)}</em>` : ''}</span>`;
+      if (vs) return `<div class="pm-f pm-g"><div class="pm-gt">${cab}<span class="pm-s">${chipS(p)}</span></div>${vs.map((v) => `<button class="pm-v" data-ed="${v.id}"><span class="pm-vn">${esc(v.variante)}</span><span class="pm-p">${precios(v)}</span>${stockTxt(v)}</button>`).join('')}</div>`;
+      return `<button class="pm-f" data-ed="${p.id}">${cab}<span class="pm-s">${chipS(p)}</span><span class="pm-p">${p.tipo === 'INGREDIENTE' ? costoTxt(p) : precios(p)}</span>${stockTxt(p)}</button>`;
     };
-    const armarCategorias = (keep) => {
-      const sel = $('#pr-cat');
-      const sf = $('#pr-suc') ? $('#pr-suc').value : 'todas';
-      if (!sf) { sel.innerHTML = '<option value="">Primero elegí la sucursal</option>'; sel.disabled = true; return; }
-      const inac = $('#pr-inac').checked;
-      const cuenta = new Map();
-      productos.filter((p) => (inac || p.activo) && enSuc(p, sf) && tipoDe(p) === $('#pr-tipo').value).forEach((p) => { const c = topCat(p.categoria); cuenta.set(c, (cuenta.get(c) || 0) + 1); });
-      const cats = [...cuenta.keys()].sort(cmpCat);
-      const total = [...cuenta.values()].reduce((a, b) => a + b, 0);
-      sel.disabled = false;
-      sel.innerHTML = `<option value="">Elegí categoría… (${cats.length})</option><option value="*">Todas las categorías (${total})</option>`
-        + cats.map((c) => `<option value="${esc(c)}">${c === SIN_CAT ? 'Sin categoría' : esc(c)} (${cuenta.get(c)})</option>`).join('');
-      if (keep && (keep === '*' || cuenta.has(keep))) sel.value = keep;
-    };
-    try { const f = JSON.parse(localStorage.getItem(FKEY) || 'null'); $('#pr-tipo').value = /[?&]tipo=INGREDIENTE/.test(location.hash) || (f && f.tipo === 'INGREDIENTE' && !/[?&]tipo=/.test(location.hash)) ? 'INGREDIENTE' : 'PRODUCTO'; if (f && $('#pr-suc') && [...$('#pr-suc').options].some((o) => o.value === f.suc)) $('#pr-suc').value = f.suc; if (!(f && f.suc) && sucsVis.length === 1 && $('#pr-suc')) $('#pr-suc').value = String(sucsVis[0].id); armarCategorias(/[?&]cat=/.test(location.hash) ? decodeURIComponent(location.hash.split("cat=")[1].split("&")[0]) : ""); } catch (_) { armarCategorias(); }
-    const guardarFiltro = () => { try { localStorage.setItem(FKEY, JSON.stringify({ suc: $('#pr-suc') ? $('#pr-suc').value : '', cat: $('#pr-cat').value, tipo: $('#pr-tipo').value })); } catch (_) { /* sin storage */ } };
     const pintar = () => {
-      guardarFiltro(); pintarTabs();
-      const sfSel = $('#pr-suc') ? $('#pr-suc').value : 'todas';
-      const q = $('#pr-q').value.trim().toLowerCase();
-      const al = $('#pr-al').value;
-      const inac = $('#pr-inac').checked;
-      const gs0 = $('#pr-gs').value, tipo0 = $('#pr-tipo').value;
-      // Tarjetas: primero la sucursal, después la categoría (con lo que se busque, se lista directo)
-      if (!sfSel) {
-        const opts = [...$('#pr-suc').options].filter((o) => o.value);
-        $('#pr-tbl').innerHTML = `<h2 class="pr-tit">Elegí la sucursal</h2><div class="pr-cards">${opts.map((o) => {
-          const n = productos.filter((p) => (inac || p.activo) && enSuc(p, o.value) && tipoDe(p) === tipo0).length;
-          const lg = o.value === 'todas' ? '<span class="pr-ini">∑</span>' : o.value === 'ambos' ? '<span class="pr-ini">2</span>' : `<img class="pr-logo" src="${/galp/i.test(o.textContent) ? '/logo.png' : '/gato.png'}" alt="">`;
-          return `<button class="pr-card" data-suc="${esc(o.value)}">${lg}<span><b>${esc(o.textContent)}</b><small>${fmtN(n)} ${tipo0 === 'INGREDIENTE' ? 'ingredientes' : 'productos'}</small></span></button>`; }).join('')}</div>`;
-        $$('[data-suc]').forEach((b) => (b.onclick = () => { $('#pr-suc').value = b.dataset.suc; armarCategorias(''); pintar(); }));
-        return;
-      }
-      if (!$('#pr-cat').value && !q) {
-        $('#pr-sub').innerHTML = '<option value="">Primero la categoría</option>'; $('#pr-sub').disabled = true;
-        const base = productos.filter((p) => (inac || p.activo) && enSuc(p, sfSel) && (!tipo0 || (p.tipo || 'PRODUCTO') === tipo0)
-          && (!gs0 || (gs0 === 'prod' ? p.gestion_produccion : gs0 === 'si' ? p.gestion_stock : !p.gestion_stock))
-          && (!al || (al === 'any' && tieneAlerta(p)) || (al === 'venc' && p.alerta_vencimiento) || (al === 'cuid' && p.alerta_cuidado) || (al === 'frio' && p.alerta_frio)));
-        const grupos = new Map();
-        base.forEach((p) => { const c = topCat(p.categoria); if (!grupos.has(c)) grupos.set(c, []); grupos.get(c).push(p); });
-        const cats = [...grupos.keys()].sort(cmpCat);
-        const nomSuc = ($('#pr-suc').selectedOptions[0] || {}).textContent || '';
-        const tarjeta = (c, lista) => {
-          const nom = c === '*' ? 'Todas las categorías' : c === SIN_CAT ? 'Sin categoría' : c;
-          const gst = lista.filter((p) => p.gestion_stock).length, ale = lista.filter(tieneAlerta).length;
-          const subs = [...new Set(lista.map((p) => subCat(p.categoria)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-          const muestra = subs.length ? subs.slice(0, 4).map(esc).join(' · ') + (subs.length > 4 ? '…' : '') : lista.slice(0, 3).map((p) => esc(p.nombre)).join(' · ') + (lista.length > 3 ? '…' : '');
-          const pal = tipo0 === 'INGREDIENTE' ? ['ingrediente', 'ingredientes'] : ['producto', 'productos'];
-          return `<button class="pr-card pr-cat ${c === '*' ? 'todas' : ''}" data-cat="${esc(c)}"><span class="pr-ini">${c === '*' ? '∑' : esc((nom.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/) || ['?'])[0].toUpperCase())}</span>
-            <span class="pr-cuerpo"><b>${esc(nom)}</b><small>${fmtN(lista.length)} ${pal[lista.length === 1 ? 0 : 1]}${c !== '*' && subs.length ? ` · ${subs.length} ${subs.length === 1 ? 'subcategoría' : 'subcategorías'}` : ''}</small>
-            ${c !== '*' && muestra ? `<em>${muestra}</em>` : ''}
-            <span class="pr-chips">${gst ? `<i>📦 ${fmtN(gst)} con stock</i>` : ''}${ale ? `<i class="al">⚠ ${fmtN(ale)}</i>` : ''}</span></span></button>`;
-        };
-        $('#pr-tbl').innerHTML = `<div class="pr-cab"><h2 class="pr-tit">${esc(nomSuc)} · ${fmtN(cats.length)} categorías</h2><button class="btn ghost sm" id="pr-otra-suc">Cambiar sucursal</button></div>
-          ${cats.length ? `<div class="pr-cards">${tarjeta('*', base)}${cats.map((c) => tarjeta(c, grupos.get(c))).join('')}</div>` : '<div class="card empty">No hay productos con esos filtros.</div>'}`;
-        $$('[data-cat]').forEach((b) => (b.onclick = () => { $('#pr-cat').value = b.dataset.cat; subSel = ''; pintar(); window.scrollTo({ top: $('#pr-tbl').offsetTop - 80, behavior: 'smooth' }); }));
-        $('#pr-otra-suc').onclick = () => { $('#pr-suc').value = ''; armarCategorias(''); pintar(); };
-        return;
-      }
-      const cat = $('#pr-cat').value || '*';
-      const gs = $('#pr-gs').value, tipo = $('#pr-tipo').value;
-      const enCat = productos.filter((p) => (inac || p.activo) && (enSuc(p, sfSel) || (q && sfSel !== 'ambos' && esAmbos(p))) && (q && !$('#pr-cat').value ? true : tipoDe(p) === tipo)
-        && (cat === '*' || topCat(p.categoria) === cat));
-      const subsCat = cat !== '*' && cat !== SIN_CAT && tipo === 'PRODUCTO' ? [...new Set(enCat.map((p) => subCat(p.categoria) || SIN_CAT))].sort((a, b) => (a === SIN_CAT) - (b === SIN_CAT) || a.localeCompare(b, 'es')) : [];
-      if (subSel && subSel !== '*' && !subsCat.includes(subSel)) subSel = '';
-      const nomSub = (x) => (x === SIN_CAT ? 'Sin subcategoría' : x), nSub = (x) => enCat.filter((p) => (subCat(p.categoria) || SIN_CAT) === x);
-      if (!subSel && subsCat.length === 1) subSel = subsCat[0];
-      $('#pr-sub').disabled = !subsCat.length;
-      $('#pr-sub').innerHTML = subsCat.length ? `<option value="">Elegí subcategoría… (${subsCat.length})</option><option value="*">Todas (${enCat.length})</option>${subsCat.map((x) => `<option value="${esc(x)}">${esc(nomSub(x))} (${nSub(x).length})</option>`).join('')}` : '<option value="">—</option>';
-      $('#pr-sub').value = subSel;
-      if (!subSel && subsCat.length > 1 && !q) {
-        const tj = (x, lista) => `<button class="pr-card pr-cat ${x === '*' ? 'todas' : ''}" data-sub="${esc(x)}"><span class="pr-ini">${x === '*' ? '∑' : esc(nomSub(x)[0].toUpperCase())}</span><span class="pr-cuerpo"><b>${x === '*' ? 'Todas las subcategorías' : esc(nomSub(x))}</b><small>${fmtN(lista.length)} ${lista.length === 1 ? 'producto' : 'productos'}</small>${x === '*' ? '' : `<em>${lista.slice(0, 3).map((p) => esc(p.nombre)).join(' · ')}${lista.length > 3 ? '…' : ''}</em>`}</span></button>`;
-        $('#pr-tbl').innerHTML = `<div class="pr-cab"><button class="btn ghost sm" id="pr-volver">← Categorías</button><h2 class="pr-tit">${esc(($('#pr-suc') && $('#pr-suc').selectedOptions[0] || {}).textContent || '')} · ${esc(cat)}</h2></div><div class="pr-cards">${tj('*', enCat)}${subsCat.map((x) => tj(x, nSub(x))).join('')}</div>`;
-        $('#pr-volver').onclick = () => { $('#pr-cat').value = ''; subSel = ''; pintar(); };
-        $$('[data-sub]').forEach((b) => (b.onclick = () => { subSel = b.dataset.sub; pintar(); window.scrollTo({ top: $('#pr-tbl').offsetTop - 80, behavior: 'smooth' }); }));
-        return;
-      }
-      const rows = enCat.filter((p) => (!subSel || subSel === '*' || (subCat(p.categoria) || SIN_CAT) === subSel) && (!gs || (gs === 'prod' ? p.gestion_produccion : gs === 'si' ? p.gestion_stock : !p.gestion_stock))
-        && (!q || `${p.codigo} ${p.nombre} ${p.categoria || ''} ${p.descripcion || ''}`.toLowerCase().includes(q))
-        && (!al || (al === 'any' && tieneAlerta(p)) || (al === 'venc' && p.alerta_vencimiento) || (al === 'cuid' && p.alerta_cuidado) || (al === 'frio' && p.alerta_frio)));
-      const nomCat = cat === '*' ? (q && !$('#pr-cat').value ? `Resultados de “${esc($('#pr-q').value.trim())}”` : 'Todas las categorías') : cat === SIN_CAT ? 'Sin categoría' : esc(cat);
-      const volverCat = `<div class="pr-cab"><button class="btn ghost sm" id="pr-volver">← ${subsCat.length > 1 ? 'Subcategorías' : 'Categorías'}</button><h2 class="pr-tit">${nomCat}${subSel && subSel !== '*' ? ` · ${esc(nomSub(subSel))}` : ''}</h2></div>`;
-      $('#pr-tbl').innerHTML = volverCat + (rows.length ? `<div class="tbl-wrap"><table><thead><tr><th class="pr-ng">Sucursal</th><th class="pr-ng">Categoría</th>${tipo === 'PRODUCTO' ? '<th class="pr-ng">Subcategoría</th>' : ''}<th>${tipo === 'PRODUCTO' ? 'Producto' : 'Ingrediente'}</th><th>Código</th><th>Unidad</th><th>Stock</th><th>Alertas</th><th>Nota</th><th></th></tr></thead><tbody>
-        ${rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td class="pr-ng">${chipSuc(p)}</td><td class="pr-ng">${esc(topCat(p.categoria) === SIN_CAT ? '—' : topCat(p.categoria))}</td>${tipo === 'PRODUCTO' ? `<td class="pr-ng">${esc(subCat(p.categoria) || '—')}</td>` : ''}<td><b>${esc(p.nombre)}</b>${p.tipo === 'INGREDIENTE' && tipo === 'PRODUCTO' ? ' <span class="badge b-ing" title="Ingrediente (insumo)">🥫 Ingrediente</span>' : ''}<div class="pr-sg stock-hint">${esc([nomSuc1(p), p.categoria].filter(Boolean).join(' / '))}</div>${p.descripcion ? `<div class="stock-hint" style="max-width:420px">${esc(p.descripcion.length > 110 ? p.descripcion.slice(0, 110) + '…' : p.descripcion)}</div>` : ''}${p.costo != null ? ` <span class="muted" title="Costo">· costo $ ${Number(p.costo).toLocaleString('es-AR', { maximumFractionDigits: 2 })}</span>` : ''}${p.activo ? '' : ' (inactivo)'}</td><td class="code">${esc(p.codigo)}</td><td>${esc(p.unidad)}</td>
-          <td>${p.gestion_produccion ? `<button class="gs-tog prod" data-receta="${p.id}" title="Producto que se produce: tocá para ver o editar la receta">🍳 Receta</button> ` : ''}<button class="gs-tog ${p.gestion_stock ? 'on' : ''}" data-gs="${p.id}" title="${p.gestion_stock ? 'Se opera en la app (recepción, consumo, transferencias…). Tocá para pasarlo a solo maestro.' : 'Solo maestro: no se opera. Tocá para activar la gestión de stock.'}">${p.gestion_stock ? '✓ Gestiona' : 'Solo maestro'}</button></td>
-          <td>${badgesAlerta(p)}</td><td class="muted">${esc(p.nota_alerta || '')}</td><td class="num"><button class="btn ghost sm" data-ed="${p.id}">Editar</button></td></tr>`).join('')}
-        </tbody></table></div><div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><p class="muted" style="margin:0">${rows.length} de ${productos.length} productos · ${productos.filter((p) => p.gestion_stock).length} con gestión de stock</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" id="pr-gs-on">Activar gestión a los ${rows.length} filtrados</button><button class="btn sec sm" id="pr-gs-off">Pasar los ${rows.length} filtrados a solo maestro</button></div></div>` : `<div class="card empty">${productos.length ? 'Sin resultados.' : 'Todavía no hay productos. Cargalos uno a uno o importá el maestro en CSV.'}</div>`);
-      $('#pr-volver').onclick = () => { if (!(subsCat.length > 1)) $('#pr-cat').value = ''; $('#pr-q').value = ''; subSel = ''; pintar(); };
-      const cambiarGestion = async (ids, valor, desc) => {
-        if (!ids.length) return;
-        if (ids.length > 1 && !confirm(`${valor ? 'Activar la gestión de stock' : 'Pasar a solo maestro'} ${desc}?${valor ? '' : '\n\nDejarán de aparecer en stock, recepción, consumos, transferencias y pedidos. El stock que tengan queda guardado y vuelve a verse si reactivás la gestión.'}`)) return;
-        try {
-          const r = await api('/api/productos/gestion-stock', { method: 'POST', body: { ids, valor } });
-          productos.forEach((p) => { if (ids.includes(p.id)) p.gestion_stock = valor; });
-          toast(`${r.cambiados} ${r.cambiados === 1 ? 'producto actualizado' : 'productos actualizados'}`); pintar();
-        } catch (err) { toast(err.message, true); }
-      };
-      $$('[data-receta]').forEach((b) => b.addEventListener('click', () => editarReceta(productos.find((x) => x.id == b.dataset.receta), productos)));
-      $$('[data-gs]').forEach((b) => b.addEventListener('click', () => { const p = productos.find((x) => x.id == b.dataset.gs); cambiarGestion([p.id], !p.gestion_stock, ''); }));
-      if ($('#pr-gs-on')) $('#pr-gs-on').onclick = () => cambiarGestion(rows.filter((p) => !p.gestion_stock).map((p) => p.id), true, `a ${rows.filter((p) => !p.gestion_stock).length} productos filtrados`);
-      if ($('#pr-gs-off')) $('#pr-gs-off').onclick = () => cambiarGestion(rows.filter((p) => p.gestion_stock).map((p) => p.id), false, `${rows.filter((p) => p.gestion_stock).length} productos filtrados`);
-      $$('[data-ed]').forEach((b) => b.addEventListener('click', () => editarProducto(productos.find((p) => p.id == b.dataset.ed))));
+      const ing = F.tipo === 'INGREDIENTE', ord = ORD[F.tipo], pos = (c) => (c === SIN ? 9999 : ord.has(c) ? ord.get(c) : 999);
+      $$('.pr-tabs [data-tipo]').forEach((b) => { b.classList.toggle('on', b.dataset.tipo === F.tipo); b.querySelector('span').textContent = fmtN(agrupar(productos.filter((p) => p.activo && p.tipo === b.dataset.tipo)).length); });
+      $('#pm-new').textContent = ing ? '+ Nuevo ingrediente' : '+ Nuevo producto';
+      F.ver = sel($('#pr-ver'), VER[F.tipo][0][1], VER[F.tipo].slice(1), F.ver); $('#pr-suc').value = F.suc; if ($('#pr-suc').value !== F.suc) $('#pr-suc').value = F.suc = '';
+      const b1 = productos.filter((p) => p.tipo === F.tipo && pasaVer(p) && enSuc(p));
+      const cuenta = (ps, f) => { const m = new Map(); agrupar(ps).forEach((g) => { const k = f(g.p); m.set(k, (m.get(k) || 0) + 1); }); return m; };
+      const cc = cuenta(b1, top); F.cat = sel($('#pr-cat'), 'Categoría: todas', [...cc.keys()].sort((x, y) => pos(x) - pos(y) || x.localeCompare(y, 'es')).map((c) => [c, `${c} (${cc.get(c)})`]), F.cat);
+      const b2 = b1.filter((p) => !F.cat || top(p) === F.cat);
+      const cs = F.cat && !ing ? cuenta(b2, subDe) : new Map(); $('#pr-sub').hidden = ing; $('#pr-sub').disabled = !cs.size;
+      F.sub = sel($('#pr-sub'), F.cat ? 'Subcategoría: todas' : 'Subcategoría', [...cs.keys()].filter(Boolean).sort((x, y) => x.localeCompare(y, 'es')).map((c) => [c, `${c} (${cs.get(c)})`]), F.sub);
+      guardar();
+      // Buscar mira todo el tipo elegido, sin importar los filtros de categoría y sucursal
+      const ws = norm(q).split(/\s+/).filter(Boolean);
+      const ps = ws.length ? productos.filter((p) => p.tipo === F.tipo && pasaVer(p) && ws.every((w) => norm(`${p.nombre} ${p.codigo} ${p.categoria} ${p.descripcion}`).includes(w))) : b2.filter((p) => !F.sub || subDe(p) === F.sub);
+      const gs = agrupar(ps).sort((a, b) => pos(top(a.p)) - pos(top(b.p)) || top(a.p).localeCompare(top(b.p), 'es') || subDe(a.p).localeCompare(subDe(b.p), 'es') || a.nombre.localeCompare(b.nombre, 'es'));
+      const otro = F.tipo === 'PRODUCTO' ? 'INGREDIENTE' : 'PRODUCTO', nOtro = ws.length ? productos.filter((p) => p.tipo === otro && p.activo && ws.every((w) => norm(p.nombre).includes(w))).length : 0;
+      let ult = null; const html = [];
+      gs.forEach((g) => { const t = g.p.categoria || SIN; if (t !== ult) { if (ult !== null) html.push('</div>'); html.push(`<h3 class="pm-t">${esc(t.replace(' / ', ' › '))} <i>${gs.filter((x) => (x.p.categoria || SIN) === t).length}</i></h3><div class="pm-l">`); ult = t; } html.push(fila(g)); });
+      if (gs.length) html.push('</div>');
+      $('#pr-tbl').innerHTML = `${ws.length ? `<p class="stock-hint">${gs.length} ${gs.length === 1 ? 'resultado' : 'resultados'}${nOtro ? ` · <a href="#" id="pm-otro">${nOtro} más en ${otro === 'PRODUCTO' ? 'Productos' : 'Ingredientes'}</a>` : ''}</p>` : ''}${gs.length ? html.join('') : '<div class="card empty">No hay nada con esos filtros.</div>'}`;
+      if ($('#pm-otro')) $('#pm-otro').onclick = (e) => { e.preventDefault(); F = { ...F, tipo: otro, cat: '', sub: '', ver: '' }; pintar(); };
+      $$('#pr-tbl [data-ed]').forEach((b) => (b.onclick = () => editarProducto(productos.find((p) => p.id === Number(b.dataset.ed)), { productos })));
     };
-    ['#pr-q', '#pr-al', '#pr-gs', '#pr-tipo'].forEach((s) => $(s) && $(s).addEventListener('input', pintar));
-    $('#pr-cat').addEventListener('input', () => { subSel = ''; pintar(); }); $('#pr-sub').addEventListener('input', () => { subSel = $('#pr-sub').value; pintar(); });
-    ['#pr-suc', '#pr-inac'].forEach((s) => $(s) && $(s).addEventListener('input', () => { armarCategorias($('#pr-cat').value); pintar(); }));
-    $$('.pr-tabs [data-tipo]').forEach((b) => (b.onclick = () => { $('#pr-tipo').value = b.dataset.tipo; subSel = ''; armarCategorias(''); pintar(); }));
-    if ($('#pr-cats')) $('#pr-cats').onclick = () => gestorCategorias($('#pr-tipo').value, () => router());
-    $('#pr-new').onclick = () => editarProducto(null, { tipo: $('#pr-tipo').value, categoria: $('#pr-cat').value && $('#pr-cat').value !== '*' && $('#pr-cat').value !== SIN_CAT ? $('#pr-cat').value + (subSel && subSel !== SIN_CAT && subSel !== '*' ? ' / ' + subSel : '') : '', suc: $('#pr-suc') && $('#pr-suc').value !== 'todas' ? $('#pr-suc').value : '' });
+    $('#pr-q').oninput = () => { q = $('#pr-q').value; pintar(); };
+    $('#pr-suc').onchange = () => { F.suc = $('#pr-suc').value; pintar(); }; $('#pr-ver').onchange = () => { F.ver = $('#pr-ver').value; pintar(); };
+    $('#pr-cat').onchange = () => { F.cat = $('#pr-cat').value; F.sub = ''; pintar(); }; $('#pr-sub').onchange = () => { F.sub = $('#pr-sub').value; pintar(); };
+    $$('.pr-tabs [data-tipo]').forEach((b) => (b.onclick = () => { F = { ...F, tipo: b.dataset.tipo, cat: '', sub: '', ver: '' }; pintar(); }));
+    if ($('#pr-cats')) $('#pr-cats').onclick = () => gestorCategorias(F.tipo, () => router());
+    $('#pm-new').hidden = !puede('productos');
+    $('#pm-new').onclick = () => editarProducto(null, { productos, tipo: F.tipo, categoria: F.cat && F.cat !== SIN ? F.cat + (F.sub ? ' / ' + F.sub : '') : '', suc: F.suc });
     $('#pr-imp').onclick = importarMaestro;
     if ($('#pr-fus')) $('#pr-fus').onclick = () => fusionarProductos(productos);
     $('#pr-tpl').onclick = () => descargarCSV('plantilla_productos.csv', [
       ['codigo', 'nombre', 'categoria', 'unidad', 'vencimiento_proximo', 'fecha_vencimiento', 'cuidado', 'cadena_frio', 'nota_alerta', 'activo', 'gestion_stock'],
-      ['BEB001', 'Cerveza rubia lata 473ml', 'Bebidas', 'UN', '', '', '', 'SI', 'Mantener refrigerada', 'SI', 'SI'],
-      ['ALI010', 'Queso cheddar feteado 1kg', 'Alimentos', 'UN', 'SI', '2026-12-15', '', 'SI', '', 'SI', 'SI'],
-      ['TRA001', 'Negroni (trago de carta)', 'Tragos', 'UN', '', '', '', '', '', 'SI', 'NO'],
+      ['BEB001', 'IMPERIAL RUBIA 473 ML', 'BEBIDAS / CERVEZAS', 'UN', '', '', '', '', '', 'SI', 'SI'],
+      ['TRA001', 'NEGRONI', 'BEBIDAS / TRAGOS', 'UN', '', '', '', '', '', 'SI', 'NO'],
     ]);
     pintar();
   };
@@ -6168,44 +6088,45 @@
   async function editarProducto(p, def = {}) {
     const sucs = await sucursalesLista();
     const n = !p;
-    p = p || { codigo: '', nombre: '', categoria: def.categoria || '', tipo: def.tipo || 'PRODUCTO', unidad: def.tipo === 'INGREDIENTE' ? 'KG' : 'UN', alerta_vencimiento: false, fecha_vencimiento: '', alerta_cuidado: false, alerta_frio: false, nota_alerta: '', activo: true, gestion_stock: true, gestion_produccion: false };
+    p = p || { codigo: 'N' + Date.now().toString(36).toUpperCase(), nombre: def.nombre || '', categoria: def.categoria || '', tipo: def.tipo || 'PRODUCTO', unidad: def.tipo === 'INGREDIENTE' ? 'KG' : 'UN', alerta_vencimiento: false, fecha_vencimiento: '', alerta_cuidado: false, alerta_frio: false, nota_alerta: '', activo: true, gestion_stock: def.tipo === 'INGREDIENTE' || def.gestion_stock !== false, gestion_produccion: false, variante_grupo: def.variante_grupo || '', variante: '', precios: {} };
     const arboles = {};
     const arbol = async (t) => (arboles[t] = arboles[t] || (await api(`/api/categorias?tipo=${t}`)).categorias);
     await arbol(p.tipo || 'PRODUCTO');
     const esIng = (p.tipo || 'PRODUCTO') === 'INGREDIENTE';
     const ps = p.sucursales || [], sucIni = n ? String(def.suc || '') : !ps.length || sucs.every((s) => ps.includes(s.id)) ? 'ambos' : String(ps[0]);
+    const verPrecios = puede('posConfig') && sucs.length > 0;
     const m = modal(`<h2>${n ? (esIng ? 'Nuevo ingrediente' : 'Nuevo producto') : (esIng ? 'Editar ingrediente' : 'Editar producto')}</h2>
       <form id="f-prod">
         <div class="row"><div class="f s"><label>Tipo</label><select name="tipo"><option value="PRODUCTO" ${esIng ? '' : 'selected'}>Producto</option><option value="INGREDIENTE" ${esIng ? 'selected' : ''}>Ingrediente</option></select></div>
           ${sucs.length ? `<div class="f"><label>Sucursal *</label><select name="suc" required><option value="">Elegí…</option>${sucs.map((s) => `<option value="${s.id}" ${sucIni === String(s.id) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}<option value="ambos" ${sucIni === 'ambos' ? 'selected' : ''}>AMBOS</option></select></div>` : ''}</div>
         <div class="row mt"><div class="f"><label>Categoría *</label><select name="cat" required></select></div>
           <div class="f" id="fp-sub" ${esIng ? 'hidden' : ''}><label>Subcategoría</label><select name="sub"></select></div></div>
-        <div class="row mt"><div class="f w"><label>Nombre *</label><input name="nombre" value="${esc(p.nombre)}" required maxlength="200"></div>
+        <div class="row mt"><div class="f w"><label>Nombre *</label><input name="nombre" value="${esc(p.nombre)}" required maxlength="200" placeholder="Marca + variedad + tamaño"></div>
+          <div class="f s"><label>Unidad</label><select name="unidad">${[...new Set(['UN', 'KG', 'LT', p.unidad || 'UN'])].map((u) => `<option ${u === (p.unidad || 'UN') ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div>
           <div class="f s"><label>Código *</label><input name="codigo" value="${esc(p.codigo)}" required maxlength="40"></div></div>
-        <div class="row mt">
-          <div class="f s"><label>Unidad</label><input name="unidad" value="${esc(p.unidad)}" maxlength="20"></div>
-          <div class="f"><label>Código de barras</label><input name="codigo_barras" value="${esc(p.codigo_barras || '')}" maxlength="40" inputmode="numeric" placeholder="EAN, opcional"></div></div>
-        ${p.tipo !== 'INGREDIENTE' ? `<div class="f mt"><label for="pr-desc">Descripción</label>
-          <textarea id="pr-desc" name="descripcion" rows="3" maxlength="2000" placeholder="Ej.: Muzzarella, salsa de tomate de la casa, orégano y aceitunas verdes.">${esc(p.descripcion || '')}</textarea></div>` : ''}
-        <div class="card mt" style="background:#faf8f5">
-          <h2 style="font-size:1rem">Alertas</h2>
-          <div class="row"><label class="check"><input type="checkbox" name="alerta_vencimiento" ${p.alerta_vencimiento ? 'checked' : ''}> ⏳ Vencimiento próximo</label>
-            <div class="f"><label>Fecha de vencimiento (opcional)</label><input type="date" name="fecha_vencimiento" value="${esc(p.fecha_vencimiento || '')}"></div></div>
-          <div class="row mt"><label class="check"><input type="checkbox" name="alerta_cuidado" ${p.alerta_cuidado ? 'checked' : ''}> ⚠ Producto de cuidado</label>
-            <label class="check"><input type="checkbox" name="alerta_frio" ${p.alerta_frio ? 'checked' : ''}> ❄ Cadena de frío</label></div>
-          <div class="f mt"><label>Nota de la alerta</label><input name="nota_alerta" value="${esc(p.nota_alerta || '')}" maxlength="500" placeholder="Ej.: conservar entre 2 °C y 8 °C"></div>
-        </div>
-        <div class="card mt" style="background:#eaf2fa;border-color:#c9d6e3">
-          <label class="check"><input type="checkbox" name="gestion_stock" ${p.gestion_stock ? 'checked' : ''}> <b>Gestión de stock</b></label>
-          <p class="stock-hint" style="margin:6px 0 0 26px">Tildado: se opera en la app (recepción, transferencias, consumos, pedidos) y aparece en Stock, el panel y Vinilito. Destildado: solo figura en este maestro (p. ej. tragos o platos de la carta).</p>
-          <label class="check mt"><input type="checkbox" name="gestion_produccion" ${p.gestion_produccion ? 'checked' : ''}> <b>Gestión de producción</b></label>
-          <p class="stock-hint" style="margin:6px 0 0 26px">Se elabora en el local a partir de insumos (p. ej. masa, salsa, empanadas). Requiere una receta y activa la gestión de stock. ${p.id && p.gestion_produccion ? '<a href="#" id="pr-ir-receta">Ver / editar receta →</a>' : ''}</p>
-        </div>
-        ${puede('costos') ? `<div class="card mt pr-costo" id="pr-costo" style="background:#faf8f5">
-          <div class="row pr-c-ing" ${esIng ? '' : 'hidden'}><div class="f"><label>Costo por unidad ($)</label><input name="costo" type="number" min="0" step="0.01" value="${p.costo ?? ''}" placeholder="Sin costo"></div>
-            <div class="f s"><label>Merma %</label><input name="merma_pct" type="number" min="0" max="94" step="0.5" value="${p.merma_pct ?? 0}"></div>
-            <p class="stock-hint" style="flex:1 1 220px;margin:0">Lo que se pierde al limpiar o porcionar. El costo que se usa en las fichas es costo ÷ (1 − merma).</p></div>
-          <p class="pr-c-prod" ${esIng ? 'hidden' : ''} style="margin:0">💲 El costo de este producto (por ficha o costo fijo) se carga en <a href="#/costos${p.id ? '?p=' + p.id : ''}">Costos</a>.</p></div>` : ''}
+        ${verPrecios ? `<div class="pr-c-prod pm-caja" ${esIng ? 'hidden' : ''}><h3>Precio de venta</h3><div class="row">${sucs.map((x) => `<div class="f" data-ps="${x.id}"><label>${esc(x.nombre)}</label><input name="precio_${x.id}" type="number" min="0" step="0.01" inputmode="decimal" value="${p.precios && p.precios[x.id] != null ? p.precios[x.id] : ''}" placeholder="Sin precio: no se vende"></div>`).join('')}</div></div>` : ''}
+        ${puede('costos') ? `<div class="pr-c-ing pm-caja" ${esIng ? '' : 'hidden'}><h3>Costo</h3>
+          <div class="row"><div class="f"><label>Precio del envase ($)</label><input name="costo_envase" type="number" min="0" step="0.01" inputmode="decimal" value="${p.costo_envase ?? ''}" placeholder="Ej.: la botella"></div>
+            <div class="f"><label>Cuánto trae (<span class="pm-u">${esc(p.unidad)}</span>)</label><input name="contenido" type="number" min="0" step="0.001" inputmode="decimal" value="${p.contenido ?? ''}" placeholder="Ej.: 0.750"></div>
+            <div class="f"><label>Costo por <span class="pm-u">${esc(p.unidad)}</span> ($)</label><input name="costo" type="number" min="0" step="0.01" inputmode="decimal" value="${p.costo ?? ''}" placeholder="Sin costo"></div>
+            <div class="f s"><label>Merma %</label><input name="merma_pct" type="number" min="0" max="94" step="0.5" value="${p.merma_pct ?? 0}"></div></div>
+          <p class="stock-hint" style="margin:6px 0 0">Si completás el envase, el costo por unidad se calcula solo.</p></div>` : ''}
+        <div class="pm-caja"><h3>Stock</h3><select name="modo_stock">
+            <option value="U" ${p.gestion_stock && !p.gestion_produccion ? 'selected' : ''}>Se cuenta: baja con cada venta o uso</option>
+            <option value="R" ${!p.gestion_stock ? 'selected' : ''}>Se prepara en el momento: descuenta los ingredientes de su receta</option>
+            <option value="P" ${p.gestion_produccion ? 'selected' : ''}>Se produce por tandas y se guarda (masa, salsa, empanadas)</option></select>
+          <p class="stock-hint" id="pm-rec" style="margin:8px 0 0"></p></div>
+        <details class="pm-caja" ${tieneAlerta(p) || p.descripcion ? 'open' : ''}><summary>Descripción, código de barras y alertas</summary>
+          ${esIng ? '' : `<div class="f mt"><label for="pr-desc">Descripción</label><textarea id="pr-desc" name="descripcion" rows="3" maxlength="2000" placeholder="Lo que lee el cliente en la carta">${esc(p.descripcion || '')}</textarea></div>`}
+          <div class="row mt"><div class="f"><label>Código de barras</label><input name="codigo_barras" value="${esc(p.codigo_barras || '')}" maxlength="40" inputmode="numeric" placeholder="EAN, opcional"></div>
+            <div class="f"><label>Vence el (opcional)</label><input type="date" name="fecha_vencimiento" value="${esc(p.fecha_vencimiento || '')}"></div></div>
+          <div class="row mt"><label class="check"><input type="checkbox" name="alerta_vencimiento" ${p.alerta_vencimiento ? 'checked' : ''}> ⏳ Vencimiento próximo</label><label class="check"><input type="checkbox" name="alerta_cuidado" ${p.alerta_cuidado ? 'checked' : ''}> ⚠ De cuidado</label><label class="check"><input type="checkbox" name="alerta_frio" ${p.alerta_frio ? 'checked' : ''}> ❄ Cadena de frío</label></div>
+          <div class="f mt"><label>Nota</label><input name="nota_alerta" value="${esc(p.nota_alerta || '')}" maxlength="500" placeholder="Ej.: conservar entre 2 °C y 8 °C"></div></details>
+        <details class="pm-caja pr-c-prod" ${esIng ? 'hidden' : ''} ${p.variante_grupo ? 'open' : ''}><summary>Opciones del mismo producto (simple / doble, pinta / jarra)</summary>
+          <p class="stock-hint" style="margin:8px 0">Los que comparten el nombre de abajo se ven como un solo producto y al venderlo se elige la opción.</p>
+          <div class="row"><div class="f w"><label>Producto</label><input name="variante_grupo" list="pm-grupos" value="${esc(p.variante_grupo || '')}" maxlength="120" placeholder="Ej.: BURGER BACON"></div><div class="f"><label>Opción</label><input name="variante" value="${esc(p.variante || '')}" maxlength="40" placeholder="Ej.: DOBLE"></div></div>
+          <datalist id="pm-grupos">${[...new Set((def.productos || []).map((x) => x.variante_grupo).filter(Boolean))].sort().map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+          ${n ? '' : '<button type="button" class="btn sec sm mt" id="pm-otra">+ Agregar otra opción</button>'}</details>
         <label class="check mt"><input type="checkbox" name="activo" ${p.activo ? 'checked' : ''}> Activo</label>
         <div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button><button class="btn">Guardar</button></div>
       </form>`);
@@ -6232,9 +6153,15 @@
       $$('.pr-c-ing', m).forEach((x) => (x.hidden = !ing)); $$('.pr-c-prod', m).forEach((x) => (x.hidden = ing));
       if (fp.descripcion) fp.descripcion.closest('.f').hidden = ing;
     };
-    fp.gestion_produccion.addEventListener('change', () => { if (fp.gestion_produccion.checked) fp.gestion_stock.checked = true; });
-    fp.gestion_stock.addEventListener('change', () => { if (!fp.gestion_stock.checked) fp.gestion_produccion.checked = false; });
-    if ($('#pr-ir-receta', m)) $('#pr-ir-receta', m).onclick = async (e) => { e.preventDefault(); editarReceta(p, await api('/api/productos?todos=1')); };
+    const pintarRec = () => { const v = fp.modo_stock.value, e = $('#pm-rec', m);
+      e.innerHTML = v === 'R' ? (n ? 'Guardalo y después cargá la receta.' : `${p.con_ficha ? 'Tiene la receta cargada.' : '⚠ Todavía no tiene receta: por ahora la venta no descuenta nada.'} ${puede('costos') && !esIng ? `<a href="#" id="pm-ficha">${p.con_ficha ? 'Ver o cambiar la receta' : 'Cargar la receta'} →</a>` : ''}`) : v === 'P' ? (p.id && p.gestion_produccion ? '<a href="#" id="pr-ir-receta">Ver o editar la receta de producción →</a>' : 'Al guardar te pide la receta de producción.') : '';
+      if ($('#pm-ficha', m)) $('#pm-ficha', m).onclick = (x) => { x.preventDefault(); fichaCosto(p.id, sucs[0] && sucs[0].id, () => router()); };
+      if ($('#pr-ir-receta', m)) $('#pr-ir-receta', m).onclick = async (x) => { x.preventDefault(); editarReceta(p, await api('/api/productos?todos=1')); }; };
+    fp.modo_stock.onchange = pintarRec; pintarRec();
+    const verSuc = () => { if (!fp.suc) return; $$('[data-ps]', m).forEach((d) => { d.hidden = !!fp.suc.value && fp.suc.value !== 'ambos' && d.dataset.ps !== fp.suc.value; }); }; if (fp.suc) fp.suc.onchange = verSuc; verSuc();
+    fp.unidad.onchange = () => $$('.pm-u', m).forEach((x) => (x.textContent = fp.unidad.value));
+    if (fp.contenido) [fp.contenido, fp.costo_envase].forEach((x) => (x.oninput = () => { const e = Number(fp.costo_envase.value), t = Number(fp.contenido.value); if (fp.costo_envase.value !== '' && t > 0) fp.costo.value = Math.round((e / t) * 100) / 100; }));
+    if ($('#pm-otra', m)) $('#pm-otra', m).onclick = () => { const g = (fp.variante_grupo.value || p.nombre).toUpperCase(); if (!p.variante_grupo && !(fp.variante_grupo.value && fp.variante.value)) { fp.variante_grupo.value = g; fp.variante.focus(); return toast('Primero ponele nombre a la opción de este producto (por ejemplo, SIMPLE) y guardalo', true); } editarProducto(null, { ...def, tipo: 'PRODUCTO', categoria: p.categoria, suc: fp.suc ? fp.suc.value : '', nombre: g + ' ', variante_grupo: g, gestion_stock: p.gestion_stock }); };
     $('#f-prod', m).addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = e.target;
@@ -6243,16 +6170,19 @@
         alerta_vencimiento: f.alerta_vencimiento.checked, fecha_vencimiento: f.fecha_vencimiento.value || null,
         alerta_cuidado: f.alerta_cuidado.checked, alerta_frio: f.alerta_frio.checked, nota_alerta: f.nota_alerta.value, activo: f.activo.checked,
         ...(f.descripcion ? { descripcion: f.descripcion.value } : {}),
-        gestion_stock: f.gestion_stock.checked || f.gestion_produccion.checked, gestion_produccion: f.gestion_produccion.checked,
+        gestion_stock: f.modo_stock.value !== 'R', gestion_produccion: f.modo_stock.value === 'P',
+        ...(f.tipo.value === 'PRODUCTO' ? { variante_grupo: f.variante_grupo.value, variante: f.variante.value } : { variante_grupo: '', variante: '' }),
         ...(sucs.length ? { sucursales: f.suc.value === 'ambos' ? sucs.map((x) => x.id) : [Number(f.suc.value)] } : {}),
       };
       try {
         const r = await api(n ? '/api/productos' : '/api/productos/' + p.id, { method: n ? 'POST' : 'PUT', body });
         if ((f.codigo_barras.value || '') !== (p.codigo_barras || '')) await api(`/api/productos/${n ? r.id : p.id}/barras`, { method: 'PUT', body: { codigo_barras: f.codigo_barras.value } });
-        if (f.costo && f.tipo.value === 'INGREDIENTE' && (String(f.costo.value) !== String(p.costo ?? '') || Number(f.merma_pct.value || 0) !== Number(p.merma_pct || 0)))
-          await api(`/api/costos/ingrediente/${n ? r.id : p.id}`, { method: 'PUT', body: { costo: f.costo.value === '' ? null : f.costo.value, merma_pct: f.merma_pct.value || 0 } });
+        const pid = n ? r.id : p.id, num = (x) => (x.value === '' ? null : Number(x.value)), dis = (x, v) => num(x) !== (v == null ? null : Number(v));
+        if (f.costo && f.tipo.value === 'INGREDIENTE' && (dis(f.costo, p.costo) || dis(f.merma_pct, p.merma_pct || 0) || dis(f.contenido, p.contenido) || dis(f.costo_envase, p.costo_envase)))
+          await api(`/api/costos/ingrediente/${pid}`, { method: 'PUT', body: { costo: num(f.costo), merma_pct: num(f.merma_pct) || 0, contenido: num(f.contenido), costo_envase: num(f.costo_envase) } });
+        if (verPrecios && f.tipo.value === 'PRODUCTO') for (const x of sucs) { const i = f['precio_' + x.id], va = !f.suc || f.suc.value === 'ambos' || f.suc.value === String(x.id); const nuevo = va ? num(i) : null, antes = p.precios && p.precios[x.id] != null ? Number(p.precios[x.id]) : null; if (nuevo !== antes) await api(`/api/pos/precios/${pid}`, { method: 'PUT', body: { sucursal_id: x.id, precio: nuevo } }); }
         closeModal();
-        toast('Producto guardado');
+        toast(f.tipo.value === 'INGREDIENTE' ? 'Ingrediente guardado' : 'Producto guardado');
         if (body.gestion_produccion && !p.gestion_produccion) {
           const todos = await api('/api/productos?todos=1');
           const prod = todos.find((x) => x.id === (n ? r.id : p.id));
@@ -6706,7 +6636,7 @@
         <div class="f s" style="flex-basis:160px"><label>Entrega prevista</label><input type="date" id="o-fecha" value="${oc && oc.fecha_entrega ? oc.fecha_entrega : ''}"></div></div>
       <div class="row mt"><div class="f w"><label>Producto</label><input id="o-prod" list="o-prod-list" autocomplete="off" placeholder="Código o nombre…">
         <datalist id="o-prod-list">${activos.map((p) => `<option value="${esc(p.codigo)} — ${esc(p.nombre)}"></option>`).join('')}</datalist></div>
-        <div class="f s"><label>Cantidad</label><input id="o-cant" type="number" min="1" step="1" inputmode="numeric"></div>
+        <div class="f s"><label>Cantidad</label><input id="o-cant" type="number" min="0.001" step="any" inputmode="decimal"></div>
         <div><button class="btn sec" id="o-add" type="button">Agregar</button></div></div>
       <div id="o-lines" class="mt"></div>
       <div class="f mt"><label>Observaciones para el proveedor</label><textarea id="o-obs" maxlength="2000">${esc(oc ? oc.observacion || '' : '')}</textarea></div>
@@ -6715,14 +6645,14 @@
     const pintar = () => {
       $('#o-lines', m).innerHTML = lineas.length ? `<div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Producto</th><th class="num">Cantidad</th><th></th></tr></thead><tbody>
         ${lineas.map((l, i) => { const p = pMap.get(l.producto_id); return `<tr><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)} ${badgesAlerta(p)}</td>
-          <td class="num"><input type="number" min="1" step="1" value="${l.cantidad}" data-i="${i}" style="width:100px;text-align:right"></td><td class="num"><button class="btn ghost sm" data-del="${i}">✕</button></td></tr>`; }).join('')}
+          <td class="num"><input type="number" min="0.001" step="any" value="${l.cantidad}" data-i="${i}" style="width:100px;text-align:right"></td><td class="num"><button class="btn ghost sm" data-del="${i}">✕</button></td></tr>`; }).join('')}
         </tbody><tfoot><tr><td></td><td><b>${lineas.length} productos</b></td><td class="num tot">${fmtN(lineas.reduce((a, l) => a + l.cantidad, 0))}</td><td></td></tr></tfoot></table></div>` : '<p class="muted">Agregá los productos a pedir.</p>';
-      $$('#o-lines input[data-i]', m).forEach((inp) => inp.addEventListener('change', () => { lineas[inp.dataset.i].cantidad = Math.max(1, parseInt(inp.value, 10) || 1); pintar(); }));
+      $$('#o-lines input[data-i]', m).forEach((inp) => inp.addEventListener('change', () => { lineas[inp.dataset.i].cantidad = parseFloat(inp.value) > 0 ? parseFloat(inp.value) : 1; pintar(); }));
       $$('#o-lines [data-del]', m).forEach((b) => b.addEventListener('click', () => { lineas.splice(Number(b.dataset.del), 1); pintar(); }));
     };
     const agregar = () => {
       const p = buscar($('#o-prod', m).value);
-      const c = parseInt($('#o-cant', m).value, 10);
+      const c = parseFloat($('#o-cant', m).value);
       if (!p) return toast('Elegí un producto de la lista', true);
       if (!Number.isInteger(c) || c < 1) return toast('Ingresá una cantidad válida', true);
       const ex = lineas.find((l) => l.producto_id === p.id);
@@ -6872,7 +6802,7 @@
       <div class="row"><div class="f"><label>Remito del proveedor</label><input id="r-ref" maxlength="90" value="${esc(remitos.length ? 'Remito ' + remitos[remitos.length - 1].numero : '')}" placeholder="N° de remito"></div></div>
       <div class="tbl-wrap mt"><table><thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">Ya recibido</th><th class="num">Pendiente</th><th class="num">Recibido ahora</th><th>Resultado</th></tr></thead><tbody>
       ${oc.items.map((i) => `<tr><td>${esc(i.nombre)} ${badgesAlerta(i)}</td><td class="num">${fmtN(i.cantidad)}</td><td class="num">${fmtN(i.cantidad_recibida)}</td><td class="num">${fmtN(i.pendiente)}</td>
-        <td class="num"><input type="number" min="0" step="1" data-item="${i.id}" value="${i.pendiente}" style="width:100px;text-align:right"></td><td data-res="${i.id}"></td></tr>`).join('')}
+        <td class="num"><input type="number" min="0" step="any" data-item="${i.id}" value="${i.pendiente}" style="width:100px;text-align:right"></td><td data-res="${i.id}"></td></tr>`).join('')}
       </tbody></table></div>
       <div class="f mt"><label>Observaciones (estado de la mercadería, cadena de frío, etc.)</label><textarea id="r-obs"></textarea></div>
       <div class="form-actions"><button class="btn sec" data-close>Volver</button><button class="btn sec" id="r-cero">Poner todo en 0</button><button class="btn ok" id="r-ok">Confirmar recepción</button></div>`, { wide: true });
@@ -6888,7 +6818,7 @@
     $$('[data-item]', m).forEach((inp) => inp.addEventListener('input', calc));
     $('#r-cero', m).onclick = () => { $$('[data-item]', m).forEach((inp) => { inp.value = 0; }); calc(); };
     const enviar = async (aceptar) => {
-      const items = $$('[data-item]', m).map((inp) => ({ item_id: Number(inp.dataset.item), cantidad: parseInt(inp.value, 10) || 0 }));
+      const items = $$('[data-item]', m).map((inp) => ({ item_id: Number(inp.dataset.item), cantidad: parseFloat(inp.value) || 0 }));
       try {
         const res = await api(`/api/oc/${oc.id}/recibir`, { method: 'POST', body: { items, referencia: $('#r-ref', m).value, observacion: $('#r-obs', m).value, aceptar_excedente: aceptar } });
         closeModal();

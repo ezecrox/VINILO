@@ -36,6 +36,7 @@ const cant = (v) => { const x = n(v); return Number.isInteger(x) ? String(x) : x
 module.exports = function registrarPos({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool }) {
   arca.usarPool(pool);
   // Ajustes por sucursal: producto_pos (IVA, estación, visible) y pos_categorias_suc (estación, orden, color, visible)
+  const { r3 } = require('./cantidad');
   const hojaCat = (c) => (c && c.includes(' / ') ? c.slice(c.indexOf(' / ') + 3) : c); // "BEBIDAS / Tragos" → "Tragos"
   const JOIN_SUC = (k) => `LEFT JOIN producto_pos ppos ON ppos.producto_id = p.id AND ppos.sucursal_id = $${k} LEFT JOIN pos_categorias_suc pcs ON pcs.sucursal_id = $${k} AND pcs.categoria = p.categoria`;
   const EST_SQL = `COALESCE(ppos.estacion, NULLIF(p.pos_estacion, ''), pcs.estacion, CASE WHEN p.categoria ~* '(bebid|trago|cervez|vino|gin|c[oó]ctel|coctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)' THEN 'BARRA' ELSE 'COCINA' END)`;
@@ -499,7 +500,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     if (carta) {
       const { rows: cc } = await query('SELECT secciones FROM pos_cartas WHERE id = $1', [carta.id]);
       let orden = []; try { orden = JSON.parse(cc[0].secciones) || []; } catch (_) { /* sin orden */ }
-      const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, ${IVA_SQL} AS iva, COALESCE(ci.precio, pp.precio) AS precio, ${EST_SQL} AS estacion,
+      const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, p.variante_grupo, p.variante, ${IVA_SQL} AS iva, COALESCE(ci.precio, pp.precio) AS precio, ${EST_SQL} AS estacion,
           ci.seccion, ci.orden AS iorden, pcs.orden AS corden, pcs.color
         FROM pos_carta_items ci JOIN productos p ON p.id = ci.producto_id LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1 ${JOIN_SUC(1)}
         WHERE ci.carta_id = $2 AND p.activo AND COALESCE(ci.precio, pp.precio) IS NOT NULL`, [suc, carta.id]);
@@ -508,15 +509,15 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       rows.sort((a, b) => pos(a) - pos(b) || sec(a).localeCompare(sec(b), 'es') || Number(a.iorden) - Number(b.iorden) || a.nombre.localeCompare(b.nombre, 'es'));
       const cats = []; const vistos = new Set();
       for (const r of rows) { const c = sec(r); if (!vistos.has(c)) { vistos.add(c); cats.push({ nombre: c, color: r.seccion ? null : r.color || null }); } }
-      return { carta, cartas, categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: sec(r), descripcion: r.descripcion, codigo_barras: r.codigo_barras, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
+      return { carta, cartas, categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: sec(r), descripcion: r.descripcion, codigo_barras: r.codigo_barras, grupo: r.variante_grupo || null, variante: r.variante || null, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
     }
-    const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, ${IVA_SQL} AS iva, pp.precio, ${EST_SQL} AS estacion, pcs.orden, pcs.color
+    const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, p.variante_grupo, p.variante, ${IVA_SQL} AS iva, pp.precio, ${EST_SQL} AS estacion, pcs.orden, pcs.color
       FROM productos p JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1 ${JOIN_SUC(1)}
       WHERE p.activo AND ${VIS_SQL} AND p.tipo <> 'INGREDIENTE' AND COALESCE(pcs.visible, TRUE)
       ORDER BY COALESCE(pcs.orden, 100), p.categoria NULLS LAST, p.nombre`, [suc]);
     const cats = []; const vistos = new Set();
     for (const r of rows) { const c = r.categoria || 'Varios'; if (!vistos.has(c)) { vistos.add(c); cats.push({ nombre: c, color: r.color || null }); } }
-    return { carta: null, cartas, categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: r.categoria || 'Varios', descripcion: r.descripcion, codigo_barras: r.codigo_barras, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
+    return { carta: null, cartas, categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: r.categoria || 'Varios', descripcion: r.descripcion, codigo_barras: r.codigo_barras, grupo: r.variante_grupo || null, variante: r.variante || null, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
   }
   route('GET', '/api/pos/catalogo', async ({ user, url }) => {
     permitirAlguno(user, 'posVender', 'posCobrar');
@@ -835,14 +836,24 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   async function descontarStock(db, v, user) {
     const cfg = await config(db, v.sucursal_id);
     if (!si(cfg.descuenta_stock) || !cfg.almacen_id) return null;
-    const { rows } = await db.query(`SELECT i.producto_id, SUM(i.cantidad) AS c, MIN(p.nombre) AS nombre FROM pos_venta_items i JOIN productos p ON p.id = i.producto_id
-      WHERE i.venta_id = $1 AND i.estado <> 'ANULADO' AND p.gestion_stock GROUP BY i.producto_id`, [v.id]);
+    const { rows } = await db.query(`SELECT i.producto_id, SUM(i.cantidad) AS c FROM pos_venta_items i WHERE i.venta_id = $1 AND i.estado <> 'ANULADO' AND i.producto_id IS NOT NULL GROUP BY i.producto_id`, [v.id]);
+    if (!rows.length) return null;
+    // Lo que se compra y se vende igual descuenta su unidad; lo que se prepara, los ingredientes de su ficha (con merma)
+    const { rows: pr } = await db.query('SELECT id, nombre, gestion_stock, merma_pct FROM productos'), { rows: fi } = await db.query('SELECT f.producto_id, f.rinde, i.insumo_id, i.cantidad FROM costo_fichas f JOIN costo_ficha_items i ON i.producto_id = f.producto_id');
+    const P = new Map(pr.map((p) => [Number(p.id), p])), F = new Map(), usa = new Map();
+    fi.forEach((x) => { const k = Number(x.producto_id); if (!F.has(k)) F.set(k, []); F.get(k).push({ id: Number(x.insumo_id), c: n(x.cantidad) / (n(x.rinde) || 1) }); });
+    const bajar = (id, c, pila) => {
+      const p = P.get(id); if (!p || pila.includes(id)) return;
+      if (si(p.gestion_stock)) { const m = pila.length ? Math.min(Math.max(n(p.merma_pct) || 0, 0), 95) : 0; usa.set(id, (usa.get(id) || 0) + c / (1 - m / 100)); return; }
+      (F.get(id) || []).forEach((x) => bajar(x.id, c * x.c, [...pila, id]));
+    };
+    rows.forEach((r) => bajar(Number(r.producto_id), n(r.c), []));
     const items = []; const faltan = [];
-    for (const r of rows) {
-      let c = Math.round(n(r.c)); if (c < 1) continue;
-      const { rows: s } = await db.query('SELECT cantidad FROM stock WHERE almacen_id = $1 AND producto_id = $2', [cfg.almacen_id, r.producto_id]);
-      const disp = s[0] ? Number(s[0].cantidad) : 0; if (disp < c) { faltan.push(`${r.nombre}: vendido ${c}, en stock ${disp}`); c = disp; }
-      if (c > 0) items.push({ producto_id: Number(r.producto_id), cantidad: c });
+    for (const [pid, total] of usa) {
+      let c = r3(total); if (!(c > 0)) continue;
+      const { rows: s } = await db.query('SELECT cantidad FROM stock WHERE almacen_id = $1 AND producto_id = $2', [cfg.almacen_id, pid]);
+      const disp = s[0] ? Number(s[0].cantidad) : 0; if (disp < c) { faltan.push(`${P.get(pid).nombre}: vendido ${c}, en stock ${disp}`); c = disp; }
+      if (c > 0) items.push({ producto_id: pid, cantidad: c });
     }
     if (!items.length) return null;
     const movId = await registrarMovimiento(db, { tipo: 'CONSUMO', origen_id: Number(cfg.almacen_id), items, usuario_id: user.id, referencia: `Venta POS ${v.numero} (${v.sucursal})`.slice(0, 120), observacion: faltan.length ? `Sin stock suficiente: ${faltan.join('; ')}`.slice(0, 1000) : null });

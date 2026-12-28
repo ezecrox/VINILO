@@ -1300,3 +1300,29 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 #f-prod [name=nombre], #f-prod [name=descripcion], #f-prod [name=nota_alerta], .gc-nueva input, .gc-ed [name=nombre] { text-transform: uppercase; } #f-prod ::placeholder, .gc-nueva ::placeholder { text-transform: none; }
 .ps-prods { grid-auto-rows: minmax(80px, auto) !important; }
 .ps-prod { height: auto !important; min-height: 80px; } .ps-prod span { font-size: .84rem; overflow-wrap: anywhere; }
+
+/* Maestro de productos: una sola lista */
+.pm-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; } .pm-cab h1 { margin-bottom: 0; } .pm-cab .sub { margin: 4px 0 0; }
+.pm-filtros { display: grid; grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(130px, 1fr)); gap: 8px; margin: 10px 0 6px; }
+.pm-filtros [hidden] { display: none; }
+.pm-mas { position: relative; } .pm-mas summary { list-style: none; } .pm-mas summary::-webkit-details-marker { display: none; }
+.pm-mas > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 30px rgba(15,53,87,.14); padding: 6px; min-width: 210px; display: grid; }
+.pm-mas > div button, .pm-mas > div a { font: inherit; font-size: .92rem; text-align: left; background: none; border: 0; border-radius: 9px; padding: 10px 12px; color: var(--ink); cursor: pointer; text-decoration: none; } .pm-mas > div > *:hover { background: #f7f1e7; }
+.pm-t { font-size: .82rem; letter-spacing: .05em; color: var(--side); margin: 22px 0 8px; } .pm-t i { font-style: normal; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.pm-l { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.pm-f { font: inherit; color: var(--ink); background: none; border: 0; border-top: 1px solid var(--line); width: 100%; text-align: left; }
+.pm-l > .pm-f:first-child { border-top: 0; }
+button.pm-f, .pm-gt, .pm-v { display: grid; grid-template-columns: minmax(0, 1fr) 84px 280px 150px; gap: 12px; align-items: center; padding: 11px 16px; }
+button.pm-f, .pm-v { cursor: pointer; } button.pm-f:hover, .pm-v:hover { background: #fdf9f1; }
+.pm-n b { font-weight: 600; font-size: .95rem; } .pm-n .badge { margin-left: 6px; } .pm-n em { display: block; font-style: normal; font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-n { min-width: 0; } .pm-p { display: flex; gap: 14px; flex-wrap: wrap; } .pm-pr { font-size: .92rem; font-weight: 600; white-space: nowrap; } .pm-pr small { font-weight: 500; font-size: .72rem; color: var(--muted); } .pm-pr.no { color: #b4541c; font-weight: 500; }
+.pm-st { font-size: .82rem; color: #4c6b57; white-space: nowrap; } .pm-st.falta { color: #b4541c; }
+.pm-gt { padding-bottom: 4px; } .pm-v { font: inherit; color: var(--ink); background: none; border: 0; width: 100%; text-align: left; padding: 7px 16px; } .pm-v:last-child { padding-bottom: 11px; }
+.pm-vn { grid-column: 1 / 3; padding-left: 14px; font-size: .86rem; color: #5b564c; border-left: 2px solid var(--line); }
+.pm-caja { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; } .pm-caja[hidden], .pm-caja [hidden] { display: none; } .pm-caja h3 { margin: 0 0 8px; font-size: .92rem; } .pm-caja summary { cursor: pointer; font-weight: 600; font-size: .92rem; } .pm-caja select[name=modo_stock] { width: 100%; }
+.ps-var b { color: var(--muted); font-weight: 500; } .ps-ops { display: grid; gap: 10px; } .ps-ops button { font: inherit; display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; cursor: pointer; font-size: 1.05rem; } .ps-ops button:hover { border-color: var(--brand-blue); } .ps-ops b { color: var(--brand-blue); }
+@media (max-width: 800px) {
+  .pm-filtros { grid-template-columns: 1fr 1fr; } .pm-filtros input { grid-column: 1 / -1; }
+  button.pm-f, .pm-gt { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 11px 13px; } .pm-v { grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 7px 13px; }
+  .pm-f > .pm-p { grid-column: 1; } .pm-vn { grid-column: 1; } .pm-v .pm-p { justify-content: flex-end; } .pm-v .pm-st { grid-column: 1 / -1; padding-left: 16px; } .pm-f > .pm-st { justify-self: end; font-size: .76rem; }
+}

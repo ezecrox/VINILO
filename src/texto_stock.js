@@ -182,7 +182,7 @@ function interpretar(texto, productos) {
       else if (base !== 'UN' && uniBase === 'UN') aviso = `Escribiste ${r.unidad} pero el producto se cuenta en ${uni}: revisá la cantidad`;
       else if (base === 'UN' && uniBase !== 'UN') aviso = `El producto se cuenta en ${uni}: revisá la cantidad`;
     }
-    if (cantidad !== null && !Number.isInteger(cantidad)) { const red = Math.round(cantidad); aviso = `${aviso ? aviso + '. ' : ''}El stock se lleva en números enteros: ${String(Math.round(cantidad * 1000) / 1000).replace('.', ',')} se redondeó a ${red}`; cantidad = red; }
+    if (cantidad !== null) cantidad = Math.round(cantidad * 1000) / 1000;
     if (elegido && cantidad !== null && !elegido.p.gestion_stock) aviso = `${aviso ? aviso + '. ' : ''}"${elegido.p.nombre}" no tiene gestión de stock: de este renglón solo se actualiza la descripción`;
     if (r.envase && !aviso) aviso = `Dice "${r.envase}": verificá si la cantidad va en ${elegido ? elegido.p.unidad : 'unidades'}`;
     let conf = !elegido ? 'nada' : elegido.s >= 0.85 ? 'alta' : elegido.s >= 0.68 ? 'media' : 'baja';
@@ -191,7 +191,7 @@ function interpretar(texto, productos) {
     return {
       original, nombre: r.nombre, descripcion: descripcion ? descripcion.slice(0, 2000) : null, descripcion_explicita: !!descripcion,
       // para crear el producto si no existe
-      nuevo: { nombre: nombreEscrito(resto).slice(0, 200), unidad: (r.unidad && UNIDAD_NUEVA[r.unidad]) || 'UN', cantidad: cantTexto === null ? null : Math.round(cantTexto),
+      nuevo: { nombre: nombreEscrito(resto).slice(0, 200), unidad: (r.unidad && UNIDAD_NUEVA[r.unidad]) || 'UN', cantidad: cantTexto,
         tipo: r.unidad && UNIDAD_NUEVA[r.unidad] ? 'INGREDIENTE' : (descripcion && r.cant === null ? 'PRODUCTO' : 'INGREDIENTE') },
       cantidad, unidad_texto: r.unidad || r.envase || null, aviso, confianza: conf,
       producto_id: elegido ? elegido.p.id : null,

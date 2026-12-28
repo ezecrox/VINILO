@@ -317,9 +317,16 @@
       const q = norm(busca);
       const lista = cat.productos.filter((p) => (q ? norm(p.nombre).includes(q) || p.codigo_barras === busca : enCat(p.categoria))).slice(0, 300);
       const color = new Map(cat.categorias.map((c) => [c.nombre, c.color]));
-      $('#ed-prods').innerHTML = lista.length ? lista.map((p) => `<button class="ps-prod" data-p="${p.id}" ${color.get(p.categoria) ? `style="--cc:${color.get(p.categoria)}"` : ''}><span>${esc(p.nombre)}</span><b>${pesos(p.precio)}</b></button>`).join('')
-        : `<p class="muted">${cat.productos.length ? 'Sin resultados.' : 'No hay productos con precio en esta sucursal. Cargalos en Configuración del POS → Precios.'}</p>`;
-      $$('#ed-prods .ps-prod').forEach((b) => { b.onclick = () => agregar(Number(b.dataset.p)); b.oncontextmenu = (e) => { e.preventDefault(); agregarConNota(Number(b.dataset.p)); }; });
+      // Las opciones de un mismo producto (simple / doble, pinta / jarra) van en un solo botón
+      const vistos = new Set(), tiles = [];
+      lista.forEach((p) => { if (!p.grupo || !p.variante) return tiles.push({ p }); if (vistos.has(p.grupo)) return; vistos.add(p.grupo); const vs = cat.productos.filter((x) => x.grupo === p.grupo && x.variante).sort((a, b) => a.precio - b.precio || a.id - b.id); tiles.push(vs.length > 1 ? { p, vs } : { p }); });
+      const cc = (p) => (color.get(p.categoria) ? `style="--cc:${color.get(p.categoria)}"` : '');
+      $('#ed-prods').innerHTML = tiles.length ? tiles.map(({ p, vs }) => (vs ? `<button class="ps-prod ps-var" data-g="${esc(p.grupo)}" ${cc(p)}><span>${esc(p.grupo)}</span><b>${vs.length} opciones</b></button>` : `<button class="ps-prod" data-p="${p.id}" ${cc(p)}><span>${esc(p.nombre)}</span><b>${pesos(p.precio)}</b></button>`)).join('')
+        : `<p class="muted">${cat.productos.length ? 'Sin resultados.' : 'No hay productos con precio en esta sucursal. Cargalos en Productos.'}</p>`;
+      const elegir = (g, nota) => { const vs = tiles.find((t) => t.vs && t.p.grupo === g).vs;
+        const md = C.modal(`<h2>${esc(g)}</h2><div class="ps-ops">${vs.map((x) => `<button data-op="${x.id}"><span>${esc(x.variante)}</span><b>${pesos(x.precio)}</b></button>`).join('')}</div><div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button></div>`);
+        $$('[data-op]', md).forEach((b) => (b.onclick = () => { C.closeModal(); (nota ? agregarConNota : agregar)(Number(b.dataset.op)); })); };
+      $$('#ed-prods .ps-prod').forEach((b) => { const g = b.dataset.g; b.onclick = () => (g ? elegir(g) : agregar(Number(b.dataset.p))); b.oncontextmenu = (e) => { e.preventDefault(); if (g) elegir(g, true); else agregarConNota(Number(b.dataset.p)); }; });
     }
     function agregar(pid, nota = null, cantidad = 1) {
       if (!abierta()) return C.toast('La venta ya está cerrada', true);

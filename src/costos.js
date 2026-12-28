@@ -191,7 +191,14 @@ module.exports = function costos({ route, query, tx, fail, permitir, toInt, str 
     const id = toInt(params.id);
     const { rows } = await query("SELECT id, costo, merma_pct, COALESCE(tipo, 'PRODUCTO') AS tipo FROM productos WHERE id = $1", [id]);
     if (!rows[0]) fail(404, 'Ingrediente inexistente');
-    const costo = body.costo === undefined ? n(rows[0].costo) : n(String(body.costo).replace(',', '.'));
+    let costo = body.costo === undefined ? n(rows[0].costo) : body.costo === null || body.costo === '' ? null : n(String(body.costo).replace(',', '.'));
+    // Se compra por envase (botella, bolsa…): costo por unidad = precio del envase ÷ lo que trae
+    if (body.contenido !== undefined || body.costo_envase !== undefined) {
+      const num = (x) => (x === null || x === undefined || x === '' ? null : Number(String(x).replace(',', '.'))), cont = num(body.contenido), env = num(body.costo_envase);
+      if ((cont !== null && !(cont > 0)) || (env !== null && !(env >= 0))) fail(400, 'Revisá el precio y el contenido del envase');
+      await query('UPDATE productos SET contenido = $2, costo_envase = $3 WHERE id = $1', [id, cont, env]);
+      if (cont && env !== null) costo = r2(env / cont);
+    }
     const merma = body.merma_pct === undefined ? n(rows[0].merma_pct) : (n(String(body.merma_pct).replace(',', '.')) || 0);
     if (costo != null && !(costo >= 0)) fail(400, 'El costo no puede ser negativo');
     if (!(merma >= 0 && merma < 95)) fail(400, 'La merma va de 0 a 94 %');

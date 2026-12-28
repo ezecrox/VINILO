@@ -2086,9 +2086,23 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- Stock con decimales (ml de una botella, gramos): una sola vez
+DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT table_name t, column_name c FROM information_schema.columns WHERE table_schema = 'public' AND data_type = 'integer' AND (table_name, column_name) IN
+    (('stock','cantidad'),('stock_minimos','minimo'),('movimiento_items','cantidad'),('pedido_items','cantidad'),('pedido_items','cantidad_entregada'),('oc_items','cantidad'),('oc_items','cantidad_recibida'),('receta_insumos','cantidad'),('conteo_items','cantidad'),('gasto_items','cantidad'))
+  LOOP EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE NUMERIC(12,3)', r.t, r.c); END LOOP;
+END $$;
+-- Variantes: productos con el mismo grupo se muestran como uno solo con opciones (BURGER BACON: SIMPLE / DOBLE). Cada opción conserva su precio, ficha y stock.
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS variante_grupo VARCHAR(120);
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS variante VARCHAR(40);
+-- Ingredientes que se compran por envase: costo por unidad = costo_envase / contenido
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS contenido NUMERIC(10,3);
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS costo_envase NUMERIC(14,2);
+
 -- Productos, ingredientes y categorías: nombre, descripción y notas siempre en MAYÚSCULA, vengan de donde vengan
 CREATE OR REPLACE FUNCTION productos_mayuscula() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
   NEW.nombre := upper(NEW.nombre); NEW.categoria := upper(NEW.categoria); NEW.descripcion := upper(NEW.descripcion); NEW.nota_alerta := upper(NEW.nota_alerta);
+  NEW.variante_grupo := upper(NEW.variante_grupo); NEW.variante := upper(NEW.variante);
   RETURN NEW; END $$;
 CREATE OR REPLACE FUNCTION categorias_mayuscula() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.nombre := upper(NEW.nombre); RETURN NEW; END $$;
 DO $$ BEGIN

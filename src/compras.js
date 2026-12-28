@@ -1,3 +1,4 @@
+const { toCant, r3 } = require('./cantidad');
 // Notas de pedido a proveedores (órdenes de compra), archivos de remito/factura y recepción validada.
 const MAX_ARCHIVO = 8 * 1024 * 1024; // 8 MB
 const TIPOS_ARCHIVO = {
@@ -126,9 +127,9 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
     const { rows } = await query(
       `SELECT oc.id, oc.estado, oc.fecha_entrega, oc.creado_en, oc.confirmado_en, oc.cerrado_en, oc.proveedor_id, p.nombre AS proveedor, a.nombre AS almacen,
               (SELECT count(*)::int FROM oc_items i WHERE i.oc_id = oc.id) AS items,
-              (SELECT coalesce(sum(i.cantidad),0)::int FROM oc_items i WHERE i.oc_id = oc.id) AS pedido,
-              (SELECT coalesce(sum(i.cantidad_recibida),0)::int FROM oc_items i WHERE i.oc_id = oc.id) AS recibido,
-              (SELECT coalesce(sum(GREATEST(i.cantidad - i.cantidad_recibida, 0)),0)::int FROM oc_items i WHERE i.oc_id = oc.id) AS pendiente,
+              (SELECT coalesce(sum(i.cantidad),0)::float8 FROM oc_items i WHERE i.oc_id = oc.id) AS pedido,
+              (SELECT coalesce(sum(i.cantidad_recibida),0)::float8 FROM oc_items i WHERE i.oc_id = oc.id) AS recibido,
+              (SELECT coalesce(sum(GREATEST(i.cantidad - i.cantidad_recibida, 0)),0)::float8 FROM oc_items i WHERE i.oc_id = oc.id) AS pendiente,
               (SELECT count(*)::int FROM oc_archivos f WHERE f.oc_id = oc.id) AS archivos
        FROM ordenes_compra oc JOIN proveedores p ON p.id = oc.proveedor_id JOIN almacenes a ON a.id = oc.almacen_id
        ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
@@ -143,8 +144,8 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
     if (!Array.isArray(items) || !items.length) fail(400, 'Agregá al menos un producto');
     const consolidados = new Map();
     for (const it of items) {
-      const pid = toInt(it.producto_id), cant = toInt(it.cantidad);
-      if (!Number.isInteger(pid) || !Number.isInteger(cant) || cant <= 0) fail(400, 'Cada ítem necesita producto y cantidad entera mayor a 0');
+      const pid = toInt(it.producto_id), cant = toCant(it.cantidad);
+      if (!Number.isInteger(pid) || !Number.isFinite(cant) || cant <= 0) fail(400, 'Cada ítem necesita producto y cantidad mayor a 0');
       consolidados.set(pid, (consolidados.get(pid) || 0) + cant);
     }
     await client.query('DELETE FROM oc_items WHERE oc_id = $1', [ocId]);
@@ -229,7 +230,7 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
     const id = toInt(params.id);
     return tx(async (client) => {
       await ocBloqueada(client, id, ['BORRADOR', 'CONFIRMADA'], user);
-      const { rows } = await client.query('SELECT coalesce(sum(cantidad_recibida),0)::int AS n FROM oc_items WHERE oc_id = $1', [id]);
+      const { rows } = await client.query('SELECT coalesce(sum(cantidad_recibida),0)::float8 AS n FROM oc_items WHERE oc_id = $1', [id]);
       if (Number(rows[0].n) > 0) fail(409, 'El pedido ya tiene mercadería recibida: cerralo en lugar de anularlo');
       await client.query("UPDATE ordenes_compra SET estado = 'ANULADA', cerrado_por = $2, cerrado_en = now(), motivo_cierre = $3 WHERE id = $1",
         [id, user.id, str(body.motivo, 500)]);
@@ -260,10 +261,10 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
       const { rows: items } = await client.query(
         `SELECT i.id, i.producto_id, i.cantidad, i.cantidad_recibida, p.nombre FROM oc_items i JOIN productos p ON p.id = i.producto_id
          WHERE i.oc_id = $1 FOR UPDATE OF i`, [id]);
-      const entregas = new Map((Array.isArray(body.items) ? body.items : []).map((i) => [toInt(i.item_id), toInt(i.cantidad)]));
+      const entregas = new Map((Array.isArray(body.items) ? body.items : []).map((i) => [toInt(i.item_id), toCant(i.cantidad)]));
       for (const [itemId, cant] of entregas) {
         if (!items.some((i) => Number(i.id) === itemId)) fail(400, 'Hay un ítem que no pertenece a este pedido');
-        if (!Number.isInteger(cant) || cant < 0) fail(400, 'Las cantidades recibidas deben ser enteros mayores o iguales a 0');
+        if (!Number.isFinite(cant) || cant < 0) fail(400, 'Las cantidades recibidas deben ser de 0 en adelante');
       }
       const excedentes = [];
       const movItems = [];

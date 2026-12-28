@@ -185,7 +185,7 @@
     if (!V.catSel) V.catSel = cats[0] || null;
     $('#main').innerHTML = `<div class="venta-cab"><button class="b chico" id="vol">← Volver</button><h2>${esc(lugar(v))}</h2><span class="muted">#${v.numero}${v.comensales ? ` · ${v.comensales} pers` : ''}${v.mozo ? ` · ${esc(v.mozo)}` : ''}</span>
         ${['ABIERTA', 'CUENTA'].includes(v.estado) ? '' : `<span class="chip ${v.estado === 'CERRADA' ? 'verde' : 'rojo'}">${v.estado === 'CERRADA' ? 'Cobrada' : 'Anulada'}</span>`}</div>
-      <div class="venta"><div>${['ABIERTA', 'CUENTA'].includes(v.estado) ? `<div class="buscar"><input id="vq" placeholder="🔍 Buscar producto o código…" value="${esc(V.q)}" autocomplete="off"><div class="cats" id="vcats">${cats.map((c) => `<button data-cat="${esc(c)}" class="${!V.q && c === V.catSel ? 'on' : ''}">${esc(c)}</button>`).join('')}</div></div><div class="prods" id="vprods"></div>` : '<div class="vacio">Esta venta ya está cerrada.</div>'}</div>
+      <div class="venta"><div>${['ABIERTA', 'CUENTA'].includes(v.estado) ? `<div class="buscar"><input id="vq" placeholder="🔍 Buscar producto o código…" value="${esc(V.q)}" autocomplete="off"><div class="cats" id="vcats">${cats.map((c) => `<button data-cat="${esc(c)}" class="${!V.q && c === V.catSel ? 'on' : ''}">${esc(c.includes(' / ') ? c.slice(c.indexOf(' / ') + 3) : c)}</button>`).join('')}</div></div><div class="prods" id="vprods"></div>` : '<div class="vacio">Esta venta ya está cerrada.</div>'}</div>
         <div class="orden cerrada-movil" id="vorden"></div></div>
       <div class="barra-movil" id="vbarra"></div>`;
     $('#vol').onclick = () => { S.venta = null; ir(S.vista); };
@@ -206,8 +206,15 @@
     const box = $('#vprods'); if (!box) return;
     const enOrden = {}; for (const it of S.venta.data.items) if (it.estado === 'PENDIENTE' && it.producto_id) enOrden[it.producto_id] = (enOrden[it.producto_id] || 0) + it.cantidad;
     const L = filtrados();
-    box.innerHTML = L.map((p) => `<button class="prod" data-p="${p.id}"><span>${esc(p.nombre)}</span><small>${pesos(p.precio)}</small>${enOrden[p.id] ? `<i>${enOrden[p.id]}</i>` : ''}</button>`).join('') || '<div class="vacio">Sin resultados</div>';
-    $$('[data-p]', box).forEach((b) => (b.onclick = () => agregar(S.venta.cat.productos.find((p) => p.id === Number(b.dataset.p)))));
+    // Las opciones de un mismo producto (simple / doble, pinta / jarra) van en un solo botón
+    const vistos = new Set(), T = [], todos = S.venta.cat.productos;
+    L.forEach((p) => { if (!p.grupo || !p.variante) return T.push({ p }); if (vistos.has(p.grupo)) return; vistos.add(p.grupo); const vs = todos.filter((x) => x.grupo === p.grupo && x.variante).sort((a, b) => a.precio - b.precio || a.id - b.id); T.push(vs.length > 1 ? { p, vs } : { p }); });
+    const cuantos = (xs) => { const c = xs.reduce((t, x) => t + (enOrden[x.id] || 0), 0); return c ? `<i>${c}</i>` : ''; };
+    box.innerHTML = T.map(({ p, vs }, i) => (vs ? `<button class="prod" data-g="${i}"><span>${esc(p.grupo)}</span><small>${vs.length} opciones</small>${cuantos(vs)}</button>` : `<button class="prod" data-p="${p.id}"><span>${esc(p.nombre)}</span><small>${pesos(p.precio)}</small>${cuantos([p])}</button>`)).join('') || '<div class="vacio">Sin resultados</div>';
+    $$('[data-p]', box).forEach((b) => (b.onclick = () => agregar(todos.find((p) => p.id === Number(b.dataset.p)))));
+    $$('[data-g]', box).forEach((b) => (b.onclick = () => { const { p, vs } = T[Number(b.dataset.g)];
+      const md = modal(`<h3>${esc(p.grupo)}</h3><div style="display:grid;gap:10px">${vs.map((x) => `<button class="b" data-op="${x.id}" style="display:flex;justify-content:space-between;padding:16px"><span>${esc(x.variante)}</span><b>${pesos(x.precio)}</b></button>`).join('')}</div>`);
+      $$('[data-op]', md).forEach((o) => (o.onclick = () => { cerrar(); agregar(vs.find((x) => x.id === Number(o.dataset.op))); })); }));
   }
   // Los toques se mandan en fila para no pisarse
   function enFila(fn) { S.ocupado++; S.cola = S.cola.then(fn).catch((e) => toast(e.message, true)).finally(() => { S.ocupado--; }); return S.cola; }

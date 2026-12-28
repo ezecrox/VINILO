@@ -14,7 +14,7 @@ async function calcularTareas(user, { query, sqlAlm, sqlProdSuc = () => '' }) {
     const { rows } = await query(
       `SELECT oc.id, oc.estado, oc.fecha_entrega, a.nombre AS almacen,
               (SELECT count(*)::int FROM oc_archivos f WHERE f.oc_id = oc.id) AS archivos,
-              (SELECT coalesce(sum(GREATEST(i.cantidad - i.cantidad_recibida,0)),0)::int FROM oc_items i WHERE i.oc_id = oc.id) AS pendiente
+              (SELECT coalesce(sum(GREATEST(i.cantidad - i.cantidad_recibida,0)),0)::float8 FROM oc_items i WHERE i.oc_id = oc.id) AS pendiente
        FROM ordenes_compra oc JOIN almacenes a ON a.id = oc.almacen_id
        WHERE oc.proveedor_id = $1 AND oc.estado IN ('CONFIRMADA','PARCIAL') ORDER BY oc.fecha_entrega NULLS LAST, oc.id`, [user.proveedor_id]);
     const sinDoc = rows.filter((r) => n(r.archivos) === 0);
@@ -138,7 +138,7 @@ async function calcularTareas(user, { query, sqlAlm, sqlProdSuc = () => '' }) {
       items: bor.slice(0, 6).map((r) => ({ texto: `#${r.id} · ${r.proveedor}`, sub: `${r.items} productos · creado ${fmt(r.creado_en)}`, link: `#/compras?id=${r.id}` })) });
     const { rows: par } = await query(
       `SELECT oc.id, pr.nombre AS proveedor,
-              (SELECT coalesce(sum(GREATEST(i.cantidad - i.cantidad_recibida,0)),0)::int FROM oc_items i WHERE i.oc_id = oc.id) AS pendiente
+              (SELECT coalesce(sum(GREATEST(i.cantidad - i.cantidad_recibida,0)),0)::float8 FROM oc_items i WHERE i.oc_id = oc.id) AS pendiente
        FROM ordenes_compra oc JOIN proveedores pr ON pr.id = oc.proveedor_id WHERE oc.estado = 'PARCIAL' ${sqlAlm(user, 'oc.almacen_id')} ORDER BY oc.confirmado_en`);
     add({ id: 'oc-faltantes', prioridad: 'media', titulo: 'Pedidos a proveedores con faltantes', cantidad: par.length, link: '#/compras', accion: 'Reclamar o cerrar',
       detalle: 'Se recibieron en parte: reclamá lo que falta al proveedor o cerralos con faltante.',
@@ -161,7 +161,7 @@ async function calcularTareas(user, { query, sqlAlm, sqlProdSuc = () => '' }) {
   // ---- Stock: reposición y vencimientos ----
   if (p('verStock')) {
     const { rows: bajo } = await query(
-      `SELECT m.almacen_id, a.nombre AS almacen, m.producto_id, pr.codigo, pr.nombre, m.minimo, coalesce(s.cantidad,0)::int AS cantidad
+      `SELECT m.almacen_id, a.nombre AS almacen, m.producto_id, pr.codigo, pr.nombre, m.minimo, coalesce(s.cantidad,0)::float8 AS cantidad
        FROM stock_minimos m JOIN productos pr ON pr.id = m.producto_id AND pr.activo AND pr.gestion_stock JOIN almacenes a ON a.id = m.almacen_id AND a.activo
        LEFT JOIN stock s ON s.almacen_id = m.almacen_id AND s.producto_id = m.producto_id
        WHERE coalesce(s.cantidad,0) < m.minimo ${sqlAlm(user, 'm.almacen_id')} ${sqlProdSuc(user, 'pr.id')} ORDER BY (coalesce(s.cantidad,0) = 0) DESC, a.id, pr.nombre`);
@@ -195,7 +195,7 @@ async function calcularTareas(user, { query, sqlAlm, sqlProdSuc = () => '' }) {
     }
     const { rows: venc } = await query(
       `SELECT pr.id, pr.nombre, pr.fecha_vencimiento, (pr.fecha_vencimiento - CURRENT_DATE) AS dias,
-              (SELECT coalesce(sum(cantidad),0)::int FROM stock s WHERE s.producto_id = pr.id ${sqlAlm(user, 's.almacen_id')}) AS total
+              (SELECT coalesce(sum(cantidad),0)::float8 FROM stock s WHERE s.producto_id = pr.id ${sqlAlm(user, 's.almacen_id')}) AS total
        FROM productos pr WHERE pr.activo AND pr.gestion_stock AND pr.alerta_vencimiento AND pr.fecha_vencimiento IS NOT NULL AND pr.fecha_vencimiento <= CURRENT_DATE + 7 ${sqlProdSuc(user, 'pr.id')}
        ORDER BY pr.fecha_vencimiento`);
     const conStock = venc.filter((v) => n(v.total) > 0);

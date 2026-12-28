@@ -271,7 +271,7 @@
           ${va ? `<label class="gs-check"><input type="checkbox" data-s ${it.stock !== false ? 'checked' : ''}><span data-st></span></label>
             <label class="gs-check"><input type="checkbox" data-k ${it.costo !== false ? 'checked' : ''}><span>Actualizar el costo <small class="muted" data-kt></small></span></label>
             <label class="gs-campo" data-kc><small>Costo por ${u}${F.costo_iva === 'SACAR' ? ' (sin IVA)' : F.costo_iva === 'SUMAR' ? ' (con IVA)' : ''}</small><input class="gs-in" inputmode="decimal" data-ku placeholder="Poné el importe y se calcula solo"></label>` : ''}`;
-        const calc = () => { if (!va) return; const r = realDe(it), c = costoDe(F, it), x = $('[data-r]', E); x.textContent = `${nro(r)} ${u}`; $('[data-st]', E).textContent = `Sumar ${nro(Math.round(r))} ${u} al stock${Math.abs(r - Math.round(r)) > 0.001 ? ' (va en enteros)' : ''}`;
+        const calc = () => { if (!va) return; const r = realDe(it), c = costoDe(F, it), x = $('[data-r]', E); x.textContent = `${nro(r)} ${u}`; $('[data-st]', E).textContent = `Sumar ${nro(r)} ${u} al stock${Math.abs(r - Math.round(r)) > 0.001 ? ' (va en enteros)' : ''}`;
           const a = it.accion === 'ASIGNAR' && p ? p.costo : null; $('[data-kt]', E).textContent = a ? `(hoy ${plata(a)})` : ''; const ku = $('[data-ku]', E); if (document.activeElement !== ku) ku.value = c ? verNum(c) : ''; $('[data-kc]', E).hidden = it.costo === false; };
         const n = (sel, k) => { const e = $(sel, E); if (e) e.oninput = () => { it[k] = leerNum(e.value); if (k !== 'costo_unit') it.costo_unit = null; calc(); }; };
         n('[data-c]', 'cantidad_comp'); n('[data-f]', 'factor'); n('[data-i]', 'importe'); n('[data-ku]', 'costo_unit');

@@ -153,6 +153,7 @@ async function almacenActivo(client, id, etiqueta) {
  * Registra un movimiento y actualiza el stock dentro de una transacción.
  * items: [{ producto_id, cantidad }]  (en AJUSTE: cantidad = cantidad contada final)
  */
+const { toCant, r3 } = require('./src/cantidad');
 async function registrarMovimiento(client, mov) {
   const tipo = mov.tipo;
   if (!PERMISO_POR_TIPO[tipo]) fail(400, 'Tipo de movimiento inválido');
@@ -173,16 +174,16 @@ async function registrarMovimiento(client, mov) {
   const porProducto = new Map();
   for (const it of mov.items) {
     const pid = toInt(it.producto_id);
-    const cant = toInt(it.cantidad);
+    const cant = toCant(it.cantidad);
     if (!Number.isInteger(pid)) fail(400, 'Producto inválido');
-    if (!Number.isInteger(cant) || (tipo === 'AJUSTE' ? cant < 0 : cant <= 0)) {
-      fail(400, tipo === 'AJUSTE' ? 'La cantidad contada debe ser un entero mayor o igual a 0' : 'Las cantidades deben ser enteros mayores a 0');
+    if (!Number.isFinite(cant) || (tipo === 'AJUSTE' ? cant < 0 : cant <= 0)) {
+      fail(400, tipo === 'AJUSTE' ? 'La cantidad contada debe ser un número de 0 en adelante' : 'Las cantidades deben ser mayores a 0');
     }
     if (tipo === 'AJUSTE') {
       if (porProducto.has(pid)) fail(400, 'Un producto aparece repetido en el ajuste');
       porProducto.set(pid, cant);
     } else {
-      porProducto.set(pid, (porProducto.get(pid) || 0) + cant);
+      porProducto.set(pid, r3((porProducto.get(pid) || 0) + cant));
     }
   }
   const ids = [...porProducto.keys()].sort((a, b) => a - b);
@@ -220,7 +221,7 @@ async function registrarMovimiento(client, mov) {
       itemsFinales.push([pid, cant]);
     } else if (tipo === 'AJUSTE') {
       const actual = await bloquear(origen.id, pid);
-      const dif = cant - actual;
+      const dif = r3(cant - actual);
       if (dif === 0) continue;
       if (dif > 0) await sumar(origen.id, pid, dif);
       else await client.query('UPDATE stock SET cantidad = $3 WHERE almacen_id = $1 AND producto_id = $2', [origen.id, pid, cant]);
@@ -519,7 +520,7 @@ route('PUT', '/api/almacenes/:id', async ({ user, body, params }) => {
   if (!nombre) fail(400, 'El nombre es obligatorio');
   const activo = bool(body.activo);
   if (!activo) {
-    const { rows } = await query('SELECT coalesce(sum(cantidad),0)::int AS n FROM stock WHERE almacen_id = $1', [id]);
+    const { rows } = await query('SELECT coalesce(sum(cantidad),0)::float8 AS n FROM stock WHERE almacen_id = $1', [id]);
     if (Number(rows[0].n) > 0) fail(409, 'No se puede desactivar un almacén con stock. Transferí o ajustá primero.');
   }
   const suc = toInt(body.sucursal_id);
@@ -530,7 +531,7 @@ route('PUT', '/api/almacenes/:id', async ({ user, body, params }) => {
 
 // ---------- Productos ----------
 const PRODUCTO_COLS = `id, codigo, nombre, categoria, unidad, alerta_vencimiento, fecha_vencimiento,
-  alerta_cuidado, alerta_frio, nota_alerta, activo, tipo, costo, merma_pct, descripcion, gestion_stock, gestion_produccion, codigo_barras,
+  alerta_cuidado, alerta_frio, nota_alerta, activo, tipo, costo, merma_pct, descripcion, gestion_stock, gestion_produccion, codigo_barras, variante_grupo, variante, contenido, costo_envase,
   (SELECT string_agg(ps.sucursal_id::text, ',') FROM producto_sucursales ps WHERE ps.producto_id = productos.id) AS sucursales_csv,
   CASE WHEN fecha_vencimiento IS NULL THEN NULL ELSE (fecha_vencimiento - CURRENT_DATE) END AS dias_venc`;
 
@@ -559,7 +560,16 @@ route('GET', '/api/productos', async ({ user, url }) => {
   permitir(user, 'verProductos');
   const todos = url.searchParams.get('todos') === '1' && user.permisos.includes('productos');
   const { rows } = await query(`SELECT ${PRODUCTO_COLS} FROM productos WHERE ${todos ? 'TRUE' : 'gestion_stock'} ${sqlProdSuc(user)} ORDER BY nombre`);
-  return rows.map(normalizarProducto);
+  const lista = rows.map(normalizarProducto);
+  // Maestro completo: precio por local, si tiene ficha y stock total
+  if (todos) {
+    const [{ rows: pp }, { rows: fi }, { rows: st }] = await Promise.all([query('SELECT producto_id, sucursal_id, precio FROM producto_precios'), query('SELECT DISTINCT producto_id FROM costo_ficha_items'),
+      query(`SELECT producto_id, sum(cantidad) AS c FROM stock WHERE TRUE ${user.almacenes ? `AND almacen_id = ANY('{${user.almacenes.join(',')}}'::int[])` : ''} GROUP BY 1`)]);
+    const P = new Map(), F = new Set(fi.map((x) => Number(x.producto_id))), T = new Map(st.map((x) => [Number(x.producto_id), Number(x.c)]));
+    pp.forEach((x) => { const k = Number(x.producto_id); if (!P.has(k)) P.set(k, {}); P.get(k)[Number(x.sucursal_id)] = Number(x.precio); });
+    lista.forEach((p) => { p.precios = P.get(p.id) || {}; p.con_ficha = F.has(p.id); p.stock = T.get(p.id) || 0; });
+  }
+  return lista;
 });
 
 // Cambio masivo de "gestión de stock"
@@ -593,7 +603,7 @@ route('POST', '/api/productos', async ({ user, body }) => {
     const { rows } = await query(
       `INSERT INTO productos (codigo, nombre, categoria, unidad, alerta_vencimiento, fecha_vencimiento, alerta_cuidado, alerta_frio, nota_alerta, activo, gestion_stock, gestion_produccion)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,coalesce($11::boolean, TRUE),coalesce($12::boolean, FALSE)) RETURNING id`, datosProducto(body));
-    await guardarSucursalesProducto(Number(rows[0].id), body.sucursales);
+    await guardarSucursalesProducto(Number(rows[0].id), body.sucursales); await guardarVariante(Number(rows[0].id), body);
     if (['PRODUCTO', 'INGREDIENTE'].includes(body.tipo)) await query('UPDATE productos SET tipo = $2 WHERE id = $1', [Number(rows[0].id), body.tipo]);
     if (str(body.descripcion, 2000)) await query('UPDATE productos SET descripcion = $2 WHERE id = $1', [Number(rows[0].id), str(body.descripcion, 2000)]);
     return { id: Number(rows[0].id) };
@@ -617,7 +627,7 @@ route('PUT', '/api/productos/:id', async ({ user, body, params }) => {
     if (e.code === '23505' || /duplicate|unique/i.test(e.message)) fail(409, 'Ya existe un producto con ese código');
     throw e;
   }
-  await guardarSucursalesProducto(toInt(params.id), body.sucursales);
+  await guardarSucursalesProducto(toInt(params.id), body.sucursales); await guardarVariante(pid, body);
   if (['PRODUCTO', 'INGREDIENTE'].includes(body.tipo)) await query('UPDATE productos SET tipo = $2 WHERE id = $1', [pid, body.tipo]);
   if (body.descripcion !== undefined) await query('UPDATE productos SET descripcion = $2 WHERE id = $1', [pid, str(body.descripcion, 2000)]);
   return { ok: true };
@@ -642,7 +652,7 @@ route('POST', '/api/productos/rapido', async ({ user, body }) => {
     const codigo = `${tipo === 'INGREDIENTE' ? 'ING' : 'PRD'}-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 36 * 36).toString(36).toUpperCase()}`;
     try {
       const { rows } = await query(`INSERT INTO productos (codigo, nombre, categoria, unidad, activo, tipo, descripcion, gestion_stock) VALUES ($1,$2,$3,$4,TRUE,$5,$6,$7) RETURNING id`,
-        [codigo, nombre, 'Nuevos', unidad, tipo, desc, body.gestion_stock === false ? false : true]);
+        [codigo, nombre, tipo === 'PRODUCTO' ? 'OTROS / VARIOS' : 'OTROS', unidad, tipo, desc, body.gestion_stock === false ? false : true]);
       const id = Number(rows[0].id);
       if (sucursal) await query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, sucursal]);
       if (tipo === 'PRODUCTO' && precio > 0) await query(`INSERT INTO producto_precios (producto_id, sucursal_id, precio) SELECT $1, id, $2 FROM sucursales WHERE activo AND ($3::int IS NULL OR id = $3) ON CONFLICT (producto_id, sucursal_id) DO UPDATE SET precio = EXCLUDED.precio`, [id, Math.round(precio * 100) / 100, sucursal]);
@@ -669,6 +679,12 @@ route('POST', '/api/productos/descripciones', async ({ user, body }) => {
   return { resultados: out };
 });
 // Sucursales de un producto (si no viene la lista, no se tocan)
+async function guardarVariante(id, body) {
+  if (body.variante_grupo === undefined) return;
+  const g = str(body.variante_grupo, 120), v = str(body.variante, 40);
+  if ((g && !v) || (!g && v)) fail(400, 'Para una variante completá las dos cosas: el producto y la opción (por ejemplo, BURGER BACON y DOBLE)');
+  await query('UPDATE productos SET variante_grupo = $2, variante = $3 WHERE id = $1', [id, g, v]);
+}
 async function guardarSucursalesProducto(id, lista) {
   if (!Array.isArray(lista)) return;
   const ids = [...new Set(lista.map(toInt).filter((x) => Number.isInteger(x) && x > 0))];
@@ -787,7 +803,7 @@ route('GET', '/api/movimientos', async ({ user, url }) => {
     `SELECT m.id, m.tipo, m.fecha, m.referencia, m.observacion, m.pedido_id,
             o.nombre AS origen, d.nombre AS destino, u.nombre AS usuario, pv.nombre AS proveedor,
             (SELECT count(*)::int FROM movimiento_items i WHERE i.movimiento_id = m.id) AS items,
-            (SELECT coalesce(sum(CASE WHEN m.tipo = 'PRODUCCION' THEN GREATEST(i.cantidad, 0) ELSE i.cantidad END),0)::int FROM movimiento_items i WHERE i.movimiento_id = m.id) AS unidades
+            (SELECT coalesce(sum(CASE WHEN m.tipo = 'PRODUCCION' THEN GREATEST(i.cantidad, 0) ELSE i.cantidad END),0)::float8 FROM movimiento_items i WHERE i.movimiento_id = m.id) AS unidades
      FROM movimientos m
      LEFT JOIN almacenes o ON o.id = m.origen_id
      LEFT JOIN almacenes d ON d.id = m.destino_id
@@ -865,8 +881,8 @@ route('POST', '/api/pedidos', async ({ user, body }) => {
     const consolidados = new Map();
     for (const it of body.items) {
       const pid = toInt(it.producto_id);
-      const cant = toInt(it.cantidad);
-      if (!Number.isInteger(pid) || !Number.isInteger(cant) || cant <= 0) fail(400, 'Cada ítem necesita producto y cantidad entera mayor a 0');
+      const cant = toCant(it.cantidad);
+      if (!Number.isInteger(pid) || !Number.isFinite(cant) || cant <= 0) fail(400, 'Cada ítem necesita producto y cantidad mayor a 0');
       consolidados.set(pid, (consolidados.get(pid) || 0) + cant);
     }
     const { rows } = await client.query(
@@ -898,12 +914,12 @@ route('POST', '/api/pedidos/:id/atender', async ({ user, body, params }) => {
     const pe = await pedidoPendiente(client, id);
     exigirAlmacen(user, pe.origen_id, 'origen');
     const { rows: items } = await client.query('SELECT id, producto_id, cantidad FROM pedido_items WHERE pedido_id = $1', [id]);
-    const entregas = new Map((Array.isArray(body.items) ? body.items : []).map((i) => [toInt(i.item_id), toInt(i.cantidad)]));
+    const entregas = new Map((Array.isArray(body.items) ? body.items : []).map((i) => [toInt(i.item_id), toCant(i.cantidad)]));
     const movItems = [];
     for (const it of items) {
       const itemId = Number(it.id);
       const cant = entregas.has(itemId) ? entregas.get(itemId) : Number(it.cantidad);
-      if (!Number.isInteger(cant) || cant < 0) fail(400, 'Cantidades a entregar inválidas');
+      if (!Number.isFinite(cant) || cant < 0) fail(400, 'Cantidades a entregar inválidas');
       await client.query('UPDATE pedido_items SET cantidad_entregada = $2 WHERE id = $1', [itemId, cant]);
       if (cant > 0) movItems.push({ producto_id: Number(it.producto_id), cantidad: cant });
     }
@@ -1038,12 +1054,12 @@ route('GET', '/api/dashboard', async ({ user }) => {
     const { rows: alm } = await query(
       `SELECT a.id, a.nombre, a.activo,
               count(s.producto_id) FILTER (WHERE s.cantidad > 0)::int AS productos,
-              coalesce(sum(s.cantidad), 0)::int AS unidades
+              coalesce(sum(s.cantidad), 0)::float8 AS unidades
        FROM almacenes a LEFT JOIN stock s ON s.almacen_id = a.id GROUP BY a.id ORDER BY a.id`);
     res.almacenes = alm.map((a) => ({ id: Number(a.id), nombre: a.nombre, activo: isTrue(a.activo), productos: Number(a.productos), unidades: Number(a.unidades) }))
       .filter((a) => veAlmacen(user, a.id));
     const { rows: alertas } = await query(
-      `SELECT ${PRODUCTO_COLS}, (SELECT coalesce(sum(cantidad),0)::int FROM stock s WHERE s.producto_id = productos.id) AS total
+      `SELECT ${PRODUCTO_COLS}, (SELECT coalesce(sum(cantidad),0)::float8 FROM stock s WHERE s.producto_id = productos.id) AS total
        FROM productos WHERE activo AND gestion_stock AND (alerta_vencimiento OR alerta_cuidado OR alerta_frio) ${sqlProdSuc(user)}
        ORDER BY alerta_vencimiento DESC, fecha_vencimiento NULLS LAST, nombre`);
     res.alertas = alertas.map((a) => ({ ...normalizarProducto(a), total: Number(a.total) }));
