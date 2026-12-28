@@ -161,8 +161,8 @@ async function ejecutarAdmin(nombre, input, ctx) {
   const { pool } = require('../db');
   const { user, ejecutarRuta, listarRutas, acciones } = ctx;
   if (nombre === 'ver_tablas') {
-    if (!input.buscar) { const { rows } = await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"); return { tablas: rows.map((r) => r.table_name) }; }
-    const { rows } = await pool.query("SELECT table_name, string_agg(column_name || ' ' || data_type, ', ' ORDER BY ordinal_position) AS columnas FROM information_schema.columns WHERE table_schema = 'public' AND table_name ILIKE $1 GROUP BY 1 ORDER BY 1 LIMIT 25", [`%${input.buscar}%`]);
+    if (!input.buscar) { const { rows } = await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name NOT LIKE 'respaldo%' ORDER BY 1"); return { tablas: rows.map((r) => r.table_name) }; }
+    const { rows } = await pool.query("SELECT table_name, string_agg(column_name || ' ' || data_type, ', ' ORDER BY ordinal_position) AS columnas FROM information_schema.columns WHERE table_schema = 'public' AND table_name NOT LIKE 'respaldo%' AND table_name ILIKE $1 GROUP BY 1 ORDER BY 1 LIMIT 25", [`%${input.buscar}%`]);
     return { tablas: rows };
   }
   if (nombre === 'consultar_base') {

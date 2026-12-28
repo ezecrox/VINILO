@@ -177,7 +177,6 @@ module.exports = function registrarGastos({ route, query, tx, fail, permitir, to
     const { rows } = await db.query("SELECT t.id, c.nombre FROM pos_turnos t JOIN pos_cajas c ON c.id = t.caja_id WHERE t.estado = 'ABIERTO' AND t.sucursal_id = $1 ORDER BY t.id DESC LIMIT 1", [sucursal]);
     return rows[0] ? { id: Number(rows[0].id), nombre: rows[0].nombre } : null;
   }
-  const desdePropios = async () => { const { rows } = await query("SELECT valor FROM app_config WHERE clave = 'gastos_propios_desde'"); return rows[0] && fechaOk(rows[0].valor) ? rows[0].valor : '2027-01-01'; };
   async function egresoCaja(db, user, sucursal, medioId, monto, motivo) {
     const t = await turnoAbierto(sucursal, db); if (!t) fail(409, 'Ya no hay una caja abierta en ese local: destildá "Sale de la caja"');
     const { rows } = await db.query("INSERT INTO pos_caja_movs (turno_id, tipo, medio_id, monto, motivo, creado_por) VALUES ($1,'EGRESO',$2,$3,$4,$5) RETURNING id", [t.id, medioId, monto, motivo.slice(0, 200), user.id]);
@@ -220,7 +219,7 @@ module.exports = function registrarGastos({ route, query, tx, fail, permitir, to
     L.proveedores.forEach((p) => { const u = U.get(p.id); if (u) { const c = L.categorias.find((x) => x.nombre === u.categoria); p.ult = { categoria_id: c ? c.id : null, medio_id: u.medio_id == null ? null : Number(u.medio_id), pagado: si(u.pagado), tipo: u.comprobante_tipo }; } });
     const alms = await almacenesDe(user);
     const def = alms.find((a) => a.sucursal_id === l.id) || alms[0];
-    return { ...base, ...L, almacenes: alms, almacen_id: def ? def.id : null, caja: tiene(user, 'posCaja') ? await turnoAbierto(l.id) : null, propios_desde: await desdePropios(),
+    return { ...base, ...L, almacenes: alms, almacen_id: def ? def.id : null, caja: tiene(user, 'posCaja') ? await turnoAbierto(l.id) : null,
       puede: { stock: tiene(user, 'recibir'), costos: tiene(user, 'costos'), productos: tiene(user, 'productos') } };
   });
   route('GET', '/api/gastos/catalogo', async ({ user }) => { permitir(user, 'gastos'); return catalogo(user); });
@@ -691,7 +690,7 @@ module.exports = function registrarGastos({ route, query, tx, fail, permitir, to
     const { rows } = await query('INSERT INTO gasto_categorias (nombre, financiera) VALUES ($1,$2) RETURNING id', [n, FIN.includes(body.financiera) ? body.financiera : null]);
     return { ok: true, id: Number(rows[0].id), nombre: n };
   });
-  // Cambiar el nombre también lo cambia en los gastos cargados; el historial importado queda como estaba
+  // Cambiar el nombre también lo cambia en los gastos cargados
   route('PUT', '/api/gastos/categorias/:id', async ({ user, params, body }) => {
     permitir(user, 'gastos');
     return tx(async (db) => {
@@ -707,23 +706,15 @@ module.exports = function registrarGastos({ route, query, tx, fail, permitir, to
   route('GET', '/api/gastos/resumen', async ({ user, url }) => {
     permitir(user, 'gastos');
     const l = await localDe(user, url.searchParams.get('sucursal')), hoy = hoyAR(), mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(url.searchParams.get('mes') || '') ? url.searchParams.get('mes') : hoy.slice(0, 7);
-    const d1 = `${mes}-01`, d2 = `${mes}-${String(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`, propios = await desdePropios();
+    const d1 = `${mes}-01`, d2 = `${mes}-${String(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
     const { rows: g } = await query("SELECT clase, categoria, proveedor, medio, pagado, monto FROM gastos_foto WHERE sucursal_id = $1 AND fecha BETWEEN $2 AND $3 AND estado = 'CREADO' AND clase IN ('EVENTUAL','PROVEEDOR')", [l.id, d1, d2]);
     const { rows: p } = await query("SELECT monto FROM gasto_pagos WHERE sucursal_id = $1 AND fecha BETWEEN $2 AND $3 AND estado = 'ACTIVO'", [l.id, d1, d2]);
-    const { rows: h } = await query('SELECT categoria, SUM(monto) AS monto, SUM(gastos) AS n FROM ventas_imp_gastos WHERE sucursal_id = $1 AND fecha BETWEEN $2 AND $3 AND fecha < $4 GROUP BY 1 ORDER BY 2 DESC', [l.id, d1, d2, propios]);
     const { rows: fc } = await query('SELECT nombre, financiera FROM gasto_categorias'); const F = new Map(fc.map((c) => [c.nombre, c.financiera]));
     const agrupar = (k, filas = g) => { const m = new Map(); filas.forEach((x) => { const n = k(x); const o = m.get(n) || { nombre: n, monto: 0, n: 0 }; o.monto = r2(o.monto + Number(x.monto)); o.n++; m.set(n, o); }); return [...m.values()].sort((a, b) => b.monto - a.monto); };
     const suma = (xs) => r2(xs.reduce((t, x) => t + Number(x.monto), 0));
-    return { local: l, mes, propios_desde: propios, total: suma(g), cantidad: g.length, eventuales: suma(g.filter((x) => x.clase === 'EVENTUAL')), comprobantes: suma(g.filter((x) => x.clase === 'PROVEEDOR')),
+    return { local: l, mes, total: suma(g), cantidad: g.length, eventuales: suma(g.filter((x) => x.clase === 'EVENTUAL')), comprobantes: suma(g.filter((x) => x.clase === 'PROVEEDOR')),
       mercaderia: suma(g.filter((x) => F.get(x.categoria) === 'GOODS-PURCHASES')), contado: suma(g.filter((x) => si(x.pagado))), a_cuenta: suma(g.filter((x) => !si(x.pagado))), pagos: suma(p), salio: r2(suma(g.filter((x) => si(x.pagado))) + suma(p)),
-      categorias: agrupar((x) => x.categoria || 'Sin categoría'), proveedores: agrupar((x) => x.proveedor || 'Sin proveedor'), medios: agrupar((x) => (si(x.pagado) ? x.medio || 'Sin medio' : 'Cuenta corriente')),
-      historial: { total: suma(h), cantidad: h.reduce((t, x) => t + Number(x.n), 0), categorias: h.map((x) => ({ nombre: x.categoria, monto: Number(x.monto), n: Number(x.n) })) } };
-  });
-  route('PUT', '/api/gastos/config', async ({ user, body }) => {
-    if (user.rol !== 'ADMIN') fail(403, 'Solo el administrador puede cambiar esta fecha');
-    if (!fechaOk(body.propios_desde)) fail(400, 'Fecha inválida');
-    await query("INSERT INTO app_config (clave, valor) VALUES ('gastos_propios_desde', $1) ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor, actualizado_en = now()", [body.propios_desde]);
-    return { ok: true };
+      categorias: agrupar((x) => x.categoria || 'Sin categoría'), proveedores: agrupar((x) => x.proveedor || 'Sin proveedor'), medios: agrupar((x) => (si(x.pagado) ? x.medio || 'Sin medio' : 'Cuenta corriente')) };
   });
 
   // ---------- Un gasto (van al final: :id también coincidiría con las rutas de arriba) ----------

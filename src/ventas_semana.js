@@ -95,27 +95,6 @@ async function leerCuenta(get, desde, hasta) {
   return { pagos, dias, leidos, conPagos, diag };
 }
 
-// ---------- gastos de Fudo (para el punto de equilibrio) ----------
-async function leerGastos(get, desdeF, hastaF) {
-  const cats = new Map();   // id -> { nombre, financiera, madre }
-  for (const pg of await paginar(get, '/expense-categories', { 'fields[expenseCategory]': 'name,financialCategory,parentCategory,active' }, new Date(0), 5))
-    for (const c of pg.data) { const a = c.attributes || {}; cats.set(String(c.id), { nombre: String(a.name || `Categoría ${c.id}`), financiera: a.financialCategory || null, madre: relId(c, 'parentCategory') }); }
-  const nombreCat = (id) => { const c = cats.get(id); if (!c) return { nombre: 'Sin categoría', financiera: null }; const m = c.madre && cats.get(c.madre);
-    return { nombre: (m ? `${m.nombre} › ${c.nombre}` : c.nombre).slice(0, 80), financiera: c.financiera || (m && m.financiera) || null }; };
-  let paginas;
-  const params = (conRel) => ({ 'fields[expense]': conRel ? 'amount,canceled,createdAt,date,description,expenseCategory' : 'amount,canceled,createdAt,date,description' });
-  try { paginas = await paginar(get, '/expenses', params(true), inicioDe(sumarDias(desdeF, -40))); }
-  catch (e) { if (/HTTP 400/.test(e.message)) paginas = await paginar(get, '/expenses', params(false), inicioDe(sumarDias(desdeF, -40))); else throw e; }
-  const out = new Map(); let leidos = 0;   // fecha|categoria -> { monto, gastos, financiera }
-  for (const pg of paginas) for (const x of pg.data) {
-    const a = x.attributes || {}; if (a.canceled === true) continue;
-    const f = String(a.date || '').slice(0, 10) || (a.createdAt ? jornada(a.createdAt) : ''); if (!fechaOk(f) || f < desdeF || f > hastaF) continue;
-    const monto = num(a.amount); if (!monto) continue;
-    const c = nombreCat(relId(x, 'expenseCategory'));
-    const k = f + '|' + c.nombre; const v = out.get(k) || { monto: 0, gastos: 0, financiera: c.financiera }; v.monto += monto; v.gastos++; out.set(k, v); leidos++;
-  }
-  return { gastos: out, leidos };
-}
 // tipo por defecto de una categoría de gasto: la mercadería es variable; inversiones y retiros no cuentan; el resto es fijo
 const tipoGasto = (cat, fin) => (/GOODS|PURCHASE|MERCADER|COST/i.test(fin || '') ? 'VARIABLE' : /INVEST|CAPEX|WITHDRAW|DIVIDEND|RETIRO/i.test(fin || '') || /inversi[oó]n|retiro de socio|retiros? socios?|dividend/i.test(sinAcento(cat)) ? 'NO' : 'FIJO');
 
@@ -142,16 +121,7 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
       try {
         const r = await leerCuenta(c.get, inicioDe(desdeF), inicioDe(sumarDias(hastaF, 1)));
         await guardar(suc, 'FUDO', desdeF, hastaF, r.pagos, r.dias);
-        let gastosInfo = null;
-        try {
-          const g = await leerGastos(c.get, desdeF, hastaF);
-          await tx(async (db) => {
-            await db.query('DELETE FROM ventas_imp_gastos WHERE sucursal_id = $1 AND fecha BETWEEN $2 AND $3', [suc, desdeF, hastaF]);
-            for (const [k, v] of g.gastos) await db.query('INSERT INTO ventas_imp_gastos (fecha, sucursal_id, categoria, financiera, monto, gastos) VALUES ($1,$2,$3,$4,$5,$6)', [k.slice(0, 10), suc, k.slice(11), v.financiera, Math.round(v.monto * 100) / 100, v.gastos]);
-          });
-          gastosInfo = { gastos: g.leidos, total: Math.round([...g.gastos.values()].reduce((a2, x) => a2 + x.monto, 0)) };
-        } catch (e) { gastosInfo = { error: e.message }; }
-        out.push({ cuenta: c.nombre, sucursal_id: suc, cobros: r.leidos, dias: r.dias.size, total: Math.round([...r.pagos.values()].reduce((a, x) => a + x.monto, 0)), ventas: Math.round([...r.dias.values()].reduce((a, x) => a + x.total, 0)), sin_detalle: !r.conPagos, diag: r.diag, gastos: gastosInfo });
+        out.push({ cuenta: c.nombre, sucursal_id: suc, cobros: r.leidos, dias: r.dias.size, total: Math.round([...r.pagos.values()].reduce((a, x) => a + x.monto, 0)), ventas: Math.round([...r.dias.values()].reduce((a, x) => a + x.total, 0)), sin_detalle: !r.conPagos, diag: r.diag });
         console.log(`Ventas importadas ${c.nombre} ${desdeF} a ${hastaF}:`, JSON.stringify(out[out.length - 1]));
       } catch (e) { out.push({ cuenta: c.nombre, sucursal_id: suc, error: e.message }); }
     }
@@ -211,6 +181,9 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     // ---- punto de equilibrio: 6 meses completos + el mes en curso ----
     const { rows: gas } = await query(`SELECT to_char(fecha, 'YYYY-MM') AS mes, sucursal_id, categoria, MAX(financiera) AS financiera, SUM(monto)::float AS monto FROM gastos_diarios
       WHERE fecha >= $1 AND sucursal_id = ANY(string_to_array($2, ',')::int[]) GROUP BY 1,2,3`, [mesIni, lista]).catch(() => ({ rows: [] }));
+    // un mes sirve para el equilibrio si en cada local ya se cargaban gastos desde el principio
+    const { rows: gini } = await query("SELECT sucursal_id, MIN(fecha)::text AS desde FROM gastos_diarios GROUP BY 1").catch(() => ({ rows: [] }));
+    const gastosDesde = Object.fromEntries(gini.map((g) => [Number(g.sucursal_id), g.desde]));
     const { rows: gtipo } = await query('SELECT categoria, tipo FROM ventas_gasto_tipo').catch(() => ({ rows: [] }));
     const tipoFijoG = new Map(gtipo.map((g) => [g.categoria, g.tipo]));
     const { rows: cfg } = await query("SELECT sucursal_id, fijos_extra::float AS fijos_extra FROM ventas_pe_config WHERE sucursal_id = ANY(string_to_array($1, ',')::int[])", [lista]).catch(() => ({ rows: [] }));
@@ -228,7 +201,7 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     });
     const categorias = [...new Set(gas.map((g) => g.categoria))].map((c) => { const g = gas.find((x) => x.categoria === c); const auto = tipoGasto(c, g.financiera);
       return { categoria: c, financiera: g.financiera, auto, fijo: tipoFijoG.get(c) || null, monto: Math.round(gas.filter((x) => x.categoria === c).reduce((a2, x) => a2 + num(x.monto), 0)) }; }).sort((a2, b2) => b2.monto - a2.monto);
-    const equilibrio = { meses: mesesOut, categorias, fijos_extra: Object.fromEntries(sucs.map((s2) => [s2, num((cfg.find((c) => Number(c.sucursal_id) === s2) || {}).fijos_extra)])) };
+    const equilibrio = { gastos_desde: gastosDesde, meses: mesesOut, categorias, fijos_extra: Object.fromEntries(sucs.map((s2) => [s2, num((cfg.find((c) => Number(c.sucursal_id) === s2) || {}).fijos_extra)])) };
     return { dias, tendencia, indice, equilibrio, ipc: ipc.map((r) => ({ mes: String(r.mes).trim(), var_pct: num(r.var_pct), fuente: r.fuente })) };
   }
 
@@ -272,7 +245,7 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
     return { ok: true };
   });
 
-  // Punto de equilibrio: tipo de cada categoría de gasto y gastos fijos que no están en Fudo
+  // Punto de equilibrio: tipo de cada categoría de gasto y gastos fijos que no se cargan en Gastos
   route('PUT', '/api/ventas-semana/equilibrio', async ({ user, body }) => {
     permitir(user, 'ventasSemana');
     if (body.categoria !== undefined) {
@@ -329,14 +302,14 @@ module.exports = function registrarVentasSemana({ route, query, tx, fail, permit
   });
 
   module.exports.importarFudo = importarFudo;
-  // Al arrancar: si faltan datos de los últimos 6 meses (ventas o gastos), se traen de Fudo en tramos
+  // Al arrancar: si faltan ventas de los últimos 6 meses, se traen de Fudo en tramos
   async function completarSemestre() {
     const h = hoyBA(), desde = sumarDias(h, -200);
-    const { rows } = await query('SELECT (SELECT MIN(fecha)::text FROM ventas_imp_cobros) AS v, (SELECT MIN(fecha)::text FROM ventas_imp_gastos) AS g');
-    const v = rows[0] && rows[0].v, g = rows[0] && rows[0].g;
-    if (v && v <= sumarDias(desde, 7) && g && g <= sumarDias(desde, 7)) return;
+    const { rows } = await query('SELECT MIN(fecha)::text AS v FROM ventas_imp_cobros');
+    const v = rows[0] && rows[0].v;
+    if (v && v <= sumarDias(desde, 7)) return;
     for (let d = desde; d <= h; d = sumarDias(d, 100)) { const hasta = [sumarDias(d, 99), h].sort()[0]; await importarFudo(d, hasta, null, 'AUTO'); }
-    console.log('Ventas y gastos: últimos 6 meses completados desde Fudo');
+    console.log('Ventas: últimos 6 meses completados');
   }
   // Importación automática: cada 6 h, los últimos 3 días (si Fudo está configurado)
   const minutos = Number(process.env.FUDO_SYNC_MINUTES ?? 30);

@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 
 const GRUPOS = [
-  { id: 'fudo', nombre: 'Fudo', desc: 'Ventas, productos, gastos y reservas de los dos locales.', campos: [
+  { id: 'fudo', nombre: 'Fudo', desc: 'Ventas, productos y reservas de los dos locales.', campos: [
     { clave: 'FUDO_API_KEY', nombre: 'API key · Galpón', secreto: true },
     { clave: 'FUDO_API_SECRET', nombre: 'API secret · Galpón', secreto: true },
     { clave: 'FUDO_NOMBRE', nombre: 'Nombre de la cuenta · Galpón', ayuda: 'Ej.: VINILO GALPON' },

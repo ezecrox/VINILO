@@ -469,8 +469,8 @@ Ventas → **Tablero semanal de ventas** (también en Gestión; permiso `ventasS
 - **Importar ventas:** trae de **Fudo** (las dos cuentas) los cobros con su medio de pago (`/payments` + `/payment-methods`) y los tickets del día (`/sales`) para el rango elegido (hasta 120 días); los días ya importados se reemplazan. Se actualiza **solo cada 6 h** con los últimos 3 días. También acepta un **CSV** (fecha, medio de pago, monto) por local. El nombre de cada medio de pago se clasifica solo en su tipo de cobro (`src/ventas_semana.js`, `tipoDe`); con **⚙ Medios de pago** se corrige a mano el tipo de cualquiera (tabla `ventas_medios_tipo`). Cada cobro se asigna al día de su venta (por `closedAt`) y no cuentan los cobros de ventas anuladas o abiertas.
 - **Fuente por día:** para cada local y día se usa Fudo si hay datos importados (si no, el CSV) y, si no hay nada importado, lo cobrado en la app (POS). Así no se duplica nada mientras conviven Fudo y la app; debajo de cada barra dice de dónde salió.
 - **Índice Vinilo (tipo bolsa):** cada semana vale sus ventas contra el promedio de las últimas 26 semanas (base 100). Muestra el valor de la última semana completa con su variación, máximo y mínimo de 6 meses, el promedio móvil de 4 semanas y la semana en curso proyectada. Tocando un punto se va a esa semana.
-- **Punto de equilibrio (6 meses):** con los gastos de Fudo (`/expenses`, por categoría) calcula el costo variable (mercadería: categorías financieras de compras) como % de las ventas y los gastos fijos promedio por mes (el resto; inversiones y retiros no cuentan). Equilibrio = gastos fijos ÷ (1 − % variable). Muestra las ventas de cada mes contra la línea de equilibrio, el resultado de cada mes y el mes en curso proyectado. En **⚙ Gastos** se cambia cómo cuenta cada categoría y se cargan gastos fijos que no están en Fudo (tablas `ventas_imp_gastos`, `ventas_gasto_tipo`, `ventas_pe_config`).
-- Al arrancar, si faltan ventas o gastos de los últimos 6 meses, se traen solos de Fudo en tramos de 100 días.
+- **Punto de equilibrio (6 meses):** con los gastos cargados en el módulo Gastos (vista `gastos_diarios`) calcula el costo variable (mercadería: categorías financieras de compras) como % de las ventas y los gastos fijos promedio por mes (el resto; inversiones y retiros no cuentan). Equilibrio = gastos fijos ÷ (1 − % variable). Muestra las ventas de cada mes contra la línea de equilibrio, el resultado de cada mes y el mes en curso proyectado. En **⚙ Gastos** se cambia cómo cuenta cada categoría y se cargan gastos fijos que no pasan por Gastos (tablas `ventas_gasto_tipo`, `ventas_pe_config`).
+- Al arrancar, si faltan ventas de los últimos 6 meses, se traen solas de Fudo en tramos de 100 días.
 - Tablas `ventas_imp_cobros`, `ventas_imp_dias` y `ventas_imp_log` (se pueden borrar desde Reseteo de datos y volver a importar).
 
 ## Modo Navidad
@@ -499,8 +499,8 @@ Menú **Compras → Gastos**. No lee ni manda nada a Fudo. `src/gastos.js`, `pub
 - **Pagos** (`gasto_pagos`): cancelan los comprobantes en cuenta corriente del más viejo al más nuevo (se calcula en vivo, `cuentaCorriente()`); lo que sobra queda a favor. También muestran antes qué cancelan.
 - **Saldo inicial** (`clase = 'SALDO'`): lo que ya se debía. No cuenta como gasto.
 - **Anular** un gasto descuenta el stock que entró (hasta lo que quede) y vuelve el costo anterior si no cambió después. Si salió de una caja abierta, la plata vuelve a la caja.
-- **Categorías** propias (`gasto_categorias`), que arrancan con las del historial.
-- **Informes:** el punto de equilibrio y el informe semanal leen la vista `gastos_diarios`: historial importado antes de `app_config.gastos_propios_desde` (1/1/2027, se cambia en Resumen) y gastos de la app desde esa fecha.
+- **Categorías** propias (`gasto_categorias`).
+- **Informes:** el punto de equilibrio y el informe semanal leen la vista `gastos_diarios` (solo gastos de la app). Un mes entra al equilibrio si se cargaban gastos desde el principio, y el resultado estimado aparece con 4 semanas de gastos. Los gastos que se importaban de Fudo se quitaron el 28/12/2026; queda una copia sin uso en `respaldo_gastos_fudo`.
 - **Manual y video:** `public/manuales/manual-gastos.pdf` y `video-gastos.mp4` (vertical), en Configuración → Manuales y desde la pantalla Cargar.
 
 ## Logística: tablero Kanban

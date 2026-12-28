@@ -550,7 +550,7 @@
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
     cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', whatsapp: 'El agente contesta a los clientes: carta, reservas y pedidos', informes: 'El agente analiza la semana de los dos locales y propone mejoras', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
-    gastos: 'Foto del ticket: se carga en Fudo o queda como borrador', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
+    gastos: 'Cargar compras con una foto, stock y costos, y pagos a proveedores', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', 'mi-legajo': 'Tus datos, contacto de emergencia y documentos', legajos: 'Datos y documentos de todo el personal', postulaciones: 'CV que llegan desde «Trabajá con nosotros»', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
@@ -5757,7 +5757,7 @@
 
   // Módulo Gastos (public/gastos.js se carga al entrar)
   VIEWS.gastos = async (main) => {
-    await cargarScript('/gastos.js?v=2');
+    await cargarScript('/gastos.js?v=3');
     window.GASTOS.init({ api, $, $$, esc, toast, S, puede, prepararFoto, leerTexto, fechaHora, descargarExcel, actualizarPill });
     return window.GASTOS.vista(main);
   };
@@ -5868,7 +5868,7 @@
       <div class="co-tiles vs-tiles" id="vs-tiles"></div>
       <div class="card mt vs-card"><div class="vs-cab"><h3>Por día y tipo de cobro</h3><div class="vs-ley" id="vs-ley"></div></div><div id="vs-graf" class="vs-graf"></div></div>
       <div class="card mt vs-card"><div class="vs-cab"><div><h3>Índice Vinilo</h3><p class="muted vs-nota" id="vs-ix-nota">Como un índice de bolsa: cada semana vale sus ventas contra el promedio de las últimas 26 semanas (base 100).</p></div><div class="vs-ley" id="vs-ix-ley"></div></div><div id="vs-ix"></div></div>
-      <div class="card mt vs-card"><div class="vs-cab"><div><h3>Punto de equilibrio</h3><p class="muted vs-nota">Cuánto hay que vender por mes para cubrir los gastos, con los últimos 6 meses de ventas y gastos de Fudo.</p></div><button class="btn sec sm" id="vs-pe-cfg">⚙ Gastos</button></div><div id="vs-pe"></div></div>
+      <div class="card mt vs-card"><div class="vs-cab"><div><h3>Punto de equilibrio</h3><p class="muted vs-nota">Cuánto hay que vender por mes para cubrir los gastos, con los últimos 6 meses de ventas y los gastos cargados en Gastos.</p></div><button class="btn sec sm" id="vs-pe-cfg">⚙ Gastos</button></div><div id="vs-pe"></div></div>
       <div class="vs-2">
         <div class="card mt vs-card"><h3>Participación de cada tipo de cobro</h3><div id="vs-part"></div></div>
         <div class="card mt vs-card"><h3>Últimas 8 semanas</h3><div id="vs-tend"></div></div>
@@ -6061,9 +6061,9 @@
       const sel = sucsSel();
       const meses = E.meses.map((mm) => { const o = { ...mm, ventas: 0, variable: 0, fijo: 0, dias_con_ventas: 0 }; for (const sx of sel) { const p = mm.porSuc[sx.id]; if (p) { o.ventas += p.ventas; o.variable += p.variable; o.fijo += p.fijo; o.dias_con_ventas += p.dias_con_ventas; } } return o; });
       const extra = sel.reduce((a, sx) => a + (E.fijos_extra[sx.id] || 0), 0);
-      const comp = meses.filter((mm) => !mm.en_curso && mm.ventas > 0), conGastos = comp.filter((mm) => mm.variable + mm.fijo > 0);
+      const comp = meses.filter((mm) => !mm.en_curso && mm.ventas > 0), conGastos = comp.filter((mm) => mm.variable + mm.fijo > 0 && sel.every((sx) => (E.gastos_desde || {})[sx.id] && E.gastos_desde[sx.id] <= `${mm.mes}-05`));
       if (!comp.length) { el.innerHTML = '<div class="bv-vacio">Todavía no hay un mes completo con ventas importadas. Los últimos 6 meses se traen solos de Fudo al actualizar la app.</div>'; return; }
-      if (!conGastos.length) { el.innerHTML = '<div class="bv-vacio">Todavía no hay gastos de Fudo importados para calcular el punto de equilibrio. Se traen solos junto con las ventas (también con ⬇ Importar ventas).</div>'; return; }
+      if (!conGastos.length) { el.innerHTML = '<div class="bv-vacio">Todavía no hay un mes completo de gastos cargados para calcular el punto de equilibrio. Aparece solo cuando termine el primer mes con todos los gastos cargados en <a href="#/gastos">Gastos</a>.</div>'; return; }
       const ventas6 = conGastos.reduce((a, mm) => a + mm.ventas, 0), var6 = conGastos.reduce((a, mm) => a + mm.variable, 0);
       const ratio = ventas6 ? var6 / ventas6 : 0, fijosMes = conGastos.reduce((a, mm) => a + mm.fijo, 0) / conGastos.length + extra;
       const margen = 1 - ratio, pe = margen > 0 ? fijosMes / margen : null;
@@ -6073,14 +6073,14 @@
       el.innerHTML = `<div class="co-tiles vs-tiles vs-pe-t">
           <div class="co-tile"><small>Punto de equilibrio</small><b>${pe ? pesos(pe) : '—'}</b><em class="neutro">${pe ? `por mes · ${pesos(pe / 30)} por día` : 'el costo variable supera las ventas'}</em></div>
           <div class="co-tile"><small>Venta promedio por mes</small><b>${pesos(promVentas)}</b>${pe ? `<em class="${promVentas >= pe ? 'sube' : 'baja'}">${promVentas >= pe ? '▲' : '▼'} ${Math.abs(Math.round((promVentas - pe) / pe * 100))}% ${promVentas >= pe ? 'arriba' : 'abajo'} del equilibrio</em>` : ''}</div>
-          <div class="co-tile"><small>Gastos fijos por mes</small><b>${pesos(fijosMes)}</b>${extra ? `<em class="neutro">incluye ${pesos(extra)} fuera de Fudo</em>` : '<em class="neutro">según Fudo</em>'}</div>
+          <div class="co-tile"><small>Gastos fijos por mes</small><b>${pesos(fijosMes)}</b>${extra ? `<em class="neutro">incluye ${pesos(extra)} cargados en ⚙ Gastos</em>` : '<em class="neutro">según Gastos</em>'}</div>
           <div class="co-tile"><small>Mercadería (costo variable)</small><b>${Math.round(ratio * 100)}%</b><em class="neutro">de las ventas · margen ${Math.round(margen * 100)}%</em></div></div>
         <div id="vs-pe-g" class="mt"></div>
         <div class="tbl-wrap mt"><table class="vs-tbl"><thead><tr><th>Mes</th><th class="num">Ventas</th><th class="num">Mercadería</th><th class="num">Gastos fijos</th><th class="num">Resultado</th><th class="num">Vs. equilibrio</th></tr></thead><tbody>
         ${filas.map((mm) => { const v = mm.en_curso ? mm.proy : mm.ventas, fij = mm.en_curso ? fijosMes : mm.fijo + extra, vari = mm.en_curso ? v * ratio : mm.variable, res = v - vari - fij;
           return `<tr class="${mm.en_curso ? 'hoy' : ''}"><td>${mesNom(mm.mes)} ${mm.mes.slice(0, 4)}${mm.en_curso ? ` <small class="muted">(en curso, proyectado con ${mm.dias_corridos} días)</small>` : ''}</td><td class="num">${pesos(v)}</td><td class="num">${pesos(vari)}</td><td class="num">${pesos(fij)}</td>
             <td class="num ${res >= 0 ? 'vs-pos' : 'vs-neg'}"><b>${res >= 0 ? '' : '−'}${pesos(Math.abs(res))}</b></td><td class="num">${pe ? `${v >= pe ? '✅ +' : '⚠️ −'}${Math.abs(Math.round((v - pe) / pe * 100))}%` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
-        <p class="muted vs-nota">Mercadería = gastos de Fudo de compras (categoría financiera de compras); gastos fijos = el resto (sueldos, servicios, alquiler…) más lo que cargues en ⚙ Gastos. El mes en curso se proyecta con los días que van.</p>`;
+        <p class="muted vs-nota">Mercadería = gastos de las categorías de tipo Mercadería; gastos fijos = el resto (sueldos, servicios, alquiler…) más lo que cargues en ⚙ Gastos. El mes en curso se proyecta con los días que van.</p>`;
       // gráfico: ventas por mes contra la línea de equilibrio
       const g = $('#vs-pe-g'), angosto = (g.clientWidth || 760) < 560, W = angosto ? Math.max(320, g.clientWidth) : 760, H = 230, m = { l: angosto ? 44 : 64, r: 10, t: 22, b: 30 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
       const vals = filas.map((mm) => (mm.en_curso ? mm.proy : mm.ventas)); const max = Math.max(pe || 0, ...vals) * 1.1;
@@ -6098,10 +6098,10 @@
     async function configGastos() {
       const E = D.equilibrio; const TIPOS_G = [['VARIABLE', 'Mercadería (variable)'], ['FIJO', 'Gasto fijo'], ['NO', 'No cuenta']];
       const md = modal(`<h2>⚙ Gastos para el punto de equilibrio</h2>
-        <p class="sub" style="margin-top:-6px">Las categorías de gastos de Fudo de los últimos 6 meses. La mercadería cuenta como costo variable y el resto como gasto fijo; las inversiones y retiros no cuentan. Cambiá las que no correspondan.</p>
-        <h4 style="margin:4px 0 6px">Gastos fijos que no se cargan en Fudo (por mes)</h4>
+        <p class="sub" style="margin-top:-6px">Las categorías de los gastos cargados en los últimos 6 meses. La mercadería cuenta como costo variable y el resto como gasto fijo; las inversiones y retiros no cuentan. Cambiá las que no correspondan.</p>
+        <h4 style="margin:4px 0 6px">Gastos fijos que no se cargan en Gastos (por mes)</h4>
         <div class="row">${D.sucursales.map((sx) => `<div class="f"><label>${esc(sx.nombre)}</label><input type="number" min="0" step="1000" data-fx="${sx.id}" value="${Math.round(E.fijos_extra[sx.id] || 0)}" placeholder="Alquiler, contador, impuestos…"></div>`).join('')}<div class="f" style="align-self:flex-end"><button class="btn sec" id="pe-fx">Guardar</button></div></div>
-        <h4 style="margin:16px 0 6px">Categorías de Fudo</h4>
+        <h4 style="margin:16px 0 6px">Categorías de gastos</h4>
         ${E.categorias.length ? `<div class="tbl-wrap"><table class="vs-tbl"><thead><tr><th>Categoría</th><th class="num">6 meses</th><th>Cuenta como</th></tr></thead><tbody>${E.categorias.map((c, i) => `<tr><td>${esc(c.categoria)}</td><td class="num">${pesos(c.monto)}</td><td><select data-gc="${i}">${TIPOS_G.map(([k, l]) => `<option value="${k}" ${(c.fijo || c.auto) === k ? 'selected' : ''}>${l}${!c.fijo && c.auto === k ? ' (automático)' : ''}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hay gastos importados.</p>'}
         <div class="form-actions"><button class="btn sec" data-close>Listo</button></div>`, { wide: true });
       $$('select[data-gc]', md).forEach((sel) => (sel.onchange = async () => { const c = E.categorias[Number(sel.dataset.gc)];
@@ -7800,7 +7800,7 @@
       <div class="if-tends">${D.locales.map((l) => `<div class="card"><small>${esc(l.nombre)} · últimas 8 semanas</small>${tend(l)}</div>`).join('')}</div>
       <div class="tbl-wrap"><table class="if-tbl"><thead><tr><th></th>${cols.map((c) => `<th class="num">${esc(c.nom)}</th>`).join('')}</tr></thead><tbody>
         ${FIL.map(([t, k, f, fuerte]) => `<tr class="${fuerte ? 'fu' : ''}"><td>${t}</td>${cols.map((c) => `<td class="num">${f(c.v[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="stock-hint">Calculado por la app con lo cargado en Fudo. «Resultado estimado» usa el costo de mercadería y los gastos fijos promedio de 4 semanas (para que una compra grande no distorsione la semana). Lo que no se carga en Fudo (por ejemplo, el alquiler pagado por banco) no está.</p>
+      <p class="stock-hint">Calculado por la app con las ventas y lo cargado en Gastos. «Resultado estimado» usa el costo de mercadería y los gastos fijos promedio de 4 semanas (para que una compra grande no distorsione la semana). Aparece cuando haya 4 semanas de gastos cargados. Lo que no se carga en Gastos no está.</p>
       <h2 class="if-h">🔎 Diagnóstico</h2>
       <div class="tabs gf-tabs if-tabs">${locs.map((l, i) => `<a href="javascript:void 0" data-loc="${i}" class="${i ? '' : 'on'}">${l === 'Conjunto' ? 'Los dos juntos' : esc(l)}</a>`).join('')}</div>
       <div id="if-sec"></div>
@@ -7886,7 +7886,7 @@
     FIL.forEach(([t, k, f, fuerte], idx) => { lugar(FH); if (idx % 2) o.push(`0.975 0.975 0.97 rg ${M} ${y - FH} ${AN} ${FH} re f`);
       o.push(`${fuerte ? TX : GR} rg BT /${fuerte ? 'F2' : 'F1'} 9 Tf ${M + 6} ${y - FH + 5} Td ${pdfStr(t)} Tj ET`);
       cols.forEach((c, i) => { const v = limpio(sinTags(f(c.v[k]))); const neg = /^-|^−/.test(sinTags(f(c.v[k])).trim()); o.push(`${neg ? RO : TX} rg BT /${fuerte ? 'F2' : 'F1'} 9 Tf ${(M + c0 + cw * (i + 1) - 6 - pdfAncho(v, 9, fuerte)).toFixed(1)} ${y - FH + 5} Td ${pdfStr(v)} Tj ET`); }); y -= FH; });
-    y -= 6; texto('Calculado por la app con lo cargado en Fudo. El resultado estimado usa el costo de mercadería y los gastos fijos promedio de 4 semanas. Lo que no se carga en Fudo no está incluido.', { tam: 8, color: GR, despues: 6 });
+    y -= 6; texto('Calculado por la app con las ventas y lo cargado en Gastos. El resultado estimado usa el costo de mercadería y los gastos fijos promedio de 4 semanas. Lo que no se carga en Gastos no está incluido.', { tam: 8, color: GR, despues: 6 });
 
     // diagnóstico
     titulo2('Diagnóstico');

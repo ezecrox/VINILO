@@ -33,6 +33,8 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
     const { rows: vd } = await query('SELECT fecha, sucursal_id, sum(tickets)::int AS tickets, sum(total) AS total FROM ventas_imp_dias WHERE fecha BETWEEN $1 AND $2 GROUP BY 1,2', [ini8, hasta]);
     const { rows: gd } = await query('SELECT fecha, sucursal_id, categoria, financiera, monto FROM gastos_diarios WHERE fecha BETWEEN $1 AND $2', [sumar(desde, -28), hasta]);
     const { rows: gt } = await query('SELECT categoria, tipo FROM ventas_gasto_tipo').catch(() => ({ rows: [] }));
+    const { rows: gini } = await query('SELECT sucursal_id, MIN(fecha)::text AS desde FROM gastos_diarios GROUP BY 1');
+    const gastosDesde = new Map(gini.map((g) => [Number(g.sucursal_id), g.desde]));
     const tipoMan = new Map(gt.map((x) => [x.categoria, x.tipo]));
     const { rows: pe } = await query('SELECT sucursal_id, fijos_extra FROM ventas_pe_config').catch(() => ({ rows: [] }));
     const { rows: cob } = await query('SELECT sucursal_id, tipo, sum(monto) AS monto, sum(cobros)::int AS cobros FROM ventas_imp_cobros WHERE fecha BETWEEN $1 AND $2 GROUP BY 1,2', [desde, hasta]);
@@ -73,7 +75,8 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
       const ventas4 = sem.slice(4, 8).reduce((t, x) => t + x.total, 0);
       const fijosExtraMes = n((pe.find((x) => Number(x.sucursal_id) === sid) || {}).fijos_extra);
       const fijosSem = t4.FIJO / 4 + fijosExtraMes / SEM_MES;
-      const cmv = ventas4 ? t4.VARIABLE / ventas4 : null;
+      const gIni = gastosDesde.get(sid), conSem = !!gIni && gIni <= sumar(desde, 1), con4 = !!gIni && gIni <= sumar(desde, -18); // sin gastos cargados no se calculan resultados
+      const cmv = con4 && ventas4 ? t4.VARIABLE / ventas4 : null;
       const h = horas && horas[sid];
       const cps = cp.filter((x) => cuentaSuc[x.cuenta] === sid);
       const resv = rs.filter((x) => Number(x.sucursal_id) === sid);
@@ -89,7 +92,7 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
           promedio_4_semanas: { mercaderia_variable: r0(t4.VARIABLE / 4), fijos: r0(t4.FIJO / 4), no_operativos: r0(t4.NO / 4) }, fijos_extra_mensuales_cargados: r0(fijosExtraMes) },
         economia: {
           ventas: act.total, mercaderia: r0(tS.VARIABLE), otros_gastos: r0(tS.FIJO + fijosExtraMes / SEM_MES),
-          resultado_caja: r0(act.total - tS.VARIABLE - tS.FIJO - fijosExtraMes / SEM_MES),
+          resultado_caja: !conSem ? null : r0(act.total - tS.VARIABLE - tS.FIJO - fijosExtraMes / SEM_MES),
           costo_mercaderia_pct_4s: cmv == null ? null : Math.round(cmv * 1000) / 10,
           fijos_semanales_promedio: r0(fijosSem),
           resultado_estimado: cmv == null ? null : r0(act.total * (1 - cmv) - fijosSem),
@@ -107,13 +110,13 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
     const suma = (f) => locales.reduce((t, l) => t + n(f(l)), 0);
     const conj = {
       ventas: suma((l) => l.ventas.semana), tickets: suma((l) => l.ventas.tickets), semana_anterior: suma((l) => l.ventas.semana_anterior), promedio_4_semanas_previas: suma((l) => l.ventas.promedio_4_semanas_previas),
-      mercaderia: suma((l) => l.economia.mercaderia), otros_gastos: suma((l) => l.economia.otros_gastos), resultado_caja: suma((l) => l.economia.resultado_caja),
+      mercaderia: suma((l) => l.economia.mercaderia), otros_gastos: suma((l) => l.economia.otros_gastos), resultado_caja: locales.every((l) => l.economia.resultado_caja != null) ? suma((l) => l.economia.resultado_caja) : null,
       resultado_estimado: locales.every((l) => l.economia.resultado_estimado != null) ? suma((l) => l.economia.resultado_estimado) : null,
       punto_equilibrio_semanal: locales.every((l) => l.economia.punto_equilibrio_semanal != null) ? suma((l) => l.economia.punto_equilibrio_semanal) : null,
       horas_fichadas: locales.some((l) => l.personal.horas_fichadas != null) ? Math.round(suma((l) => l.personal.horas_fichadas) * 10) / 10 : null,
     };
     conj.ticket_promedio = conj.tickets ? r0(conj.ventas / conj.tickets) : null;
-    { const v4 = locales.reduce((t, l) => t + l.ventas.tendencia_8_semanas.slice(4).reduce((a, x) => a + x.ventas, 0), 0), m4 = locales.reduce((t, l) => t + n(l.gastos.promedio_4_semanas.mercaderia_variable) * 4, 0); conj.costo_mercaderia_pct_4s = v4 ? Math.round((m4 / v4) * 1000) / 10 : null; }
+    { const v4 = locales.reduce((t, l) => t + l.ventas.tendencia_8_semanas.slice(4).reduce((a, x) => a + x.ventas, 0), 0), m4 = locales.reduce((t, l) => t + n(l.gastos.promedio_4_semanas.mercaderia_variable) * 4, 0); conj.costo_mercaderia_pct_4s = v4 && locales.every((l) => l.economia.costo_mercaderia_pct_4s != null) ? Math.round((m4 / v4) * 1000) / 10 : null; }
     conj.var_semana_anterior_pct = pct(conj.ventas, conj.semana_anterior);
     conj.var_promedio_4s_pct = pct(conj.ventas, conj.promedio_4_semanas_previas);
     conj.margen_pct = conj.resultado_estimado != null && conj.ventas ? Math.round((conj.resultado_estimado / conj.ventas) * 1000) / 10 : null;
@@ -146,7 +149,7 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
 
     return { periodo: { desde, hasta, semana_del_anio: Math.ceil((new Date(`${desde}T12:00:00Z`) - new Date(`${desde.slice(0, 4)}-01-01T12:00:00Z`)) / 864e5 / 7) + 1 },
       feriados_semana_y_proximas_dos: fer.map((f) => ({ fecha: iso(f.fecha), nombre: f.nombre })), locales, conjunto: conj, productos, logistica, seguimiento_semana_anterior: seguimiento,
-      notas_de_datos: ['Los gastos salen del módulo Gastos de la app (para fechas anteriores al cambio, del historial importado): lo que no se carga ahí no está.',
+      notas_de_datos: ['Los gastos salen del módulo Gastos de la app: lo que no se carga ahí no está. Se empezó a cargar a fines de diciembre de 2026: los resultados en null son porque todavía no hay 4 semanas de gastos cargados, no porque no haya gastos. No estimes márgenes ni resultados sin ese dato.',
         'La categoría financiera GOODS-PURCHASES se toma como costo de mercadería (variable); el resto de gastos operativos como fijos.',
         'El resultado estimado usa el costo de mercadería y los fijos promedio de 4 semanas para suavizar compras grandes.'] };
   }

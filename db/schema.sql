@@ -1472,22 +1472,13 @@ UPDATE pos_mesas SET activa = FALSE
   WHERE id = 29 AND nombre = 'REDONDA/COM' AND activa
     AND NOT EXISTS (SELECT 1 FROM pos_ventas v WHERE v.mesa_id = 29 AND v.estado IN ('ABIERTA','CUENTA'));
 
--- ===== Punto de equilibrio: gastos importados de Fudo por día y categoría =====
-CREATE TABLE IF NOT EXISTS ventas_imp_gastos (
-  fecha        DATE NOT NULL,
-  sucursal_id  INT NOT NULL REFERENCES sucursales(id) ON DELETE CASCADE,
-  categoria    VARCHAR(80) NOT NULL,        -- categoría de gasto de Fudo (con la categoría madre: "Compras y proveedores › Verdulería")
-  financiera   VARCHAR(40),                 -- categoría financiera de Fudo (GOODS-PURCHASES, OPERATIONAL-EXPENSES…)
-  monto        NUMERIC(14,2) NOT NULL,
-  gastos       INT NOT NULL DEFAULT 0,
-  PRIMARY KEY (fecha, sucursal_id, categoria)
-);
+-- ===== Punto de equilibrio =====
 -- cómo cuenta cada categoría de gasto en el punto de equilibrio (si no, se deduce de la categoría financiera)
 CREATE TABLE IF NOT EXISTS ventas_gasto_tipo (
   categoria  VARCHAR(80) PRIMARY KEY,
   tipo       VARCHAR(10) NOT NULL CHECK (tipo IN ('VARIABLE','FIJO','NO'))
 );
--- gastos fijos mensuales que no se cargan en Fudo (alquiler pagado por banco, contador…), por local
+-- gastos fijos mensuales que no se cargan en Gastos (alquiler pagado por banco, contador…), por local
 CREATE TABLE IF NOT EXISTS ventas_pe_config (
   sucursal_id  INT PRIMARY KEY REFERENCES sucursales(id) ON DELETE CASCADE,
   fijos_extra  NUMERIC(14,2) NOT NULL DEFAULT 0
@@ -1503,7 +1494,7 @@ CREATE TABLE IF NOT EXISTS ipc_mensual (
 INSERT INTO ipc_mensual (mes, var_pct) VALUES ('2026-01',2.9),('2026-02',2.9),('2026-03',3.4),('2026-04',2.6),('2026-05',2.1),('2026-06',1.9),('2026-07',2.1),('2026-08',1.7),('2026-09',1.9),('2026-10',2.2),('2026-11',1.5)
   ON CONFLICT (mes) DO NOTHING;
 
--- Gastos cargados desde la app con la foto del comprobante (se crean en Fudo con POST /expenses)
+-- Gastos cargados en la app, con la foto del comprobante
 CREATE TABLE IF NOT EXISTS gastos_foto (
   id            SERIAL PRIMARY KEY,
   cuenta        VARCHAR(10) NOT NULL,          -- cuenta de Fudo: galpon | bar
@@ -1609,7 +1600,7 @@ CREATE TABLE IF NOT EXISTS gasto_pagos (
 );
 CREATE INDEX IF NOT EXISTS idx_gasto_pagos_prov ON gasto_pagos (sucursal_id, prov_id, fecha);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_gasto_pagos_clave ON gasto_pagos (clave) WHERE clave IS NOT NULL;
--- Categorías de gasto propias. Arrancan con las que ya venían en el historial; después se editan en la app.
+-- Categorías de gasto propias, se editan en la app.
 CREATE TABLE IF NOT EXISTS gasto_categorias (
   id         SERIAL PRIMARY KEY,
   nombre     VARCHAR(120) NOT NULL UNIQUE,
@@ -1617,24 +1608,25 @@ CREATE TABLE IF NOT EXISTS gasto_categorias (
   activa     BOOLEAN NOT NULL DEFAULT TRUE
 );
 INSERT INTO gasto_categorias (nombre, financiera)
-  SELECT categoria, MAX(financiera) FROM ventas_imp_gastos
-   WHERE categoria <> 'Sin categoría' AND NOT EXISTS (SELECT 1 FROM gasto_categorias) GROUP BY categoria
-  ON CONFLICT (nombre) DO NOTHING;
-INSERT INTO gasto_categorias (nombre, financiera)
   SELECT v.n, v.f FROM (VALUES ('Mercadería','GOODS-PURCHASES'),('Bebidas','GOODS-PURCHASES'),('Verdulería','GOODS-PURCHASES'),('Limpieza','OPERATIONAL-EXPENSES'),
     ('Servicios','OPERATIONAL-EXPENSES'),('Mantenimiento','OPERATIONAL-EXPENSES'),('Impuestos','ADMINISTRATIVE-EXPENSES'),('Otros gastos','OPERATIONAL-EXPENSES')) v(n, f)
    WHERE NOT EXISTS (SELECT 1 FROM gasto_categorias)
   ON CONFLICT (nombre) DO NOTHING;
--- Desde esta fecha los informes y el punto de equilibrio usan los gastos de la app; antes, el historial importado
-INSERT INTO app_config (clave, valor) VALUES ('gastos_propios_desde', '2027-01-01') ON CONFLICT (clave) DO NOTHING;
+-- Lo que leen el punto de equilibrio y el informe semanal: solo los gastos cargados en la app
 CREATE OR REPLACE VIEW gastos_diarios AS
-  SELECT fecha, sucursal_id, categoria::varchar AS categoria, financiera::varchar AS financiera, monto::numeric AS monto, gastos::int AS gastos
-    FROM ventas_imp_gastos WHERE fecha < (SELECT valor::date FROM app_config WHERE clave = 'gastos_propios_desde')
-  UNION ALL
-  SELECT g.fecha, g.sucursal_id, COALESCE(g.categoria, 'Sin categoría')::varchar, MAX(c.financiera)::varchar, SUM(g.monto)::numeric, COUNT(*)::int
+  SELECT g.fecha, g.sucursal_id, COALESCE(g.categoria, 'Sin categoría')::varchar AS categoria, MAX(c.financiera)::varchar AS financiera, SUM(g.monto)::numeric AS monto, COUNT(*)::int AS gastos
     FROM gastos_foto g LEFT JOIN gasto_categorias c ON c.nombre = g.categoria
-   WHERE g.clase IN ('EVENTUAL','PROVEEDOR') AND g.estado = 'CREADO' AND g.fecha >= (SELECT valor::date FROM app_config WHERE clave = 'gastos_propios_desde')
+   WHERE g.clase IN ('EVENTUAL','PROVEEDOR') AND g.estado = 'CREADO'
    GROUP BY g.fecha, g.sucursal_id, COALESCE(g.categoria, 'Sin categoría');
+DELETE FROM app_config WHERE clave = 'gastos_propios_desde';
+-- Los gastos que se importaban de Fudo ya no se usan: la app no los lee. Queda solo una copia de respaldo.
+DO $$
+BEGIN
+  IF to_regclass('public.ventas_imp_gastos') IS NOT NULL AND to_regclass('public.respaldo_gastos_fudo') IS NULL THEN
+    ALTER TABLE ventas_imp_gastos RENAME TO respaldo_gastos_fudo;
+    COMMENT ON TABLE respaldo_gastos_fudo IS 'Copia vieja de gastos importados de Fudo. NO usar para informes ni consultas: los gastos están en gastos_foto y gastos_diarios.';
+  END IF;
+END $$;
 
 -- Tablero Kanban de logística: etapas de las notas de pedido y tareas libres
 ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS etapa VARCHAR(20);
