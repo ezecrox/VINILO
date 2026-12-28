@@ -1,47 +1,34 @@
-# Blueprint de Render: crea la base PostgreSQL y el servicio web.
-# Render > New > Blueprint > elegir este repositorio.
+# Blueprint de Render de la app sin Fudo (rama sin-fudo): su propia base y su propio servicio.
 databases:
-  - name: vinilo-db
+  - name: vinilo-nueva-db
     databaseName: vinilo
     user: vinilo
-    plan: free          # cambiar a un plan pago para producción
+    plan: free            # vence a los 30 días: pasarla a un plan pago antes
+    region: oregon
 
 services:
   - type: web
-    name: vinilo-almacen
+    name: vinilo-nueva
     runtime: node
-    plan: free          # cambiar a un plan pago para que no se "duerma"
+    plan: free
+    region: oregon
+    branch: sin-fudo
     buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
         fromDatabase:
+          name: vinilo-nueva-db
+          property: connectionString
+      # Base de la app anterior: se lee una sola vez para copiar los maestros (solo lectura). Después se puede quitar.
+      - key: ORIGEN_DATABASE_URL
+        fromDatabase:
           name: vinilo-db
           property: connectionString
       - key: SESSION_SECRET
         generateValue: true
-      - key: ADMIN_USER
-        value: admin
       - key: ADMIN_PASSWORD
-        sync: false     # Render la pide al crear el Blueprint
-      - key: FUDO_API_KEY
-        sync: false     # apiKey de Fudo
-      - key: FUDO_API_SECRET
-        sync: false     # apiSecret de Fudo
-      - key: FUDO_BAR_API_KEY
-        sync: false     # apiKey de Fudo de VINILO BAR (solo para el tablero en vivo)
-      - key: FUDO_BAR_API_SECRET
-        sync: false
-      - key: CROSSCHEX_API_KEY
-        sync: false     # reloj CrossChex Cloud (opcional)
-      - key: CROSSCHEX_API_SECRET
-        sync: false
-      - key: WHATSAPP_TOKEN
-        sync: false
-      - key: WHATSAPP_PHONE_ID
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false     # opcional: activa Vinilito con IA (Claude)
+        generateValue: true   # solo si la copia no se hiciera; con la copia valen los usuarios de siempre
       - key: NODE_VERSION
         value: "20"

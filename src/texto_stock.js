@@ -195,7 +195,7 @@ function interpretar(texto, productos) {
         tipo: r.unidad && UNIDAD_NUEVA[r.unidad] ? 'INGREDIENTE' : (descripcion && r.cant === null ? 'PRODUCTO' : 'INGREDIENTE') },
       cantidad, unidad_texto: r.unidad || r.envase || null, aviso, confianza: conf,
       producto_id: elegido ? elegido.p.id : null,
-      candidatos: cand.map((c) => ({ id: c.p.id, codigo: c.p.codigo, nombre: c.p.nombre, unidad: c.p.unidad, tipo: c.p.tipo, descripcion: c.p.descripcion || null, fudo: !!(c.p.fudo_id || c.p.fudo_bar_id), gestion_stock: !!c.p.gestion_stock, categoria: c.p.categoria, stock: c.p.stock, puntaje: Math.round(c.s * 100) })),
+      candidatos: cand.map((c) => ({ id: c.p.id, codigo: c.p.codigo, nombre: c.p.nombre, unidad: c.p.unidad, tipo: c.p.tipo, descripcion: c.p.descripcion || null, gestion_stock: !!c.p.gestion_stock, categoria: c.p.categoria, stock: c.p.stock, puntaje: Math.round(c.s * 100) })),
     };
   });
 }
@@ -211,7 +211,7 @@ module.exports = function registrarTextoStock({ route, query, fail, permitirAlgu
     const { rows: a } = await query('SELECT id, sucursal_id FROM almacenes WHERE id = $1 AND activo', [alm]);
     if (!a[0]) fail(400, 'Almacén inexistente o inactivo');
     const suc = a[0].sucursal_id == null ? null : Number(a[0].sucursal_id);
-    const { rows } = await query(`SELECT p.id, p.codigo, p.nombre, p.unidad, p.categoria, p.tipo, p.descripcion, p.fudo_id, p.fudo_bar_id, p.gestion_stock, COALESCE(s.cantidad, 0) AS stock
+    const { rows } = await query(`SELECT p.id, p.codigo, p.nombre, p.unidad, p.categoria, p.tipo, p.descripcion, p.gestion_stock, COALESCE(s.cantidad, 0) AS stock
       FROM productos p LEFT JOIN stock s ON s.producto_id = p.id AND s.almacen_id = $1
       WHERE p.activo ${sqlProdSuc(user, 'p.id')}
         ${suc ? `AND (NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id AND ps.sucursal_id = ${suc}))` : ''}`, [alm]);

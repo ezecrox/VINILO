@@ -105,12 +105,10 @@
         pal.innerHTML = `<div class="pp-g"><small>Mesas</small><button data-m="CUAD"><i class="ic-cuad"></i>Cuadrada</button><button data-m="RED"><i class="ic-red"></i>Redonda</button><button data-m="RECT"><i class="ic-rect"></i>Rectangular</button><button data-barra="1"><i class="ic-barra"></i>Barra con banquetas</button></div>
           <div class="pp-g"><small>Elementos</small>${Object.keys(TAM_EL).map((t) => `<button data-e="${t}"><i class="ic-${t.toLowerCase()}"></i>${ICON[t]}</button>`).join('')}</div>
           <div class="pp-g"><small>Salón «${esc(sector)}»</small><button data-s="nuevo">+ Nuevo salón</button><button data-s="ren">Renombrar</button><select data-s="alto" title="Largo del plano">${[[40, 'Plano ancho'], [56, 'Plano normal'], [75, 'Plano alto'], [100, 'Plano cuadrado'], [140, 'Plano muy alto']].map(([v, t]) => `<option value="${v}" ${v === salonAct().alto ? 'selected' : ''}>${t}</option>`).join('')}</select><button data-s="borrar" class="pp-del">Borrar salón</button></div>
-          <div class="pp-g"><small>Desde Fudo</small><button data-fudo="1">⇩ Copiar las mesas de Fudo</button></div>
           <p class="muted pp-ayuda">Arrastrá para mover · tirá de la esquina ◢ para cambiar el tamaño · tocá un elemento para editarlo, girarlo o borrarlo.</p>`;
         $$('[data-m]', pal).forEach((b) => (b.onclick = () => conCarga(b, async () => { const f = b.dataset.m; await C.api('/api/pos/mesas', { method: 'POST', body: { sucursal_id: P.suc, sector, forma: f, nombre: proximoNombre(), x: 44, y: 40, capacidad: f === 'RECT' ? 6 : f === 'RED' ? 4 : 4 } }); await cargar(); })));
         $$('[data-e]', pal).forEach((b) => (b.onclick = () => conCarga(b, async () => { const t = b.dataset.e, [w, h] = TAM_EL[t]; await C.api('/api/pos/plano', { method: 'POST', body: { sucursal_id: P.suc, sector, tipo: t, x: 35, y: 45, w, h, texto: t === 'TEXTO' ? 'Cocina' : t === 'BARRA' ? 'Barra' : null } }); await cargar(); })));
         $('[data-barra]', pal).onclick = () => nuevaBarra();
-        $('[data-fudo]', pal).onclick = () => copiarFudo();
         $('[data-s="nuevo"]', pal).onclick = async () => { const n = await pedir('Nuevo salón', { label: 'Nombre (ej.: Patio, Terraza, Planta alta)' }); if (n) conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'POST', body: { sucursal_id: P.suc, nombre: n } }); sector = n; localStorage.setItem('pos_sector2', n); await cargar(); }); };
         $('[data-s="ren"]', pal).onclick = async () => { const n = await pedir('Renombrar salón', { valor: sector }); if (n && n !== sector) conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'PUT', body: { sucursal_id: P.suc, nombre: sector, nuevo: n } }); sector = n; localStorage.setItem('pos_sector2', n); await cargar(); }); };
         $('[data-s="alto"]', pal).onchange = (e) => conCarga(null, async () => { await C.api('/api/pos/salones', { method: 'PUT', body: { sucursal_id: P.suc, nombre: sector, alto: Number(e.target.value) } }); await cargar(); });
@@ -242,26 +240,6 @@
       $('#ee-dup', md).onclick = () => conCarga($('#ee-dup', md), async () => { await C.api('/api/pos/plano', { method: 'POST', body: { ...e, sucursal_id: P.suc, x: Math.min(95, e.x + 3), y: Math.min(95, e.y + 5) } }); C.closeModal(); cargar(); });
       $('#ee-del', md).onclick = () => conCarga($('#ee-del', md), async () => { await C.api(`/api/pos/plano/${e.id}`, { method: 'DELETE' }); C.closeModal(); cargar(); });
     }
-    // Copiar el plano de Fudo: primero muestra lo que va a quedar y después aplica
-    async function copiarFudo() {
-      let r; try { r = await C.api('/api/pos/plano/fudo', { method: 'POST', body: { sucursal_id: P.suc } }); } catch (err) { return C.toast(err.message, true); }
-      const mini = (s) => `<div class="cf-mini" style="--alto:${s.alto}">${s.dibujo.map((m) => `<span class="${m.f === 'RED' ? 'red' : ''}" style="left:${m.x}%;top:${m.y}%;--w:${m.w}">${esc(m.n)}</span>`).join('')}</div>`;
-      const md = C.modal(`<h2>⇩ Copiar las mesas de Fudo</h2>
-        <p class="sub" style="margin-top:-6px">Así está el salón en Fudo (${esc(r.cuenta)}). Al aplicar, el plano de la app queda igual: mismos salones, números, lugar y forma de cada mesa.</p>
-        <div class="cf-salas">${r.salones.map((s) => `<div class="cf-sala"><b>${esc(s.nombre)}</b> <small class="muted">${s.mesas} mesas${s.nuevo ? ' · salón nuevo' : ''}</small>${mini(s)}</div>`).join('')}</div>
-        <ul class="cf-res">
-          <li>✅ <b>${r.actualizadas}</b> mesas que ya estaban se acomodan como en Fudo (conservan su historial) y se crean <b>${r.nuevas}</b> nuevas.</li>
-          ${r.desactivadas.length ? `<li>➖ Se quitan ${r.desactivadas.length} mesas que no están en Fudo: ${esc(r.desactivadas.join(', '))}.</li>` : ''}
-          ${r.salones_borrar.length ? `<li>🗑️ Se borran los salones que no están en Fudo: ${r.salones_borrar.map((x) => `${esc(x.nombre)}${x.elementos ? ` (con ${x.elementos} elementos dibujados)` : ''}`).join(', ')}.</li>` : ''}
-          ${r.con_venta_abierta.length ? `<li>⚠️ Quedan como están porque tienen una venta abierta: ${esc(r.con_venta_abierta.join(', '))}. Cuando se cierren, volvé a copiar.</li>` : ''}
-        </ul>
-        ${r.elementos_en_salones_fudo ? `<label class="chk"><input type="checkbox" id="cf-el"> Borrar también las paredes, plantas y carteles que dibujaste en esos salones (${r.elementos_en_salones_fudo}). En Fudo no hay, y con las mesas en otro lugar pueden quedar desubicados.</label>` : ''}
-        <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="cf-ok">Copiar como en Fudo</button></div>`, { wide: true });
-      $('#cf-ok', md).onclick = () => conCarga($('#cf-ok', md), async () => {
-        const x = await C.api('/api/pos/plano/fudo', { method: 'POST', body: { sucursal_id: P.suc, aplicar: true, borrar_elementos: !!($('#cf-el', md) && $('#cf-el', md).checked) } });
-        C.closeModal(); C.toast(`Listo: ${x.salones.length} salones y ${x.nuevas + x.actualizadas} mesas como en Fudo`); sector = x.salones[0] ? x.salones[0].nombre : sector; localStorage.setItem('pos_sector2', sector); await cargar();
-      });
-    }
     function nuevaBarra() {
       const md = C.modal(`<h2>Barra con banquetas</h2><p class="muted">Cada banqueta funciona como una mesa (se le carga el pedido y se cobra aparte).</p>
         <div class="row"><div class="f s"><label>Banquetas</label><input id="nb-n" type="number" min="1" max="30" value="8"></div><div class="f s"><label>Prefijo</label><input id="nb-p" value="B" maxlength="6"></div><div class="f"><label>Texto de la barra</label><input id="nb-t" value="Barra"></div></div>
@@ -330,7 +308,7 @@
       const lista = cat.productos.filter((p) => (q ? norm(p.nombre).includes(q) || p.codigo_barras === busca : !catSel || p.categoria === catSel)).slice(0, 300);
       const color = new Map(cat.categorias.map((c) => [c.nombre, c.color]));
       $('#ed-prods').innerHTML = lista.length ? lista.map((p) => `<button class="ps-prod" data-p="${p.id}" ${color.get(p.categoria) ? `style="--cc:${color.get(p.categoria)}"` : ''}><span>${esc(p.nombre)}</span><b>${pesos(p.precio)}</b></button>`).join('')
-        : `<p class="muted">${cat.productos.length ? 'Sin resultados.' : 'No hay productos con precio en esta sucursal. Cargalos en Configuración del POS → Precios (o sincronizá Fudo).'}</p>`;
+        : `<p class="muted">${cat.productos.length ? 'Sin resultados.' : 'No hay productos con precio en esta sucursal. Cargalos en Configuración del POS → Precios.'}</p>`;
       $$('#ed-prods .ps-prod').forEach((b) => { b.onclick = () => agregar(Number(b.dataset.p)); b.oncontextmenu = (e) => { e.preventDefault(); agregarConNota(Number(b.dataset.p)); }; });
     }
     function agregar(pid, nota = null, cantidad = 1) {
@@ -1166,7 +1144,7 @@
         el.innerHTML = `<div class="card"><h2>Ventas</h2>
           <div class="row"><div class="f"><label>Factura electrónica al cobrar</label><select id="g-fac"><option value="PREGUNTAR">Preguntar en cada cobro</option><option value="SIEMPRE">Siempre (viene marcada)</option><option value="NO">Nunca desde el POS</option></select></div><div class="f s"><label>Propina sugerida %</label><input id="g-prop" type="number" min="0" max="50" value="${c.propina_sugerida}"></div></div>
           <label style="margin-top:10px">Pie del ticket</label><input id="g-pie" value="${esc(c.ticket_pie || '')}" placeholder="Ej.: Seguinos en Instagram @vinilobar · Wifi: vinilo2024">
-          <h2 style="margin-top:18px">Stock</h2><p class="muted">Mientras se use Fudo en paralelo, el stock lo sigue descontando <b>Consumos desde Fudo</b>: dejá esto apagado para no descontar dos veces. Cuando se apague Fudo, activalo.</p>
+          <h2 style="margin-top:18px">Stock</h2><p class="muted">Cada venta cobrada descuenta del almacén del local los productos que llevan control de stock.</p>
           <div class="row"><label class="check f"><input type="checkbox" id="g-st" ${c.descuenta_stock ? 'checked' : ''}> Descontar stock al cobrar cada venta</label><div class="f"><label>Almacén de donde sale</label><select id="g-alm"><option value="">—</option>${d.almacenes.map((a) => `<option value="${a.id}" ${Number(a.id) === c.almacen_id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></div></div>
           <div class="form-actions"><button class="btn" id="g-ok">Guardar</button></div></div>
           <div class="card"><h2>Cajas</h2>${d.cajas.map((x) => `<div class="ps-fila"><b>${esc(x.nombre)}</b>${x.activa === false || x.activa === 'f' ? ' <span class="badge">inactiva</span>' : ''}<span style="flex:1"></span><button class="btn ghost sm" data-cj="${x.id}">Renombrar</button></div>`).join('') || '<p class="muted">Sin cajas.</p>'}<div class="form-actions" style="justify-content:flex-start"><button class="btn sec" id="g-caja">+ Nueva caja</button></div></div>
@@ -1259,7 +1237,7 @@
         el.innerHTML = `<div class="card"><h2>Categorías de la carta de ${esc(nomSuc)}</h2><p class="muted">A qué pantalla/comandera va cada categoría, en qué orden aparece, con qué color y si se muestra en este local.</p>
           <div class="tbl-wrap"><table><thead><tr><th>Categoría</th><th>Va a</th><th class="num">Orden</th><th>Color</th><th>En la carta</th></tr></thead><tbody>${cats.map((k) => { const x = catCfg.get(k) || {}; return `<tr data-cat="${esc(k)}"><td>${esc(k)}</td><td><select class="c-e"><option value="COCINA">🍳 Cocina</option><option value="BARRA">🍸 Barra</option><option value="NINGUNA">— Ninguna</option></select></td><td class="num"><input class="c-o" type="number" value="${x.orden ?? 100}" style="width:80px"></td><td><input class="c-c" type="color" value="${x.color || '#c0221f'}" style="width:52px;padding:2px"></td><td><input class="c-v" type="checkbox" ${x.visible === false || x.visible === 'f' ? '' : 'checked'}></td></tr>`; }).join('')}</tbody></table></div>
           <div class="form-actions"><button class="btn" id="p-cats">Guardar categorías</button></div></div>
-          <div class="card"><h2>Productos en ${esc(nomSuc)}</h2><p class="muted">Precio, IVA, a dónde va la comanda y si aparece en la carta, solo para este local. Los precios se traen de Fudo en cada sincronización (mientras Fudo siga activo, cambialos allá). Solo se venden los productos con precio.</p>
+          <div class="card"><h2>Productos en ${esc(nomSuc)}</h2><p class="muted">Precio, IVA, a dónde va la comanda y si aparece en la carta, solo para este local. Solo se venden los productos con precio.</p>
           <div class="toolbar"><div class="grow"><input id="p-q" placeholder="Buscar…"></div><label class="check"><input type="checkbox" id="p-sin"> Solo sin precio</label></div>
           <div class="tbl-wrap" style="max-height:560px;overflow:auto"><table><thead><tr><th>Producto</th><th>Categoría</th><th class="num">Precio $</th><th>IVA</th><th>Va a</th><th>Visible</th></tr></thead><tbody id="p-tb"></tbody></table></div></div>`;
         $$('[data-cat]').forEach((tr) => { const x = catCfg.get(tr.dataset.cat) || {}; $('.c-e', tr).value = x.estacion || (/(bebid|trago|cervez|vino|gin|c[oó]ctel|aperitiv|whisk|fernet|gaseos|agua|jugo|caf[eé]|licor|vermut|espumante|champ|shot|birra|tirada|barra)/i.test(tr.dataset.cat) ? 'BARRA' : 'COCINA'); });
@@ -1300,27 +1278,14 @@
     const nomSuc = () => (d.sucursales.find((s) => s.id === suc) || {}).nombre || '';
     const waLink = (r, txt) => (r.celular ? `https://wa.me/${String(r.celular).replace(/\D/g, '').replace(/^(?!54)/, '549')}?text=${encodeURIComponent(txt)}` : null);
     const msgConfirma = (r) => `¡Hola ${String(r.nombre).split(' ')[0]}! Tu reserva en ${lindoLocal(nomSuc())} para el ${fLarga(r.fecha)} a las ${r.hora} (${r.personas} personas) está confirmada.${d.config.res_nota ? ' ' + d.config.res_nota : ''} Podés verla o cancelarla acá: ${location.origin}/reserva?t=${r.token}`;
-    const fudoBadge = (r) => (!d.fudo || !d.fudo.conectada ? '' : r.fudo && r.fudo.error ? `<span class="rv-fudo err" title="${esc(r.fudo.error)}">⚠️ Fudo</span>` : r.fudo && r.fudo.id ? `<span class="rv-fudo" title="Reserva #${esc(r.fudo.id)} en Fudo">🔗 Fudo</span>` : r.estado === 'PENDIENTE' ? '<span class="rv-fudo no" title="Se manda a Fudo cuando la confirmás">sin Fudo</span>' : '');
-    const avisoFudo = (res) => { if (res && res.fudo && res.fudo.error) C.toast(`Guardado en la app, pero Fudo no lo tomó: ${res.fudo.error}`, true); };
-    async function traerFudo(silencioso) {
-      if (!d || !d.fudo || !d.fudo.conectada) return;
-      const b = $('#rv-fudo'); if (b) { b.disabled = true; b.textContent = '↻ Trayendo…'; }
-      try {
-        const { resultado } = await C.api('/api/reservas/fudo', { method: 'POST', body: { sucursal_id: suc } });
-        const x = resultado.find((y) => y.sucursal_id === suc) || {};
-        if (x.error) { if (!silencioso) C.toast('Fudo: ' + x.error, true); }
-        else if (!silencioso || x.nuevas || x.actualizadas) C.toast(x.nuevas || x.actualizadas ? `De Fudo: ${x.nuevas || 0} nueva${x.nuevas === 1 ? '' : 's'}, ${x.actualizadas || 0} con cambios` : 'Al día con Fudo');
-        if (!silencioso || x.nuevas || x.actualizadas || x.enviadas) await cargar(); else if (b) { b.disabled = false; b.textContent = '↻ Fudo'; }
-      } catch (e) { if (!silencioso) C.toast(e.message, true); if (b) { b.disabled = false; b.textContent = '↻ Fudo'; } }
-    }
     function tarjeta(r) {
       const activa = ['PENDIENTE', 'CONFIRMADA'].includes(r.estado);
       const wa = waLink(r, r.estado === 'CONFIRMADA' ? msgConfirma(r) : `¡Hola ${String(r.nombre).split(' ')[0]}! Te escribimos de ${lindoLocal(nomSuc())} por tu reserva del ${fLarga(r.fecha)} a las ${r.hora}.`);
       return `<div class="rv ${r.estado}" data-r="${r.id}">
         <div class="rv-h"><b>${r.hora}</b>${r.tipo === 'EVENTO' ? '<span class="rv-ev">Evento</span>' : ''}</div>
         <div class="rv-c">
-          <div class="rv-t"><b>${esc(r.nombre)}</b><span class="rv-p">${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}</span><span class="rv-e ${r.estado}">${RES_EST[r.estado]}</span>${r.coins ? '<span class="rv-coins" title="Cliente de Vinilo Coins">🪙 Coins</span>' : ''}${fudoBadge(r)}</div>
-          <div class="rv-d">${[r.ocasion ? `🎉 ${esc(r.ocasion)}` : '', r.celular ? `📱 ${esc(r.celular)}` : '', r.origen === 'FUDO' ? 'vía Fudo' : r.origen !== 'WEB' ? `vía ${esc(r.origen.toLowerCase())}${r.usuario ? ` (${esc(r.usuario)})` : ''}` : 'vía web', r.mesa ? `🪑 ${esc(r.mesa)}` : ''].filter(Boolean).join(' · ')}</div>
+          <div class="rv-t"><b>${esc(r.nombre)}</b><span class="rv-p">${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}</span><span class="rv-e ${r.estado}">${RES_EST[r.estado]}</span>${r.coins ? '<span class="rv-coins" title="Cliente de Vinilo Coins">🪙 Coins</span>' : ''}</div>
+          <div class="rv-d">${[r.ocasion ? `🎉 ${esc(r.ocasion)}` : '', r.celular ? `📱 ${esc(r.celular)}` : '', r.origen !== 'WEB' ? `vía ${esc(r.origen.toLowerCase())}${r.usuario ? ` (${esc(r.usuario)})` : ''}` : 'vía web', r.mesa ? `🪑 ${esc(r.mesa)}` : ''].filter(Boolean).join(' · ')}</div>
           ${r.comentario ? `<p class="rv-com">“${esc(r.comentario)}”</p>` : ''}${r.nota_interna ? `<p class="rv-nota">📝 ${esc(r.nota_interna)}</p>` : ''}${r.respuesta ? `<p class="rv-nota">💬 Al cliente: ${esc(r.respuesta)}</p>` : ''}
           <div class="rv-acc">
             ${r.estado === 'PENDIENTE' ? `<button class="btn sm" data-est="CONFIRMADA">✓ Confirmar</button><button class="btn ghost sm" data-est="CANCELADA">Rechazar</button>` : ''}
@@ -1336,7 +1301,7 @@
       const pers = act.reduce((a, r) => a + r.personas, 0);
       const prox = new Map(d.proximos.map((x) => [x.fecha, x]));
       main.innerHTML = `<div class="ps-cab"><h1>Reservas</h1>${logoSuc(nomSuc())}${d.sucursales.length > 1 ? `<select id="rv-suc" class="ps-suc">${d.sucursales.map((s) => `<option value="${s.id}" ${s.id === suc ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>` : `<span class="ps-suc1">${esc(nomSuc())}</span>`}
-        <span class="spacer"></span><a class="btn ghost sm" href="/web" target="_blank" rel="noopener">🌐 Ver la página</a>${cfgOk ? '<button class="btn ghost sm" id="rv-cfg">⚙ Web y reservas</button>' : ''}${d.fudo && d.fudo.conectada ? `<button class="btn ghost sm" id="rv-fudo" title="${d.fudo.ultima ? 'Última sincronización: ' + new Date(d.fudo.ultima.en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : 'Traer las reservas de Fudo'}">↻ Fudo</button>` : ''}<button class="btn sm" id="rv-nueva">+ Reserva</button></div>
+        <span class="spacer"></span><a class="btn ghost sm" href="/web" target="_blank" rel="noopener">🌐 Ver la página</a>${cfgOk ? '<button class="btn ghost sm" id="rv-cfg">⚙ Web y reservas</button>' : ''}<button class="btn sm" id="rv-nueva">+ Reserva</button></div>
         ${!d.config.reservas_activas ? `<div class="card rv-aviso">Las reservas online de este local están <b>apagadas</b>: en la web se ve "reservá por teléfono o WhatsApp". ${cfgOk ? '<button class="btn sm" id="rv-activar">Configurar y activar</button>' : 'Pedile a un encargado que las active.'}</div>` : ''}
         <div class="rv-dias">${Array.from({ length: 14 }, (_, i) => sumD(d.hoy, i)).map((f, i) => { const x = prox.get(f); return `<button data-f="${f}" class="${f === fecha ? 'on' : ''}"><small>${i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DIAS_L[new Date(f + 'T12:00:00Z').getUTCDay()].slice(0, 3)}</small><b>${Number(f.slice(8))}</b>${x ? `<i class="${x.pendientes ? 'pend' : ''}">${x.reservas}</i>` : '<i class="cero">·</i>'}</button>`; }).join('')}
           <label class="rv-otra"><span class="sr">Otra fecha</span><input type="date" id="rv-f" value="${fecha}"></label></div>
@@ -1346,7 +1311,6 @@
       $$('[data-f]').forEach((b) => (b.onclick = () => { fecha = b.dataset.f; cargar(); }));
       $('#rv-f').onchange = (e) => { if (e.target.value) { fecha = e.target.value; cargar(); } };
       $('#rv-nueva').onclick = () => editar(null);
-      if ($('#rv-fudo')) $('#rv-fudo').onclick = () => traerFudo(false);
       if ($('#rv-cfg')) $('#rv-cfg').onclick = () => configWeb();
       if ($('#rv-activar')) $('#rv-activar').onclick = () => configWeb();
       $$('.rv').forEach((el) => {
@@ -1356,7 +1320,7 @@
           if (est === 'CANCELADA' && !confirm(`¿${r.estado === 'PENDIENTE' ? 'Rechazar' : 'Cancelar'} la reserva de ${r.nombre}?`)) return;
           let respuesta;
           if (est === 'CANCELADA') { const m = await pedir('Mensaje para el cliente (opcional)', { label: 'Lo ve en el link de su reserva. Ej.: Ese horario está completo, ¿te sirve a las 22?', requerido: false }); if (m === null) return; respuesta = m || undefined; }
-          avisoFudo(await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body: { estado: est, ...(respuesta ? { respuesta } : {}) } }));
+          await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body: { estado: est, ...(respuesta ? { respuesta } : {}) } });
           C.toast(`${r.nombre}: ${RES_EST[est].toLowerCase()}`);
           await cargar();
           if (est === 'CONFIRMADA' && r.estado === 'PENDIENTE' && r.celular) {
@@ -1366,7 +1330,7 @@
             $('#rv-wa', md).onclick = () => C.closeModal();
           }
         })));
-        const sel = $('.rv-mesa', el); if (sel) sel.onchange = async () => { try { avisoFudo(await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body: { mesa_id: sel.value ? Number(sel.value) : null } })); C.toast(sel.value ? `Mesa asignada a ${r.nombre}` : 'Mesa quitada'); cargar(); } catch (e) { C.toast(e.message, true); } };
+        const sel = $('.rv-mesa', el); if (sel) sel.onchange = async () => { try { await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body: { mesa_id: sel.value ? Number(sel.value) : null } }); C.toast(sel.value ? `Mesa asignada a ${r.nombre}` : 'Mesa quitada'); cargar(); } catch (e) { C.toast(e.message, true); } };
         $('[data-edit]', el).onclick = () => editar(r);
       });
     }
@@ -1388,7 +1352,7 @@
         <div class="form-actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn">${nuevo ? 'Guardar reserva' : 'Guardar cambios'}</button></div></form>`);
       $('#rv-form', m).onsubmit = (e) => { e.preventDefault(); conCarga($('#rv-form button:last-child', m), async () => {
         const body = Object.fromEntries(new FormData(e.target).entries()); body.sucursal_id = suc;
-        avisoFudo(nuevo ? await C.api('/api/reservas', { method: 'POST', body }) : await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body }));
+        if (nuevo) await C.api('/api/reservas', { method: 'POST', body }); else await C.api(`/api/reservas/${r.id}`, { method: 'PUT', body });
         C.closeModal(); C.toast(nuevo ? 'Reserva cargada' : 'Reserva guardada'); fecha = body.fecha; cargar();
       }); };
     }
@@ -1429,7 +1393,6 @@
       }); };
     }
     await cargar();
-    traerFudo(true); // al abrir, trae lo nuevo de Fudo sin molestar
     const t = setInterval(() => { if (!document.body.contains(main) || !$('.rv-dias')) return clearInterval(t); if (!document.querySelector('.modal-bg') && !document.hidden) cargar().catch(() => {}); }, 30000);
   }
 

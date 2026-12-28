@@ -1,6 +1,6 @@
 // Categorías y subcategorías de productos e ingredientes (dos niveles, separadas por tipo).
 // El producto guarda el texto "Categoría / Subcategoría" en productos.categoria, que es lo que usan
-// el POS, Fudo, los filtros y los reportes; esta tabla ordena ese texto y permite renombrar, mover y borrar.
+// el POS, los filtros y los reportes; esta tabla ordena ese texto y permite renombrar, mover y borrar.
 const TIPOS = ['PRODUCTO', 'INGREDIENTE'];
 const SEP = ' / ';
 
@@ -15,7 +15,7 @@ const ruta = (cat, sub) => (sub ? `${cat}${SEP}${sub}` : cat).slice(0, 80);
 module.exports = function categorias({ route, query, tx, fail, permitir, toInt, str }) {
   const tipoOk = (t) => (TIPOS.includes(String(t || '').toUpperCase()) ? String(t).toUpperCase() : 'PRODUCTO');
 
-  // Toda categoría usada por algún producto existe en la tabla (así aparecen las que trae Fudo)
+  // Toda categoría usada por algún producto existe en la tabla 
   async function sincronizar(db = { query }) {
     const { rows } = await db.query("SELECT DISTINCT COALESCE(NULLIF(tipo, ''), 'PRODUCTO') AS tipo, categoria FROM productos WHERE categoria IS NOT NULL AND categoria <> ''");
     for (const r of rows) {
@@ -53,7 +53,7 @@ module.exports = function categorias({ route, query, tx, fail, permitir, toInt, 
     const c = rows[0];
     return { ...c, id: Number(c.id), padre_id: c.padre_id ? Number(c.padre_id) : null, ruta: c.padre_id ? ruta(c.padre_nombre, c.nombre) : c.nombre };
   }
-  // Cambia el texto de categoría en productos y en la configuración del POS; deja un alias para Fudo
+  // Cambia el texto de categoría en productos y en la configuración del POS; deja un alias con el nombre viejo
   async function renombrarRuta(db, tipo, de, a) {
     if (de === a) return 0;
     const { rows: mov } = await db.query('UPDATE productos SET categoria = $3, actualizado_en = now() WHERE COALESCE(tipo, \'PRODUCTO\') = $1 AND categoria = $2 RETURNING id', [tipo, de, a]);
@@ -150,7 +150,7 @@ module.exports = function categorias({ route, query, tx, fail, permitir, toInt, 
 module.exports.partir = partir;
 module.exports.ruta = ruta;
 
-// Para la sincronización con Fudo: traduce los nombres viejos de categorías renombradas
+// Traduce los nombres viejos de categorías renombradas
 module.exports.cargarAlias = async function cargarAlias(pool, tipo) {
   try {
     const { rows } = await pool.query('SELECT de, a FROM categoria_alias WHERE tipo = $1', [tipo]);

@@ -530,7 +530,7 @@ route('PUT', '/api/almacenes/:id', async ({ user, body, params }) => {
 
 // ---------- Productos ----------
 const PRODUCTO_COLS = `id, codigo, nombre, categoria, unidad, alerta_vencimiento, fecha_vencimiento,
-  alerta_cuidado, alerta_frio, nota_alerta, activo, fudo_id, fudo_bar_id, tipo, costo, merma_pct, descripcion, descripcion_pendiente, descripcion_error, fudo_ing_id, fudo_bar_ing_id, gestion_stock, gestion_produccion, codigo_barras,
+  alerta_cuidado, alerta_frio, nota_alerta, activo, tipo, costo, merma_pct, descripcion, gestion_stock, gestion_produccion, codigo_barras,
   (SELECT string_agg(ps.sucursal_id::text, ',') FROM producto_sucursales ps WHERE ps.producto_id = productos.id) AS sucursales_csv,
   CASE WHEN fecha_vencimiento IS NULL THEN NULL ELSE (fecha_vencimiento - CURRENT_DATE) END AS dias_venc`;
 
@@ -545,7 +545,6 @@ function normalizarProducto(r) {
     alerta_cuidado: isTrue(r.alerta_cuidado),
     alerta_frio: isTrue(r.alerta_frio),
     activo: isTrue(r.activo),
-    descripcion_pendiente: isTrue(r.descripcion_pendiente),
     gestion_stock: r.gestion_stock === undefined ? true : isTrue(r.gestion_stock),
     gestion_produccion: isTrue(r.gestion_produccion),
     fecha_vencimiento: r.fecha_vencimiento || null,
@@ -620,15 +619,7 @@ route('PUT', '/api/productos/:id', async ({ user, body, params }) => {
   }
   await guardarSucursalesProducto(toInt(params.id), body.sucursales);
   if (['PRODUCTO', 'INGREDIENTE'].includes(body.tipo)) await query('UPDATE productos SET tipo = $2 WHERE id = $1', [pid, body.tipo]);
-  // Descripción: si cambió, se guarda y se publica en Fudo (GALPON y BAR)
-  if (body.descripcion !== undefined) {
-    const desc = str(body.descripcion, 2000);
-    if ((antes[0] && antes[0].descripcion || null) !== desc) {
-      await query('UPDATE productos SET descripcion = $2, descripcion_pendiente = TRUE, descripcion_error = NULL WHERE id = $1', [pid, desc]);
-      const fudoRes = await require('./src/fudo').publicarDescripcion(pool, pid);
-      return { ok: true, fudo: fudoRes };
-    }
-  }
+  if (body.descripcion !== undefined) await query('UPDATE productos SET descripcion = $2 WHERE id = $1', [pid, str(body.descripcion, 2000)]);
   return { ok: true };
 });
 // Alta rápida (Stock desde texto): crea un producto o ingrediente con lo mínimo, en la sucursal del almacén.
@@ -644,14 +635,7 @@ route('POST', '/api/productos/rapido', async ({ user, body }) => {
   const { rows: ya } = await query(`SELECT id, nombre FROM productos WHERE activo AND tipo = $1 ${sqlProdSuc(user)}`, [tipo]);
   const igual = ya.find((p) => normN(p.nombre) === normN(nombre));
   if (igual) return { id: Number(igual.id), existente: true };
-  // Alta en Fudo (solo productos; la API de Fudo no permite crear ingredientes)
-  const pedidoFudo = tipo === 'PRODUCTO' && body.fudo && typeof body.fudo === 'object' ? body.fudo : null;
-  const cuentasFudo = pedidoFudo ? Object.keys(pedidoFudo).filter((k) => ['galpon', 'bar'].includes(k) && pedidoFudo[k] && pedidoFudo[k].categoria_id) : [];
   const precio = Number(body.precio);
-  if (cuentasFudo.length) {
-    if (!(precio > 0)) fail(400, `Para crear "${nombre}" en Fudo poné el precio de venta`);
-    if (nombre.length > 45) fail(400, `En Fudo el nombre puede tener hasta 45 caracteres: "${nombre}" tiene ${nombre.length}`);
-  }
   let sucursal = null;
   if (body.almacen_id != null) { const { rows: a } = await query('SELECT sucursal_id FROM almacenes WHERE id = $1', [toInt(body.almacen_id)]); sucursal = a[0] && a[0].sucursal_id != null ? Number(a[0].sucursal_id) : null; }
   for (let i = 0; i < 5; i++) {
@@ -661,53 +645,28 @@ route('POST', '/api/productos/rapido', async ({ user, body }) => {
         [codigo, nombre, 'Nuevos', unidad, tipo, desc, body.gestion_stock === false ? false : true]);
       const id = Number(rows[0].id);
       if (sucursal) await query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, sucursal]);
-      const fudoRes = {};
-      for (const cta of cuentasFudo) {
-        const r = await fudo.crearProductoFudo(cta, { nombre, precio, categoriaId: pedidoFudo[cta].categoria_id, descripcion: desc, codigo });
-        fudoRes[cta] = r;
-        if (r.ok) {
-          await query(`UPDATE productos SET ${cta === 'bar' ? 'fudo_bar_id' : 'fudo_id'} = $2, fudo_sync_en = now() WHERE id = $1`, [id, r.id]);
-          const suc = await fudo.sucursalDeCuenta(pool, cta);
-          if (suc) await query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, suc]);
-        }
-      }
-      return { id, codigo, creado: true, fudo: fudoRes };
+      if (tipo === 'PRODUCTO' && precio > 0) await query(`INSERT INTO producto_precios (producto_id, sucursal_id, precio) SELECT $1, id, $2 FROM sucursales WHERE activo AND ($3::int IS NULL OR id = $3) ON CONFLICT (producto_id, sucursal_id) DO UPDATE SET precio = EXCLUDED.precio`, [id, Math.round(precio * 100) / 100, sucursal]);
+      return { id, codigo, creado: true };
     } catch (e) { if (!(e.code === '23505' || /duplicate|unique/i.test(e.message))) throw e; }
   }
   fail(500, 'No se pudo generar un código para el producto nuevo');
 });
-// Cuentas de Fudo con sus categorías de productos (para crear productos nuevos en Fudo)
-route('GET', '/api/fudo/categorias', async ({ user }) => {
-  permitir(user, 'productos');
-  const out = [];
-  for (const c of fudo.cuentasTablero()) {
-    let categorias = [], error = null;
-    try { categorias = await fudo.categoriasProductoFudo(c.id); } catch (e) { error = e.message; }
-    out.push({ id: c.id, nombre: c.nombre, sucursal_id: await fudo.sucursalDeCuenta(pool, c.id), categorias, error });
-  }
-  return { cuentas: out };
-});
-// Descripciones en lote (Stock desde texto): guarda y publica en Fudo las que cambian
+// Descripciones en lote (Stock desde texto): guarda las que cambian
 route('POST', '/api/productos/descripciones', async ({ user, body }) => {
   permitir(user, 'productos');
   const items = (Array.isArray(body.items) ? body.items : []).slice(0, 200);
   if (!items.length) fail(400, 'No hay descripciones para actualizar');
-  const fudoMod = require('./src/fudo'), out = [];
+  const out = [];
   for (const it of items) {
     const id = toInt(it.producto_id), desc = str(it.descripcion, 2000);
     if (!Number.isInteger(id)) continue;
     const { rows } = await query(`SELECT id, nombre, descripcion FROM productos WHERE id = $1 ${sqlProdSuc(user)}`, [id]);
     if (!rows[0]) { out.push({ id, error: 'Producto inexistente o no visible' }); continue; }
     if ((rows[0].descripcion || null) === desc) { out.push({ id, nombre: rows[0].nombre, cambiada: false }); continue; }
-    await query('UPDATE productos SET descripcion = $2, descripcion_pendiente = TRUE, descripcion_error = NULL, actualizado_en = now() WHERE id = $1', [id, desc]);
-    out.push({ id, nombre: rows[0].nombre, cambiada: true, fudo: await fudoMod.publicarDescripcion(pool, id) });
+    await query('UPDATE productos SET descripcion = $2, actualizado_en = now() WHERE id = $1', [id, desc]);
+    out.push({ id, nombre: rows[0].nombre, cambiada: true });
   }
   return { resultados: out };
-});
-// Reintentar publicar la descripción en Fudo
-route('POST', '/api/productos/:id/descripcion-fudo', async ({ user, params }) => {
-  permitir(user, 'productos');
-  return { ok: true, fudo: await require('./src/fudo').publicarDescripcion(pool, toInt(params.id)) };
 });
 // Sucursales de un producto (si no viene la lista, no se tocan)
 async function guardarSucursalesProducto(id, lista) {
@@ -998,50 +957,7 @@ route('POST', '/api/pedidos/:id/cancelar', async ({ user, params }) => {
 // ---------- Compras a proveedores ----------
 require('./src/compras')({ route, query, tx, fail, permitir, registrarMovimiento, almacenActivo, isTrue, toInt, str, fechaOk, veAlmacen, exigirAlmacen });
 
-// ---------- Integración Fudo ----------
-const fudo = require('./src/fudo');
 const { pool } = require('./src/db');
-route('GET', '/api/fudo/estado', async ({ user }) => {
-  permitirAlguno(user, 'compras', 'productos', 'proveedores');
-  const ultimo = {};
-  for (const e of ['proveedores', 'productos', 'productos_bar', 'ingredientes', 'ingredientes_bar']) {
-    const { rows } = await query('SELECT * FROM fudo_sync_log WHERE entidad = $1 ORDER BY id DESC LIMIT 1', [e]);
-    ultimo[e] = rows[0] || null;
-  }
-  const { rows: v } = await query(`SELECT (SELECT count(*)::int FROM proveedores WHERE fudo_id IS NOT NULL) AS prov,
-    (SELECT count(*)::int FROM productos WHERE fudo_id IS NOT NULL) AS prod, (SELECT count(*)::int FROM productos WHERE fudo_bar_id IS NOT NULL) AS prod_bar,
-    (SELECT count(*)::int FROM productos WHERE fudo_ing_id IS NOT NULL) AS ing, (SELECT count(*)::int FROM productos WHERE fudo_bar_ing_id IS NOT NULL) AS ing_bar`);
-  return {
-    configurado: fudo.configurado(), minutos: Number(process.env.FUDO_SYNC_MINUTES ?? 30),
-    ultimo: ultimo.proveedores, ultimo_productos: ultimo.productos, ultimos: ultimo,
-    vinculados: Number(v[0].prov), vinculados_productos: Number(v[0].prod), vinculados_productos_bar: Number(v[0].prod_bar),
-    bar_configurado: fudo.cuentasTablero().some((c) => c.id === 'bar'), ultimo_productos_bar: ultimo.productos_bar,
-    vinculados_ingredientes: Number(v[0].ing), vinculados_ingredientes_bar: Number(v[0].ing_bar), ultimo_ingredientes: ultimo.ingredientes, ultimo_ingredientes_bar: ultimo.ingredientes_bar,
-  };
-});
-route('POST', '/api/fudo/sincronizar', async ({ user, url }) => {
-  permitirAlguno(user, 'compras', 'productos', 'proveedores');
-  if (!fudo.configurado()) fail(400, 'La integración con Fudo no está configurada: cargá FUDO_API_KEY y FUDO_API_SECRET en Render.');
-  const entidad = url.searchParams.get('entidad') || 'proveedores';
-  if (entidad === 'productos_bar') { try { return await fudo.sincronizarProductosBar(pool, 'MANUAL'); } catch (e) { fail(502, e.message); } }
-  if (entidad === 'ingredientes') { try { return await fudo.sincronizarIngredientes(pool, 'MANUAL'); } catch (e) { fail(502, e.message); } }
-  if (entidad === 'ingredientes_bar') { try { return await fudo.sincronizarIngredientesBar(pool, 'MANUAL'); } catch (e) { fail(502, e.message); } }
-  const fn = entidad === 'productos' ? fudo.sincronizarProductos : fudo.sincronizarProveedores;
-  try {
-    const r = await fn(pool, 'MANUAL');
-    // Al sincronizar productos se sincronizan también los del BAR (si está configurado)
-    if (entidad === 'productos' && fudo.cuentasTablero().some((c) => c.id === 'bar')) { try { r.bar = await fudo.sincronizarProductosBar(pool, 'MANUAL'); } catch (e) { r.bar = { error: e.message }; } }
-    // ...y los ingredientes de las dos cuentas
-    if (entidad === 'productos') {
-      try { r.ingredientes = await fudo.sincronizarIngredientes(pool, 'MANUAL'); } catch (e) { r.ingredientes = { error: e.message }; }
-      if (fudo.cuentasTablero().some((c) => c.id === 'bar')) { try { r.ingredientes_bar = await fudo.sincronizarIngredientesBar(pool, 'MANUAL'); } catch (e) { r.ingredientes_bar = { error: e.message }; } }
-    }
-    return r;
-  } catch (e) { fail(502, e.message); }
-});
-
-// ---------- Consumos desde ventas de Fudo ----------
-require('./src/consumos')({ route, query, tx, fail, permitir, registrarMovimiento, almacenActivo, isTrue, toInt, str, pool, veAlmacen, exigirAlmacen });
 require('./src/conteos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, almacenActivo, isTrue, toInt, str, veAlmacen, exigirAlmacen, sqlAlm, sqlProdSuc });
 require('./src/eliminar')({ route, query, tx, fail, toInt });
 // Stock desde texto: propone producto/ingrediente y cantidad por renglón
@@ -1073,7 +989,7 @@ async function ejecutarRuta(method, ruta, body, user) {
   return { error: 'No existe esa función (método o ruta)', status: 404 };
 }
 const listarRutas = () => routes.filter((r) => r.auth).map((r) => ({ metodo: r.method, ruta: r.pattern, handler: r.handler }));
-require('./src/vinilito/agente')({ route, query, fail, calcularTareas, fudo, sqlAlm, sqlProdSuc, ejecutarRuta, listarRutas });
+require('./src/vinilito/agente')({ route, query, fail, calcularTareas, sqlAlm, sqlProdSuc, ejecutarRuta, listarRutas });
 
 // ---------- Producción ----------
 require('./src/produccion')({ route, query, tx, fail, permitir, permitirAlguno, almacenActivo, exigirAlmacen, isTrue, toInt, str, veAlmacen, sqlProdSuc });
@@ -1103,7 +1019,7 @@ require('./src/fichar_qr')({ route, query, fail, permitir, toInt, str });
 
 // ---------- Panel ----------
 route('GET', '/api/dashboard', async ({ user }) => {
-  const res = { rol: user.rol, pedidos_pendientes: 0, tareas: await calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc }) };
+  const res = { rol: user.rol, pedidos_pendientes: 0, tareas: await calcularTareas(user, { query, sqlAlm, sqlProdSuc }) };
   if (user.permisos.includes('verCompras') || user.permisos.includes('portalProveedor')) {
     const prov = user.rol === 'PROVEEDOR';
     const { rows } = await query(
@@ -1193,7 +1109,6 @@ require('./src/reservas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/ventas_semana')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/gastos')({ route, query, tx, fail, permitir, toInt, str, registrarMovimiento, veAlmacen, sqlProdSuc });
 require('./src/kanban')({ route, query, fail, toInt, str });
-require('./src/plano_fudo')({ route, query, tx, fail, permitir, toInt });
 require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });
 require('./src/reseteo')({ route, query, tx, fail, verifyPassword });
 const parametros = require('./src/parametros');
@@ -1206,31 +1121,11 @@ require('./src/empleo')({ route, query, fail, permitir, toInt, fechaOk, str });
 require('./src/pos')({ route, query, tx, fail, permitir, permitirAlguno, registrarMovimiento, isTrue, toInt, str, pool });
 
 
-// Prueba única (pedida por el dueño): cambiar en Fudo el precio de "Franco de Aji Picante" (ID 157) a 88888
-async function pruebaPrecioFudo() {
-  if (!fudo.configurado()) return;
-  try {
-    const { rows } = await pool.query("INSERT INTO app_config (clave, valor) VALUES ('prueba_precio_fudo_157', $1) ON CONFLICT (clave) DO NOTHING RETURNING clave", [new Date().toISOString()]);
-    if (!rows.length) return; // ya se hizo
-    const antes = await fudo.fudoGet('/products/157').catch((e) => ({ error: e.message }));
-    const a0 = (antes && antes.data && antes.data.attributes) || {};
-    console.log('Prueba precio Fudo · antes:', JSON.stringify({ nombre: a0.name, precio: a0.price, error: antes.error }));
-    const r = await fudo.cambiarPrecioFudo('157', 88888);
-    console.log('Prueba precio Fudo · resultado:', JSON.stringify(r));
-    const despues = await fudo.fudoGet('/products/157').catch((e) => ({ error: e.message }));
-    const a1 = (despues && despues.data && despues.data.attributes) || {};
-    console.log('Prueba precio Fudo · después:', JSON.stringify({ nombre: a1.name, precio: a1.price, error: despues.error }));
-    await pool.query("UPDATE app_config SET valor = $1 WHERE clave = 'prueba_precio_fudo_157'", [JSON.stringify({ antes: a0.price, despues: a1.price, ok: r.ok, status: r.intentos.map((i) => i.status) })]);
-  } catch (e) { console.error('Prueba precio Fudo · error:', e.message); }
-}
-
 console.log(`Iniciando VINILO APP (Node ${process.version})…`);
 migrate()
   .then(() => parametros.cargar(query).then((n) => { if (n) console.log(`Integraciones: ${n} ajustes cargados desde la app`); }).catch((e) => console.error('Integraciones:', e.message)))
   .then(() => server.listen(PORT, '0.0.0.0', () => {
     console.log(`Vinilo Almacén escuchando en puerto ${PORT}`);
-    fudo.iniciarSincronizacionAutomatica(pool);
     crosschex.iniciarSincronizacionAutomatica(pool); push.iniciarProgramador();
-    setTimeout(pruebaPrecioFudo, 12000);
   }))
   .catch((err) => { console.error('Error al inicializar la base de datos:', err.message || err); process.exit(1); });

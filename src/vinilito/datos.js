@@ -8,7 +8,7 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-
 const singular = (t) => (t.length > 4 && t.endsWith('es') && !t.endsWith('ces') ? t.slice(0, -2) : t.length > 3 && t.endsWith('s') ? t.slice(0, -1) : t);
 const tokens = (s) => norm(s).split(' ').filter(Boolean).map(singular);
 
-module.exports = function crearDatos({ query, user, calcularTareas, fudo, sqlAlm, sqlProdSuc = () => '' }) {
+module.exports = function crearDatos({ query, user, calcularTareas, sqlAlm, sqlProdSuc = () => '' }) {
   const p = (x) => user.permisos.includes(x);
   const ve = (id) => !user.almacenes || user.almacenes.includes(Number(id));
   const sinPermiso = (que) => ({ error: `Tu usuario no tiene acceso a ${que}.` });
@@ -101,7 +101,7 @@ module.exports = function crearDatos({ query, user, calcularTareas, fudo, sqlAlm
   }
 
   async function tareas() {
-    const t = await calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc });
+    const t = await calcularTareas(user, { query, sqlAlm, sqlProdSuc });
     return t.map((x) => ({ titulo: x.titulo, prioridad: x.prioridad, cantidad: x.cantidad, detalle: x.detalle, link: x.link,
       ejemplos: x.items.slice(0, 5).map((i) => `${i.texto}${i.sub ? ' — ' + i.sub : ''}`) }));
   }

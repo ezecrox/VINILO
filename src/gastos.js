@@ -1,4 +1,4 @@
-// Gastos propios de la app (no dependen de Fudo).
+// Gastos: compras, cuentas corrientes de proveedores y pagos.
 //  1. Un gasto es EVENTUAL (ya se compró y se pagó) o un COMPROBANTE DE PROVEEDOR (factura, remito, ticket, nota de crédito o nada),
 //     pagado en el momento o a cuenta corriente.
 //  2. Los pagos a un proveedor cancelan los comprobantes en cuenta corriente del más viejo al más nuevo.
@@ -501,7 +501,7 @@ module.exports = function registrarGastos({ route, query, tx, fail, permitir, to
 
   // ---------- Listado, detalle y anulación ----------
   async function gastoDe(user, id) {
-    const { rows } = await query(`SELECT id, sucursal_id, estado, clase, comprobante_tipo, comprobante, prov_id, proveedor, creado_por, fecha::text AS fecha, vence::text AS vence, monto, categoria, medio, pagado, descripcion, nota, almacen_id, movimiento_id, caja_mov_id, fudo_id, (foto IS NOT NULL) AS con_foto
+    const { rows } = await query(`SELECT id, sucursal_id, estado, clase, comprobante_tipo, comprobante, prov_id, proveedor, creado_por, fecha::text AS fecha, vence::text AS vence, monto, categoria, medio, pagado, descripcion, nota, almacen_id, movimiento_id, caja_mov_id, (foto IS NOT NULL) AS con_foto
       FROM gastos_foto WHERE id = $1`, [toInt(id)]);
     const g = rows[0]; if (!g) fail(404, 'No existe ese gasto');
     if (g.sucursal_id != null && !(await locales(user)).some((l) => l.id === Number(g.sucursal_id))) fail(403, 'No podés ver este gasto');

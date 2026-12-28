@@ -309,7 +309,7 @@ Cómo atender:
     const { rows: ss } = await query('SELECT w.*, s.id AS sid, s.nombre AS snombre FROM sucursales s LEFT JOIN wa_numeros w ON w.sucursal_id = s.id WHERE s.activo ORDER BY s.id');
     return { locales: ss.map((x) => ({ sucursal_id: Number(x.sid), local: x.snombre, phone_number_id: x.phone_number_id || '', numero: x.numero || '', activo: x.activo == null ? true : isT(x.activo), agente_activo: x.agente_activo == null ? true : isT(x.agente_activo), pausa_horas: x.pausa_horas == null ? 3 : n(x.pausa_horas), info: x.info || '' })),
       token: !!process.env.WHATSAPP_TOKEN, secreto: !!process.env.WA_APP_SECRET, verify: process.env.WA_VERIFY_TOKEN || '', claude: !!process.env.ANTHROPIC_API_KEY, modelo: MODELO(),
-      webhook: `${(process.env.APP_URL || 'https://vinilo-almacen.onrender.com').replace(/\/$/, '')}/api/wa/webhook` };
+      webhook: `${(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://vinilo-almacen.onrender.com').replace(/\/$/, '')}/api/wa/webhook` };
   });
   route('PUT', '/api/wa/config/:suc', async ({ user, params, body }) => {
     permitir(user, 'whatsapp');

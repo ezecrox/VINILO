@@ -1,5 +1,5 @@
 // Modelo de costos simple:
-//  - Ingrediente: costo por unidad (de Fudo o cargado a mano) + merma %. Costo efectivo = costo / (1 − merma).
+//  - Ingrediente: costo por unidad (de la última compra o cargado a mano) + merma %. Costo efectivo = costo / (1 − merma).
 //  - Producto: costo por ficha (insumos × cantidad ÷ lo que rinde + otros costos por unidad), por la receta de
 //    producción si no tiene ficha, o un costo fijo (lo que se compra hecho: una cerveza, un vino).
 //    Una ficha puede usar otros productos con costo (p. ej. "Masa" dentro de una pizza).
@@ -12,7 +12,7 @@ const SEP = ' / ';
 
 async function cargarModelo(db) {
   const { rows: prods } = await db.query(`SELECT id, codigo, nombre, COALESCE(tipo, 'PRODUCTO') AS tipo, categoria, unidad, costo, merma_pct, costo_manual, costo_modo,
-      costo_en, iva, activo, fudo_ing_id, fudo_bar_ing_id, fudo_id, fudo_bar_id FROM productos`);
+      costo_en, iva, activo FROM productos`);
   const { rows: fichas } = await db.query('SELECT producto_id, rinde, extra, nota, actualizado_en FROM costo_fichas');
   const { rows: fi } = await db.query('SELECT producto_id, insumo_id, cantidad FROM costo_ficha_items');
   const { rows: rec } = await db.query('SELECT r.producto_id, r.rendimiento, i.insumo_id, i.cantidad FROM recetas r JOIN receta_insumos i ON i.producto_id = r.producto_id');
@@ -107,7 +107,7 @@ module.exports = function costos({ route, query, tx, fail, permitir, toInt, str 
       const varia = h && n(h.costo_antes) > 0 && n(h.costo) != null ? r2(((n(h.costo) - n(h.costo_antes)) / n(h.costo_antes)) * 100) : null;
       if (p.tipo === 'INGREDIENTE') {
         ingredientes.push({ id: p.id, codigo: p.codigo, nombre: p.nombre, categoria: p.categoria, unidad: p.unidad, costo: p.costo, merma_pct: p.merma_pct, costo_efectivo: c.costo,
-          costo_manual: p.costo_manual, fudo: !!(p.fudo_ing_id || p.fudo_bar_ing_id), usado_en: usos.has(p.id) ? usos.get(p.id).size : 0, variacion: varia, cambio_en: h ? h.creado_en : p.costo_en });
+          costo_manual: p.costo_manual, usado_en: usos.has(p.id) ? usos.get(p.id).size : 0, variacion: varia, cambio_en: h ? h.creado_en : p.costo_en });
       } else {
         const o = obj.de(p.categoria);
         productos.push({ id: p.id, codigo: p.codigo, nombre: p.nombre, categoria: p.categoria, unidad: p.unidad, iva: p.iva, costo: c.costo, origen: c.origen, faltan: c.faltan,
@@ -198,17 +198,8 @@ module.exports = function costos({ route, query, tx, fail, permitir, toInt, str 
     const cambia = n(rows[0].costo) !== costo;
     if (cambia) await query("INSERT INTO costo_historial (producto_id, costo_antes, costo, origen, usuario_id) VALUES ($1,$2,$3,'MANUAL',$4)", [id, rows[0].costo, costo, user.id]);
     await query(`UPDATE productos SET costo = $2, merma_pct = $3${cambia ? ', costo_manual = TRUE, costo_en = now()' : ''}, actualizado_en = now() WHERE id = $1`, [id, costo, merma]);
-    // Si se vacía el costo manual, vuelve a mandar Fudo
-    if (costo == null) await query('UPDATE productos SET costo_manual = FALSE WHERE id = $1', [id]);
     return { ok: true };
   });
-  // Volver a tomar el costo de Fudo
-  route('POST', '/api/costos/ingrediente/:id/fudo', async ({ user, params }) => {
-    permitir(user, 'costos');
-    await query('UPDATE productos SET costo_manual = FALSE WHERE id = $1', [toInt(params.id)]);
-    return { ok: true };
-  });
-
   route('PUT', '/api/costos/objetivo', async ({ user, body }) => {
     permitir(user, 'costos');
     const v = Number(String(body.objetivo).replace(',', '.'));

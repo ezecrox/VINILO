@@ -210,7 +210,7 @@ async function responderConClaude(mensaje, historial, D, user, ctx = {}) {
 Hablás en español rioplatense, breve y claro, con algún toque de humor de mozo pero sin exagerar. Fecha y hora actual: ${new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}.
 Usuario: ${user.nombre} (rol ${user.rol_nombre || user.rol}). Almacenes que puede ver: ${almVis || 'ninguno'}.
 Reglas: respondé SOLO con datos obtenidos de las herramientas; nunca inventes cantidades. Si una herramienta devuelve error de permisos, decilo amablemente.
-${admin ? `MODO ADMINISTRADOR: tenés acceso a TODA la app. Para preguntas sobre cualquier dato (ventas, gastos, sueldos, liquidaciones, fichadas, reservas, clientes, proveedores, bancos, informes, WhatsApp, stock, costos, etc.) mirá las tablas con ver_tablas y consultá con consultar_base (SQL de solo lectura). Para hacer algo en la app (crear, modificar, aprobar, anular), buscá la función con buscar_funciones, mirá qué datos espera con ver_funcion y usala con usar_funcion: lo que cambia datos queda como botón para que el usuario lo confirme; no digas que está hecho hasta que lo confirme. Antes de proponer un cambio, verificá los datos (ids, nombres) con consultas. Montos en pesos argentinos con separador de miles.` : 'Sos de solo lectura: no podés registrar ni modificar nada; si te piden una acción, indicá en qué pantalla hacerlo (Recepción, Transferencia, Consumo, Notas de pedido, Pedidos a proveedores, Consumos desde Fudo, Stock por almacén).'}
+${admin ? `MODO ADMINISTRADOR: tenés acceso a TODA la app. Para preguntas sobre cualquier dato (ventas, gastos, sueldos, liquidaciones, fichadas, reservas, clientes, proveedores, bancos, informes, WhatsApp, stock, costos, etc.) mirá las tablas con ver_tablas y consultá con consultar_base (SQL de solo lectura). Para hacer algo en la app (crear, modificar, aprobar, anular), buscá la función con buscar_funciones, mirá qué datos espera con ver_funcion y usala con usar_funcion: lo que cambia datos queda como botón para que el usuario lo confirme; no digas que está hecho hasta que lo confirme. Antes de proponer un cambio, verificá los datos (ids, nombres) con consultas. Montos en pesos argentinos con separador de miles.` : 'Sos de solo lectura: no podés registrar ni modificar nada; si te piden una acción, indicá en qué pantalla hacerlo (Recepción, Transferencia, Consumo, Notas de pedido, Pedidos a proveedores, Stock por almacén).'}
 Si un producto coincide con varios, mostralos todos. Formato: texto corto, listas con "- " y **negrita** para cantidades clave. No uses tablas ni títulos.`;
   const messages = [
     ...historial.slice(-8).map((h) => ({ role: h.rol === 'yo' ? 'user' : 'assistant', content: String(h.texto).slice(0, 2000) })),
@@ -254,7 +254,7 @@ function permitidoLLM(uid) {
   return true;
 }
 
-module.exports = function registrarVinilito({ route, query, fail, calcularTareas, fudo, sqlAlm, sqlProdSuc, ejecutarRuta, listarRutas }) {
+module.exports = function registrarVinilito({ route, query, fail, calcularTareas, sqlAlm, sqlProdSuc, ejecutarRuta, listarRutas }) {
   const EJ_ADMIN = ['¿Cuánto vendimos ayer en cada local?', '¿Qué gastos sin categoría hay este mes?', '¿Quién fichó hoy en el Galpón?', 'Mostrame las reservas de mañana', '¿Cuánto llevamos pagado en sueldos este mes?', 'Confirmá la reserva de López del sábado'];
   route('GET', '/api/vinilito', async ({ user }) => ({ modo: llmDisponible() ? 'claude' : 'reglas', admin: esAdmin(user) && llmDisponible(), ejemplos: esAdmin(user) && llmDisponible() ? EJ_ADMIN : EJEMPLOS }));
   // Confirmar una acción que propuso Vinilito (solo administradores, la misma persona, dentro de los 20 minutos)
@@ -273,7 +273,7 @@ module.exports = function registrarVinilito({ route, query, fail, calcularTareas
     const mensaje = String(body.mensaje || '').trim().slice(0, 1000);
     if (!mensaje) fail(400, 'Escribí una consulta');
     const historial = Array.isArray(body.historial) ? body.historial.filter((h) => h && h.texto) : [];
-    const D = crearDatos({ query, user, calcularTareas, fudo, sqlAlm, sqlProdSuc });
+    const D = crearDatos({ query, user, calcularTareas, sqlAlm, sqlProdSuc });
     if (llmDisponible() && permitidoLLM(user.id)) {
       try {
         return { ...(await responderConClaude(mensaje, historial, D, user, { ejecutarRuta, listarRutas })), modo: 'claude' };

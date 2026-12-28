@@ -170,7 +170,7 @@ ALTER TABLE proveedores ADD COLUMN IF NOT EXISTS fudo_id VARCHAR(20);
 ALTER TABLE proveedores ADD COLUMN IF NOT EXISTS fudo_sync_en TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_prov_fudo ON proveedores (fudo_id) WHERE fudo_id IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS fudo_sync_log (
+CREATE TABLE IF NOT EXISTS sync_log (
   id            SERIAL PRIMARY KEY,
   entidad       VARCHAR(30) NOT NULL DEFAULT 'proveedores',
   origen        VARCHAR(20) NOT NULL,          -- AUTO / MANUAL / ARRANQUE
@@ -778,15 +778,15 @@ CREATE TABLE IF NOT EXISTS coins_movimientos (
   coins       INT NOT NULL,
   monto       NUMERIC(14,2),
   sucursal_id INT REFERENCES sucursales(id),
-  cuenta_fudo VARCHAR(10),
-  venta_fudo  VARCHAR(30),
+  venta_suc VARCHAR(10),
+  venta_num  VARCHAR(30),
   detalle     VARCHAR(200),
   usuario_id  INT REFERENCES usuarios(id),
   anulado     BOOLEAN NOT NULL DEFAULT FALSE,
   creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_cm_cliente ON coins_movimientos (cliente_id, creado_en);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_cm_venta ON coins_movimientos (cuenta_fudo, venta_fudo) WHERE venta_fudo IS NOT NULL AND tipo = 'CONSUMO' AND NOT anulado;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cm_venta ON coins_movimientos (venta_suc, venta_num) WHERE venta_num IS NOT NULL AND tipo = 'CONSUMO' AND NOT anulado;
 CREATE TABLE IF NOT EXISTS coins_premios (
   id          SERIAL PRIMARY KEY,
   nombre      VARCHAR(80) NOT NULL,
@@ -867,7 +867,7 @@ CREATE TABLE IF NOT EXISTS pos_categorias (
 CREATE TABLE IF NOT EXISTS pos_config (
   sucursal_id        INT PRIMARY KEY REFERENCES sucursales(id) ON DELETE CASCADE,
   almacen_id         INT REFERENCES almacenes(id),
-  descuenta_stock    BOOLEAN NOT NULL DEFAULT FALSE,     -- en la transición con Fudo queda apagado (el stock lo descuenta la importación de Fudo)
+  descuenta_stock    BOOLEAN NOT NULL DEFAULT FALSE,     -- cada venta cobrada descuenta del almacén del local
   arca_cuit          VARCHAR(11),
   arca_pv            INT,
   arca_condicion     VARCHAR(10) NOT NULL DEFAULT 'RI' CHECK (arca_condicion IN ('RI','MONO','EXENTO')),
@@ -2019,3 +2019,33 @@ DO $$ BEGIN
       ('Bachero/a', 'Lavado y orden de cocina', 4), ('Cajero/a', 'Caja y atención en mostrador', 5), ('Delivery', 'Reparto con moto propia', 6);
   END IF;
 END $$;
+
+
+-- ===== App sin Fudo: todo sale de las ventas propias =====
+-- Cliente del punto de venta que corresponde a un empleado: lo que va a su cuenta corriente es su consumo
+ALTER TABLE pos_clientes ADD COLUMN IF NOT EXISTS usuario_id INT REFERENCES usuarios(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_cli_usuario ON pos_clientes (usuario_id) WHERE usuario_id IS NOT NULL;
+CREATE OR REPLACE VIEW consumos_equipo AS
+  WITH cc AS (
+    SELECT p.venta_id, SUM(p.monto - p.vuelto) AS monto FROM pos_pagos p JOIN pos_medios m ON m.id = p.medio_id
+     WHERE NOT p.anulado AND p.tipo = 'VENTA' AND m.tipo = 'CUENTA_CORRIENTE' GROUP BY p.venta_id),
+  it AS (
+    SELECT i.*, CASE WHEN i.cortesia THEN 0 ELSE i.cantidad * i.precio END AS lista, SUM(CASE WHEN i.cortesia THEN 0 ELSE i.cantidad * i.precio END) OVER (PARTITION BY i.venta_id) AS lista_venta
+      FROM pos_venta_items i WHERE i.estado <> 'ANULADO')
+  SELECT it.id, c.usuario_id, v.sucursal_id, s.nombre AS sucursal, v.numero AS venta_id, v.cerrada_en AS fecha, it.nombre, it.cantidad,
+         CASE WHEN it.lista_venta > 0 THEN it.lista * cc.monto / it.lista_venta ELSE 0 END AS importe, it.lista AS importe_lista
+    FROM pos_ventas v JOIN cc ON cc.venta_id = v.id JOIN pos_clientes c ON c.id = v.cliente_id AND c.usuario_id IS NOT NULL
+    JOIN sucursales s ON s.id = v.sucursal_id JOIN it ON it.venta_id = v.id
+   WHERE v.estado = 'CERRADA';
+-- Ventas por jornada (corte 6 h): las de la app y, en los días que no tienen, las que se carguen por archivo
+CREATE OR REPLACE VIEW ventas_dias AS
+  WITH app AS (SELECT ((cerrada_en AT TIME ZONE 'America/Argentina/Buenos_Aires') - interval '6 hours')::date AS fecha, sucursal_id, COUNT(*)::int AS tickets, SUM(total)::numeric AS total FROM pos_ventas WHERE estado = 'CERRADA' GROUP BY 1, 2)
+  SELECT fecha, sucursal_id, tickets, total FROM app
+  UNION ALL SELECT i.fecha, i.sucursal_id, i.tickets, i.total::numeric FROM ventas_imp_dias i WHERE NOT EXISTS (SELECT 1 FROM app a WHERE a.fecha = i.fecha AND a.sucursal_id = i.sucursal_id);
+CREATE OR REPLACE VIEW ventas_cobros AS
+  WITH app AS (SELECT ((p.creado_en AT TIME ZONE 'America/Argentina/Buenos_Aires') - interval '6 hours')::date AS fecha, p.sucursal_id, m.tipo::varchar AS tipo, SUM(p.monto - p.vuelto)::numeric AS monto, COUNT(*)::int AS cobros
+                 FROM pos_pagos p JOIN pos_medios m ON m.id = p.medio_id WHERE NOT p.anulado AND p.tipo = 'VENTA' GROUP BY 1, 2, 3)
+  SELECT fecha, sucursal_id, tipo, monto, cobros FROM app
+  UNION ALL SELECT i.fecha, i.sucursal_id, i.tipo::varchar, i.monto::numeric, i.cobros FROM ventas_imp_cobros i WHERE NOT EXISTS (SELECT 1 FROM app a WHERE a.fecha = i.fecha AND a.sucursal_id = i.sucursal_id);
+-- Consumos del personal descontados del sueldo: saldan la cuenta corriente del empleado
+ALTER TABLE pos_cc_movs ADD COLUMN IF NOT EXISTS liquidacion_id INT REFERENCES liquidaciones(id) ON DELETE CASCADE;

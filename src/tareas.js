@@ -4,7 +4,7 @@ const fmt = (d) => new Date(d).toLocaleString('es-AR', { timeZone: 'America/Arge
 const fmtDia = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const n = (v) => Number(v || 0);
 
-async function calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc = () => '' }) {
+async function calcularTareas(user, { query, sqlAlm, sqlProdSuc = () => '' }) {
   const p = (x) => user.permisos.includes(x);
   const t = [];
   const add = (x) => { if (x.cantidad > 0 || x.siempre) t.push(x); };
@@ -89,7 +89,7 @@ async function calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc = () => ''
 
   // ---- Reloj (CrossChex) ----
   if (p('verHoras')) {
-    const { rows } = await query("SELECT ok, detalle, inicio FROM fudo_sync_log WHERE entidad = 'crosschex' ORDER BY id DESC LIMIT 1");
+    const { rows } = await query("SELECT ok, detalle, inicio FROM sync_log WHERE entidad = 'crosschex' ORDER BY id DESC LIMIT 1");
     if (rows[0] && (rows[0].ok === false || rows[0].ok === 'f')) {
       add({ id: 'crosschex-error', prioridad: 'alta', titulo: 'Falló la sincronización con el reloj (CrossChex)', cantidad: 1, link: '#/horas', accion: 'Ver horas',
         detalle: `${fmt(rows[0].inicio)}: ${String(rows[0].detalle || '').slice(0, 220)}`, items: [] });
@@ -100,29 +100,6 @@ async function calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc = () => ''
     add({ id: 'crosschex-vincular', prioridad: 'baja', titulo: 'Empleados del reloj sin usuario vinculado', cantidad: sv.length, link: '#/horas', accion: 'Ver horas',
       detalle: 'Cargá su N° de reloj en Usuarios para que cada empleado vea sus horas.',
       items: sv.slice(0, 6).map((r) => ({ texto: r.nombre || `N° ${r.workno}`, sub: `N° en el reloj: ${r.workno}`, link: '#/usuarios' })) });
-  }
-
-  // ---- Consumos desde Fudo ----
-  if (p('consumir')) {
-    const { rows: bor } = await query(
-      `SELECT ci.id, ci.desde, ci.hasta, a.nombre AS almacen,
-              (SELECT count(*)::int FROM consumo_import_items x WHERE x.importacion_id = ci.id AND x.producto_id IS NOT NULL AND x.incluir) AS productos
-       FROM consumo_importaciones ci LEFT JOIN almacenes a ON a.id = ci.almacen_id WHERE ci.estado = 'BORRADOR'
-       ${user.almacenes ? `AND (ci.almacen_id IS NULL ${sqlAlm(user, 'ci.almacen_id').replace(' AND', ' OR')})` : ''}
-       ${user.sucursales && fudo.cuentasDeUsuario ? `AND ci.cuenta = ANY('{${(await fudo.cuentasDeUsuario({ query }, user)).map((c) => c.id).join(',')}}'::text[])` : ''} ORDER BY ci.desde`);
-    add({ id: 'cf-borrador', prioridad: 'alta', titulo: 'Consumos de Fudo sin confirmar', cantidad: bor.length, link: '#/consumos-fudo', accion: 'Revisar consumos',
-      detalle: 'Ventas importadas en borrador: elegí el almacén y confirmá para descontar el stock.',
-      items: bor.slice(0, 6).map((r) => ({ texto: `#${r.id} · ${fmt(r.desde)} → ${fmt(r.hasta)}`, sub: `${r.productos} productos · ${r.almacen || 'almacén a definir'}`, link: '#/consumos-fudo' })) });
-    if (fudo.configurado()) {
-      const { rows: ult } = await query("SELECT max(hasta) AS hasta FROM consumo_importaciones WHERE estado <> 'ANULADA'");
-      const hasta = ult[0] && ult[0].hasta ? new Date(ult[0].hasta) : null;
-      const horas = hasta ? (Date.now() - hasta.getTime()) / 3600e3 : null;
-      if (!hasta || horas > 24) {
-        add({ id: 'cf-importar', prioridad: hasta && horas > 72 ? 'alta' : 'media', titulo: 'Ventas de Fudo sin importar', cantidad: 1, link: '#/consumos-fudo', accion: 'Importar ventas',
-          detalle: hasta ? `El último período importado termina el ${fmt(hasta)} (hace ${Math.floor(horas / 24)} días). Importá desde ahí para mantener el stock al día.`
-            : 'Todavía no se importó ningún período de ventas.', items: [] });
-      }
-    }
   }
 
   // ---- Notas de pedido internas ----
@@ -227,21 +204,6 @@ async function calcularTareas(user, { query, fudo, sqlAlm, sqlProdSuc = () => ''
       items: conStock.slice(0, 6).map((v) => ({ texto: v.nombre, sub: `${n(v.dias) < 0 ? 'Vencido' : n(v.dias) === 0 ? 'Vence hoy' : `Vence ${fmtDia(v.fecha_vencimiento)}`} · ${v.total} unidades`, alerta: n(v.dias) <= 0, link: '#/stock' })) });
   }
 
-  // ---- Integración Fudo ----
-  if (p('compras') || p('productos') || p('proveedores')) {
-    if (fudo.configurado()) {
-      for (const [ent, link] of [['proveedores', '#/proveedores'], ['productos', '#/productos']]) {
-        const { rows } = await query('SELECT ok, detalle, inicio FROM fudo_sync_log WHERE entidad = $1 ORDER BY id DESC LIMIT 1', [ent]);
-        if (rows[0] && (rows[0].ok === false || rows[0].ok === 'f')) {
-          add({ id: `fudo-${ent}`, prioridad: 'alta', titulo: `Falló la sincronización de ${ent} con Fudo`, cantidad: 1, link, accion: 'Ver detalle',
-            detalle: `${fmt(rows[0].inicio)}: ${String(rows[0].detalle || '').slice(0, 220)}`, items: [] });
-        }
-      }
-    } else if (p('usuarios')) {
-      add({ id: 'fudo-config', prioridad: 'baja', titulo: 'Conectar con Fudo', cantidad: 1, link: '#/proveedores', accion: 'Ver cómo',
-        detalle: 'Cargá FUDO_API_KEY y FUDO_API_SECRET en Render para sincronizar proveedores, productos y ventas.', items: [] });
-    }
-  }
   // ---- Reservas ----
   if (p('reservas')) {
     try {

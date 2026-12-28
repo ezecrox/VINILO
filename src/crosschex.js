@@ -91,7 +91,7 @@ async function sincronizar(pool, origen = 'MANUAL', { dias } = {}) {
   if (!configurado()) throw new Error('CrossChex no está configurado: cargá CROSSCHEX_API_KEY y CROSSCHEX_API_SECRET en Render.');
   if (enCurso) return enCurso;
   enCurso = (async () => {
-    const { rows: lg } = await pool.query("INSERT INTO fudo_sync_log (entidad, origen) VALUES ('crosschex', $1) RETURNING id", [origen]);
+    const { rows: lg } = await pool.query("INSERT INTO sync_log (entidad, origen) VALUES ('crosschex', $1) RETURNING id", [origen]);
     const logId = lg[0].id;
     try {
       const { rows: ult } = await pool.query('SELECT max(checktime) AS t FROM fichadas');
@@ -115,12 +115,12 @@ async function sincronizar(pool, origen = 'MANUAL', { dias } = {}) {
             String(dev.serial_number || '').slice(0, 60), dev.name ? String(dev.name).slice(0, 120) : null]);
         if (rows.length) nuevas++;
       }
-      await pool.query('UPDATE fudo_sync_log SET fin=now(), ok=TRUE, leidos=$2, creados=$3, detalle=$4 WHERE id=$1',
+      await pool.query('UPDATE sync_log SET fin=now(), ok=TRUE, leidos=$2, creados=$3, detalle=$4 WHERE id=$1',
         [logId, lista.length, nuevas, `Período ${iso(desde)} a ${iso(hasta)}`]);
       console.log(`CrossChex (${origen}): ${lista.length} fichadas leídas, ${nuevas} nuevas`);
       return { leidas: lista.length, nuevas, desde: iso(desde), hasta: iso(hasta) };
     } catch (e) {
-      await pool.query('UPDATE fudo_sync_log SET fin=now(), ok=FALSE, detalle=$2 WHERE id=$1', [logId, String(e.message).slice(0, 1000)]).catch(() => {});
+      await pool.query('UPDATE sync_log SET fin=now(), ok=FALSE, detalle=$2 WHERE id=$1', [logId, String(e.message).slice(0, 1000)]).catch(() => {});
       console.error('Error sincronizando CrossChex:', e.message);
       throw e;
     }
@@ -214,7 +214,7 @@ module.exports = function registrarCrossChex({ route, query, fail, permitir, per
   route('GET', '/api/horas', async ({ user, url }) => {
     permitir(user, 'verHoras');
     const { desde, hasta } = rango(url);
-    const { rows: lg } = await query("SELECT id, ok, detalle, inicio, fin, leidos, creados FROM fudo_sync_log WHERE entidad = 'crosschex' ORDER BY id DESC LIMIT 1");
+    const { rows: lg } = await query("SELECT id, ok, detalle, inicio, fin, leidos, creados FROM sync_log WHERE entidad = 'crosschex' ORDER BY id DESC LIMIT 1");
     const { rows: tot } = await query('SELECT count(*)::int AS n, max(checktime) AS ultima FROM fichadas');
     const { rows: sucs } = await query('SELECT id, nombre FROM sucursales ORDER BY id');
     const { rows: rel } = await query(`SELECT f.device_sn, max(f.device_name) AS device_name, count(*)::int AS fichadas, max(f.checktime) AS ultima,
@@ -234,7 +234,7 @@ module.exports = function registrarCrossChex({ route, query, fail, permitir, per
     permitirAlguno(user, 'misHoras', 'solicitudes', 'verHoras');
     const { rows } = await query('SELECT legajo FROM usuarios WHERE id = $1', [user.id]);
     const legajo = rows[0] && rows[0].legajo;
-    const { rows: lg } = await query("SELECT fin FROM fudo_sync_log WHERE entidad = 'crosschex' AND ok IS TRUE ORDER BY id DESC LIMIT 1");
+    const { rows: lg } = await query("SELECT fin FROM sync_log WHERE entidad = 'crosschex' AND ok IS TRUE ORDER BY id DESC LIMIT 1");
     const actualizado = lg[0] ? lg[0].fin : null;
     if (!legajo) return { vinculado: false, configurado: configurado(), actualizado };
     const { desde, hasta } = rango(url);

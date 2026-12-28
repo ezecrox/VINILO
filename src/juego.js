@@ -2,7 +2,7 @@
 // El puntaje lo calcula el servidor; el ranking de la jornada se ve en VINILO APP (Juegos → Pizzaiolo de la Noche).
 const crypto = require('crypto');
 const qr = require('./qr');
-const { inicioJornada } = require('./tablero');
+const { inicioJornada } = require('./local');
 
 const PREGUNTAS_BASE = [
   { p: '¿A qué temperatura trabaja un horno napoletano?', ok: '450 a 485 °C', mal: ['250 °C', '320 °C', '180 °C'] },

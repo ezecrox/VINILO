@@ -1,6 +1,4 @@
-// Fusión de productos (ADMIN): une un producto del Fudo del GALPON con su equivalente del Fudo del BAR.
-// Queda un solo producto con los dos IDs de Fudo (fudo_id y fudo_bar_id): los consumos de cada sucursal se siguen
-// identificando por el ID de su cuenta. Stock, mínimos, movimientos, conteos, recetas y pedidos pasan al producto que queda.
+// Unir productos repetidos (ADMIN): stock, mínimos, movimientos, conteos, recetas, costos y pedidos pasan al producto que queda.
 const STOP = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'con', 'y', 'x', 'en', 'al', 'a']);
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const tokens = (s) => norm(s).split(' ').filter((t) => t && !STOP.has(t));
@@ -18,23 +16,16 @@ function similitud(a, b) {
 module.exports = function registrarFusion({ route, query, tx, fail, toInt }) {
   const soloAdmin = (user) => { if (user.rol !== 'ADMIN') fail(403, 'Solo el administrador puede fusionar productos'); };
 
-  // Pares sugeridos: producto solo del GALPON + producto solo del BAR con nombre parecido
+  // Pares sugeridos: productos activos del mismo tipo con las mismas palabras en el nombre
   route('GET', '/api/productos/fusion/sugerencias', async ({ user }) => {
     soloAdmin(user);
-    const { rows } = await query(`SELECT id, codigo, nombre, categoria, fudo_id, fudo_bar_id, activo FROM productos
-      WHERE (fudo_id IS NULL) <> (fudo_bar_id IS NULL)`);
-    const gal = rows.filter((r) => r.fudo_id), bar = rows.filter((r) => r.fudo_bar_id);
+    const { rows } = await query("SELECT id, codigo, nombre, categoria, unidad, COALESCE(tipo, 'PRODUCTO') AS tipo FROM productos WHERE activo ORDER BY id");
     const pares = [];
-    for (const g of gal) {
-      let mejor = null;
-      for (const b of bar) {
-        const s = similitud(g.nombre, b.nombre);
-        if (s >= 0.6 && (!mejor || s > mejor.s)) mejor = { b, s };
-      }
-      if (mejor) pares.push({ similitud: Math.round(mejor.s * 100), galpon: { ...g, id: Number(g.id) }, bar: { ...mejor.b, id: Number(mejor.b.id) } });
+    for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+      if (rows[i].tipo !== rows[j].tipo) continue; const s = similitud(rows[i].nombre, rows[j].nombre);
+      if (s >= 0.999) pares.push({ similitud: Math.round(s * 100), a: { ...rows[i], id: Number(rows[i].id) }, b: { ...rows[j], id: Number(rows[j].id) } });
     }
-    pares.sort((x, y) => y.similitud - x.similitud || x.galpon.nombre.localeCompare(y.galpon.nombre));
-    return pares;
+    return pares.sort((x, y) => y.similitud - x.similitud || x.a.nombre.localeCompare(y.a.nombre)).slice(0, 200);
   });
 
   // Fusiona "otro" dentro de "principal" (el principal conserva código, nombre y categoría)
@@ -46,8 +37,6 @@ module.exports = function registrarFusion({ route, query, tx, fail, toInt }) {
       const { rows } = await c.query('SELECT * FROM productos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [`{${pid},${oid}}`]);
       const P = rows.find((r) => Number(r.id) === pid), O = rows.find((r) => Number(r.id) === oid);
       if (!P || !O) fail(404, 'Producto inexistente');
-      if (P.fudo_id && O.fudo_id) fail(409, `Los dos productos ya tienen ID del Fudo del GALPON (${P.fudo_id} y ${O.fudo_id}): no se pueden fusionar`);
-      if (P.fudo_bar_id && O.fudo_bar_id) fail(409, `Los dos productos ya tienen ID del Fudo del BAR (${P.fudo_bar_id} y ${O.fudo_bar_id}): no se pueden fusionar`);
       const q = (sql, extra = []) => c.query(sql, [pid, oid, ...extra]);
       // Stock y mínimos: se suman / se toma el mayor
       await q(`INSERT INTO stock (almacen_id, producto_id, cantidad) SELECT almacen_id, $1, cantidad FROM stock WHERE producto_id = $2
@@ -77,26 +66,25 @@ module.exports = function registrarFusion({ route, query, tx, fail, toInt }) {
           await q('UPDATE receta_insumos SET producto_id = $1 WHERE producto_id = $2');
         }
       }
-      // Historial: movimientos, pedidos, órdenes de compra e importaciones de Fudo
+      // Historial: movimientos, pedidos, órdenes de compra e gastos
       await q('DELETE FROM gasto_costos o WHERE o.producto_id = $2 AND $1::int IS NOT NULL');
       const historial = {};
-      for (const t of ['movimiento_items', 'pedido_items', 'oc_items', 'consumo_import_items', 'consumos_personal', 'gasto_items', 'gasto_equivalencias']) {
+      for (const t of ['movimiento_items', 'pedido_items', 'oc_items', 'gasto_items', 'gasto_equivalencias']) {
         const r = await q(`UPDATE ${t} SET producto_id = $1 WHERE producto_id = $2 RETURNING 1`);
         historial[t] = r.rows.length;
       }
-      // Datos del producto: IDs de Fudo de las dos cuentas, alertas y gestión combinadas
-      const fudoId = P.fudo_id || O.fudo_id, fudoBar = P.fudo_bar_id || O.fudo_bar_id, barras = P.codigo_barras || O.codigo_barras;
-      await c.query('UPDATE productos SET fudo_id = NULL, fudo_bar_id = NULL, codigo_barras = NULL WHERE id = $1', [oid]);
-      await c.query(`UPDATE productos p SET fudo_id = $2, fudo_bar_id = $3, codigo_barras = $4,
-          categoria = coalesce(p.categoria, o.categoria),
+      const barras = P.codigo_barras || O.codigo_barras;
+      await q('INSERT INTO producto_precios (producto_id, sucursal_id, precio) SELECT $1, sucursal_id, precio FROM producto_precios WHERE producto_id = $2 ON CONFLICT DO NOTHING');
+      await q('UPDATE pos_venta_items SET producto_id = $1 WHERE producto_id = $2');
+      await c.query('UPDATE productos SET codigo_barras = NULL WHERE id = $1', [oid]);
+      await c.query(`UPDATE productos p SET codigo_barras = $2, categoria = coalesce(p.categoria, o.categoria), costo = coalesce(p.costo, o.costo),
           gestion_stock = p.gestion_stock OR o.gestion_stock, gestion_produccion = p.gestion_produccion OR o.gestion_produccion,
           alerta_vencimiento = p.alerta_vencimiento OR o.alerta_vencimiento, alerta_cuidado = p.alerta_cuidado OR o.alerta_cuidado, alerta_frio = p.alerta_frio OR o.alerta_frio,
-          fecha_vencimiento = coalesce(p.fecha_vencimiento, o.fecha_vencimiento), nota_alerta = coalesce(nullif(p.nota_alerta, ''), o.nota_alerta),
-          activo = p.activo OR o.activo
-        FROM productos o WHERE p.id = $1 AND o.id = $5`, [pid, fudoId, fudoBar, barras, oid]);
+          fecha_vencimiento = coalesce(p.fecha_vencimiento, o.fecha_vencimiento), nota_alerta = coalesce(nullif(p.nota_alerta, ''), o.nota_alerta), activo = p.activo OR o.activo
+        FROM productos o WHERE p.id = $1 AND o.id = $3`, [pid, barras, oid]);
       await c.query('DELETE FROM productos WHERE id = $1', [oid]);
-      console.log(`Fusión de productos por ${user.username}: #${oid} "${O.nombre}" → #${pid} "${P.nombre}" (Fudo GALPON ${fudoId || '-'}, BAR ${fudoBar || '-'})`);
-      return { ok: true, id: pid, nombre: P.nombre, eliminado: O.nombre, fudo_id: fudoId, fudo_bar_id: fudoBar, historial };
+      console.log(`Unir productos por ${user.username}: #${oid} "${O.nombre}" → #${pid} "${P.nombre}"`);
+      return { ok: true, id: pid, nombre: P.nombre, eliminado: O.nombre, historial };
     });
   });
 };

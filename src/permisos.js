@@ -1,8 +1,8 @@
 // Catálogo de permisos configurables por rol (puntos de menú y acciones).
 const CATALOGO = [
-  { grupo: 'General', clave: 'tablero', menu: 'Tablero en vivo', desc: 'Ver el estado del bar en vivo con datos de Fudo: mesas, comensales y ventas de la jornada' },
+  { grupo: 'General', clave: 'tablero', menu: 'Tablero en vivo', desc: 'Ver el estado del bar en vivo: mesas, comensales y ventas de la jornada' },
   { grupo: 'General', clave: 'avisos', menu: 'Avisos en el panel', desc: 'Publicar avisos que aparecen en el Panel de todos los usuarios (o de algunos roles o sucursales)' },
-  { grupo: 'Juegos', clave: 'juegos', menu: 'Bolsa de tragos', desc: 'Ver la bolsa de tragos: precios que suben y bajan según las ventas de Fudo (para mostrar en una pantalla)' },
+  { grupo: 'Juegos', clave: 'juegos', menu: 'Bolsa de tragos', desc: 'Ver la bolsa de tragos: precios que suben y bajan según las ventas (para mostrar en una pantalla)' },
   { grupo: 'Juegos', clave: 'juegosCrash', menu: 'Bolsa de tragos', desc: 'Lanzar un CRASH en la bolsa (bajan todos los precios por unos minutos)', requiere: 'juegos' },
   { grupo: 'Juegos', clave: 'juegosControl', menu: 'Pizzaiolo (juego QR)', desc: 'Reiniciar el ranking del Pizzaiolo y mostrar el podio del ganador', requiere: 'juegos' },
   { grupo: 'Ventas (POS)', clave: 'posVender', menu: 'Salón / Mostrador / Delivery', desc: 'Mozo o vendedor: abrir mesas, tomar pedidos, enviar comandas a cocina y barra, pedir la cuenta e imprimir la precuenta' },
@@ -12,7 +12,7 @@ const CATALOGO = [
   { grupo: 'Ventas (POS)', clave: 'posCocina', menu: 'Cocina / Barra', desc: 'Ver las comandas en la pantalla de cocina o barra y marcarlas como listas' },
   { grupo: 'Ventas (POS)', clave: 'posCuentas', menu: 'Cuentas corrientes', desc: 'Clientes, cuentas corrientes y cobro de saldos' },
   { grupo: 'Ventas (POS)', clave: 'posReportes', menu: 'Ventas y reportes', desc: 'Historial de ventas, comprobantes, cierres de caja y reportes' },
-  { grupo: 'Ventas (POS)', clave: 'ventasSemana', menu: 'Tablero semanal de ventas', desc: 'Ver las ventas de los dos locales por día y por tipo de cobro, semana a semana, e importarlas de Fudo o de un archivo' },
+  { grupo: 'Ventas (POS)', clave: 'ventasSemana', menu: 'Tablero semanal de ventas', desc: 'Ver las ventas de los dos locales por día y por tipo de cobro, semana a semana, y cargar ventas viejas desde un archivo' },
   { grupo: 'Ventas (POS)', clave: 'reservas', menu: 'Reservas', desc: 'Ver la agenda de reservas, confirmarlas, cancelarlas, marcar llegadas, asignar mesa y cargar reservas por teléfono' },
   { grupo: 'Ventas (POS)', clave: 'reservasConfig', menu: 'Reservas', desc: 'Configurar la página web (datos de los locales, horarios, carta) y los cupos y horarios de reservas', requiere: 'reservas' },
   { grupo: 'Ventas (POS)', clave: 'canillas', menu: 'Canillas', desc: 'Ver las canillas de cerveza, cargar barriles, cambiar el barril de una canilla y registrar mermas y mediciones' },
@@ -33,7 +33,7 @@ const CATALOGO = [
   { grupo: 'Compras', clave: 'proveedores', menu: 'Proveedores', desc: 'Alta y edición de proveedores' },
   { grupo: 'Operaciones', clave: 'recibir', menu: 'Recepción', desc: 'Recibir mercadería (también la de pedidos a proveedores)' },
   { grupo: 'Operaciones', clave: 'transferir', menu: 'Transferencia', desc: 'Transferir entre almacenes' },
-  { grupo: 'Operaciones', clave: 'consumir', menu: 'Consumo / Consumos desde Fudo', desc: 'Registrar consumos e importar ventas de Fudo' },
+  { grupo: 'Operaciones', clave: 'consumir', menu: 'Consumo', desc: 'Registrar consumos' },
   { grupo: 'Operaciones', clave: 'contar', menu: 'Conteo de inventario', desc: 'Abrir conteos y contar el stock desde el celular (también en conteos que abrió otro usuario)' },
   { grupo: 'Operaciones', clave: 'cerrarConteo', menu: 'Conteo de inventario', desc: 'Cerrar conteos: aplicar o anular cualquier conteo aunque lo haya abierto otro usuario, omitiendo los productos sin contar', requiere: 'contar' },
   { grupo: 'Operaciones', clave: 'ajustar', menu: 'Ajuste de inventario', desc: 'Ajustar stock por conteo físico' },

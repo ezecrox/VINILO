@@ -1,12 +1,11 @@
 // Vinilo Coins: programa de fidelidad común a todas las sucursales.
 // El cliente se registra desde su celular (/coins) y tiene un QR personal; en caja se escanea el QR para sumar coins
-// por consumo (monto o venta de Fudo). Los coins se canjean por premios del catálogo: el cliente obtiene un cupón
+// por consumo (monto o número de venta). Los coins se canjean por premios del catálogo: el cliente obtiene un cupón
 // con código que se valida en caja. Reglas configurables: coins por monto, multiplicadores por día/horario/sucursal,
 // niveles por gasto reciente, bonos y vencimiento de cupones.
 const crypto = require('crypto');
 const { hashPassword, verifyPassword } = require('./auth');
 const qr = require('./qr');
-const fudo = require('./fudo');
 
 const TZ = 'America/Argentina/Buenos_Aires';
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -117,7 +116,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
   async function ficha(c, cli, cfg) {
     const id = Number(cli.id);
     const [s, g] = [await saldo(c, id), await gastoReciente(c, id, cfg)];
-    const { rows: movs } = await c.query(`SELECT m.id, m.tipo, m.coins, m.monto, m.detalle, m.anulado, m.creado_en, m.venta_fudo, s.nombre AS sucursal, u.nombre AS usuario
+    const { rows: movs } = await c.query(`SELECT m.id, m.tipo, m.coins, m.monto, m.detalle, m.anulado, m.creado_en, m.venta_num, s.nombre AS sucursal, u.nombre AS usuario
       FROM coins_movimientos m LEFT JOIN sucursales s ON s.id = m.sucursal_id LEFT JOIN usuarios u ON u.id = m.usuario_id WHERE m.cliente_id = $1 ORDER BY m.creado_en DESC, m.id DESC LIMIT 60`, [id]);
     const { rows: cups } = await c.query(`SELECT c.id, c.codigo, c.premio, c.costo, c.estado, c.vence, c.creado_en, c.usado_en, s.nombre AS sucursal FROM coins_cupones c LEFT JOIN sucursales s ON s.id = c.sucursal_id
       WHERE c.cliente_id = $1 ORDER BY (c.estado = 'VIGENTE') DESC, c.creado_en DESC LIMIT 30`, [id]);
@@ -255,22 +254,21 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
     return { ...f, promo_ahora: null };
   });
 
-  // Vista previa de lo que suma un consumo (monto o venta de Fudo)
-  async function montoDeVenta(cuenta, venta) {
-    const cta = fudo.cuentasTablero().find((x) => x.id === cuenta); if (!cta) fail(400, 'Cuenta de Fudo no configurada');
-    let v; try { v = await cta.get('/sales/' + encodeURIComponent(venta)); } catch (e) { fail(404, `No encontré la venta ${venta} en Fudo (${cta.nombre})`); }
-    const a = (v && v.data && v.data.attributes) || {};
-    if (a.saleState && a.saleState === 'CANCELED') fail(409, 'Esa venta está anulada en Fudo');
-    return { total: Number(a.total) || 0, fecha: a.closedAt || a.createdAt || null, estado: a.saleState || null, cuenta: cta.id, cuenta_nombre: cta.nombre };
+  // Vista previa de lo que suma un consumo (monto o número de venta)
+  async function montoDeVenta(suc, numero) {
+    if (!suc) fail(400, 'Elegí el local de la venta');
+    const { rows } = await query('SELECT v.id, v.numero, v.estado, v.total, v.propina, COALESCE(v.cerrada_en, v.abierta_en) AS fecha, s.nombre FROM pos_ventas v JOIN sucursales s ON s.id = v.sucursal_id WHERE v.sucursal_id = $1 AND v.numero = $2', [suc, toInt(numero) || 0]);
+    const v = rows[0]; if (!v) fail(404, `No existe la venta ${numero} en ese local`);
+    if (v.estado === 'ANULADA') fail(409, 'Esa venta está anulada'); if (v.estado !== 'CERRADA') fail(409, 'Esa venta todavía no se cobró');
+    return { total: Number(v.total) || 0, fecha: v.fecha, estado: v.estado, cuenta: String(suc), cuenta_nombre: v.nombre };
   }
-  const sucursalDeCuenta = async (cuenta) => fudo.sucursalDeCuenta({ query }, cuenta);
 
   route('POST', '/api/coins/clientes/:id/previa', async ({ user, params, body }) => {
     permitir(user, 'coins');
     const cfg = await config(), cli = await clientePorId(params.id);
     let monto = Number(body.monto) || 0, venta = null, sucId = toInt(body.sucursal_id) || null;
-    if (body.venta) { venta = await montoDeVenta(body.cuenta === 'bar' ? 'bar' : 'galpon', String(body.venta).trim()); monto = venta.total; sucId = sucId || await sucursalDeCuenta(venta.cuenta);
-      const { rows } = await query("SELECT c.nombre FROM coins_movimientos m JOIN coins_clientes c ON c.id = m.cliente_id WHERE m.cuenta_fudo = $1 AND m.venta_fudo = $2 AND m.tipo = 'CONSUMO' AND NOT m.anulado", [venta.cuenta, String(body.venta).trim()]);
+    if (body.venta) { sucId = toInt(body.cuenta) || sucId; venta = await montoDeVenta(sucId, String(body.venta).trim()); monto = venta.total;
+      const { rows } = await query("SELECT c.nombre FROM coins_movimientos m JOIN coins_clientes c ON c.id = m.cliente_id WHERE m.venta_suc = $1 AND m.venta_num = $2 AND m.tipo = 'CONSUMO' AND NOT m.anulado", [venta.cuenta, String(body.venta).trim()]);
       if (rows[0]) venta.usada_por = rows[0].nombre; }
     const niv = nivelDe(cfg, await gastoReciente({ query }, cli.id, cfg)), promo = promoVigente(cfg, sucId);
     return { monto, venta, nivel: niv, promo, ...calcular(cfg, monto, niv, promo) };
@@ -284,8 +282,8 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
     let monto = Math.round((Number(body.monto) || 0) * 100) / 100, cuenta = null, venta = null;
     let sucId = toInt(body.sucursal_id) || null;
     if (body.venta) {
-      cuenta = body.cuenta === 'bar' ? 'bar' : 'galpon'; venta = String(body.venta).trim().slice(0, 30);
-      const v = await montoDeVenta(cuenta, venta); monto = v.total; sucId = sucId || await sucursalDeCuenta(cuenta);
+      sucId = toInt(body.cuenta) || sucId; cuenta = String(sucId); venta = String(toInt(body.venta) || '').slice(0, 30);
+      const v = await montoDeVenta(sucId, venta); monto = v.total;
     }
     if (!(monto > 0)) fail(400, 'Ingresá el monto del consumo');
     if (monto > 10e6) fail(400, 'Monto fuera de rango');
@@ -293,7 +291,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
     if (user.sucursales && !user.sucursales.includes(sucId)) fail(403, 'No podés cargar consumos de otra sucursal');
     return tx(async (c) => {
       await c.query('SELECT id FROM coins_clientes WHERE id = $1 FOR UPDATE', [cli.id]);
-      if (venta) { const { rows } = await c.query("SELECT 1 FROM coins_movimientos WHERE cuenta_fudo = $1 AND venta_fudo = $2 AND tipo = 'CONSUMO' AND NOT anulado", [cuenta, venta]); if (rows.length) fail(409, `La venta ${venta} ya sumó coins`); }
+      if (venta) { const { rows } = await c.query("SELECT 1 FROM coins_movimientos WHERE venta_suc = $1 AND venta_num = $2 AND tipo = 'CONSUMO' AND NOT anulado", [cuenta, venta]); if (rows.length) fail(409, `La venta ${venta} ya sumó coins`); }
       const niv = nivelDe(cfg, await gastoReciente(c, cli.id, cfg)), promo = promoVigente(cfg, sucId);
       const calc = calcular(cfg, monto, niv, promo);
       const l = local();
@@ -303,8 +301,8 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
         FROM coins_movimientos WHERE cliente_id = $1 AND tipo = 'CONSUMO' AND NOT anulado`, [cli.id, sucId, l.fecha]);
       const p = prev[0];
       const det = [promo ? `${promo.nombre} x${promo.mult}` : null, niv.mult && niv.mult !== 1 ? `${niv.nombre} x${niv.mult}` : null].filter(Boolean).join(' · ');
-      await c.query(`INSERT INTO coins_movimientos (cliente_id, tipo, coins, monto, sucursal_id, cuenta_fudo, venta_fudo, detalle, usuario_id) VALUES ($1,'CONSUMO',$2,$3,$4,$5,$6,$7,$8)`,
-        [cli.id, calc.coins, monto, sucId, cuenta, venta, (`Consumo${venta ? ` · venta Fudo ${venta}` : ''}${det ? ` · ${det}` : ''}`).slice(0, 200), user.id]);
+      await c.query(`INSERT INTO coins_movimientos (cliente_id, tipo, coins, monto, sucursal_id, venta_suc, venta_num, detalle, usuario_id) VALUES ($1,'CONSUMO',$2,$3,$4,$5,$6,$7,$8)`,
+        [cli.id, calc.coins, monto, sucId, cuenta, venta, (`Consumo${venta ? ` · venta ${venta}` : ''}${det ? ` · ${det}` : ''}`).slice(0, 200), user.id]);
       const bonos = [];
       const bono = async (coins, detalle) => { if (coins > 0) { await c.query("INSERT INTO coins_movimientos (cliente_id, tipo, coins, sucursal_id, detalle, usuario_id) VALUES ($1,'BONO',$2,$3,$4,$5)", [cli.id, coins, sucId, detalle, user.id]); bonos.push({ coins, detalle }); } };
       if (Number(p.total) > 0 && Number(p.en_suc) === 0) await bono(cfg.bonos.otra_sucursal, '¡Primera visita a esta sucursal!');

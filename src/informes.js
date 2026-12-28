@@ -2,7 +2,7 @@
 // con cinco miradas — contable, logística, económica, comercial y marketing — y escribe el diagnóstico de cada local y
 // de los dos juntos, con propuestas concretas, cómo aplicarlas y el resultado económico esperado.
 // Los números del resultado económico los calcula la app (no el agente) para que no haya cifras inventadas.
-const fudo = require('./fudo');
+const V = require('./local');
 const push = require('./push');
 const TZ = 'America/Argentina/Buenos_Aires';
 const API_URL = () => process.env.ANTHROPIC_API_URL || 'https://api.anthropic.com/v1/messages';
@@ -29,15 +29,15 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
     const vs = require('./ventas_semana');
     const tipoGasto = vs.tipoGasto || ((c, f) => (/GOODS|PURCHASE/i.test(f || '') ? 'VARIABLE' : 'FIJO'));
     const ini8 = sumar(desde, -7 * 8);
-    const { rows: sucs } = await query(`SELECT s.id, s.nombre FROM sucursales s WHERE s.activo AND EXISTS (SELECT 1 FROM ventas_imp_dias d WHERE d.sucursal_id = s.id AND d.fecha >= $1) ORDER BY s.id`, [ini8]);
-    const { rows: vd } = await query('SELECT fecha, sucursal_id, sum(tickets)::int AS tickets, sum(total) AS total FROM ventas_imp_dias WHERE fecha BETWEEN $1 AND $2 GROUP BY 1,2', [ini8, hasta]);
+    const { rows: sucs } = await query(`SELECT s.id, s.nombre FROM sucursales s WHERE s.activo AND EXISTS (SELECT 1 FROM ventas_dias d WHERE d.sucursal_id = s.id AND d.fecha >= $1) ORDER BY s.id`, [ini8]);
+    const { rows: vd } = await query('SELECT fecha, sucursal_id, sum(tickets)::int AS tickets, sum(total) AS total FROM ventas_dias WHERE fecha BETWEEN $1 AND $2 GROUP BY 1,2', [ini8, hasta]);
     const { rows: gd } = await query('SELECT fecha, sucursal_id, categoria, financiera, monto FROM gastos_diarios WHERE fecha BETWEEN $1 AND $2', [sumar(desde, -28), hasta]);
     const { rows: gt } = await query('SELECT categoria, tipo FROM ventas_gasto_tipo').catch(() => ({ rows: [] }));
     const { rows: gini } = await query('SELECT sucursal_id, MIN(fecha)::text AS desde FROM gastos_diarios GROUP BY 1');
     const gastosDesde = new Map(gini.map((g) => [Number(g.sucursal_id), g.desde]));
     const tipoMan = new Map(gt.map((x) => [x.categoria, x.tipo]));
     const { rows: pe } = await query('SELECT sucursal_id, fijos_extra FROM ventas_pe_config').catch(() => ({ rows: [] }));
-    const { rows: cob } = await query('SELECT sucursal_id, tipo, sum(monto) AS monto, sum(cobros)::int AS cobros FROM ventas_imp_cobros WHERE fecha BETWEEN $1 AND $2 GROUP BY 1,2', [desde, hasta]);
+    const { rows: cob } = await query('SELECT sucursal_id, tipo, sum(monto) AS monto, sum(cobros)::int AS cobros FROM ventas_cobros WHERE fecha BETWEEN $1 AND $2 GROUP BY 1,2', [desde, hasta]);
     const { rows: fer } = await query("SELECT fecha, nombre FROM feriados WHERE fecha BETWEEN $1 AND $2 ORDER BY fecha", [desde, sumar(hasta, 14)]).catch(() => ({ rows: [] }));
 
     // horas fichadas por local
@@ -47,11 +47,9 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
       if (cx.horas) { const emps = await cx.horas(desde, hasta); horas = {}; for (const e of emps) for (const [s, m] of Object.entries(e.por_sucursal || {})) { horas[s] = horas[s] || { minutos: 0, personas: new Set() }; horas[s].minutos += n(m); if (n(m) > 0) horas[s].personas.add(e.workno); } }
     } catch (e) { horas = null; }
 
-    // consumos del personal (por cuenta de Fudo → local)
-    const cuentaSuc = {};
-    for (const c of fudo.cuentasTablero()) cuentaSuc[c.id] = await fudo.sucursalDeCuenta({ query }, c.id).catch(() => null);
-    const { rows: cp } = await query(`SELECT cuenta, count(*)::int AS lineas, count(DISTINCT usuario_id)::int AS personas, coalesce(sum(importe),0) AS importe, coalesce(sum(coalesce(importe_lista, importe)),0) AS lista
-      FROM consumos_personal WHERE (fecha AT TIME ZONE '${TZ}')::date BETWEEN $1 AND $2 GROUP BY 1`, [desde, hasta]).catch(() => ({ rows: [] }));
+    // consumos del personal
+    const { rows: cp } = await query(`SELECT sucursal_id, count(*)::int AS lineas, count(DISTINCT usuario_id)::int AS personas, coalesce(sum(importe),0) AS importe, coalesce(sum(importe_lista),0) AS lista
+      FROM consumos_equipo WHERE (fecha AT TIME ZONE '${TZ}')::date BETWEEN $1 AND $2 GROUP BY 1`, [desde, hasta]).catch(() => ({ rows: [] }));
     // reservas
     const { rows: rs } = await query(`SELECT sucursal_id, (fecha BETWEEN $1 AND $2) AS esta, estado, count(*)::int AS n, sum(personas)::int AS personas FROM reservas WHERE fecha BETWEEN $1 AND $3 GROUP BY 1,2,3`, [desde, hasta, sumar(hasta, 7)]).catch(() => ({ rows: [] }));
     // bancos
@@ -78,7 +76,7 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
       const gIni = gastosDesde.get(sid), conSem = !!gIni && gIni <= sumar(desde, 1), con4 = !!gIni && gIni <= sumar(desde, -18); // sin gastos cargados no se calculan resultados
       const cmv = con4 && ventas4 ? t4.VARIABLE / ventas4 : null;
       const h = horas && horas[sid];
-      const cps = cp.filter((x) => cuentaSuc[x.cuenta] === sid);
+      const cps = cp.filter((x) => Number(x.sucursal_id) === sid);
       const resv = rs.filter((x) => Number(x.sucursal_id) === sid);
       return {
         sucursal_id: sid, nombre: s.nombre,
@@ -122,9 +120,9 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
     conj.margen_pct = conj.resultado_estimado != null && conj.ventas ? Math.round((conj.resultado_estimado / conj.ventas) * 1000) / 10 : null;
     conj.participacion = locales.map((l) => ({ local: l.nombre, pct: conj.ventas ? Math.round((l.ventas.semana / conj.ventas) * 1000) / 10 : null }));
 
-    // productos (Fudo): semana actual y anterior
+    // productos: semana actual y anterior
     let productos = null;
-    try { productos = await productosFudo(desde, hasta, cuentaSuc, locales); } catch (e) { productos = { error: e.message }; }
+    try { productos = await productosVendidos(desde, hasta, locales); } catch (e) { productos = { error: e.message }; }
 
     // logística (stock de la app)
     const logistica = {};
@@ -150,45 +148,32 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
     return { periodo: { desde, hasta, semana_del_anio: Math.ceil((new Date(`${desde}T12:00:00Z`) - new Date(`${desde.slice(0, 4)}-01-01T12:00:00Z`)) / 864e5 / 7) + 1 },
       feriados_semana_y_proximas_dos: fer.map((f) => ({ fecha: iso(f.fecha), nombre: f.nombre })), locales, conjunto: conj, productos, logistica, seguimiento_semana_anterior: seguimiento,
       notas_de_datos: ['Los gastos salen del módulo Gastos de la app: lo que no se carga ahí no está. Se empezó a cargar a fines de diciembre de 2026: los resultados en null son porque todavía no hay 4 semanas de gastos cargados, no porque no haya gastos. No estimes márgenes ni resultados sin ese dato.',
-        'La categoría financiera GOODS-PURCHASES se toma como costo de mercadería (variable); el resto de gastos operativos como fijos.',
+        'La categoría financiera GOODS-PURCHASES (Mercadería) se toma como costo de mercadería (variable); el resto de gastos operativos como fijos.',
         'El resultado estimado usa el costo de mercadería y los fijos promedio de 4 semanas para suavizar compras grandes.'] };
   }
   const isT = (v) => v === true || v === 't';
 
-  async function productosFudo(desde, hasta, cuentaSuc, locales) {
-    const vp = require('./ventas_producto');
-    if (!vp.leerItems) return null;
-    const { esCancelado } = require('./consumos');
-    const ini = vp.inicioJornada(sumar(desde, -7)), fin = new Date(vp.inicioJornada(hasta).getTime() + 864e5), corte = vp.inicioJornada(desde);
-    const out = [];
-    for (const cta of fudo.cuentasTablero()) {
-      const suc = cuentaSuc[cta.id]; const loc = locales.find((l) => l.sucursal_id === suc);
-      const [prods, cats] = await Promise.all([fudo.listarCon(cta.get, '/products'), fudo.listarCon(cta.get, '/product-categories')]);
-      const nomCat = new Map(cats.map((c) => [String(c.id), (c.attributes || {}).name || 'Sin categoría']));
-      const info = new Map(prods.map((p) => { const rel = p.relationships && p.relationships.productCategory && p.relationships.productCategory.data; return [String(p.id), { nombre: (p.attributes || {}).name, precio: n((p.attributes || {}).price), categoria: rel ? nomCat.get(String(rel.id)) || 'Sin categoría' : 'Sin categoría' }]; }));
-      const leido = await vp.leerItems(cta.get, ini, fin, () => {});
-      const P = new Map(), C = new Map();
-      for (const it of leido.items) {
-        if (esCancelado(it, leido.ventas)) continue;
-        const a = it.attributes || {}; const rel = it.relationships && it.relationships.product && it.relationships.product.data; if (!rel) continue;
-        const cant = n(a.quantity ?? 1); if (cant <= 0) continue;
-        const imp = Number.isFinite(Number(a.price)) ? n(a.price) : cant * n((info.get(String(rel.id)) || {}).precio);
-        const esta = new Date(a.createdAt) >= corte; const k = esta ? 'a' : 'b';
-        const p = info.get(String(rel.id)) || { nombre: a.name || `Producto ${rel.id}`, categoria: 'Sin categoría', precio: 0 };
-        const x = P.get(rel.id) || { producto: p.nombre, categoria: p.categoria, precio_lista: p.precio, cant_a: 0, imp_a: 0, cant_b: 0, imp_b: 0 };
-        x[`cant_${k}`] += cant; x[`imp_${k}`] += imp; P.set(rel.id, x);
-        const c = C.get(p.categoria) || { categoria: p.categoria, imp_a: 0, imp_b: 0, cant_a: 0 }; c[`imp_${k}`] += imp; if (esta) c.cant_a += cant; C.set(p.categoria, c);
+  async function productosVendidos(desde, hasta, locales) {
+    const ini = V.inicioDe(sumar(desde, -7)), fin = new Date(V.inicioDe(hasta).getTime() + 864e5), corte = V.inicioDe(desde), out = [];
+    for (const loc of locales) {
+      const { rows: pre } = await query("SELECT pp.producto_id, pp.precio FROM producto_precios pp JOIN productos p ON p.id = pp.producto_id WHERE pp.sucursal_id = $1 AND p.activo AND p.tipo <> 'INGREDIENTE'", [loc.sucursal_id]);
+      const precio = new Map(pre.map((x) => [String(x.producto_id), n(x.precio)])), P = new Map(), C = new Map();
+      for (const it of await V.items({ query }, loc.sucursal_id, ini, fin)) {
+        const esta = it.creado >= corte, k = esta ? 'a' : 'b';
+        const x = P.get(it.producto) || { producto: it.nombre, categoria: it.categoria, precio_lista: precio.get(it.producto) || it.precio, cant_a: 0, imp_a: 0, cant_b: 0, imp_b: 0 };
+        x[`cant_${k}`] += it.cantidad; x[`imp_${k}`] += it.importe; P.set(it.producto, x);
+        const c = C.get(it.categoria) || { categoria: it.categoria, imp_a: 0, imp_b: 0, cant_a: 0 }; c[`imp_${k}`] += it.importe; if (esta) c.cant_a += it.cantidad; C.set(it.categoria, c);
       }
       const lista = [...P.values()];
       const totA = lista.reduce((t, x) => t + x.imp_a, 0);
       const fmt = (x) => ({ producto: x.producto, categoria: x.categoria, unidades: Math.round(x.cant_a * 10) / 10, importe: r0(x.imp_a), unidades_semana_anterior: Math.round(x.cant_b * 10) / 10, var_unidades_pct: pct(x.cant_a, x.cant_b), precio_lista: r0(x.precio_lista), participacion_pct: totA ? Math.round((x.imp_a / totA) * 1000) / 10 : null });
-      out.push({ local: loc ? loc.nombre : cta.nombre,
+      out.push({ local: loc.nombre,
         top_por_importe: lista.sort((a, b) => b.imp_a - a.imp_a).slice(0, 20).map(fmt),
         mas_crecieron: lista.filter((x) => x.cant_b >= 3).sort((a, b) => (b.cant_a - b.cant_b) - (a.cant_a - a.cant_b)).slice(0, 6).map(fmt),
         mas_cayeron: lista.filter((x) => x.cant_b >= 3).sort((a, b) => (a.cant_a - a.cant_b) - (b.cant_a - b.cant_b)).slice(0, 6).map(fmt),
         sin_ventas_esta_semana_que_vendian: lista.filter((x) => x.cant_a === 0 && x.cant_b >= 3).slice(0, 10).map((x) => x.producto),
         categorias: [...C.values()].map((c) => ({ categoria: c.categoria, importe: r0(c.imp_a), unidades: Math.round(c.cant_a), importe_semana_anterior: r0(c.imp_b), participacion_pct: totA ? Math.round((c.imp_a / totA) * 1000) / 10 : null })).sort((a, b) => b.importe - a.importe),
-        productos_distintos_vendidos: lista.filter((x) => x.cant_a > 0).length, productos_en_carta: prods.filter((p) => (p.attributes || {}).active !== false).length });
+        productos_distintos_vendidos: lista.filter((x) => x.cant_a > 0).length, productos_en_carta: precio.size });
     }
     return out;
   }
@@ -268,8 +253,6 @@ Reglas:
     const id = Number(rows[0].id);
     (async () => {
       try {
-        const vs = require('./ventas_semana');
-        if (process.env.INFORME_IMPORTAR !== '0' && vs.importarFudo && fudo.cuentasTablero().length) await vs.importarFudo(sumar(desde, -1), sumar(hasta, 1), null, 'AUTO').catch(() => {});
         const datos = await juntar(desde, hasta);
         await query('UPDATE informes_semanales SET datos = $2 WHERE id = $1', [id, JSON.stringify(datos)]);
         if (!datos.locales.length) throw new Error('No hay ventas cargadas para esa semana');

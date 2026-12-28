@@ -87,7 +87,7 @@ function categoriaSugerida(textoN, categorias) {
   return gen ? gen.id : null;
 }
 
-// Proveedor de Fudo cuyo nombre aparece en el texto
+// Proveedor cuyo nombre aparece en el texto
 function proveedorEnTexto(textoN, proveedores) {
   const t = ' ' + textoN.replace(/[^a-z0-9]+/g, ' ') + ' ';
   let mejor = null;

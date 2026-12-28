@@ -1,20 +1,9 @@
-// Integraciones: el administrador carga y cambia desde la app las claves de Fudo, reloj, Mercado Pago, WhatsApp,
+// Integraciones: el administrador carga y cambia desde la app las claves del reloj, Mercado Pago, WhatsApp,
 // ARCA, IA y clima. Lo cargado en la app tiene prioridad; si una clave no está cargada, se usa la de Render.
 // Los secretos se guardan cifrados y nunca se devuelven enteros (solo los últimos 4 caracteres).
 const crypto = require('crypto');
 
 const GRUPOS = [
-  { id: 'fudo', nombre: 'Fudo', desc: 'Ventas, productos y reservas de los dos locales.', campos: [
-    { clave: 'FUDO_API_KEY', nombre: 'API key · Galpón', secreto: true },
-    { clave: 'FUDO_API_SECRET', nombre: 'API secret · Galpón', secreto: true },
-    { clave: 'FUDO_NOMBRE', nombre: 'Nombre de la cuenta · Galpón', ayuda: 'Ej.: VINILO GALPON' },
-    { clave: 'FUDO_SUCURSAL_ID', nombre: 'Sucursal de la app · Galpón', ayuda: 'Número de sucursal de la app a la que corresponde esta cuenta', tipo: 'numero' },
-    { clave: 'FUDO_BAR_API_KEY', nombre: 'API key · Bar', secreto: true },
-    { clave: 'FUDO_BAR_API_SECRET', nombre: 'API secret · Bar', secreto: true },
-    { clave: 'FUDO_BAR_NOMBRE', nombre: 'Nombre de la cuenta · Bar', ayuda: 'Ej.: VINILO BAR' },
-    { clave: 'FUDO_BAR_SUCURSAL_ID', nombre: 'Sucursal de la app · Bar', tipo: 'numero' },
-    { clave: 'FUDO_SYNC_MINUTES', nombre: 'Sincronizar cada (minutos)', tipo: 'numero', reinicio: true, ayuda: '0 apaga la sincronización automática' },
-  ] },
   { id: 'reloj', nombre: 'Reloj de fichadas (CrossChex)', desc: 'Trae las fichadas del reloj para las horas del personal.', campos: [
     { clave: 'CROSSCHEX_API_KEY', nombre: 'API key', secreto: true },
     { clave: 'CROSSCHEX_API_SECRET', nombre: 'API secret', secreto: true },
@@ -79,22 +68,12 @@ async function cargar(query) {
     if (v === undefined || v === '') delete process.env[k]; else process.env[k] = v;
   }
   // Credenciales nuevas: olvidar los tokens viejos
-  try { require('./fudo').olvidarToken(); } catch (_) { /* nada */ }
   try { require('./crosschex').olvidarToken(); } catch (_) { /* nada */ }
   return app.size;
 }
 
 const fetchJ = async (url, opc = {}) => { const r = await fetch(url, { ...opc, signal: AbortSignal.timeout(15000) }); let j = null; try { j = await r.json(); } catch (_) { /* nada */ } return { ok: r.ok, status: r.status, j }; };
 const PRUEBAS = {
-  async fudo() {
-    const fudo = require('./fudo'); const out = [];
-    for (const c of fudo.cuentasTablero()) {
-      try { const r = await c.get('/products', { 'page[size]': 1, 'page[number]': 1 }); out.push(`${c.nombre}: conectada${r && Array.isArray(r.data) ? '' : ' (respuesta rara)'}`); }
-      catch (e) { out.push(`${c.nombre}: ${e.message}`); throw new Error(out.join(' · ')); }
-    }
-    if (!out.length) throw new Error('Faltan la API key y el secret');
-    return out.join(' · ');
-  },
   async reloj() { const cx = require('./crosschex'); if (!cx.configurado()) throw new Error('Faltan la API key y el secret'); await cx.probar(); return 'El reloj respondió bien'; },
   async mp() {
     const out = [];

@@ -6,7 +6,7 @@ const TOKEN = () => process.env.WHATSAPP_TOKEN || '';
 const PHONE_ID = () => process.env.WHATSAPP_PHONE_ID || '';
 const LANG = () => process.env.WHATSAPP_LANG || 'es_AR';
 const API = () => (process.env.WHATSAPP_API_URL || `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || 'v26.0'}`).replace(/\/$/, '');
-const APP_URL = () => (process.env.APP_URL || 'https://vinilo-almacen.onrender.com').replace(/\/$/, '');
+const APP_URL = () => (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'https://vinilo-almacen.onrender.com').replace(/\/$/, '');
 const configurado = () => !!(TOKEN() && PHONE_ID());
 
 // Plantillas a crear en WhatsApp Manager (categoría Utilidad, idioma español de Argentina)

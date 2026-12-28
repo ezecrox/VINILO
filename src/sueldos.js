@@ -56,7 +56,7 @@ module.exports = function registrarSueldos({ route, query, fail, permitir, permi
     const { rows: adel } = await query(`SELECT id, usuario_id, monto_aprobado, resuelto_en FROM solicitudes
       WHERE tipo = 'ADELANTO' AND estado = 'APROBADA' AND monto_aprobado IS NOT NULL AND (resuelto_en AT TIME ZONE '${TZ}')::date BETWEEN $1 AND $2`, [desde, hasta]);
     const { rows: cons } = await query(`SELECT usuario_id, count(*)::int AS n, coalesce(sum(importe), 0) AS total, coalesce(sum(coalesce(importe_lista, importe)), 0) AS lista
-      FROM consumos_personal WHERE (fecha AT TIME ZONE '${TZ}')::date BETWEEN $1 AND $2 GROUP BY usuario_id`, [desde, hasta]);
+      FROM consumos_equipo WHERE (fecha AT TIME ZONE '${TZ}')::date BETWEEN $1 AND $2 GROUP BY usuario_id`, [desde, hasta]);
     const consDe = new Map(cons.map((c) => [Number(c.usuario_id), c]));
     const { rows: prev } = await query('SELECT usuario_id, ajustes, pagado, pagado_en, medio_pago FROM liquidacion_items WHERE liquidacion_id = $1', [liqId]);
     const previo = new Map(prev.map((x) => [Number(x.usuario_id), x]));
@@ -254,22 +254,29 @@ module.exports = function registrarSueldos({ route, query, fail, permitir, permi
     if (!rows.length) fail(404, 'Ese empleado no está en la liquidación');
     return { ok: true };
   });
+  // Al cerrar, lo descontado por consumos salda la cuenta corriente del empleado; si se reabre o anula, vuelve la deuda
+  async function saldarConsumos(id, user) {
+    await query('DELETE FROM pos_cc_movs WHERE liquidacion_id = $1', [id]); if (!user) return;
+    const { rows } = await query('SELECT i.usuario_id, i.lineas, c.id AS cliente_id FROM liquidacion_items i JOIN pos_clientes c ON c.usuario_id = i.usuario_id WHERE i.liquidacion_id = $1', [id]);
+    for (const r of rows) { const m = r2(js(r.lineas, []).filter((l) => l.tipo === 'D' && l.concepto === 'Consumos del personal').reduce((t, l) => t + Number(l.importe), 0));
+      if (m > 0) await query("INSERT INTO pos_cc_movs (cliente_id, tipo, monto, nota, creado_por, liquidacion_id) VALUES ($1,'PAGO',$2,$3,$4,$5)", [r.cliente_id, -m, `Descontado en la liquidación #${id}`, user.id, id]); }
+  }
   route('POST', '/api/sueldos/liquidaciones/:id/estado', async ({ user, params: pr, body }) => {
     permitir(user, 'sueldos');
     const id = toInt(pr.id), est = String(body.estado || '');
     const { rows: lq } = await query('SELECT estado FROM liquidaciones WHERE id = $1', [id]);
     if (!lq.length) fail(404, 'Liquidación inexistente');
     const de = lq[0].estado;
-    if (est === 'CERRADA') { if (de !== 'BORRADOR') fail(400, 'Solo se cierra un borrador'); await calcular(id); await query("UPDATE liquidaciones SET estado = 'CERRADA', cerrado_por = $2, cerrado_en = now() WHERE id = $1", [id, user.id]); }
+    if (est === 'CERRADA') { if (de !== 'BORRADOR') fail(400, 'Solo se cierra un borrador'); await calcular(id); await query("UPDATE liquidaciones SET estado = 'CERRADA', cerrado_por = $2, cerrado_en = now() WHERE id = $1", [id, user.id]); await saldarConsumos(id, user); }
     else if (est === 'BORRADOR') {
       if (de === 'BORRADOR') return detalle(id);
       const { rows: p } = await query('SELECT count(*)::int AS n FROM liquidacion_items WHERE liquidacion_id = $1 AND pagado', [id]);
       if (de === 'CERRADA' && Number(p[0].n)) fail(400, 'Ya hay sueldos marcados como pagados: desmarcalos antes de reabrir');
-      await query("UPDATE liquidaciones SET estado = 'BORRADOR', cerrado_por = NULL, cerrado_en = NULL WHERE id = $1", [id]);
+      await query("UPDATE liquidaciones SET estado = 'BORRADOR', cerrado_por = NULL, cerrado_en = NULL WHERE id = $1", [id]); await saldarConsumos(id, null);
     } else if (est === 'ANULADA') {
       const { rows: p } = await query('SELECT count(*)::int AS n FROM liquidacion_items WHERE liquidacion_id = $1 AND pagado', [id]);
       if (Number(p[0].n)) fail(400, 'Ya hay sueldos marcados como pagados: desmarcalos antes de anular');
-      await query("UPDATE liquidaciones SET estado = 'ANULADA' WHERE id = $1", [id]);
+      await query("UPDATE liquidaciones SET estado = 'ANULADA' WHERE id = $1", [id]); await saldarConsumos(id, null);
     } else fail(400, 'Estado inválido');
     return detalle(id);
   });

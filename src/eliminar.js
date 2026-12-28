@@ -1,4 +1,4 @@
-// Eliminación por el ADMIN de conteos e importaciones de consumos de Fudo.
+// Eliminación por el ADMIN de conteos.
 // Si ya se aplicaron (generaron un movimiento de stock), se puede revertir ese movimiento antes de eliminar.
 module.exports = function registrarEliminar({ route, query, tx, fail, toInt }) {
   const soloAdmin = (user) => { if (user.rol !== 'ADMIN') fail(403, 'Solo el administrador puede eliminar'); };
@@ -25,7 +25,6 @@ module.exports = function registrarEliminar({ route, query, tx, fail, toInt }) {
       else fail(400, `No se puede revertir un movimiento de tipo ${mov.tipo}`);
     }
     await client.query('UPDATE conteos SET movimiento_id = NULL WHERE movimiento_id = $1', [movId]);
-    await client.query('UPDATE consumo_importaciones SET movimiento_id = NULL WHERE movimiento_id = $1', [movId]);
     await client.query('DELETE FROM movimientos WHERE id = $1', [movId]);
     return { revertido: true, productos: items.length, avisos };
   }
@@ -40,20 +39,6 @@ module.exports = function registrarEliminar({ route, query, tx, fail, toInt }) {
       if (c.movimiento_id && revertir) r = await revertirMovimiento(client, c.movimiento_id);
       await client.query('DELETE FROM conteos WHERE id = $1', [id]);
       console.log(`Eliminar: ${user.nombre} eliminó el conteo #${id} (${c.estado}${r.revertido ? ', stock revertido' : ''})`);
-      return { ok: true, ...r };
-    });
-  });
-
-  route('DELETE', '/api/consumos-fudo/:id', async ({ user, params, url }) => {
-    soloAdmin(user);
-    const id = toInt(params.id), revertir = url.searchParams.get('revertir') === '1';
-    return tx(async (client) => {
-      const { rows } = await client.query('SELECT * FROM consumo_importaciones WHERE id = $1 FOR UPDATE', [id]);
-      const i = rows[0]; if (!i) fail(404, 'Importación inexistente');
-      let r = { revertido: false, avisos: [] };
-      if (i.movimiento_id && revertir) r = await revertirMovimiento(client, i.movimiento_id);
-      await client.query('DELETE FROM consumo_importaciones WHERE id = $1', [id]);
-      console.log(`Eliminar: ${user.nombre} eliminó la importación de Fudo #${id} (${i.estado}${r.revertido ? ', stock devuelto' : ''})`);
       return { ok: true, ...r };
     });
   });

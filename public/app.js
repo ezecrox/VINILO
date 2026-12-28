@@ -428,7 +428,6 @@
     costos: '<line x1="12" y1="2" x2="12" y2="22"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
     almacenes: '<path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-8h10v8"/><path d="M7 17h10"/>',
     usuarios: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/>',
-    'consumos-fudo': '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
     produccion: '<path d="M6 13h12v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-6Z"/><path d="M4 13h16"/><path d="M8 9c0-2 1.5-2 1.5-4M12 9c0-2 1.5-2 1.5-4M16 9c0-2 1.5-2 1.5-4"/>',
     'mis-solicitudes': '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>',
     solicitudes: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="m16 11 2 2 4-4"/>',
@@ -501,7 +500,6 @@
     { id: 'recepcion', lbl: 'Recepción', ok: () => puede('recibir') },
     { id: 'transferencia', lbl: 'Transferencia', ok: () => puede('transferir') },
     { id: 'consumo', lbl: 'Consumo', ok: () => puede('consumir') },
-    { id: 'consumos-fudo', lbl: 'Consumos desde Fudo', ok: () => puede('consumir') || puede('verMovimientos'), pillCf: true },
     { id: 'produccion', lbl: 'Producción', ok: () => puede('producir') },
     { id: 'checklist', lbl: 'Checklist apertura / cierre', ok: () => puede('checklist') || puede('checklistConfig') },
     { id: 'conteo', lbl: 'Conteo de inventario', ok: () => puede('contar') || puede('ajustar') },
@@ -550,12 +548,12 @@
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
     cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', whatsapp: 'El agente contesta a los clientes: carta, reservas y pedidos', informes: 'El agente analiza la semana de los dos locales y propone mejoras', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
-    gastos: 'Cargar compras con una foto, stock y costos, y pagos a proveedores', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa', 'consumos-fudo': 'Descontar stock con las ventas de Fudo',
+    gastos: 'Cargar compras con una foto, stock y costos, y pagos a proveedores', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', 'mi-legajo': 'Tus datos, contacto de emergencia y documentos', legajos: 'Datos y documentos de todo el personal', postulaciones: 'CV que llegan desde «Trabajá con nosotros»', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
     productos: 'Maestro, categorías y subcategorías', costos: 'Costo de ingredientes, fichas y costo %', almacenes: 'Depósitos y barras', sucursales: 'Los locales', notificaciones: 'Avisos programados al celular', usuarios: 'Accesos y permisos',
-    integraciones: 'Claves de Fudo, reloj, Mercado Pago, WhatsApp, ARCA e IA', reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
+    integraciones: 'Claves del reloj, Mercado Pago, WhatsApp, ARCA e IA', reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
     hornos: 'Juego para la pantalla', laberinto: 'Juego para la pantalla', karts: 'Carreras con el celular', manuales: 'Cómo se usa cada parte',
   };
   const pillHtml = (n) => `${n.pill ? '<span class="pill pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill pill-solg" hidden></span>' : ''}${n.pillGs ? '<span class="pill pill-gs" hidden></span>' : ''}`;
@@ -672,7 +670,6 @@
     try {
       if (hay('ped') && puede('verPedidos')) poner('ped', (await api('/api/pedidos?estado=PENDIENTE')).length);
       if (hay('solg')) { const r = await api('/api/solicitudes?todas=1&estado=PENDIENTE'); poner('solg', r.solicitudes.filter((x) => x.usuario_id !== S.user.id).length); }
-      if (hay('cf') && puede('consumir')) { const cf = await api('/api/consumos-fudo'); poner('cf', cf.importaciones.filter((i) => i.estado === 'BORRADOR').length); }
       if (hay('gs') && puede('gastos')) poner('gs', (await api('/api/gastos/pendientes')).borradores);
       if (hay('oc')) {
         // Proveedor: pedidos confirmados por entregar · Receptor: por recibir · Compras: borradores por confirmar
@@ -696,7 +693,7 @@
     { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Tablero, stock, movimientos y productos', grupos: [
       ['Tablero', ['kanban']],
       ['Stock', ['stock', 'movimientos', 'conteo', 'ajuste', 'stock-texto']],
-      ['Mover mercadería', ['pedidos', 'transferencia', 'recepcion', 'consumo', 'produccion', 'consumos-fudo']],
+      ['Mover mercadería', ['pedidos', 'transferencia', 'recepcion', 'consumo', 'produccion']],
       ['Productos y almacenes', ['productos', 'costos', 'almacenes']]] },
     { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Proveedores, pedidos y gastos', grupos: [
       ['Proveedores', ['compras', 'proveedores']],
@@ -1078,9 +1075,9 @@
         <div class="form-actions"><button class="btn" data-close>Cerrar</button></div>`); }));
   };
 
-  // ---------- Panel: reservas de hoy (de la app y de Fudo) ----------
+  // ---------- Panel: reservas de hoy ----------
   const RV_EST = { PENDIENTE: 'Por confirmar', CONFIRMADA: 'Confirmada', CANCELADA: 'Cancelada', LLEGO: 'Llegó', NO_VINO: 'No vino' };
-  async function reservasHoyPanel(el, conFudo = true) {
+  async function reservasHoyPanel(el) {
     let D; try { D = await api('/api/reservas/hoy'); } catch (_) { el.innerHTML = ''; return; }
     if (!el.isConnected) return;
     const lindo = (n) => String(n || '').replace(/^VINILO\s+GALP[OÓ]N$/i, 'El Galpón').replace(/^VINILO BAR$/i, 'Vinilo Bar');
@@ -1091,15 +1088,14 @@
     const ahora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
     const prox = D.reservas.find((r) => ['PENDIENTE', 'CONFIRMADA'].includes(r.estado) && r.hora >= ahora);
     const porLocal = D.sucursales.map((x) => ({ n: nomSuc.get(x.id), r: act.filter((r) => r.sucursal_id === x.id) })).filter((x) => x.r.length);
-    const conFudoAlguno = D.sucursales.some((x) => x.fudo && x.fudo.conectada);
     el.innerHTML = `<section class="card ph-res">
       <div class="ph-res-cab"><div><h2>📅 Reservas de hoy</h2>
-        <p class="muted">${act.length ? `<b>${act.length}</b> reserva${act.length === 1 ? '' : 's'} · <b>${pers}</b> personas${llegaron ? ` · ${llegaron} ya llegaron` : ''}${varios && porLocal.length ? ` · ${porLocal.map((x) => `${esc(x.n)}: ${x.r.reduce((a, r) => a + r.personas, 0)}`).join(' · ')}` : ''}` : 'No hay reservas para hoy.'}${conFudoAlguno ? ' · <span title="Incluye las reservas cargadas en Fudo">🔗 con Fudo</span>' : ''}</p></div>
+        <p class="muted">${act.length ? `<b>${act.length}</b> reserva${act.length === 1 ? '' : 's'} · <b>${pers}</b> personas${llegaron ? ` · ${llegaron} ya llegaron` : ''}${varios && porLocal.length ? ` · ${porLocal.map((x) => `${esc(x.n)}: ${x.r.reduce((a, r) => a + r.personas, 0)}`).join(' · ')}` : ''}` : 'No hay reservas para hoy.'}</p></div>
         <div class="ph-res-acc">${D.pendientes ? `<a class="rv-e PENDIENTE" href="#/reservas">${D.pendientes} por confirmar</a>` : ''}<a class="btn sm" href="#/reservas">Ver agenda →</a></div></div>
       ${D.reservas.length ? `<div class="ph-res-l">${D.reservas.map((r) => `<div class="ph-rv ${r.estado} ${prox && prox.id === r.id ? 'prox' : ''}" data-rv="${r.id}">
           <b class="ph-rv-h">${esc(r.hora)}</b>
           <div class="ph-rv-c"><b>${esc(r.nombre)}</b> <span class="muted">· ${r.personas} pers.${r.mesa ? ` · 🪑 ${esc(r.mesa)}` : ''}${r.ocasion ? ` · 🎉 ${esc(r.ocasion)}` : ''}</span>
-            <div class="ph-rv-s">${varios ? `<span>${esc(nomSuc.get(r.sucursal_id) || '')}</span>` : ''}<span class="rv-e ${r.estado}">${RV_EST[r.estado] || r.estado}</span>${r.origen === 'FUDO' ? '<span class="rv-fudo">vía Fudo</span>' : r.fudo && r.fudo.error ? `<span class="rv-fudo err" title="${esc(r.fudo.error)}">⚠️ Fudo</span>` : r.fudo && r.fudo.id ? '<span class="rv-fudo" title="También en Fudo">🔗 Fudo</span>' : ''}${prox && prox.id === r.id ? '<span class="ph-rv-prox">Próxima</span>' : ''}</div></div>
+            <div class="ph-rv-s">${varios ? `<span>${esc(nomSuc.get(r.sucursal_id) || '')}</span>` : ''}<span class="rv-e ${r.estado}">${RV_EST[r.estado] || r.estado}</span>${prox && prox.id === r.id ? '<span class="ph-rv-prox">Próxima</span>' : ''}</div></div>
           <div class="ph-rv-acc">${r.estado === 'CONFIRMADA' ? '<button class="btn sm" data-e="LLEGO">Llegó</button><button class="btn ghost sm" data-e="NO_VINO">No vino</button>' : r.estado === 'PENDIENTE' ? '<button class="btn sm" data-e="CONFIRMADA">✓ Confirmar</button>' : ''}</div>
         </div>`).join('')}</div>` : ''}
     </section>`;
@@ -1107,14 +1103,11 @@
       const id = Number(b.closest('[data-rv]').dataset.rv), r = D.reservas.find((x) => x.id === id);
       b.disabled = true;
       try {
-        const res = await api(`/api/reservas/${id}`, { method: 'PUT', body: { estado: b.dataset.e } });
+        await api(`/api/reservas/${id}`, { method: 'PUT', body: { estado: b.dataset.e } });
         toast(`${r.nombre}: ${RV_EST[b.dataset.e].toLowerCase()}`);
-        if (res && res.fudo && res.fudo.error) toast(`Guardado, pero Fudo no lo tomó: ${res.fudo.error}`, true);
-        reservasHoyPanel(el, false);
+        reservasHoyPanel(el);
       } catch (err) { toast(err.message, true); b.disabled = false; }
     }));
-    // trae lo nuevo de Fudo en segundo plano y vuelve a pintar si hubo cambios
-    if (conFudo && conFudoAlguno) api('/api/reservas/fudo', { method: 'POST', body: {} }).then(({ resultado }) => { if (resultado.some((x) => x.nuevas || x.actualizadas || x.enviadas) && el.isConnected) reservasHoyPanel(el, false); }).catch(() => {});
   }
   VIEWS.panel = async (main, emb = false) => {
     const d = await api('/api/dashboard');
@@ -1403,7 +1396,7 @@
         <div class="f mt"><div class="st-lbl"><label for="st-txt">Lista (un producto por renglón)</label><button type="button" class="btn sec sm st-mic" id="st-mic" aria-pressed="false">🎤 Dictar</button></div>
           <div class="st-oye" id="st-oye" hidden><span class="st-pulso"></span><span id="st-oye-t">Escuchando… decí un producto y su cantidad, y «siguiente» para pasar al otro.</span></div>
           <textarea id="st-txt" rows="8" placeholder="harina 25 kg&#10;muzza x 10&#10;3 kg de cebolla&#10;fernet branca 6 | Fernet Branca 750 ml&#10;margherita: tomate, muzzarella y albahaca fresca">${esc(guardado.txt || '')}</textarea>
-          <div class="stock-hint">🎤 <b>Dictando:</b> tocá <b>Dictar</b> y decí un producto por vez con su cantidad ("tres kilos de harina", "muzza diez", "media docena de huevos"); entre uno y otro hacé una pausa o decí "siguiente". Al terminar busca los productos solo.<br>Sirve cualquier formato: "harina 25 kg", "muzza x 10", "3 kg de cebolla", "500 g azúcar". Si escribís gramos o mililitros se pasan a la unidad del producto. También podés separar con comas.${puede('productos') ? '<br>📝 <b>Descripción:</b> agregala después de <span class="code">|</span>, <span class="code">:</span> o <span class="code">-</span> (por ejemplo, "margherita: tomate, muzzarella y albahaca"). Se actualiza en el producto y en Fudo (GALPON y BAR). Si el renglón no tiene cantidad, solo se cambia la descripción.' : ''}</div></div>
+          <div class="stock-hint">🎤 <b>Dictando:</b> tocá <b>Dictar</b> y decí un producto por vez con su cantidad ("tres kilos de harina", "muzza diez", "media docena de huevos"); entre uno y otro hacé una pausa o decí "siguiente". Al terminar busca los productos solo.<br>Sirve cualquier formato: "harina 25 kg", "muzza x 10", "3 kg de cebolla", "500 g azúcar". Si escribís gramos o mililitros se pasan a la unidad del producto. También podés separar con comas.${puede('productos') ? '<br>📝 <b>Descripción:</b> agregala después de <span class="code">|</span>, <span class="code">:</span> o <span class="code">-</span> (por ejemplo, "margherita: tomate, muzzarella y albahaca"). Se actualiza en el producto. Si el renglón no tiene cantidad, solo se cambia la descripción.' : ''}</div></div>
         <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="st-go">🔎 Buscar productos</button></div>
       </div>
       <div id="st-res"></div>`;
@@ -1442,14 +1435,7 @@
     const puedeCrear = puede('productos');
     // producto nuevo (todavía no existe): se arma con lo escrito en el renglón
     const cand = (l) => (l.crear ? { id: null, unidad: l.nUnidad, stock: 0, gestion_stock: true, descripcion: null, tipo: l.nTipo } : l.candidatos.find((c) => c.id === l.producto_id));
-    let FC = null; // { cuentas: [{ id, nombre, sucursal_id, categorias }] }
-    const cargarFudo = async () => { if (FC || !puedeCrear) return; try { FC = await api('/api/fudo/categorias'); } catch (_) { FC = { cuentas: [] }; } };
-    const ctasFudo = () => (FC ? FC.cuentas.filter((c) => c.categorias && c.categorias.length) : []);
-    // en qué Fudo se crea por defecto: el de la sucursal del almacén (o los dos si el almacén no tiene sucursal)
-    const fudoPorDefecto = () => { const a = S.almacenes.find((x) => String(x.id) === String($('#st-alm').value)); const suc = a && a.sucursal_id; return Object.fromEntries(ctasFudo().map((c) => [c.id, !suc || c.sucursal_id === suc])); };
-    const fudoMarcado = (l) => l.nTipo === 'PRODUCTO' && l.fudo && Object.values(l.fudo).some(Boolean);
-    const fudoListo = (l) => !fudoMarcado(l) || (Number(l.precio) > 0 && (l.nNombre || '').trim().length <= 45 && Object.entries(l.fudo).every(([k, v]) => !v || (l.cat && l.cat[k])));
-    const okCrear = (l) => puedeCrear && l.incluir && l.crear && (l.nNombre || '').trim().length >= 2 && fudoListo(l);
+    const okCrear = (l) => puedeCrear && l.incluir && l.crear && (l.nNombre || '').trim().length >= 2;
     const queda = (l) => { const c = cand(l); if (!c || c.stock == null || c.gestion_stock === false || l.cantidad === '' || l.cantidad == null) return null; const n = Number(l.cantidad); return op === 'AJUSTE' ? n : op === 'RECEPCION' ? c.stock + n : c.stock - n; };
     const conDesc = puede('productos');
     const tieneCant = (l) => l.cantidad !== '' && l.cantidad != null;
@@ -1481,19 +1467,14 @@
               ${l.crear ? `<div class="st-nuevo"><input data-nn="${i}" value="${esc(l.nNombre || '')}" maxlength="200" placeholder="Nombre del producto nuevo" aria-label="Nombre del producto nuevo">
                 <select data-nt="${i}" aria-label="Tipo"><option value="INGREDIENTE" ${l.nTipo === 'INGREDIENTE' ? 'selected' : ''}>🥫 Ingrediente</option><option value="PRODUCTO" ${l.nTipo === 'PRODUCTO' ? 'selected' : ''}>🍕 Producto</option></select>
                 <select data-nu="${i}" aria-label="Unidad">${['UN', 'KG', 'G', 'LT', 'ML'].map((u) => `<option ${l.nUnidad === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
-                ${l.nTipo === 'PRODUCTO' && ctasFudo().length ? `<div class="st-fudo">
-                  <div class="st-fudo-ctas">${ctasFudo().map((c) => `<label class="check"><input type="checkbox" data-nf="${i}" data-cta="${c.id}" ${l.fudo && l.fudo[c.id] ? 'checked' : ''}> Crear en Fudo ${esc(c.nombre.replace(/^VINILO\s*/i, ''))}</label>`).join('')}</div>
-                  ${fudoMarcado(l) ? `<input data-np="${i}" type="number" min="0" step="1" inputmode="numeric" value="${l.precio == null ? '' : esc(l.precio)}" placeholder="Precio de venta en Fudo *" aria-label="Precio de venta en Fudo">
-                    ${ctasFudo().filter((c) => l.fudo[c.id]).map((c) => `<label class="st-cat"><span>Categoría ${esc(c.nombre.replace(/^VINILO\s*/i, ''))}</span><select data-nc="${i}" data-cta="${c.id}" aria-label="Categoría en Fudo ${esc(c.nombre)}"><option value="">Categoría en ${esc(c.nombre.replace(/^VINILO\s*/i, ''))} *</option>${c.categorias.map((k) => `<option value="${k.id}" ${l.cat && l.cat[c.id] === k.id ? 'selected' : ''}>${esc(k.nombre)}</option>`).join('')}</select></label>`).join('')}
-                    ${(l.nNombre || '').length > 45 ? `<div class="stock-hint bad">En Fudo el nombre puede tener hasta 45 caracteres (tiene ${(l.nNombre || '').length}).</div>` : ''}
-                    ${!fudoListo(l) ? '<div class="stock-hint bad">Falta el precio o la categoría para crearlo en Fudo.</div>' : '<div class="stock-hint">Se crea también en Fudo, con la descripción del texto (hasta 255 caracteres).</div>'}` : '<div class="stock-hint">Sin tildar: se crea solo en esta app.</div>'}
-                  </div>` : `<div class="stock-hint">${l.nTipo === 'INGREDIENTE' ? 'Fudo no permite crear ingredientes desde otra app: se crea solo en esta app (en Fudo, darlo de alta a mano).' : 'Se crea en esta app, en la sucursal del almacén.'}</div>`}</div>` : ''}
+                ${l.nTipo === 'PRODUCTO' ? `<input data-np="${i}" type="number" min="0" step="1" inputmode="numeric" value="${l.precio == null ? '' : esc(l.precio)}" placeholder="Precio de venta" aria-label="Precio de venta">` : ''}
+                <div class="stock-hint">Se crea en la sucursal del almacén${l.nTipo === 'PRODUCTO' ? '. Con precio, ya se puede vender' : ''}.</div></div>` : ''}
               ${l.buscando ? `<input class="st-busca" data-b="${i}" list="st-todos" placeholder="Escribí para buscar…" autocomplete="off">` : ''}</td>
             <td class="num"><input class="st-cant" data-c="${i}" type="number" step="1" min="0" inputmode="numeric" value="${l.cantidad == null ? '' : esc(l.cantidad)}" aria-label="Cantidad" placeholder="${l.descripcion ? 'sin stock' : ''}"> <span class="muted">${c ? esc(c.unidad) : ''}</span></td>
             <td class="num">${c && c.stock != null ? fmtN(c.stock) : '<span class="muted">—</span>'}</td>
             <td class="num" data-q="${i}">${q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`}</td>
             ${verDesc ? `<td class="st-desc">${l.descripcion != null ? `<textarea data-d="${i}" rows="2" maxlength="2000" aria-label="Descripción nueva">${esc(l.descripcion)}</textarea>
-              ${l.crear ? '<div class="stock-hint">Se guarda al crearlo.</div>' : `<label class="check"><input type="checkbox" data-ad="${i}" ${l.actDesc ? 'checked' : ''}> Actualizar${c && c.fudo ? ' (también en Fudo)' : ''}</label>`}
+              ${l.crear ? '<div class="stock-hint">Se guarda al crearlo.</div>' : `<label class="check"><input type="checkbox" data-ad="${i}" ${l.actDesc ? 'checked' : ''}> Actualizar</label>`}
               ${c && !l.crear ? `<div class="stock-hint">${c.descripcion ? `Actual: ${esc(c.descripcion.length > 90 ? c.descripcion.slice(0, 90) + '…' : c.descripcion)}` : 'Hoy no tiene descripción'}${c.descripcion && c.descripcion === (l.descripcion || '').trim() ? ' · <b>sin cambios</b>' : ''}</div>` : ''}` : '<span class="muted">—</span>'}</td>` : ''}
             <td class="num"><label class="check" title="Incluir este renglón"><input type="checkbox" data-i="${i}" ${l.incluir ? 'checked' : ''}> Cargar</label></td></tr>`; }).join('')}
         </tbody></table></div>
@@ -1504,7 +1485,7 @@
       $$('[data-p]').forEach((s) => s.addEventListener('change', async () => {
         const l = L[s.dataset.p];
         if (s.value === 'buscar') { l.buscando = true; if (!todos) todos = (await api('/api/productos').catch(() => [])).filter((p) => p.activo); pintar(); const inp = $(`[data-b="${s.dataset.p}"]`); if (inp) inp.focus(); return; }
-        if (s.value === 'nuevo') { l.crear = true; l.producto_id = null; if (l.nTipo === 'PRODUCTO') { await cargarFudo(); if (!l.fudo) l.fudo = fudoPorDefecto(); } if (l.nuevo && l.nuevo.cantidad != null && (l.cantidad === '' || l.cantidad == null || l.cantidad !== l.nuevo.cantidad)) l.cantidad = l.nuevo.cantidad; pintar(); return; }
+        if (s.value === 'nuevo') { l.crear = true; l.producto_id = null; if (l.nuevo && l.nuevo.cantidad != null && (l.cantidad === '' || l.cantidad == null || l.cantidad !== l.nuevo.cantidad)) l.cantidad = l.nuevo.cantidad; pintar(); return; }
         l.crear = false; l.producto_id = Number(s.value) || null; l.manual = true; pintar();
       }));
       $$('[data-b]').forEach((inp) => inp.addEventListener('change', () => {
@@ -1516,10 +1497,8 @@
       $$('[data-c]').forEach((inp) => inp.addEventListener('input', () => { const i = inp.dataset.c; L[i].cantidad = inp.value === '' ? '' : Number(inp.value); const q = queda(L[i]); const td = $(`[data-q="${i}"]`); if (td) td.innerHTML = q == null ? '<span class="muted">—</span>' : `<b class="${q < 0 ? 'bad' : ''}">${fmtN(q)}</b>`; pie(); }));
       $$('[data-i]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.i].incluir = ch.checked; pintar(); }));
       $$('[data-nn]').forEach((x) => x.addEventListener('input', () => { L[x.dataset.nn].nNombre = x.value.trim(); pie(); }));
-      $$('[data-nt]').forEach((x) => x.addEventListener('change', async () => { const l = L[x.dataset.nt]; l.nTipo = x.value; if (l.nTipo === 'PRODUCTO') { await cargarFudo(); if (!l.fudo) l.fudo = fudoPorDefecto(); } pintar(); }));
-      $$('[data-nf]').forEach((x) => x.addEventListener('change', () => { const l = L[x.dataset.nf]; l.fudo = { ...(l.fudo || {}), [x.dataset.cta]: x.checked }; pintar(); }));
+      $$('[data-nt]').forEach((x) => x.addEventListener('change', async () => { const l = L[x.dataset.nt]; l.nTipo = x.value; pintar(); }));
       $$('[data-np]').forEach((x) => x.addEventListener('input', () => { L[x.dataset.np].precio = x.value === '' ? null : Number(x.value); pie(); }));
-      $$('[data-nc]').forEach((x) => x.addEventListener('change', () => { const l = L[x.dataset.nc]; l.cat = { ...(l.cat || {}), [x.dataset.cta]: x.value }; pintar(); }));
       $$('[data-nu]').forEach((x) => x.addEventListener('change', () => { L[x.dataset.nu].nUnidad = x.value; pintar(); }));
       $$('[data-ad]').forEach((ch) => ch.addEventListener('change', () => { L[ch.dataset.ad].actDesc = ch.checked; pintar(); }));
       $$('[data-d]').forEach((t) => t.addEventListener('input', () => { L[t.dataset.d].descripcion = t.value; pie(); }));
@@ -1533,24 +1512,21 @@
         const alm = Number($('#st-alm').value);
         const negativos = op === 'CONSUMO' ? ok.filter((l) => (queda(l) ?? 0) < 0).length : 0;
         const verbo = { AJUSTE: 'Fijar el stock contado de', RECEPCION: 'Sumar stock a', CONSUMO: 'Restar stock a' }[op];
-        const partes = [nuevos.length ? `Crear ${nuevos.length} ${nuevos.length === 1 ? 'producto nuevo' : 'productos nuevos'}: ${nuevos.map((l) => `${l.nNombre} (${l.nTipo === 'INGREDIENTE' ? 'ingrediente' : 'producto'}, ${l.nUnidad}${fudoMarcado(l) ? `, también en Fudo ${Object.entries(l.fudo).filter(([, v]) => v).map(([k]) => (k === 'bar' ? 'BAR' : 'GALPON')).join(' y ')} a $ ${l.precio}` : ''})`).join(', ')}` : '', porId.size + conStockNuevo ? `${verbo} ${porId.size + conStockNuevo} ${porId.size + conStockNuevo === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}` : '', descs.size ? `Actualizar ${descs.size} ${descs.size === 1 ? 'descripción' : 'descripciones'} (también en Fudo, GALPON y BAR)` : ''].filter(Boolean);
+        const partes = [nuevos.length ? `Crear ${nuevos.length} ${nuevos.length === 1 ? 'producto nuevo' : 'productos nuevos'}: ${nuevos.map((l) => `${l.nNombre} (${l.nTipo === 'INGREDIENTE' ? 'ingrediente' : 'producto'}, ${l.nUnidad}${l.precio > 0 && l.nTipo === 'PRODUCTO' ? ` a $ ${l.precio}` : ''})`).join(', ')}` : '', porId.size + conStockNuevo ? `${verbo} ${porId.size + conStockNuevo} ${porId.size + conStockNuevo === 1 ? 'producto' : 'productos'} en ${(S.almacenes.find((a) => a.id === alm) || {}).nombre || 'el almacén'}` : '', descs.size ? `Actualizar ${descs.size} ${descs.size === 1 ? 'descripción' : 'descripciones'}` : ''].filter(Boolean);
         if (!confirm(`${partes.join('\n')}?${porId.size + conStockNuevo < ok.length ? '\n\nLos renglones del mismo producto se suman.' : ''}${negativos ? `\n\n⚠ ${negativos} quedarían en negativo: el sistema no lo va a permitir.` : ''}`)) return;
         const b = $('#st-ok'); b.disabled = true; b.textContent = 'Guardando…';
         const hecho = [];
         try {
           if (nuevos.length) {
-            let creados = 0, existentes = 0; const fudoOk = [], fudoMal = [];
+            let creados = 0, existentes = 0;
             for (const l of nuevos) {
               const r = await api('/api/productos/rapido', { method: 'POST', body: { nombre: l.nNombre, tipo: l.nTipo, unidad: l.nUnidad, descripcion: (l.descripcion || '').trim() || null, almacen_id: alm, gestion_stock: l.nTipo === 'INGREDIENTE' || okStock(l),
-                ...(fudoMarcado(l) ? { precio: l.precio, fudo: Object.fromEntries(Object.entries(l.fudo).filter(([, v]) => v).map(([k]) => [k, { categoria_id: l.cat[k] }])) } : {}) } });
-              if (r.fudo) for (const [k, f] of Object.entries(r.fudo)) (f.ok ? fudoOk : fudoMal).push(`${l.nNombre} → ${k === 'bar' ? 'BAR' : 'GALPON'}${f.ok ? ` (ID ${f.id})` : `: ${f.error}`}`);
+                ...(l.nTipo === 'PRODUCTO' && l.precio > 0 ? { precio: l.precio } : {}) } });
               l.crear = false; l.producto_id = r.id; l.candidatos.unshift({ id: r.id, nombre: l.nNombre, unidad: l.nUnidad, tipo: l.nTipo, stock: 0, gestion_stock: true });
               if (r.existente) existentes++; else creados++;
               if (okStock(l)) porId.set(r.id, (porId.get(r.id) || 0) + Number(l.cantidad));
             }
-            hecho.push(`➕ ${creados ? `Se ${creados === 1 ? 'creó 1 producto nuevo' : `crearon ${creados} productos nuevos`}` : ''}${existentes ? `${creados ? ' y ' : ''}${existentes} ya existía${existentes === 1 ? '' : 'n'} con ese nombre (se usó el existente)` : ''}. Los encontrás en <a href="#/productos">Productos</a>.`
-              + (fudoOk.length ? `<br>🔄 Creado${fudoOk.length === 1 ? '' : 's'} en Fudo: ${fudoOk.map(esc).join(' · ')}` : '')
-              + (fudoMal.length ? `<br><b class="bad">⚠ No se pudo crear en Fudo:</b> ${fudoMal.map(esc).join(' · ')}<br><span class="muted">El producto quedó en la app; en Fudo se puede dar de alta a mano y la sincronización no lo vincula sola (se puede fusionar desde Productos).</span>` : ''));
+            hecho.push(`➕ ${creados ? `Se ${creados === 1 ? 'creó 1 producto nuevo' : `crearon ${creados} productos nuevos`}` : ''}${existentes ? `${creados ? ' y ' : ''}${existentes} ya existía${existentes === 1 ? '' : 'n'} con ese nombre (se usó el existente)` : ''}. Los encontrás en <a href="#/productos">Productos</a>.`);
           }
           if (porId.size) {
             const body = { tipo: op, items: [...porId].map(([producto_id, cantidad]) => ({ producto_id, cantidad })), observacion: $('#st-obs').value, referencia: 'Desde texto' };
@@ -1561,10 +1537,8 @@
           if (descs.size) {
             const r = await api('/api/productos/descripciones', { method: 'POST', body: { items: [...descs].map(([producto_id, descripcion]) => ({ producto_id, descripcion })) } });
             const res = r.resultados || [];
-            const mal = res.filter((x) => x.error || (x.fudo && Object.values(x.fudo).some((f) => !f.ok)));
-            const enFudo = res.filter((x) => x.cambiada && x.fudo && Object.keys(x.fudo).length && Object.values(x.fudo).every((f) => f.ok)).length;
-            hecho.push(`📝 Se ${res.filter((x) => x.cambiada).length === 1 ? 'actualizó 1 descripción' : `actualizaron ${res.filter((x) => x.cambiada).length} descripciones`}${enFudo ? ` (${enFudo} publicadas en Fudo)` : ''}.`
-              + (mal.length ? `<br><b class="bad">⚠ ${mal.length} sin publicar en Fudo:</b> ${mal.map((x) => `${esc(x.nombre || '#' + x.id)} — ${esc(x.error || Object.entries(x.fudo).filter(([, f]) => !f.ok).map(([k, f]) => `${k === 'bar' ? 'BAR' : 'GALPON'}: ${f.error}`).join(' · '))}`).join('<br>')}<br><span class="muted">Se reintenta solo en cada sincronización.</span>` : ''));
+            const mal = res.filter((x) => x.error);
+            hecho.push(`📝 Se ${res.filter((x) => x.cambiada).length === 1 ? 'actualizó 1 descripción' : `actualizaron ${res.filter((x) => x.cambiada).length} descripciones`}.${mal.length ? `<br><b class="bad">⚠ ${mal.length} sin guardar:</b> ${mal.map((x) => `${esc(x.nombre || '#' + x.id)} — ${esc(x.error)}`).join('<br>')}` : ''}`);
           }
           toast('Listo');
           L = []; $('#st-txt').value = ''; recordar();
@@ -1592,7 +1566,6 @@
           if (!x.producto_id && puede('productos') && x.nNombre) { x.crear = true; if (l.nuevo.cantidad != null) x.cantidad = l.nuevo.cantidad; }
           return x;
         });
-        if (L.some((l) => l.crear && l.nTipo === 'PRODUCTO')) { await cargarFudo(); L.forEach((l) => { if (l.crear && l.nTipo === 'PRODUCTO' && !l.fudo) l.fudo = fudoPorDefecto(); }); }
         pintar(); $('#st-res').scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) { toast(err.message, true); }
       b.disabled = false; b.textContent = '🔎 Buscar productos';
@@ -1602,11 +1575,6 @@
 
 
 
-  // ---------- Consumos desde ventas de Fudo ----------
-  const aInputLocal = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
-  const CF_EST = { BORRADOR: 'Borrador', CONFIRMADA: 'Confirmada', ANULADA: 'Anulada' };
-
-  // Eliminar (solo ADMIN): si ya cambió el stock, permite revertirlo
   function modalEliminar({ titulo, detalle, aplicado, que, url, alTerminar }) {
     const m = modal(`<h2>🗑 Eliminar ${esc(titulo)}</h2><p>${detalle}</p>
       ${aplicado ? `<div class="f mt elim-op"><label>Este ${esc(que)} ya cambió el stock. ¿Qué hacemos con el stock?</label>
@@ -1624,161 +1592,6 @@
       } catch (err) { toast(err.message, true); }
     };
   }
-
-  VIEWS['consumos-fudo'] = async (main) => {
-    const d = await api('/api/consumos-fudo');
-    const puedeImp = puede('consumir');
-    const ctas = d.cuentas && d.cuentas.length ? d.cuentas : [{ id: 'galpon', nombre: 'VINILO GALPON' }];
-    let cta = (() => { try { return localStorage.getItem('vinilo_cf_cuenta') || 'galpon'; } catch (_) { return 'galpon'; } })();
-    if (!ctas.some((c) => c.id === cta)) cta = ctas[0].id;
-    const ult = (d.ultimos || {})[cta] || (cta === 'galpon' ? d.ultimo : null);
-    const nomCta = (id) => (ctas.find((c) => c.id === id) || { nombre: id }).nombre;
-    const ahora = new Date(); ahora.setSeconds(0, 0);
-    const desdeDef = ult ? new Date(ult.hasta) : (() => { const x = new Date(); x.setDate(x.getDate() - 1); x.setHours(6, 0, 0, 0); return x; })();
-    main.innerHTML = `
-      <h1>Consumos desde Fudo</h1>
-      <p class="sub">Trae las unidades vendidas en Fudo en un período y las deja en <b>borrador</b> para elegir el almacén, revisar y confirmar. Al confirmar se registra un <b>Consumo</b> y se descuenta el stock.</p>
-      ${!d.configurado ? '<div class="card" style="background:#faf8f5">🔌 La integración con Fudo no está configurada (FUDO_API_KEY / FUDO_API_SECRET en Render).</div>' : ''}
-      ${puedeImp && d.configurado ? `<div class="card">
-        <h2>Importar ventas</h2>
-        ${ctas.length > 1 ? `<div class="bv-opc cf-ctas" style="margin:-4px 0 12px">${ctas.map((c) => `<button type="button" data-cta="${c.id}" class="${c.id === cta ? 'on' : ''}">${esc(c.nombre)}</button>`).join('')}</div>` : ''}
-        <p class="stock-hint" style="margin:-6px 0 12px">${ult ? `Último período importado: <b>${fmtFecha(ult.desde)} → ${fmtFecha(ult.hasta)}</b> (#${ult.id}, ${CF_EST[ult.estado].toLowerCase()}). Para no superponer, el nuevo período empieza ahí.` : 'Todavía no se importó ningún período.'}</p>
-        <div class="row">
-          <div class="f"><label>Desde</label><input type="datetime-local" id="cf-desde" value="${aInputLocal(desdeDef)}"></div>
-          <div class="f"><label>Hasta</label><input type="datetime-local" id="cf-hasta" value="${aInputLocal(ahora)}"></div>
-          <div><button class="btn" id="cf-imp">Importar</button></div>
-        </div>
-        <div class="row mt" style="gap:8px">
-          <span class="stock-hint">Atajos:</span>
-          ${ult ? '<button class="btn ghost sm" data-pre="ult">Desde el último hasta ahora</button>' : ''}
-          <button class="btn ghost sm" data-pre="jornada">Jornada de ayer (06:00 a 06:00)</button>
-          <button class="btn ghost sm" data-pre="semana">Últimos 7 días</button>
-        </div>
-      </div>` : ''}
-      <h2 class="mt">Importaciones</h2>
-      ${d.importaciones.length ? `<div class="tbl-wrap"><table><thead><tr><th>#</th>${ctas.length > 1 ? '<th>Sucursal</th>' : ''}<th>Período</th><th>Estado</th><th>Almacén</th><th class="num">Productos</th><th class="num">Unidades</th><th class="num">Sin vincular</th><th>Importó</th><th></th></tr></thead><tbody>
-        ${d.importaciones.map((i) => `<tr class="${i.estado === 'ANULADA' ? 'inactive' : ''}"><td><b>#${i.id}</b></td>${ctas.length > 1 ? `<td><span class="badge suc-chip ${i.cuenta === 'bar' ? 'bar' : 'gal'}">${esc(nomCta(i.cuenta).replace(/^VINILO\s*/i, ''))}</span></td>` : ''}<td>${fmtFecha(i.desde)} → ${fmtFecha(i.hasta)}</td>
-          <td><span class="badge cf-${i.estado}">${CF_EST[i.estado]}</span></td><td>${esc(i.almacen || (i.estado === 'BORRADOR' ? '— a definir —' : ''))}</td>
-          <td class="num">${i.lineas}</td><td class="num">${fmtN(i.unidades)}</td><td class="num ${i.sin_vincular ? 'stock-hint bad' : ''}">${i.sin_vincular || ''}</td>
-          <td>${esc(i.creado_por)}</td><td class="num nowrap"><button class="btn ghost sm" data-ver="${i.id}">${i.estado === 'BORRADOR' && puedeImp ? 'Revisar' : 'Ver'}</button>${S.user.rol === 'ADMIN' ? `<button class="btn ghost sm el-x" data-elcf="${i.id}" title="Eliminar importación">🗑</button>` : ''}</td></tr>`).join('')}
-        </tbody></table></div>` : '<div class="card empty">Todavía no hay importaciones.</div>'}`;
-    $$('[data-ver]').forEach((b) => b.addEventListener('click', () => verConsumoFudo(Number(b.dataset.ver))));
-    $$('.cf-ctas [data-cta]').forEach((b) => (b.onclick = () => { try { localStorage.setItem('vinilo_cf_cuenta', b.dataset.cta); } catch (_) { /* nada */ } router(); }));
-    $$('[data-elcf]').forEach((b) => (b.onclick = () => { const i = d.importaciones.find((x) => x.id == b.dataset.elcf);
-      modalEliminar({ titulo: `la importación #${i.id}`, que: 'consumo', aplicado: i.estado === 'CONFIRMADA', url: '/api/consumos-fudo/' + i.id, alTerminar: () => router(),
-        detalle: `Ventas de Fudo del ${fmtFecha(i.desde)} al ${fmtFecha(i.hasta)} · ${CF_EST[i.estado]}${i.almacen ? ' en ' + esc(i.almacen) : ''} · ${i.lineas} productos, ${fmtN(i.unidades)} unidades. Al eliminarla, ese período se puede volver a importar.` }); }));
-    $$('[data-pre]').forEach((b) => b.addEventListener('click', () => {
-      const h = new Date(); h.setSeconds(0, 0);
-      let de = new Date(h);
-      if (b.dataset.pre === 'ult') de = new Date(ult.hasta);
-      if (b.dataset.pre === 'jornada') { de.setDate(de.getDate() - 1); de.setHours(6, 0, 0, 0); h.setTime(de.getTime() + 24 * 3600 * 1000); }
-      if (b.dataset.pre === 'semana') de.setDate(de.getDate() - 7);
-      $('#cf-desde').value = aInputLocal(de); $('#cf-hasta').value = aInputLocal(h);
-    }));
-    if ($('#cf-imp')) $('#cf-imp').onclick = async () => {
-      const desde = $('#cf-desde').value, hasta = $('#cf-hasta').value;
-      if (!desde || !hasta) return toast('Completá desde y hasta', true);
-      const btn = $('#cf-imp'); btn.disabled = true; btn.textContent = 'Leyendo ventas de Fudo…';
-      try {
-        const r = await api('/api/consumos-fudo/importar', { method: 'POST', body: { cuenta: cta, desde: new Date(desde).toISOString(), hasta: new Date(hasta).toISOString() } });
-        toast(`Importación #${r.id}: ${r.productos} productos vendidos${r.sin_vincular ? ` (${r.sin_vincular} sin vincular)` : ''}`);
-        await router(); actualizarPill();
-        verConsumoFudo(r.id);
-      } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = 'Importar'; }
-    };
-  };
-
-  async function verConsumoFudo(id) {
-    let imp;
-    try { imp = await api('/api/consumos-fudo/' + id); } catch (err) { return toast(err.message, true); }
-    const editable = imp.estado === 'BORRADOR' && puede('consumir');
-    const lineas = imp.items.map((i) => ({ ...i }));
-    const cats = [...new Set(lineas.filter((l) => l.producto_id).map((l) => l.categoria || 'Sin categoría'))].sort();
-    const m = modal(`
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Consumo desde Fudo #${imp.id}</h2><span class="badge cf-${imp.estado}">${CF_EST[imp.estado]}</span></div>
-      <p class="muted" style="margin-top:8px">Ventas del <b>${fmtFecha(imp.desde)}</b> al <b>${fmtFecha(imp.hasta)}</b> · ${fmtN(imp.items_leidos)} ítems leídos${imp.items_cancelados ? `, ${imp.items_cancelados} cancelados descartados` : ''}<br>
-        Importó ${esc(imp.creado_por_nombre)} ${fmtFecha(imp.creado_en)}${imp.confirmado_en ? ` · Confirmó ${esc(imp.confirmado_por_nombre)} ${fmtFecha(imp.confirmado_en)} · Movimiento #${imp.movimiento_id}` : ''}</p>
-      <div class="row">
-        <div class="f"><label>Almacén donde se consumió *</label><select id="cf-alm" ${editable ? '' : 'disabled'}>${optAlmacenes(imp.almacen_id || '', { vacio: 'Seleccionar…' })}</select></div>
-        ${editable ? `<div class="f"><label>Excluir una categoría completa</label><div style="display:flex;gap:6px"><select id="cf-cat"><option value="">Elegir…</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select><button class="btn sec sm" id="cf-excl" type="button">Excluir</button></div></div>` : ''}
-      </div>
-      <p class="stock-hint" id="cf-res" style="margin:12px 0 6px"></p>
-      ${lineas.some((l) => l.usuario_id) ? `<div class="bv-opc cf-ctas" id="cf-vista" style="margin:4px 0 8px">
-        <button type="button" data-v="ventas" class="on">Ventas (${lineas.filter((l) => !l.usuario_id).length})</button>
-        <button type="button" data-v="personal">🧾 Consumo del personal (${lineas.filter((l) => l.usuario_id).length})</button>
-        <button type="button" data-v="todo">Todo</button></div>` : ''}
-      <div class="tbl-wrap" style="max-height:48vh;overflow:auto"><table><thead><tr><th>${editable ? '<input type="checkbox" id="cf-all" title="Todos">' : ''}</th><th>Producto</th><th>Categoría</th><th class="num">Vendido</th><th class="num">A consumir</th><th class="num">Stock en almacén</th><th></th></tr></thead><tbody id="cf-body"></tbody></table></div>
-      ${editable ? `<label class="check mt"><input type="checkbox" id="cf-lim"> Si falta stock, consumir solo lo disponible (la diferencia queda anotada en el movimiento)</label>` : ''}
-      <div class="f mt"><label>Observaciones</label><input id="cf-obs" maxlength="600" value="${esc(imp.observacion || '')}" ${editable ? '' : 'disabled'}></div>
-      <div class="form-actions"><button class="btn sec" data-close>Cerrar</button>
-        ${editable ? '<button class="btn danger" id="cf-anular">Anular</button><button class="btn sec" id="cf-save">Guardar borrador</button><button class="btn ok" id="cf-conf">Confirmar consumo</button>' : ''}</div>`, { wide: true });
-    const almSel = () => Number($('#cf-alm', m).value) || null;
-    let vista = 'ventas';
-    if ($('#cf-vista', m)) $$('#cf-vista [data-v]', m).forEach((b) => (b.onclick = () => { vista = b.dataset.v; $$('#cf-vista [data-v]', m).forEach((x) => x.classList.toggle('on', x === b)); pintar(); }));
-    const pintar = () => {
-      const a = almSel();
-      let unidades = 0, faltan = 0, incl = 0;
-      // Totales sobre todas las líneas; la tabla muestra la opción elegida (ventas / consumo del personal / todo)
-      lineas.forEach((l) => { const vinc = !!l.producto_id && l.gestion_stock !== false; const disp = a && vinc ? (l.stock[a] || 0) : null;
-        if (vinc && l.incluir) { unidades += l.cantidad; incl++; if (disp !== null && l.cantidad > disp) faltan++; } });
-      const hayPers = lineas.some((l) => l.usuario_id);
-      let empPrev = null;
-      $('#cf-body', m).innerHTML = lineas.map((l, i) => {
-        if (hayPers && ((vista === 'ventas' && l.usuario_id) || (vista === 'personal' && !l.usuario_id))) return '';
-        let cab = '';
-        if (l.usuario_id && l.usuario_id !== empPrev) { empPrev = l.usuario_id; const n = lineas.filter((x) => x.usuario_id === l.usuario_id).reduce((t, x) => t + x.cantidad_vendida, 0);
-          cab = `<tr><td colspan="7" style="background:#f3efe8"><b>🧾 Consumo del personal · ${esc(l.empleado || 'Empleado')}</b> <span class="muted">· ${fmtN(n)} unidades</span></td></tr>`; }
-        return cab + linea(l, i, a);
-      }).join('') || '<tr><td colspan="7" class="muted">Sin líneas en esta opción.</td></tr>';
-      const nSinG = lineas.filter((l) => l.producto_id && l.gestion_stock === false).length;
-      const nPers = new Set(lineas.filter((l) => l.usuario_id).map((l) => l.usuario_id)).size;
-      $('#cf-res', m).innerHTML = `${incl} productos incluidos${nSinG ? ` · ${nSinG} sin gestión de stock (no se consumen)` : ''} · <b>${fmtN(unidades)} unidades</b> a consumir${nPers ? ` (incluye consumo de ${nPers} ${nPers === 1 ? 'empleado' : 'empleados'})` : ''}${a ? '' : ' · <b class="bad">elegí el almacén</b>'}${faltan ? ` · <b class="bad">${faltan} con stock insuficiente</b>` : ''}${lineas.some((l) => !l.producto_id) ? ` · ${lineas.filter((l) => !l.producto_id).length} productos de Fudo no están en la app (sincronizá productos)` : ''}`;
-      $$('[data-inc]', m).forEach((c) => c.addEventListener('change', () => { lineas[c.dataset.inc].incluir = c.checked; pintar(); }));
-      $$('[data-cant]', m).forEach((c) => c.addEventListener('change', () => { lineas[c.dataset.cant].cantidad = Math.max(0, parseInt(c.value, 10) || 0); pintar(); }));
-    };
-    const linea = (l, i, a) => {{
-        const vinc = !!l.producto_id && l.gestion_stock !== false;
-        const sinGestion = !!l.producto_id && l.gestion_stock === false;
-        const disp = a && vinc ? (l.stock[a] || 0) : null;
-        const falta = vinc && l.incluir && disp !== null && l.cantidad > disp;
-        return `<tr class="${!vinc || !l.incluir ? 'inactive' : ''}">
-          <td>${editable && vinc ? `<input type="checkbox" data-inc="${i}" ${l.incluir ? 'checked' : ''}>` : ''}</td>
-          <td>${vinc ? `<span class="code">${esc(l.codigo)}</span> ${esc(l.nombre)} ${badgesAlerta(l)}` : sinGestion ? `<span class="code">${esc(l.codigo)}</span> ${esc(l.nombre)} <span class="badge b-CANCELADO" title="El producto no tiene gestión de stock">Sin gestión de stock</span>` : `${esc(l.nombre_fudo)} <span class="badge b-RECHAZADO" title="Producto de Fudo ${esc(l.fudo_product_id)} que no está en la app">No está en la app</span>`}</td>
-          <td class="muted">${esc(l.categoria || '')}</td><td class="num">${fmtN(l.cantidad_vendida)}</td>
-          <td class="num">${editable && vinc ? `<input type="number" min="0" step="1" data-cant="${i}" value="${l.cantidad}" style="width:90px;text-align:right">` : fmtN(vinc && l.incluir ? l.cantidad : 0)}</td>
-          <td class="num">${disp === null ? '—' : fmtN(disp)}</td><td>${falta ? `<span class="badge b-PENDIENTE">Faltan ${fmtN(l.cantidad - disp)}</span>` : ''}</td></tr>`;
-    }};
-    $('#cf-alm', m).addEventListener('change', pintar);
-    if (editable) {
-      const operables = () => lineas.filter((l) => l.producto_id && l.gestion_stock !== false);
-      $('#cf-all', m).checked = operables().every((l) => l.incluir);
-      $('#cf-all', m).addEventListener('change', (e) => { operables().forEach((l) => { l.incluir = e.target.checked; }); pintar(); });
-      $('#cf-excl', m).onclick = () => {
-        const c = $('#cf-cat', m).value; if (!c) return;
-        operables().forEach((l) => { if ((l.categoria || 'Sin categoría') === c) l.incluir = false; }); pintar();
-      };
-      const guardar = () => api('/api/consumos-fudo/' + id, { method: 'PUT', body: {
-        almacen_id: almSel(), observacion: $('#cf-obs', m).value, items: operables().map((l) => ({ id: l.id, cantidad: l.cantidad, incluir: l.incluir })) } });
-      $('#cf-save', m).onclick = async () => { try { await guardar(); toast('Borrador guardado'); closeModal(); router(); } catch (err) { toast(err.message, true); } };
-      $('#cf-anular', m).onclick = async () => {
-        if (!confirm('¿Anular esta importación? El período queda libre para volver a importarlo.')) return;
-        try { await api(`/api/consumos-fudo/${id}/anular`, { method: 'POST' }); toast('Importación anulada'); closeModal(); router(); actualizarPill(); } catch (err) { toast(err.message, true); }
-      };
-      $('#cf-conf', m).onclick = async () => {
-        if (!almSel()) return toast('Elegí el almacén donde se consumió', true);
-        const nombre = S.almacenes.find((a) => a.id === almSel()).nombre;
-        if (!confirm(`Se descontarán del stock de ${nombre} las cantidades incluidas. ¿Confirmar?`)) return;
-        try {
-          await guardar();
-          const r = await api(`/api/consumos-fudo/${id}/confirmar`, { method: 'POST', body: { almacen_id: almSel(), limitar_a_stock: $('#cf-lim', m).checked } });
-          toast(`Consumo registrado (movimiento #${r.movimiento_id})${r.faltantes.length ? ` · ${r.faltantes.length} productos sin stock suficiente` : ''}`);
-          closeModal(); router(); actualizarPill();
-        } catch (err) { toast(err.message, true); }
-      };
-    }
-    pintar();
-  }
-
 
   // ---------- Receta (insumos por tanda) ----------
   async function editarReceta(prod, productos, nuevo = false) {
@@ -2373,7 +2186,7 @@
     } catch (_) { /* sin datos */ }
   }
 
-  // ---------- Tablero en vivo (Fudo) ----------
+  // ---------- Tablero en vivo ----------
   const pesos = (n) => '$ ' + Math.round(n || 0).toLocaleString('es-AR');
   const pesosK = (n) => (Math.abs(n) >= 1e6 ? '$ ' + (n / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : Math.abs(n) >= 1e3 ? '$ ' + Math.round(n / 1e3).toLocaleString('es-AR') + ' k' : pesos(n));
   const horaAR = (iso) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
@@ -2438,10 +2251,10 @@
 
   VIEWS.tablero = async (main) => {
     clearInterval(VIEWS.tablero._t);
-    main.innerHTML = `<div class="tb-head"><div><h1>Tablero en vivo</h1><p class="sub" id="tb-sub">Cargando datos de Fudo…</p></div>
+    main.innerHTML = `<div class="tb-head"><div><h1>Tablero en vivo</h1><p class="sub" id="tb-sub">Cargando…</p></div>
       <div class="tb-acc"><span class="tb-live" id="tb-live"><i></i>En vivo</span><button class="btn ghost sm" id="tb-ref">🔄 Actualizar</button><button class="btn sec sm" id="tb-tv">📺 Modo TV</button></div></div>
       <div class="tb-tabs" id="tb-tabs" hidden></div>
-      <div id="tb-body"><div class="card empty">Leyendo mesas y ventas de Fudo…</div></div>`;
+      <div id="tb-body"><div class="card empty">Leyendo mesas y ventas…</div></div>`;
     let comp = null, compT = 0, ultimo = null, cuentas = [];
     let cuenta = (() => { try { return localStorage.getItem('vinilo_tb_cuenta') || ''; } catch (_) { return ''; } })();
     try { cuentas = await api('/api/tablero/cuentas'); } catch (_) { cuentas = []; }
@@ -2449,18 +2262,18 @@
     const pintarTabs = () => { const t = $('#tb-tabs'); t.hidden = cuentas.length < 2;
       t.innerHTML = cuentas.map((c) => `<button class="${c.id === cuenta ? 'on' : ''}" data-c="${esc(c.id)}">${esc(c.nombre)}</button>`).join('');
       t.querySelectorAll('button').forEach((b) => (b.onclick = () => { if (b.dataset.c === cuenta) return; cuenta = b.dataset.c; try { localStorage.setItem('vinilo_tb_cuenta', cuenta); } catch (_) { /* sin storage */ }
-        comp = null; compT = 0; ultimo = null; pintarTabs(); $('#tb-body').innerHTML = '<div class="card empty">Leyendo mesas y ventas de Fudo…</div>'; cargar(); })); };
+        comp = null; compT = 0; ultimo = null; pintarTabs(); $('#tb-body').innerHTML = '<div class="card empty">Leyendo mesas y ventas…</div>'; cargar(); })); };
     pintarTabs();
     const qc = () => (cuenta ? 'cuenta=' + encodeURIComponent(cuenta) : '');
     const pintar = (d) => {
       const k = d.kpi, pct = k.mesas_total ? Math.round((k.mesas_ocupadas / k.mesas_total) * 100) : 0;
       const ventasHoy = k.ventas_cerradas + k.ventas_abiertas;
       const dif = comp && comp.ventas_a_esta_hora ? Math.round(((ventasHoy - comp.ventas_a_esta_hora) / comp.ventas_a_esta_hora) * 100) : null;
-      $('#tb-sub').innerHTML = `${d.sucursal ? `<b>${esc(d.sucursal)}</b> · ` : ''}Jornada del ${new Date(d.jornada + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })} · datos de Fudo${d.desactualizado ? ' · <b style="color:var(--accent)">sin conexión con Fudo, últimos datos</b>' : ''}`;
+      $('#tb-sub').innerHTML = `${d.sucursal ? `<b>${esc(d.sucursal)}</b> · ` : ''}Jornada del ${new Date(d.jornada + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}`;
       $('#tb-body').innerHTML = `
         <div class="tb-kpis">
           <div class="tb-kpi"><span>Mesas ocupadas</span><b>${k.mesas_ocupadas}<small> / ${k.mesas_total}</small></b><div class="tb-meter"><i style="width:${pct}%"></i></div><small>${pct}% del salón</small></div>
-          <div class="tb-kpi"><span>Comensales ahora</span><b>${d.personas_informadas ? k.comensales : '—'}</b><small>${k.pico_comensales ? `pico ${k.pico_comensales} a las ${horaAR(k.pico_hora)}` : d.personas_informadas ? 'sin pico todavía' : 'Fudo no informa personas'}</small></div>
+          <div class="tb-kpi"><span>Comensales ahora</span><b>${d.personas_informadas ? k.comensales : '—'}</b><small>${k.pico_comensales ? `pico ${k.pico_comensales} a las ${horaAR(k.pico_hora)}` : d.personas_informadas ? 'sin pico todavía' : 'sin comensales cargados'}</small></div>
           <div class="tb-kpi"><span>Ventas de la jornada</span><b>${pesosK(ventasHoy)}</b><small>${pesos(k.ventas_cerradas)} cobrado · ${pesos(k.ventas_abiertas)} en mesas</small>
             ${dif !== null ? `<em class="${dif >= 0 ? 'up' : 'down'}">${dif >= 0 ? '▲' : '▼'} ${Math.abs(dif)}% vs. ${diaSem(comp.fecha).toLowerCase()} pasado a esta hora</em>` : ''}</div>
           <div class="tb-kpi"><span>Ticket promedio</span><b>${pesosK(k.ticket_promedio)}</b><small>${k.tickets_cerrados} cerrados · ${k.tickets_abiertos} abiertos</small></div>
@@ -2582,11 +2395,11 @@
     main.innerHTML = `<div class="bv">
       <div class="bv-top"><div class="bv-marca"><img class="bv-logo-img" src="/vinilo-club-blanco.png" alt="Vinilo Bar Club"><div><h1 id="bv-tit">Bolsa de tragos</h1><p id="bv-sub">Abriendo el mercado…</p></div></div>
         <div class="bv-acc"><span class="bv-reloj" id="bv-reloj"></span>${puede('juegosCrash') ? '<button class="bv-btn bv-crash-btn" id="bv-crash">💥 Crash</button>' : ''}<button class="bv-btn" id="bv-demo">🎬 Demo</button>${S.user.rol === 'ADMIN' ? '<button class="bv-btn" id="bv-conf">⚙️ Productos</button>' : ''}<button class="bv-btn" id="bv-tv">📺 Modo TV</button></div></div>
-      <div class="bv-demo-bar" id="bv-demobar" hidden>🎬 <b>MODO DEMO</b> · ventas simuladas sobre los productos y precios reales de Fudo · <a href="#" id="bv-demo-salir">volver a las ventas reales</a></div>
+      <div class="bv-demo-bar" id="bv-demobar" hidden>🎬 <b>MODO DEMO</b> · ventas simuladas sobre los productos y precios reales · <a href="#" id="bv-demo-salir">volver a las ventas reales</a></div>
       <div class="bv-sel"><div class="bv-merc" id="bv-merc"></div><div class="bv-tabs" id="bv-tabs" hidden></div></div>
       <div class="bv-crash-bar" id="bv-crashbar" hidden></div>
       <div class="bv-cinta"><div class="bv-cinta-in" id="bv-cinta"></div></div>
-      <div id="bv-body"><div class="bv-vacio">Leyendo las ventas de Fudo…</div></div></div>`;
+      <div id="bv-body"><div class="bv-vacio">Leyendo las ventas…</div></div></div>`;
     let cuentas = [], cuenta = (() => { try { return localStorage.getItem('vinilo_bv_cuenta') || ''; } catch (_) { return ''; } })(), previo = new Map();
     let mercado = (() => { try { return localStorage.getItem('vinilo_bv_mercado') || 'tragos'; } catch (_) { return 'tragos'; } })();
     let vistos = null, crashVisto = null, crashAct = null, cola = [];
@@ -2629,7 +2442,7 @@
       $('#bv-cinta').innerHTML = items + items;
       $('#bv-cinta').style.animationDuration = Math.max(25, enCinta.length * 4) + 's';
       if (!d.abierto) {
-        $('#bv-body').innerHTML = `<div class="bv-cerrado"><div class="bv-campana">🔔</div><h2>El mercado todavía no abrió</h2><p>La rueda empieza con ${pz ? 'la primera pizza vendida' : 'el primer trago vendido'} en Fudo (o a las 18 h). Estos son los precios de apertura:</p>
+        $('#bv-body').innerHTML = `<div class="bv-cerrado"><div class="bv-campana">🔔</div><h2>El mercado todavía no abrió</h2><p>La rueda empieza con ${pz ? 'la primera pizza vendida' : 'el primer trago vendido'} (o a las 18 h). Estos son los precios de apertura:</p>
           <div class="bv-grid">${ts.slice(0, 24).map((t) => `<div class="bv-tile eq"><div class="bv-tn">${esc(t.nombre)}</div><div class="bv-tp">${pesos(t.precio)}</div><div class="bv-tv">■ 0,0%</div></div>`).join('')}</div></div>`;
         return;
       }
@@ -2653,7 +2466,7 @@
             <div class="bv-tv">${flecha(t.var_dia)} ${pctTxt(t.var_dia)}</div>${sparkBolsa(t.serie, t.var_dia >= 0)}
             <div class="bv-tf"><span>Vol. ${t.vendidos}</span><span>máx ${pesosK(t.maximo)}</span><span>mín ${pesosK(t.minimo)}</span></div></div>`; }).join('')}</div>
         ${quietos.length ? `<div class="bv-quietos"><h3>Sin operar hoy <small>${quietos.length} ${unidad}</small></h3><div>${quietos.map((t) => `<span class="${clsVar(t.var_dia)}">${esc(t.nombre)} <b>${pesos(t.precio)}</b> <i>${flecha(t.var_dia)} ${pctTxt(t.var_dia)}</i></span>`).join('')}</div></div>` : ''}
-        <p class="bv-nota">Juego de pantalla: cada ${pz ? 'pizza' : 'trago'} sube cuando se pide y baja cuando no sale, y siempre tiende a volver a su precio de carta. Los precios de Fudo no cambian.</p>`;
+        <p class="bv-nota">Juego de pantalla: cada ${pz ? 'pizza' : 'trago'} sube cuando se pide y baja cuando no sale, y siempre tiende a volver a su precio de carta. Los precios de la carta no cambian.</p>`;
       const g = $('#bv-idxg');
       if (g) { const pts = ix.serie.map((p) => ({ x: new Date(p.t).getTime(), y: p.v })); const mn = Math.min(...pts.map((p) => p.y), 1000), mx = Math.max(...pts.map((p) => p.y), 1000);
         graficoLinea(g, { series: [{ nombre: 'Índice', color: ix.var_dia >= 0 ? '#22c55e' : '#ef4444', puntos: pts, area: true }], formato: (v) => v.toLocaleString('es-AR', { maximumFractionDigits: 1 }), alto: 150, yMin: Math.floor((mn - 10) / 10) * 10, yMax: Math.ceil((mx + 10) / 10) * 10 }); }
@@ -2669,8 +2482,8 @@
       try { if (document.body.classList.contains('tv')) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); else document.fullscreenElement && document.exitFullscreen(); } catch (_) { /* sin pantalla completa */ } };
     if ($('#bv-conf')) $('#bv-conf').onclick = async () => {
       const lista = await api('/api/bolsa/config' + qs()); const nm = mercado === 'pizzas' ? 'Pizzas' : 'Tragos';
-      const m = modal(`<h2>${nm} de la bolsa</h2><p class="stock-hint">Son los productos de Fudo de la categoría <b>${nm}</b>. Destildá los que no querés mostrar en la pantalla${mercado === 'pizzas' ? ' (por ejemplo, porciones)' : ' (por ejemplo, "fuera de carta" o medidas)'}.</p>
-        <input id="bc-q" placeholder="Buscar…" style="margin-bottom:8px"><div class="chk-grupo chk-lista" id="bc-l" style="max-height:50vh">${lista.map((p) => `<label class="check" data-n="${esc(p.nombre.toLowerCase())}"><input type="checkbox" value="${esc(p.id)}" ${p.oculto ? '' : 'checked'}> ${esc(p.nombre)} <span class="muted">· ${pesos(p.base)}${p.activo ? '' : ' · inactivo en Fudo'}</span></label>`).join('')}</div>
+      const m = modal(`<h2>${nm} de la bolsa</h2><p class="stock-hint">Son los productos de la categoría <b>${nm}</b>. Destildá los que no querés mostrar en la pantalla${mercado === 'pizzas' ? ' (por ejemplo, porciones)' : ' (por ejemplo, "fuera de carta" o medidas)'}.</p>
+        <input id="bc-q" placeholder="Buscar…" style="margin-bottom:8px"><div class="chk-grupo chk-lista" id="bc-l" style="max-height:50vh">${lista.map((p) => `<label class="check" data-n="${esc(p.nombre.toLowerCase())}"><input type="checkbox" value="${esc(p.id)}" ${p.oculto ? '' : 'checked'}> ${esc(p.nombre)} <span class="muted">· ${pesos(p.base)}${p.activo ? '' : ' · inactivo'}</span></label>`).join('')}</div>
         <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="bc-ok">Guardar</button></div>`);
       $('#bc-q', m).oninput = (e) => { const q = e.target.value.toLowerCase(); m.querySelectorAll('#bc-l label').forEach((l) => (l.style.display = l.dataset.n.includes(q) ? '' : 'none')); };
       $('#bc-ok', m).onclick = async () => { const ocultos = [...m.querySelectorAll('#bc-l input')].filter((i) => !i.checked).map((i) => i.value);
@@ -2680,7 +2493,7 @@
     $('#bv-demo').onclick = () => cambiarDemo(); $('#bv-demo-salir').onclick = cambiarDemo;
     if ($('#bv-crash')) $('#bv-crash').onclick = async () => {
       if (crashAct && new Date(crashAct.hasta) > new Date()) { try { await api('/api/bolsa/crash' + qs(), { method: 'DELETE' }); crashAct = null; toast('Crash terminado: los precios se recuperan en 10 minutos'); cargar(); } catch (err) { toast(err.message, true); } return; }
-      const m = modal(`<h2>💥 Lanzar un CRASH</h2><p>Todos los precios de la bolsa de esta sucursal (tragos y pizzas) se desploman durante unos minutos. Al terminar se recuperan de a poco en 10 minutos. Los precios de Fudo no cambian.</p>
+      const m = modal(`<h2>💥 Lanzar un CRASH</h2><p>Todos los precios de la bolsa de esta sucursal (tragos y pizzas) se desploman durante unos minutos. Al terminar se recuperan de a poco en 10 minutos. Los precios de la carta no cambian.</p>
         <div class="f"><label>Cuánto bajan</label><div class="bv-opc" id="cr-caida">${[20, 30, 40, 50].map((v) => `<button type="button" data-v="${v}" class="${v === 30 ? 'on' : ''}">−${v}%</button>`).join('')}</div></div>
         <div class="f mt"><label>Durante</label><div class="bv-opc" id="cr-min">${[5, 10, 15, 20, 30].map((v) => `<button type="button" data-v="${v}" class="${v === 10 ? 'on' : ''}">${v} min</button>`).join('')}</div></div>
         <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="cr-ok">💥 ¡Crash!</button></div>`);
@@ -2945,17 +2758,15 @@
       cliId = id; $('#vc-res').innerHTML = ''; history.replaceState(null, '', '#/coins?cli=' + id);
       let c; try { c = await api('/api/coins/clientes/' + id); } catch (e) { return toast(e.message, true); }
       const vig = c.cupones.filter((x) => x.estado === 'VIGENTE');
-      const sucNom = (sucs.find((s) => s.id === sucSel) || {}).nombre || '';
-      const ctaDef = /BAR/i.test(sucNom) ? 'bar' : 'galpon';
       $('#vc-cli').innerHTML = `<div class="card vc-ficha"><div class="vc-cab"><div><h2>${esc(c.nombre)}</h2><span class="muted">${esc(c.codigo)} · ${esc(c.celular)}${c.activo ? '' : ' · <b class="bad">deshabilitado</b>'}</span></div>
           <div class="vc-saldo">${c.saldo.toLocaleString('es-AR')} ${VC}</div></div>
         <div class="vc-nivel">${c.nivel.emoji} Nivel <b>${esc(c.nivel.nombre)}</b>${c.nivel.descuento ? ` · <b class="vc-desc">aplicale ${c.nivel.descuento}% de descuento</b>` : ''}${c.nivel.mult !== 1 ? ` · suma x${c.nivel.mult}` : ''}
           <span class="muted"> · consumió ${vcPesos(c.nivel.gasto)} en los últimos días${c.nivel.siguiente ? ` (le faltan ${vcPesos(c.nivel.siguiente.falta)} para ${esc(c.nivel.siguiente.nombre)})` : ''}</span></div>
         ${vig.length ? `<div class="vc-cups">${vig.map((x) => `<span>🎟️ <b>${esc(x.codigo)}</b> ${esc(x.premio)} <button class="btn ghost sm" data-usar="${esc(x.codigo)}">Usar</button></span>`).join('')}</div>` : ''}
         <h3>Sumar coins por consumo</h3>
-        <div class="ct-chips"><button class="ct-chip on" data-modo="venta">Venta de Fudo</button><button class="ct-chip" data-modo="monto">Monto a mano</button></div>
-        <div class="row mt"><div class="f" id="vc-fcta"><label>Fudo</label><select id="vc-cta"><option value="galpon" ${ctaDef === 'galpon' ? 'selected' : ''}>VINILO GALPON</option><option value="bar" ${ctaDef === 'bar' ? 'selected' : ''}>VINILO BAR</option></select></div>
-          <div class="f w" id="vc-fven"><label>N° de venta en Fudo</label><input id="vc-ven" inputmode="numeric" placeholder="Ej.: 13840"></div>
+        <div class="ct-chips"><button class="ct-chip on" data-modo="venta">N.º de venta</button><button class="ct-chip" data-modo="monto">Monto a mano</button></div>
+        <div class="row mt"><div class="f" id="vc-fcta"><label>Local</label><select id="vc-cta">${sucs.map((x) => `<option value="${x.id}" ${Number(x.id) === Number(sucSel) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>
+          <div class="f w" id="vc-fven"><label>N.º de venta (figura en el ticket)</label><input id="vc-ven" inputmode="numeric" placeholder="Ej.: 125"></div>
           <div class="f w" id="vc-fmon" hidden><label>Monto del consumo</label><input id="vc-mon" type="number" min="0" step="1" placeholder="$"></div>
           <button class="btn sec" id="vc-calc" style="align-self:flex-end">Calcular</button></div>
         <div id="vc-prev"></div>
@@ -2987,7 +2798,7 @@
       $('#vc-cupr').innerHTML = `<div class="vc-cupon ${ok ? '' : 'no'}"><div style="font-size:2rem">${esc(c.emoji || '🎁')}</div><div><b>${esc(c.premio)}</b>
           <div class="muted">${c.tipo === 'PORCENTAJE' ? `${c.valor}% de descuento` : c.tipo === 'MONTO' ? `${vcPesos(c.valor)} de descuento` : 'Producto de regalo'} · ${esc(c.cliente)}</div>
           <div>${ok ? `Vence ${fmtFecha(c.vence)}` : c.estado === 'USADO' ? `<b class="bad">Ya usado</b> el ${fmtFecha(c.usado_en)}${c.sucursal_uso ? ` en ${esc(c.sucursal_uso)}` : ''}${c.usado_por_nombre ? ` por ${esc(c.usado_por_nombre)}` : ''}` : `<b class="bad">${esc(c.estado.toLowerCase())}</b>`}</div></div>
-        ${ok ? '<button class="btn" id="vc-usar">Usar cupón</button>' : ''}</div>${ok ? '<p class="stock-hint">Al usarlo, aplicá el descuento o el producto en Fudo.</p>' : ''}`;
+        ${ok ? '<button class="btn" id="vc-usar">Usar cupón</button>' : ''}</div>${ok ? '<p class="stock-hint">Al usarlo, aplicá el descuento o el producto en la venta.</p>' : ''}`;
       if ($('#vc-usar')) $('#vc-usar').onclick = async () => { try { await api(`/api/coins/cupones/${encodeURIComponent(cod)}/usar`, { method: 'POST', body: { sucursal_id: sucSel } }); toast('Cupón usado ✓'); $('#vc-cupb').click(); if (cliId) abrir(cliId); } catch (e) { toast(e.message, true); } };
     };
     $('#vc-cup').onkeydown = (e) => { if (e.key === 'Enter') $('#vc-cupb').click(); };
@@ -3519,7 +3330,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=18');
+      await cargarScript('/pos.js?v=19');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };
@@ -3901,7 +3712,6 @@
     { id: 'programador', titulo: 'Manual del Programador de días', para: 'Quien arma la programación', desc: 'Sucursales, asignación de empleados, grilla semanal, programar uno o varios días y copiar la semana.', paginas: 9, ok: () => puede('programacion') || puede('sucursales') },
     { id: 'conteo', titulo: 'Manual de Conteo de Inventario', para: 'Quien cuenta y quien aplica', desc: 'Crear un conteo, contar desde el celular entre varios, sumar, escanear códigos y revisar y aplicar las diferencias.', paginas: 7, ok: () => puede('contar') || puede('ajustar') },
     { id: 'checklist', titulo: 'Manual de Checklist de Apertura y Cierre', para: 'Personal del local y encargados', desc: 'Completar la apertura y el cierre desde el celular, anotar temperaturas y caja, finalizar, historial y plantillas.', paginas: 8, ok: () => true },
-    { id: 'coins-admin', titulo: 'Manual de Vinilo Coins: administración y caja', para: 'Cajeros, encargados y administración', desc: 'Escanear el QR del cliente, sumar coins con la venta de Fudo, validar cupones, clientes, premios, reglas, niveles, bonos y promociones.', paginas: 10, ok: () => true },
     { id: 'coins-clientes', titulo: 'Vinilo Coins: guía para clientes', para: 'Clientes de Vinilo Bar y el Galpón', desc: 'Registrarse, mostrar el QR para sumar coins, niveles, canjear premios y usar los cupones. Para compartir con los clientes.', paginas: 5, ok: () => true },
   ];
   VIEWS.manuales = async (main) => {
@@ -4148,7 +3958,7 @@
   // ---------- Notificaciones push programadas ----------
   const DIAS_C = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
   const PANTALLAS = [['', 'Inicio (panel)'], ['#/conteo', 'Conteo de inventario'], ['#/checklist', 'Checklist'], ['#/stock', 'Stock por almacén'], ['#/pedidos', 'Notas de pedido'],
-    ['#/programacion', 'Programación'], ['#/mis-horas', 'Mis horas'], ['#/mis-solicitudes', 'Mis solicitudes'], ['#/solicitudes', 'Solicitudes del personal'], ['#/consumos-fudo', 'Consumos desde Fudo']];
+    ['#/programacion', 'Programación'], ['#/mis-horas', 'Mis horas'], ['#/mis-solicitudes', 'Mis solicitudes'], ['#/solicitudes', 'Solicitudes del personal']];
   const diasTxt = (ds) => { const s = [...ds].sort().join(','); if (s === '0,1,2,3,4,5,6') return 'Todos los días'; if (s === '1,2,3,4,5') return 'Lunes a viernes'; if (s === '0,3,4,5,6') return 'Miércoles a domingo'; if (s === '0,4,5,6') return 'Jueves a domingo'; if (s === '0,6') return 'Fines de semana';
     return DIAS_C.filter(([n]) => ds.includes(n)).map(([, l]) => l).join(', '); };
   VIEWS.notificaciones = async (main) => {
@@ -4453,7 +4263,7 @@
   }
 
   // ---------- Mis horas (empleado) ----------
-  // ---------- Consumo del personal (cuenta corriente en Fudo) ----------
+  // ---------- Consumo del personal (cuenta corriente en el punto de venta) ----------
   const fmtPesos = (n) => '$ ' + Math.round(n || 0).toLocaleString('es-AR');
   const mesActual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
   const selMes = (id, val) => { const ops = []; const d = new Date(); d.setDate(1);
@@ -4461,9 +4271,9 @@
     return `<select id="${id}">${ops.join('')}</select>`; };
   const hayDesc = (items) => items.some((x) => x.importe != null && x.importe_lista != null && Math.abs(x.importe_lista - x.importe) >= 0.01);
   const tablaConsumos = (items, conEmpleado = false) => { const dsc = hayDesc(items); return `<div class="tbl-wrap"><table><thead><tr><th>Fecha</th>${conEmpleado ? '<th>Empleado</th>' : ''}<th>Sucursal</th><th>Producto</th><th class="num">Cant.</th>${dsc ? '<th class="num">Precio</th><th class="num">Descuento</th>' : ''}<th class="num">Importe</th><th></th></tr></thead><tbody>
-    ${items.map((x) => `<tr><td>${fmtFecha(x.fecha)}</td>${conEmpleado ? `<td>${esc(x.empleado)}</td>` : ''}<td><span class="badge suc-chip ${x.cuenta === 'bar' ? 'bar' : 'gal'}">${esc(String(x.sucursal).replace(/^VINILO\s*/i, ''))}</span></td>
+    ${items.map((x) => `<tr><td>${fmtFecha(x.fecha)}</td>${conEmpleado ? `<td>${esc(x.empleado)}</td>` : ''}<td><span class="badge suc-chip ${/BAR/i.test(x.sucursal) ? 'bar' : 'gal'}">${esc(String(x.sucursal).replace(/^VINILO\s*/i, ''))}</span></td>
       <td>${esc(x.nombre)}</td><td class="num">${fmtN(x.cantidad)}</td>${dsc ? `<td class="num muted">${x.importe_lista == null ? '—' : fmtPesos(x.importe_lista)}</td><td class="num">${x.importe != null && x.importe_lista != null && x.importe_lista - x.importe >= 0.01 ? `<span class="cp-desc">−${fmtPesos(x.importe_lista - x.importe)}</span>` : ''}</td>` : ''}<td class="num">${x.importe === null ? '<span class="muted">—</span>' : fmtPesos(x.importe)}</td>
-      <td>${x.estado === 'BORRADOR' ? '<span class="badge b-PENDIENTE" title="La importación todavía no se confirmó">Pendiente</span>' : x.estado === 'CARGA_INICIAL' ? '<span class="muted" title="Traído de Fudo como carga inicial (no movió stock)">carga inicial</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`; };
+      <td></td></tr>`).join('')}</tbody></table></div>`; };
 
   // Excel de consumos del personal: resumen, por producto, detalle y una hoja por empleado
   const sucCorta = (x) => String(x.sucursal || '').replace(/^VINILO\s*/i, '');
@@ -4669,7 +4479,7 @@
         <div class="f es-f" data-para="FIJO_EXTRA"><label>Valor hora extra <small class="muted">(vacío = valor hora +${d.params.extra_pct} %)</small></label><input type="number" min="0" step="0.01" id="es-vx" value="${c.valor_hora_extra ?? ''}"></div>
         <div class="f es-f" data-para="JORNADA"><label>Valor por jornada</label><input type="number" min="0" step="0.01" id="es-vj" value="${c.valor_jornada ?? ''}"></div>
       </div>
-      <label class="check"><input type="checkbox" id="es-dc" ${c.descontar_consumos !== false ? 'checked' : ''}> Descontar sus consumos del local (cuenta corriente de Fudo)</label>
+      <label class="check"><input type="checkbox" id="es-dc" ${c.descontar_consumos !== false ? 'checked' : ''}> Descontar sus consumos del local (cuenta corriente)</label>
       <div class="f"><label>Notas</label><input id="es-no" value="${esc(c.notas || '')}" placeholder="Opcional"></div>
       <p class="stock-hint" id="es-ay"></p>
       <div class="form-actions">${e.config ? '<button class="btn ghost" id="es-q">Quitar</button>' : ''}<button class="btn sec" data-close>Cancelar</button><button class="btn" id="es-ok">Guardar</button></div>`);
@@ -4717,7 +4527,7 @@
     const d = await api('/api/parametros');
     const ORIG = { app: ['En la app', 'b-APROBADA'], render: ['En Render', 'b-BORRADOR'], falta: ['Falta', 'b-CANCELADO'] };
     main.innerHTML = `<h1>Integraciones y claves</h1>
-      <p class="sub">Las claves de conexión con Fudo, el reloj, Mercado Pago, WhatsApp, ARCA y la IA. Lo que cargues acá reemplaza lo que está en Render; si quitás un valor, la app vuelve a usar el de Render. Solo los administradores ven esta pantalla.</p>
+      <p class="sub">Las claves de conexión con el reloj, Mercado Pago, WhatsApp, ARCA y la IA. Lo que cargues acá reemplaza lo que está en Render; si quitás un valor, la app vuelve a usar el de Render. Solo los administradores ven esta pantalla.</p>
       ${d.llave !== 'propia' ? `<div class="card hs-aviso">🔐 ${d.llave === 'sesion' ? 'Las claves se cifran con el secreto de sesión. Para más seguridad, cargá en Render una variable <b>CONFIG_SECRET</b> (una frase larga al azar) <b>antes</b> de guardar claves acá: si la agregás después, las claves guardadas dejan de poder leerse y hay que volver a cargarlas.' : 'Falta <b>CONFIG_SECRET</b> en Render: sin eso no se pueden guardar claves.'}</div>` : ''}
       <div class="ig-grid">${d.grupos.map((g) => `<section class="card ig-card" data-g="${g.id}">
         <div class="ig-cab"><div><h3>${esc(g.nombre)}</h3><p class="muted">${esc(g.desc)}</p></div><button class="btn sec sm" data-probar="${g.id}">Probar conexión</button></div>
@@ -4792,19 +4602,19 @@
 
   VIEWS['mis-consumos'] = async (main) => {
     let mes = mesActual();
-    main.innerHTML = `<h1>Mis consumos</h1><p class="sub">Lo que consumiste con tu cuenta corriente en Fudo (VINILO BAR y VINILO GALPON).</p>
+    main.innerHTML = `<h1>Mis consumos</h1><p class="sub">Lo que consumiste en los locales y se cargó a tu cuenta corriente.</p>
       <div class="toolbar"><div class="f"><label>Mes</label>${selMes('mc-mes', mes)}</div><div class="spacer"></div><button class="btn sec" id="mc-xls" disabled>⬇ Descargar</button></div><div id="mc-body"><div class="card empty">Cargando…</div></div>`;
     const cargar = async () => {
       let d; try { d = await api('/api/mis-consumos?mes=' + mes); } catch (err) { $('#mc-body').innerHTML = `<div class="card empty bad">${esc(err.message)}</div>`; return; }
       $('#mc-xls').disabled = !d.items.length;
       $('#mc-xls').onclick = () => excelConsumos(mes, [{ empleado: String(S.user.nombre || 'Mis consumos'), items: d.items }], `Mis consumos ${mes}.xlsx`);
       $('#mc-body').innerHTML = !d.vinculado && !d.items.length
-        ? '<div class="card empty">Todavía no tenés un cliente de Fudo asignado. Pedile al administrador que lo cargue en tu ficha de usuario.</div>'
+        ? '<div class="card empty">Todavía no tenés cuenta corriente. Pedile al administrador que te la active en tu ficha de usuario.</div>'
         : `<div class="kpis" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
             <div class="card" style="flex:1;min-width:180px"><div class="muted">Total del mes</div><div style="font-size:1.8rem;font-weight:700">${fmtPesos(d.total)}</div>${d.descuento >= 0.01 ? `<div class="muted">con <span class="cp-desc">${fmtPesos(d.descuento)}</span> de descuentos</div>` : ''}</div>
             <div class="card" style="flex:1;min-width:180px"><div class="muted">Productos</div><div style="font-size:1.8rem;font-weight:700">${fmtN(d.unidades)}</div></div></div>
           ${d.items.length ? tablaConsumos(d.items) : '<div class="card empty">No hay consumos registrados en este mes.</div>'}
-          <p class="stock-hint mt">Se actualiza cada vez que se importan los consumos desde Fudo.</p>`;
+          <p class="stock-hint mt">Se actualiza con cada venta que se carga a tu cuenta corriente.</p>`;
     };
     $('#mc-mes').onchange = (e) => { mes = e.target.value; cargar(); };
     cargar();
@@ -4812,20 +4622,9 @@
 
   VIEWS['consumos-personal'] = async (main) => {
     let mes = mesActual();
-    main.innerHTML = `<h1>Consumo del personal</h1><p class="sub">Consumos con cuenta corriente en Fudo de cada empleado (se asigna el cliente de Fudo en Usuarios → Editar).</p>
+    main.innerHTML = `<h1>Consumo del personal</h1><p class="sub">Lo que se cobró a la cuenta corriente de cada empleado. La cuenta se activa en Usuarios → Editar.</p>
       <div class="toolbar"><div class="f"><label>Mes</label>${selMes('cp-mes', mes)}</div><div class="spacer"></div>
-        <button class="btn sec" id="cp-xls" title="Resumen, por producto, detalle y una hoja por empleado" disabled>⬇ Descargar el mes</button>
-        ${S.user.rol === 'ADMIN' ? '<button class="btn sec" id="cp-traer" title="Trae de Fudo lo vendido a las cuentas corrientes de los empleados en el mes elegido, sin mover stock">⬇ Traer cuentas corrientes del mes desde Fudo</button>' : ''}</div><div id="cp-body"><div class="card empty">Cargando…</div></div>`;
-    if ($('#cp-traer')) $('#cp-traer').onclick = async () => {
-      const b = $('#cp-traer'); const [y, mm] = mes.split('-').map(Number);
-      const desde = new Date(y, mm - 1, 1), hasta = new Date(Math.min(Date.now(), new Date(y, mm, 1).getTime()));
-      if (!confirm(`¿Traer de Fudo los consumos de las cuentas corrientes del personal de ${mes}?\n\nNo mueve stock. Reemplaza la carga anterior del mismo mes (lo que vino con una importación de consumos no se toca).`)) return;
-      b.disabled = true; b.textContent = 'Leyendo Fudo…';
-      try { const r = await api('/api/consumos-personal/carga-inicial', { method: 'POST', body: { desde: desde.toISOString(), hasta: hasta.toISOString() } });
-        toast(r.cuentas.map((c) => `${c.nombre}: ${c.items} ítems de ${c.empleados} empleados`).join(' · ')); cargar();
-      } catch (err) { toast(err.message, true); }
-      b.disabled = false; b.textContent = '⬇ Traer cuentas corrientes del mes desde Fudo';
-    };
+        <button class="btn sec" id="cp-xls" title="Resumen, por producto, detalle y una hoja por empleado" disabled>⬇ Descargar el mes</button></div><div id="cp-body"><div class="card empty">Cargando…</div></div>`;
     const cargar = async () => {
       $('#cp-xls').disabled = true;
       let d; try { d = await api('/api/consumos-personal?mes=' + mes); } catch (err) { $('#cp-body').innerHTML = `<div class="card empty bad">${esc(err.message)}</div>`; return; }
@@ -4834,10 +4633,10 @@
       $('#cp-xls').onclick = () => excelConsumos(mes, d.empleados);
       $('#cp-body').innerHTML = !d.empleados.length ? '<div class="card empty">No hay consumos del personal en este mes.</div>'
         : `<div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th class="num">Productos</th><th class="num">Descuentos</th><th class="num">A pagar</th><th></th></tr></thead><tbody>
-          ${d.empleados.map((e, i) => `<tr><td><b>${esc(e.empleado)}</b></td><td class="num">${fmtN(e.unidades)}</td><td class="num">${e.lista - e.total >= 0.01 ? `<span class="cp-desc">−${fmtPesos(e.lista - e.total)}</span>` : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtPesos(e.total)}</b>${e.sin_precio ? ` <span class="muted" title="Ítems sin precio en Fudo">(+${e.sin_precio} s/precio)</span>` : ''}</td>
+          ${d.empleados.map((e, i) => `<tr><td><b>${esc(e.empleado)}</b></td><td class="num">${fmtN(e.unidades)}</td><td class="num">${e.lista - e.total >= 0.01 ? `<span class="cp-desc">−${fmtPesos(e.lista - e.total)}</span>` : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtPesos(e.total)}</b>${e.sin_precio ? ` <span class="muted" title="Ítems sin precio">(+${e.sin_precio} s/precio)</span>` : ''}</td>
             <td class="num"><button class="btn ghost sm" data-cp="${i}">Ver detalle</button> <button class="btn ghost sm" data-cpx="${i}" title="Descargar el detalle de ${esc(e.empleado)} (Excel o PDF)">⬇</button></td></tr>`).join('')}
           <tr><td><b>Total</b></td><td></td><td class="num">${(() => { const l = d.empleados.reduce((t, e) => t + e.lista, 0); return l - d.total >= 0.01 ? `<span class="cp-desc">−${fmtPesos(l - d.total)}</span>` : ''; })()}</td><td class="num"><b>${fmtPesos(d.total)}</b></td><td></td></tr></tbody></table></div>
-          <p class="stock-hint mt">«A pagar» ya tiene aplicados los descuentos que se hicieron en Fudo a cada venta (repartidos entre los productos de esa venta).</p>`;
+          <p class="stock-hint mt">«A pagar» ya tiene aplicados los descuentos de cada venta (repartidos entre los productos de esa venta).</p>`;
       const xlsEmp = (e) => excelConsumos(mes, [e], `Consumo ${e.empleado} ${mes}.xlsx`);
       $$('[data-cpx]').forEach((b) => (b.onclick = () => xlsEmp(d.empleados[b.dataset.cpx])));
       $$('[data-cp]').forEach((b) => (b.onclick = () => { const e = d.empleados[b.dataset.cp];
@@ -5289,23 +5088,10 @@
   const sucursalesLista = async () => (SUCS_CACHE = SUCS_CACHE || (await api('/api/sucursales').catch(() => [])).filter((s) => s.activo));
   const chipsSuc = (p, sucs) => (p.sucursales || []).map((id) => { const s = sucs.find((x) => x.id === id); return s ? `<span class="badge suc-chip ${/BAR/i.test(s.nombre) ? 'bar' : 'gal'}">${esc(s.nombre.replace(/^VINILO\s*/i, ''))}</span>` : ''; }).join(' ');
   VIEWS.productos = async (main) => {
-    const [productos, fe, sucs] = await Promise.all([api('/api/productos?todos=1'), api('/api/fudo/estado').catch(() => null), sucursalesLista()]);
-    const u = fe && fe.ultimo_productos, ub = fe && fe.ultimo_productos_bar, ui = fe && fe.ultimo_ingredientes, uib = fe && fe.ultimo_ingredientes_bar;
+    const [productos, sucs] = await Promise.all([api('/api/productos?todos=1'), sucursalesLista()]);
     const sucsVis = S.user.sucursales ? sucs.filter((x) => S.user.sucursales.includes(x.id)) : sucs;
-    const lineaSync = (x) => (x ? `Última: ${fmtFecha(x.fin || x.inicio)} · ${x.ok === false ? `<b class="bad">Error: ${esc(x.detalle || '')}</b>` : x.ok ? `${x.leidos} leídos, ${x.creados} nuevos, ${x.actualizados} actualizados, ${x.desactivados} desactivados` : 'en curso…'}` : 'Todavía no se sincronizó.');
-    const fudoHtml = !fe ? '' : !fe.configurado
-      ? `<div class="card" style="background:#faf8f5">🔌 <b>Fudo:</b> sincronización no configurada. Cargá <span class="code">FUDO_API_KEY</span> y <span class="code">FUDO_API_SECRET</span> en Render para traer los productos automáticamente.</div>`
-      : `<div class="card" style="background:#faf8f5;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-          <div style="flex:1;min-width:260px">🔄 <b>Sincronizado con Fudo</b>${fe.minutos ? ` cada ${fe.minutos} min` : ''} · <b>GALPON</b>: ${fe.vinculados_productos} productos${fe.bar_configurado ? ` · <b>BAR</b>: ${fe.vinculados_productos_bar} productos` : ''}<br>
-          ${fe.bar_configurado ? `<span class="stock-hint"><b>BAR</b> · ${lineaSync(ub)}${ub && ub.ok && ub.detalle ? ' · ' + esc(ub.detalle.split('\n')[0]) : ''}</span><br><span class="stock-hint"><b>GALPON</b> · </span>` : ''}
-          <span class="stock-hint">${u ? `Última: ${fmtFecha(u.fin || u.inicio)} · ${u.ok === false ? `<b class="bad">Error: ${esc(u.detalle || '')}</b>` : u.ok ? `${u.leidos} leídos, ${u.creados} nuevos, ${u.actualizados} actualizados, ${u.desactivados} desactivados` : 'en curso…'}` : 'Todavía no se sincronizó.'}
-          ${u && u.ok && u.detalle ? `<br>⚠ ${esc(u.detalle).replace(/\n/g, '<br>⚠ ')}` : ''}</span><br>
-          <span class="stock-hint">🥫 <b>Ingredientes</b> · GALPON: ${fe.vinculados_ingredientes || 0}${fe.bar_configurado ? ` · BAR: ${fe.vinculados_ingredientes_bar || 0}` : ''} · ${lineaSync(ui)}${fe.bar_configurado && uib ? ` · BAR: ${uib.ok === false ? `<b class="bad">Error: ${esc(uib.detalle || '')}</b>` : uib.ok ? `${uib.leidos} leídos` : 'en curso…'}` : ''}</span><br>
-          <span class="stock-hint">De los productos de Fudo se toman nombre, categoría y estado; de los ingredientes, además, la unidad y el costo. El stock y las alertas se manejan solo en esta app.</span></div>
-          <button class="btn sec" id="pr-sync">Sincronizar con Fudo</button></div>`;
     main.innerHTML = `
       <h1>Productos e ingredientes</h1><p class="sub">Maestro de productos e ingredientes, categorías y alertas (vencimiento próximo, producto de cuidado, cadena de frío).</p>
-      ${fudoHtml}
       <div class="pr-tabs" role="tablist"><button data-tipo="PRODUCTO" role="tab">🍕 Productos <span id="pr-nt-P"></span></button><button data-tipo="INGREDIENTE" role="tab">🥫 Ingredientes <span id="pr-nt-I"></span></button>
         <span class="spacer"></span>${puede('productos') ? '<button class="btn sec sm" id="pr-cats">🗂 Categorías y subcategorías</button>' : ''}${puede('costos') ? '<a class="btn sec sm" href="#/costos" style="text-decoration:none">💲 Costos</a>' : ''}</div>
       <div class="toolbar">
@@ -5317,7 +5103,7 @@
         <div class="f"><label>Alerta</label><select id="pr-al"><option value="">Todas</option><option value="any">Con alguna alerta</option><option value="venc">Vencimiento próximo</option><option value="cuid">De cuidado</option><option value="frio">Cadena de frío</option></select></div>
         <label class="check" style="margin-bottom:10px"><input type="checkbox" id="pr-inac"> Ver inactivos</label>
         <div class="spacer"></div>
-        ${S.user.rol === 'ADMIN' && sucs.length > 1 ? '<button class="btn sec" id="pr-fus" title="Unir un producto del Fudo del GALPON con su equivalente del Fudo del BAR">🔗 Fusionar productos</button>' : ''}<button class="btn sec" id="pr-tpl">Plantilla CSV</button><button class="btn sec" id="pr-imp">Importar maestro</button><button class="btn" id="pr-new">+ Nuevo</button>
+        ${S.user.rol === 'ADMIN' ? '<button class="btn sec" id="pr-fus" title="Unir dos productos que son el mismo">🔗 Unir repetidos</button>' : ''}<button class="btn sec" id="pr-tpl">Plantilla CSV</button><button class="btn sec" id="pr-imp">Importar maestro</button><button class="btn" id="pr-new">+ Nuevo</button>
       </div><div id="pr-tbl"></div>`;
     // Sucursal → Categoría: no se lista nada hasta elegir ambas; las categorías dependen de la sucursal.
     const FKEY = 'vinilo_pr_filtro';
@@ -5405,7 +5191,7 @@
       const chipsSub = subsCat.length > 1 || (subsCat.length === 1 && subsCat[0] !== SIN_CAT) ? `<div class="pr-subs"><button data-sub="" class="${subSel ? '' : 'on'}">Todas <i>${enCat.length}</i></button>${subsCat.map((x) => `<button data-sub="${esc(x)}" class="${subSel === x ? 'on' : ''}">${x === SIN_CAT ? 'Sin subcategoría' : esc(x)} <i>${enCat.filter((p) => (subCat(p.categoria) || SIN_CAT) === x).length}</i></button>`).join('')}</div>` : '';
       const volverCat = `<div class="pr-cab"><button class="btn ghost sm" id="pr-volver">← Categorías</button><h2 class="pr-tit">${nomCat}</h2></div>${chipsSub}`;
       $('#pr-tbl').innerHTML = volverCat + (rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Unidad</th><th>Stock</th><th>Alertas</th><th>Nota</th><th></th></tr></thead><tbody>
-        ${rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)}${p.tipo === 'INGREDIENTE' ? ' <span class="badge b-ing" title="Ingrediente (insumo) de Fudo">🥫 Ingrediente</span>' : ''}${p.fudo_id || p.fudo_bar_id || p.fudo_ing_id || p.fudo_bar_ing_id ? ' <span class="badge b-rol" title="Sincronizado desde Fudo">Fudo</span>' : ''}${p.descripcion_pendiente ? ' <span class="badge b-ing" title="La descripción no se pudo publicar en Fudo todavía">⚠ Descripción sin publicar</span>' : ''}${p.descripcion ? `<div class="stock-hint" style="max-width:420px">${esc(p.descripcion.length > 110 ? p.descripcion.slice(0, 110) + '…' : p.descripcion)}</div>` : ''}${p.costo != null ? ` <span class="muted" title="Costo en Fudo">· costo $ ${Number(p.costo).toLocaleString('es-AR', { maximumFractionDigits: 2 })}</span>` : ''}${p.activo ? '' : ' (inactivo)'} ${chipsSuc(p, sucs)}</td><td>${esc(p.categoria || '')}</td><td>${esc(p.unidad)}</td>
+        ${rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)}${p.tipo === 'INGREDIENTE' ? ' <span class="badge b-ing" title="Ingrediente (insumo)">🥫 Ingrediente</span>' : ''}${p.descripcion ? `<div class="stock-hint" style="max-width:420px">${esc(p.descripcion.length > 110 ? p.descripcion.slice(0, 110) + '…' : p.descripcion)}</div>` : ''}${p.costo != null ? ` <span class="muted" title="Costo">· costo $ ${Number(p.costo).toLocaleString('es-AR', { maximumFractionDigits: 2 })}</span>` : ''}${p.activo ? '' : ' (inactivo)'} ${chipsSuc(p, sucs)}</td><td>${esc(p.categoria || '')}</td><td>${esc(p.unidad)}</td>
           <td>${p.gestion_produccion ? `<button class="gs-tog prod" data-receta="${p.id}" title="Producto que se produce: tocá para ver o editar la receta">🍳 Receta</button> ` : ''}<button class="gs-tog ${p.gestion_stock ? 'on' : ''}" data-gs="${p.id}" title="${p.gestion_stock ? 'Se opera en la app (recepción, consumo, transferencias…). Tocá para pasarlo a solo maestro.' : 'Solo maestro: no se opera. Tocá para activar la gestión de stock.'}">${p.gestion_stock ? '✓ Gestiona' : 'Solo maestro'}</button></td>
           <td>${badgesAlerta(p)}</td><td class="muted">${esc(p.nota_alerta || '')}</td><td class="num"><button class="btn ghost sm" data-ed="${p.id}">Editar</button></td></tr>`).join('')}
         </tbody></table></div><div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><p class="muted" style="margin:0">${rows.length} de ${productos.length} productos · ${productos.filter((p) => p.gestion_stock).length} con gestión de stock</p>
@@ -5432,15 +5218,6 @@
     $$('.pr-tabs [data-tipo]').forEach((b) => (b.onclick = () => { $('#pr-tipo').value = b.dataset.tipo; subSel = ''; armarCategorias(''); pintar(); }));
     if ($('#pr-cats')) $('#pr-cats').onclick = () => gestorCategorias($('#pr-tipo').value, () => router());
     $('#pr-new').onclick = () => editarProducto(null, { tipo: $('#pr-tipo').value, categoria: $('#pr-cat').value && $('#pr-cat').value !== '*' && $('#pr-cat').value !== SIN_CAT ? $('#pr-cat').value + (subSel && subSel !== SIN_CAT ? ' / ' + subSel : '') : '' });
-    if ($('#pr-sync')) $('#pr-sync').onclick = async () => {
-      const b = $('#pr-sync'); b.disabled = true; b.textContent = 'Sincronizando…';
-      try {
-        const r = await api('/api/fudo/sincronizar?entidad=productos', { method: 'POST' });
-        const ing = (x, n) => (x ? (x.error ? ` · Ingredientes ${n}: error ${x.error}` : ` · Ingredientes ${n}: ${x.creados} nuevos, ${x.actualizados} actualizados${x.vinculados ? `, ${x.vinculados} vinculados` : ''}`) : '');
-        toast(`Fudo GALPON: ${r.creados} nuevos, ${r.actualizados} actualizados${r.bar ? (r.bar.error ? ` · BAR: error ${r.bar.error}` : ` · BAR: ${r.bar.vinculados} vinculados, ${r.bar.creados} nuevos`) : ''}${ing(r.ingredientes, 'GALPON')}${ing(r.ingredientes_bar, 'BAR')}`);
-        router();
-      } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = 'Sincronizar con Fudo'; }
-    };
     $('#pr-imp').onclick = importarMaestro;
     if ($('#pr-fus')) $('#pr-fus').onclick = () => fusionarProductos(productos);
     $('#pr-tpl').onclick = () => descargarCSV('plantilla_productos.csv', [
@@ -5452,44 +5229,22 @@
     pintar();
   };
 
-  // Fusión GALPON + BAR: queda un producto con los dos IDs de Fudo; cada consumo se identifica por el ID de su sucursal
+  // Unir productos repetidos: el stock, los movimientos, las ventas y las recetas pasan al que queda
   async function fusionarProductos(productos) {
-    const m = modal(`<h2>🔗 Fusionar productos GALPON + BAR</h2>
-      <p class="muted" style="margin-top:-4px">Une un producto del Fudo del <b>GALPON</b> con su equivalente del Fudo del <b>BAR</b>. Queda <b>un solo producto</b> con los dos IDs de Fudo:
-      los consumos de cada sucursal se siguen reconociendo por su propio ID. El stock por almacén, mínimos, movimientos, conteos y recetas pasan al producto que queda.
-      Los que tienen exactamente el mismo nombre ya se unieron solos al sincronizar.</p>
-      <h3 style="margin:14px 0 6px">Sugeridos por nombre parecido</h3><div id="fu-sug"><div class="card empty">Buscando parecidos…</div></div>
+    const act = productos.filter((p) => p.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)), ops = act.map((p) => `<option value="${p.id}">${esc(p.nombre)} · ${esc(p.codigo)}${p.tipo === 'INGREDIENTE' ? ' · ingrediente' : ''}</option>`).join('');
+    const m = modal(`<h2>🔗 Unir productos repetidos</h2><p class="muted" style="margin-top:-4px">Si el mismo producto está cargado dos veces, quedate con uno. El stock, los mínimos, los movimientos, las ventas y las recetas del otro pasan al que queda.</p>
+      <h3 style="margin:14px 0 6px">Con el mismo nombre</h3><div id="fu-sug"><div class="card empty">Buscando…</div></div>
       <h3 style="margin:18px 0 6px">Elegir a mano</h3>
-      <div class="row"><div class="f w"><label>Producto del GALPON (queda este)</label><select id="fu-g"><option value="">—</option>${productos.filter((p) => p.fudo_id && !p.fudo_bar_id).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => `<option value="${p.id}">${esc(p.nombre)} · Fudo ${esc(p.fudo_id)}</option>`).join('')}</select></div>
-        <div class="f w"><label>Producto del BAR (se une al anterior)</label><select id="fu-b"><option value="">—</option>${productos.filter((p) => p.fudo_bar_id && !p.fudo_id).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => `<option value="${p.id}">${esc(p.nombre)} · Fudo BAR ${esc(p.fudo_bar_id)}</option>`).join('')}</select></div>
-        <button class="btn" id="fu-man" style="align-self:flex-end">Fusionar</button></div>
-      <div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
-    let hubo = false;
-    m.addEventListener('click', (e) => { if (hubo && e.target.closest('[data-close]')) router(); });
-    const fusionar = async (g, b, nomG, nomB) => {
-      if (!confirm(`¿Fusionar "${nomB}" (BAR) dentro de "${nomG}" (GALPON)?\n\nQueda un solo producto con los dos IDs de Fudo y se suma su stock por almacén. No se puede deshacer.`)) return false;
-      try {
-        const r = await api('/api/productos/fusionar', { method: 'POST', body: { principal_id: g, otro_id: b } });
-        hubo = true; toast(`Fusionado: ${r.nombre} · Fudo GALPON ${r.fudo_id} · BAR ${r.fudo_bar_id}`); return true;
-      } catch (err) { toast(err.message, true); return false; }
-    };
-    $('#fu-man', m).onclick = async () => {
-      const g = $('#fu-g', m), b = $('#fu-b', m);
-      if (!g.value || !b.value) return toast('Elegí un producto del GALPON y uno del BAR', true);
-      if (await fusionar(Number(g.value), Number(b.value), g.selectedOptions[0].textContent, b.selectedOptions[0].textContent)) {
-        $$(`option[value="${g.value}"]`, m).forEach((o) => o.remove()); $$(`option[value="${b.value}"]`, m).forEach((o) => o.remove()); cargarSug();
-      }
-    };
+      <div class="row"><div class="f w"><label>Queda este</label><select id="fu-g"><option value="">—</option>${ops}</select></div><div class="f w"><label>Se une y desaparece</label><select id="fu-b"><option value="">—</option>${ops}</select></div>
+        <button class="btn" id="fu-man" style="align-self:flex-end">Unir</button></div><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
+    let hubo = false; m.addEventListener('click', (e) => { if (hubo && e.target.closest('[data-close]')) router(); });
+    const unir = async (g, b, nG, nB) => { if (!confirm(`¿Unir "${nB}" dentro de "${nG}"?\n\nQueda solo "${nG}", con el stock y el historial de los dos. No se puede deshacer.`)) return;
+      try { const r = await api('/api/productos/fusionar', { method: 'POST', body: { principal_id: g, otro_id: b } }); hubo = true; toast(`Listo: queda ${r.nombre}`); $$(`option[value="${b}"]`, m).forEach((o) => o.remove()); cargarSug(); } catch (err) { toast(err.message, true); } };
+    $('#fu-man', m).onclick = () => { const g = $('#fu-g', m), b = $('#fu-b', m); if (!g.value || !b.value || g.value === b.value) return toast('Elegí dos productos distintos', true); unir(Number(g.value), Number(b.value), g.selectedOptions[0].textContent, b.selectedOptions[0].textContent); };
     const cargarSug = async () => {
-      let pares = [];
-      try { pares = await api('/api/productos/fusion/sugerencias'); } catch (err) { $('#fu-sug', m).innerHTML = `<p class="bad">${esc(err.message)}</p>`; return; }
-      $('#fu-sug', m).innerHTML = !pares.length ? '<div class="card empty">No hay productos con nombre parecido para fusionar.</div>'
-        : `<div class="tbl-wrap"><table><thead><tr><th>GALPON (queda)</th><th>BAR</th><th class="num">Parecido</th><th></th></tr></thead><tbody>
-          ${pares.map((x, i) => `<tr><td><b>${esc(x.galpon.nombre)}</b><div class="muted">${esc(x.galpon.categoria || '')} · Fudo ${esc(x.galpon.fudo_id)}</div></td>
-            <td>${esc(x.bar.nombre)}<div class="muted">${esc(x.bar.categoria || '')} · Fudo BAR ${esc(x.bar.fudo_bar_id)}</div></td>
-            <td class="num">${x.similitud}%</td><td class="num"><button class="btn sm" data-fu="${i}">Fusionar</button></td></tr>`).join('')}</tbody></table></div>`;
-      $$('[data-fu]', m).forEach((btn) => (btn.onclick = async () => { const x = pares[btn.dataset.fu];
-        if (await fusionar(x.galpon.id, x.bar.id, x.galpon.nombre, x.bar.nombre)) { $$(`#fu-g option[value="${x.galpon.id}"], #fu-b option[value="${x.bar.id}"]`, m).forEach((o) => o.remove()); cargarSug(); } }));
+      let P = []; try { P = await api('/api/productos/fusion/sugerencias'); } catch (err) { $('#fu-sug', m).innerHTML = `<p class="bad">${esc(err.message)}</p>`; return; }
+      $('#fu-sug', m).innerHTML = !P.length ? '<div class="card empty">No hay productos con el mismo nombre.</div>' : `<div class="tbl-wrap"><table><thead><tr><th>Queda</th><th>Se une</th><th class="num">Parecido</th><th></th></tr></thead><tbody>${P.map((x, i) => `<tr><td><b>${esc(x.a.nombre)}</b><div class="muted">${esc(x.a.categoria || '')} · ${esc(x.a.codigo)}</div></td><td>${esc(x.b.nombre)}<div class="muted">${esc(x.b.categoria || '')} · ${esc(x.b.codigo)}</div></td><td class="num">${x.similitud}%</td><td class="num"><button class="btn sm" data-fu="${i}">Unir</button></td></tr>`).join('')}</tbody></table></div>`;
+      $$('[data-fu]', m).forEach((btn) => (btn.onclick = () => { const x = P[btn.dataset.fu]; unir(x.a.id, x.b.id, x.a.nombre, x.b.nombre); }));
     };
     cargarSug();
   }
@@ -5761,18 +5516,18 @@
     window.GASTOS.init({ api, $, $$, esc, toast, S, puede, prepararFoto, leerTexto, fechaHora, descargarExcel, actualizarPill });
     return window.GASTOS.vista(main);
   };
-  // Ventas por producto (Fudo): unidades y promedio por día, por categoría y producto
+  // Ventas por producto: unidades y promedio por día, por categoría y producto
   VIEWS['ventas-producto'] = async (main) => {
     const hoyISO = () => new Date(Date.now() - 6 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
     const masDias = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
     const masMeses = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCMonth(x.getUTCMonth() + n); return x.toISOString().slice(0, 10); };
     const ayer = masDias(hoyISO(), -1);
     const PRE = [['7d', 'Últimos 7 días', () => masDias(ayer, -6)], ['30d', 'Últimos 30 días', () => masDias(ayer, -29)], ['3m', 'Últimos 3 meses', () => masDias(masMeses(ayer, -3), 1)], ['6m', 'Últimos 6 meses', () => masDias(masMeses(ayer, -6), 1)]];
-    let cuentas = []; try { cuentas = await api('/api/tablero/cuentas'); } catch (_) { /* sin Fudo */ }
+    let cuentas = []; try { cuentas = await api('/api/tablero/cuentas'); } catch (_) { /* nada */ }
     const qs = new URLSearchParams((location.hash.split('?')[1]) || '');
     let D = null, cat = qs.get('cat') || '', buscar = '';
     main.innerHTML = `<h1>Ventas por producto</h1>
-      <p class="sub">Unidades vendidas en Fudo y el promedio por día, por categoría y por producto. La jornada arranca a las 6 h. No cuenta lo cancelado.</p>
+      <p class="sub">Unidades vendidas y el promedio por día, por categoría y por producto. La jornada arranca a las 6 h. No cuenta lo cancelado.</p>
       <div class="toolbar vp-top">
         <div class="f"><label>Período</label><select id="vp-pre">${PRE.map(([k, t]) => `<option value="${k}" ${k === '3m' ? 'selected' : ''}>${t}</option>`).join('')}<option value="otro">Elegir fechas…</option></select></div>
         <div class="f"><label>Desde</label><input type="date" id="vp-d1"></div><div class="f"><label>Hasta</label><input type="date" id="vp-d2" max="${hoyISO()}"></div>
@@ -5787,19 +5542,12 @@
     $('#vp-ver').onclick = () => ver(true);
     const n1 = (x) => x.toLocaleString('es-AR', { maximumFractionDigits: 1, minimumFractionDigits: x < 100 && x % 1 ? 1 : 0 });
     const fCorta = (d) => d.split('-').reverse().slice(0, 2).join('/') + '/' + d.slice(2, 4);
-    async function ver(refrescar = false) {
+    async function ver() {
       const out = $('#vp-out');
       if (!d1.value || !d2.value || d1.value > d2.value) return toast('Elegí un período válido', true);
-      out.innerHTML = `<div class="card mt vp-carga"><span class="spin"></span> <span id="vp-av">Pidiendo los datos a Fudo…</span><p class="muted">Para varios meses puede tardar uno o dos minutos: Fudo entrega las ventas de a 500 ítems.</p></div>`;
+      out.innerHTML = '<div class="card mt vp-carga"><span class="spin"></span> <span>Buscando…</span></div>';
       try {
-        const { clave } = await api('/api/ventas/productos', { method: 'POST', body: { desde: d1.value, hasta: d2.value, cuenta: $('#vp-cta').value, refrescar } });
-        for (;;) {
-          const r = await api(`/api/ventas/productos?clave=${encodeURIComponent(clave)}`);
-          if (r.estado === 'listo') { D = r; break; }
-          if (!document.body.contains(out)) return;
-          const av = $('#vp-av'); if (av) av.textContent = r.avance;
-          await new Promise((ok) => setTimeout(ok, 1500));
-        }
+        D = await api(`/api/ventas/productos?desde=${d1.value}&hasta=${d2.value}&cuenta=${encodeURIComponent($('#vp-cta').value)}`);
         pintar();
       } catch (e) { out.innerHTML = `<div class="card mt"><p class="err">${esc(e.message)}</p></div>`; }
     }
@@ -5850,7 +5598,7 @@
       };
       const q = $('#vp-q'); q.oninput = () => { buscar = q.value.trim().toLowerCase(); const pos = q.selectionStart; pintar(); const n = $('#vp-q'); n.focus(); n.setSelectionRange(pos, pos); };
     }
-    if (cuentas.length) ver(); else $('#vp-out').innerHTML = '<div class="card mt"><p class="muted">Fudo no está configurado para tu sucursal.</p></div>';
+    if (cuentas.length) ver(); else $('#vp-out').innerHTML = '<div class="card mt"><p class="muted">No tenés locales asignados.</p></div>';
   };
 
   VIEWS['ventas-semana'] = async (main) => {
@@ -5862,7 +5610,7 @@
       <div class="toolbar vs-top">
         <div class="vs-sem"><button class="btn sec sm" id="vs-ant" aria-label="Semana anterior">◀</button><b id="vs-lbl">…</b><button class="btn sec sm" id="vs-sig" aria-label="Semana siguiente">▶</button><button class="btn sec sm" id="vs-hoy">Esta semana</button></div>
         <div class="vs-loc" id="vs-loc"></div>
-        <span class="spacer"></span><button class="btn sec sm" id="vs-med">⚙ Medios de pago</button><button class="btn sm" id="vs-imp">⬇ Importar ventas</button>
+        <span class="spacer"></span><button class="btn sec sm" id="vs-med">⚙ Medios de pago</button><button class="btn sm" id="vs-imp">⬆ Cargar ventas viejas</button>
       </div>
       <p class="muted vs-ult" id="vs-ult"></p>
       <div class="co-tiles vs-tiles" id="vs-tiles"></div>
@@ -5897,7 +5645,7 @@
       $('#vs-sig').disabled = D.lunes >= vsSumar(D.hoy, -((new Date(D.hoy + 'T12:00:00Z').getUTCDay() + 6) % 7));
       $('#vs-loc').innerHTML = (D.sucursales.length > 1 ? [`<button data-l="todos" class="${local === 'todos' ? 'on' : ''}">Los dos locales</button>`] : []).concat(D.sucursales.map((x) => `<button data-l="${x.id}" class="${String(local) === String(x.id) || D.sucursales.length === 1 ? 'on' : ''}">${logo(x.nombre)}${esc(x.nombre)}</button>`)).join('');
       $$('#vs-loc button').forEach((b) => (b.onclick = () => { local = b.dataset.l; guardarPref(); pintar(); }));
-      const u = D.ultima; $('#vs-ult').innerHTML = u ? `Última importación: ${new Date(u.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })} · ${u.origen === 'AUTO' ? 'automática' : u.origen === 'CSV' ? 'desde archivo' : 'manual' + (u.usuario ? ' de ' + esc(u.usuario) : '')} (${vsDia(u.desde)} al ${vsDia(u.hasta)})${(u.resultado || []).some((r) => r.error) ? ' · <span class="vs-err">⚠️ ' + esc((u.resultado.find((r) => r.error) || {}).cuenta || '') + ': ' + esc((u.resultado.find((r) => r.error) || {}).error || '') + '</span>' : ''}` : 'Todavía no se importaron ventas de Fudo: tocá <b>Importar ventas</b>. Mientras tanto se ve lo cobrado en la app.';
+      const u = D.ultima; $('#vs-ult').innerHTML = u ? `Última importación: ${new Date(u.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })} · ${u.origen === 'AUTO' ? 'automática' : u.origen === 'CSV' ? 'desde archivo' : 'manual' + (u.usuario ? ' de ' + esc(u.usuario) : '')} (${vsDia(u.desde)} al ${vsDia(u.hasta)})${(u.resultado || []).some((r) => r.error) ? ' · <span class="vs-err">⚠️ ' + esc((u.resultado.find((r) => r.error) || {}).cuenta || '') + ': ' + esc((u.resultado.find((r) => r.error) || {}).error || '') + '</span>' : ''}` : 'Son las ventas cobradas en la app. Para ver semanas de antes, cargá un archivo con <b>Cargar ventas viejas</b>.';
       const dias = D.dias.map((d) => ({ ...d, x: diaDe(d) }));
       const total = dias.reduce((a, d) => a + d.x.total, 0), tickets = dias.reduce((a, d) => a + d.x.tickets, 0);
       const totalConTk = dias.reduce((a, d) => a + (d.x.tickets ? d.x.total : 0), 0);
@@ -5933,11 +5681,11 @@
           svg += `<path d="${path}" fill="${VS_COL[t.k]}" data-i="${i}" data-k="${t.k}" class="vs-seg"/>`; y = yy; });
         if (d.x.total) svg += `<text x="${cx}" y="${Y(d.x.total) - 7}" text-anchor="middle" class="vs-tot">${angosto ? pesosK(d.x.total).replace('$ ', '') : pesosK(d.x.total)}</text>`;
         svg += `<text x="${cx}" y="${H - m.b + 18}" text-anchor="middle" class="vs-ax vs-dia ${d.fecha === D.hoy ? 'hoy' : ''}">${angosto ? VS_DIAS[i] : VS_DIAS[i] + ' ' + Number(d.fecha.slice(8))}</text>`;
-        if (d.x.fuentes.size && !angosto) svg += `<text x="${cx}" y="${H - m.b + 33}" text-anchor="middle" class="vs-fte">${[...d.x.fuentes].map((f) => (f === 'FUDO' ? 'Fudo' : f === 'CSV' ? 'archivo' : 'app')).join(' + ')}</text>`;
+        if (d.x.fuentes.size && !angosto) svg += `<text x="${cx}" y="${H - m.b + 33}" text-anchor="middle" class="vs-fte">${[...d.x.fuentes].map((f) => (f === 'CSV' ? 'archivo' : 'app')).join(' + ')}</text>`;
         svg += `<rect x="${cx - pw / 14}" y="${m.t}" width="${pw / 7}" height="${ph}" fill="transparent" data-i="${i}" class="vs-hit"/>`;
       });
       svg += '</svg>';
-      $('#vs-graf').innerHTML = total ? svg : '<div class="bv-vacio">No hay ventas en esta semana. Si es una semana pasada, importala de Fudo con <b>Importar ventas</b>.</div>';
+      $('#vs-graf').innerHTML = total ? svg : '<div class="bv-vacio">No hay ventas en esta semana. </div>';
       $$('#vs-graf .vs-hit, #vs-graf .vs-seg').forEach((el) => {
         el.addEventListener('mousemove', (e) => { const d = dias[Number(el.dataset.i)]; if (!d.x.total) return ocultarTip();
           $$('#vs-graf .vs-seg').forEach((s2) => s2.classList.toggle('apagado', s2.dataset.i !== el.dataset.i));
@@ -5993,7 +5741,7 @@
         return { ...w, total: t, ventas7, frac, k, real: ventas7 * k };
       });
       const completas = serie.filter((w) => !w.en_curso), conDatos = completas.filter((w) => w.total > 0);
-      if (conDatos.length < 3) { el.innerHTML = '<div class="bv-vacio">Hacen falta al menos 3 semanas con ventas importadas. Los últimos 6 meses se traen solos de Fudo; si recién se actualizó la app, volvé en unos minutos.</div>'; $('#vs-ix-ley').innerHTML = ''; return; }
+      if (conDatos.length < 3) { el.innerHTML = '<div class="bv-vacio">Hacen falta al menos 3 semanas con ventas.</div>'; $('#vs-ix-ley').innerHTML = ''; return; }
       const primera = serie.findIndex((w) => w.total > 0), vis = serie.slice(primera);
       const base = conDatos.reduce((a, w) => a + w.real, 0) / conDatos.length;
       vis.forEach((w) => { w.ix = w.real / base * 100; });
@@ -6062,7 +5810,7 @@
       const meses = E.meses.map((mm) => { const o = { ...mm, ventas: 0, variable: 0, fijo: 0, dias_con_ventas: 0 }; for (const sx of sel) { const p = mm.porSuc[sx.id]; if (p) { o.ventas += p.ventas; o.variable += p.variable; o.fijo += p.fijo; o.dias_con_ventas += p.dias_con_ventas; } } return o; });
       const extra = sel.reduce((a, sx) => a + (E.fijos_extra[sx.id] || 0), 0);
       const comp = meses.filter((mm) => !mm.en_curso && mm.ventas > 0), conGastos = comp.filter((mm) => mm.variable + mm.fijo > 0 && sel.every((sx) => (E.gastos_desde || {})[sx.id] && E.gastos_desde[sx.id] <= `${mm.mes}-05`));
-      if (!comp.length) { el.innerHTML = '<div class="bv-vacio">Todavía no hay un mes completo con ventas importadas. Los últimos 6 meses se traen solos de Fudo al actualizar la app.</div>'; return; }
+      if (!comp.length) { el.innerHTML = '<div class="bv-vacio">Todavía no hay un mes completo con ventas.</div>'; return; }
       if (!conGastos.length) { el.innerHTML = '<div class="bv-vacio">Todavía no hay un mes completo de gastos cargados para calcular el punto de equilibrio. Aparece solo cuando termine el primer mes con todos los gastos cargados en <a href="#/gastos">Gastos</a>.</div>'; return; }
       const ventas6 = conGastos.reduce((a, mm) => a + mm.ventas, 0), var6 = conGastos.reduce((a, mm) => a + mm.variable, 0);
       const ratio = ventas6 ? var6 / ventas6 : 0, fijosMes = conGastos.reduce((a, mm) => a + mm.fijo, 0) / conGastos.length + extra;
@@ -6110,29 +5858,14 @@
     }
     function importar() {
       const hoy = D ? D.hoy : new Date().toISOString().slice(0, 10);
-      const m = modal(`<h2>⬇ Importar ventas</h2>
+      const m = modal(`<h2>⬆ Cargar ventas viejas</h2>
         <div>
-          <h4 style="margin:0 0 6px">Desde Fudo (los dos locales)</h4>
-          <p class="muted" style="margin:0 0 10px">Trae los cobros de cada cuenta de Fudo${D && D.fudo.length ? ` (${D.fudo.map(esc).join(' y ')})` : ''} con su medio de pago, y los tickets de cada día. Si un día ya estaba importado, se reemplaza. Además se actualiza solo cada 6 horas con los últimos 3 días.</p>
-          <div class="row"><div class="f"><label>Desde</label><input type="date" id="vi-d" value="${vsSumar(D ? D.lunes : hoy, -21)}" max="${hoy}"></div><div class="f"><label>Hasta</label><input type="date" id="vi-h" value="${hoy}" max="${hoy}"></div>
-            <div class="f" style="align-self:flex-end"><button class="btn" id="vi-ok">Importar de Fudo</button></div></div>
-          <div id="vi-res" class="mt"></div>
-          <hr style="margin:18px 0;border:0;border-top:1px solid var(--line)">
           <h4 style="margin:0 0 6px">Desde un archivo CSV</h4>
-          <p class="muted" style="margin:0 0 10px">Por ejemplo el reporte de cobros exportado de Fudo, guardado como CSV. Tiene que tener columnas de fecha, medio de pago y monto (una fila por cobro).</p>
+          <p class="muted" style="margin:0 0 10px">Para tener historia de antes de usar la app. Los días con ventas en la app no se pisan. Tiene que tener columnas de fecha, medio de pago y monto (una fila por cobro).</p>
           <div class="row"><div class="f"><label>Local</label><select id="vi-suc">${(D ? D.sucursales : []).map((sx) => `<option value="${sx.id}">${esc(sx.nombre)}</option>`).join('')}</select></div>
             <div class="f grow"><label>Archivo</label><input type="file" id="vi-f" accept=".csv,text/csv"></div></div>
           <div id="vi-res2" class="mt"></div>
         </div><div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
-      $('#vi-ok', m).onclick = async () => {
-        const b = $('#vi-ok', m); b.disabled = true; b.textContent = 'Importando…'; $('#vi-res', m).innerHTML = '<p class="muted">Leyendo los cobros de Fudo… puede tardar un minuto.</p>';
-        try {
-          const r = await api('/api/ventas-semana/importar', { method: 'POST', body: { desde: $('#vi-d', m).value, hasta: $('#vi-h', m).value } });
-          $('#vi-res', m).innerHTML = `<div class="vs-impres">${r.cuentas.map((c) => c.error ? `<p class="vs-err">⚠️ <b>${esc(c.cuenta)}</b>: ${esc(c.error)}</p>` : `<p>✅ <b>${esc(c.cuenta)}</b>: ${fmtN(c.cobros)} cobros en ${c.dias} días · ${pesos(c.total)}${c.sin_detalle ? ' <span class="muted">(Fudo no dejó leer los medios de pago: se cargó el total por día)</span>' : ''}</p>`).join('')}</div>`;
-          toast('Ventas importadas'); cargar();
-        } catch (err) { $('#vi-res', m).innerHTML = `<p class="vs-err">⚠️ ${esc(err.message)}</p>`; }
-        b.disabled = false; b.textContent = 'Importar de Fudo';
-      };
       $('#vi-f', m).onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return; $('#vi-res2', m).innerHTML = '<p class="muted">Leyendo el archivo…</p>';
         try { const texto = await f.text(); const r = await api('/api/ventas-semana/csv', { method: 'POST', body: { sucursal_id: Number($('#vi-suc', m).value), texto } });
@@ -6145,7 +5878,7 @@
     async function medios() {
       let M; try { M = await api('/api/ventas-semana/medios'); } catch (err) { return toast(err.message, true); }
       const m = modal(`<h2>⚙ Medios de pago y tipo de cobro</h2>
-        <p class="sub" style="margin-top:-6px">Cada medio de pago de Fudo se agrupa solo en un tipo de cobro según su nombre. Si alguno quedó mal (por ejemplo un posnet o un nombre con error de tipeo), elegí acá su tipo: se aplica a todas las semanas.</p>
+        <p class="sub" style="margin-top:-6px">Cada medio de pago se agrupa solo en un tipo de cobro según su nombre. Si alguno quedó mal (por ejemplo un posnet o un nombre con error de tipeo), elegí acá su tipo: se aplica a todas las semanas.</p>
         ${M.medios.length ? `<div class="tbl-wrap"><table class="vs-tbl"><thead><tr><th>Medio de pago</th><th class="num">Importado</th><th>Tipo de cobro</th></tr></thead><tbody>${M.medios.map((x, i) => `<tr><td>${esc(x.medio)}</td><td class="num">${pesos(x.monto)}</td>
           <td><select data-i="${i}">${M.tipos.map((t) => `<option value="${t.k}" ${(x.fijo || x.auto) === t.k ? 'selected' : ''}>${esc(t.lbl)}${!x.fijo && x.auto === t.k ? ' (automático)' : ''}</option>`).join('')}</select>${x.fijo ? ' <button class="btn ghost sm" data-r="' + i + '" title="Volver al automático">↺</button>' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hay ventas importadas.</p>'}
         <div class="form-actions"><button class="btn sec" data-close>Listo</button></div>`, { wide: true });
@@ -6238,14 +5971,13 @@
         const rows = datos.ingredientes.filter(filtro).filter((i) => !est || (est === 'sin' && i.costo == null) || (est === 'uso' && i.usado_en) || (est === 'manual' && i.costo_manual));
         $('#co-tbl').innerHTML = rows.length ? `<div class="tbl-wrap"><table class="co-t"><thead><tr><th>Ingrediente</th><th>Unidad</th><th>Costo por unidad</th><th>Merma</th><th class="num">Costo real</th><th class="num">En fichas</th><th>Último cambio</th></tr></thead><tbody>
           ${rows.map((i) => `<tr data-i="${i.id}">
-            <td><b>${esc(i.nombre)}</b><small class="co-cat">${esc(i.categoria || 'Sin categoría')}${i.fudo ? ` · ${i.costo_manual ? 'cargado a mano' : 'de Fudo'}` : ''}</small></td>
+            <td><b>${esc(i.nombre)}</b><small class="co-cat">${esc(i.categoria || 'Sin categoría')}</small></td>
             <td>${esc(i.unidad || '')}</td>
             <td><div class="co-in"><span>$</span><input data-k="costo" type="number" min="0" step="0.01" value="${i.costo ?? ''}" placeholder="Sin costo" aria-label="Costo de ${esc(i.nombre)}"></div></td>
             <td><div class="co-in s"><input data-k="merma_pct" type="number" min="0" max="94" step="0.5" value="${i.merma_pct || 0}" aria-label="Merma de ${esc(i.nombre)}"><span>%</span></div></td>
             <td class="num">${pesosC(i.costo_efectivo)}</td>
             <td class="num">${i.usado_en ? fmtN(i.usado_en) : '<span class="muted">—</span>'}</td>
-            <td>${i.cambio_en ? `<small>${fmtFecha(i.cambio_en)}</small>` : '<span class="muted">—</span>'}${i.variacion ? ` <span class="co-var ${i.variacion > 0 ? 'sube' : 'baja'}">${i.variacion > 0 ? '▲' : '▼'} ${pctCo(Math.abs(i.variacion))}</span>` : ''}
-              ${i.fudo && i.costo_manual ? `<button class="btn ghost sm" data-fudo="${i.id}" title="Volver a tomar el costo de Fudo en la próxima sincronización">↺ Fudo</button>` : ''}</td></tr>`).join('')}
+            <td>${i.cambio_en ? `<small>${fmtFecha(i.cambio_en)}</small>` : '<span class="muted">—</span>'}${i.variacion ? ` <span class="co-var ${i.variacion > 0 ? 'sube' : 'baja'}">${i.variacion > 0 ? '▲' : '▼'} ${pctCo(Math.abs(i.variacion))}</span>` : ''}</td></tr>`).join('')}
           </tbody></table></div><p class="stock-hint">Se guarda al salir de cada casillero. El costo real (costo ÷ (1 − merma)) es el que usan las fichas de los productos.</p>`
           : '<div class="card empty">No hay ingredientes con esos filtros.</div>';
         $$('#co-tbl input[data-k]', main).forEach((inp) => (inp.onchange = async () => {
@@ -6253,7 +5985,6 @@
           const body = {}; body[inp.dataset.k] = inp.value === '' && inp.dataset.k === 'costo' ? null : inp.value;
           try { await api(`/api/costos/ingrediente/${id}`, { method: 'PUT', body }); toast('Guardado'); const y = window.scrollY; await cargar(); window.scrollTo(0, y); } catch (err) { toast(err.message, true); }
         }));
-        $$('[data-fudo]', main).forEach((b) => (b.onclick = async () => { try { await api(`/api/costos/ingrediente/${b.dataset.fudo}/fudo`, { method: 'POST' }); toast('En la próxima sincronización se toma el costo de Fudo'); cargar(); } catch (err) { toast(err.message, true); } }));
       }
     }
     if ($('#co-suc')) $('#co-suc').onchange = () => { suc = Number($('#co-suc').value); guardarPref(); cargar(); };
@@ -6289,7 +6020,7 @@
           ${d.receta && !items.length ? '<button class="btn ghost sm" id="cf-copiar" type="button">📋 Copiar los insumos de la receta de producción</button>' : ''}
         </div>
         <div id="co-f-fijo"><div class="f s"><label>Costo por unidad ($, sin IVA)</label><input id="cf-fijo" type="number" min="0" step="0.01" value="${pr.costo_fijo ?? ''}"></div>
-          ${d.historial.length ? `<p class="stock-hint mt">Cambios: ${d.historial.slice(0, 4).map((h) => `${fmtFecha(h.fecha)} ${pesosC(h.costo_antes)} → ${pesosC(h.costo)}${h.usuario ? ` (${esc(h.usuario)})` : h.origen === 'FUDO' ? ' (Fudo)' : ''}`).join(' · ')}</p>` : ''}</div>
+          ${d.historial.length ? `<p class="stock-hint mt">Cambios: ${d.historial.slice(0, 4).map((h) => `${fmtFecha(h.fecha)} ${pesosC(h.costo_antes)} → ${pesosC(h.costo)}${h.usuario ? ` (${esc(h.usuario)})` : ''}`).join(' · ')}</p>` : ''}</div>
         <div class="co-res" id="cf-res"></div>
       </div>
       <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="cf-guardar">Guardar</button></div>`, { wide: true });
@@ -6371,7 +6102,6 @@
         <form class="gc-nueva" id="gc-nueva"><input name="nombre" placeholder="Nueva categoría…" maxlength="60" required><button class="btn sm">+ Agregar</button></form>
         <div class="gc-lista">${cs.length ? cs.map((c) => `<div class="gc-grupo">${fila(c)}${c.subs.map((x) => fila(x, c)).join('')}
           ${abierto === `n${c.id}` ? `<form class="gc-fila gc-ed sub" data-nuevasub="${c.id}"><input name="nombre" placeholder="Nombre de la subcategoría" maxlength="60" required autofocus><span class="spacer"></span><button type="button" class="btn ghost sm" data-cancel>Cancelar</button><button class="btn sm">Agregar</button></form>` : ''}</div>`).join('') : '<p class="muted">Todavía no hay categorías.</p>'}</div>
-        <p class="stock-hint" style="margin-top:12px">Los ${pal} vinculados a Fudo toman la categoría que tienen en Fudo en cada sincronización; si renombrás una categoría acá, lo que llegue de Fudo con el nombre viejo se guarda con el nuevo.</p>
         <div class="form-actions"><button class="btn" id="gc-listo">Listo</button></div>`;
       $('#gc-listo', m).onclick = cerrar;
       $('#gc-nueva', m).onsubmit = async (e) => { e.preventDefault(); try { await api('/api/categorias', { method: 'POST', body: { tipo, nombre: e.target.nombre.value } }); cambio = true; toast('Categoría creada'); pintar(); } catch (err) { toast(err.message, true); } };
@@ -6424,7 +6154,6 @@
     await arbol(p.tipo || 'PRODUCTO');
     const esIng = (p.tipo || 'PRODUCTO') === 'INGREDIENTE';
     const m = modal(`<h2>${n ? (esIng ? 'Nuevo ingrediente' : 'Nuevo producto') : (esIng ? 'Editar ingrediente' : 'Editar producto')}</h2>
-      ${p.fudo_id || p.fudo_bar_id ? `<p class="obs" style="margin-top:-6px">🔄 Vinculado a Fudo${p.fudo_id ? ` GALPON (ID ${esc(p.fudo_id)})` : ''}${p.fudo_bar_id ? ` BAR (ID ${esc(p.fudo_bar_id)})` : ''}: nombre, categoría y estado se actualizan desde Fudo. La descripción se edita acá y se publica en Fudo. Unidad y alertas son solo de esta app.</p>` : ''}
       <form id="f-prod">
         <div class="row"><div class="f s"><label>Código *</label><input name="codigo" value="${esc(p.codigo)}" required maxlength="40"></div>
           <div class="f w"><label>Nombre *</label><input name="nombre" value="${esc(p.nombre)}" required maxlength="200"></div></div>
@@ -6434,9 +6163,8 @@
         <div class="row mt">
           <div class="f s"><label>Unidad</label><input name="unidad" value="${esc(p.unidad)}" maxlength="20"></div>
           <div class="f"><label>Código de barras</label><input name="codigo_barras" value="${esc(p.codigo_barras || '')}" maxlength="40" inputmode="numeric" placeholder="EAN, opcional"></div></div>
-        ${p.tipo !== 'INGREDIENTE' ? `<div class="f mt"><label for="pr-desc">Descripción${p.fudo_id || p.fudo_bar_id ? ` <span class="muted" style="font-weight:400">(se publica en Fudo${p.fudo_id && p.fudo_bar_id ? ': GALPON y BAR' : p.fudo_id ? ': GALPON' : ': BAR'})</span>` : ''}</label>
-          <textarea id="pr-desc" name="descripcion" rows="3" maxlength="2000" placeholder="Ej.: Muzzarella, salsa de tomate de la casa, orégano y aceitunas verdes.">${esc(p.descripcion || '')}</textarea>
-          ${p.descripcion_pendiente ? `<div class="stock-hint bad" id="pr-desc-err">⚠ No se pudo publicar en Fudo${p.descripcion_error ? ': ' + esc(p.descripcion_error) : ''}. Se reintenta en cada sincronización. <a href="#" id="pr-desc-re">Reintentar ahora</a></div>` : ''}</div>` : ''}
+        ${p.tipo !== 'INGREDIENTE' ? `<div class="f mt"><label for="pr-desc">Descripción</label>
+          <textarea id="pr-desc" name="descripcion" rows="3" maxlength="2000" placeholder="Ej.: Muzzarella, salsa de tomate de la casa, orégano y aceitunas verdes.">${esc(p.descripcion || '')}</textarea></div>` : ''}
         ${sucs.length ? `<div class="f mt"><label>Sucursales <span class="muted" style="font-weight:400">(quién lo ve; sin marcar = todas)</span></label><div class="chk-grupo">${sucs.map((s) => `<label class="check"><input type="checkbox" name="suc" value="${s.id}" ${(p.sucursales || []).includes(s.id) ? 'checked' : ''}> ${esc(s.nombre)}</label>`).join('')}</div></div>` : ''}
         <div class="card mt" style="background:#faf8f5">
           <h2 style="font-size:1rem">Alertas</h2>
@@ -6455,7 +6183,7 @@
         ${puede('costos') ? `<div class="card mt pr-costo" id="pr-costo" style="background:#faf8f5">
           <div class="row pr-c-ing" ${esIng ? '' : 'hidden'}><div class="f"><label>Costo por unidad ($)</label><input name="costo" type="number" min="0" step="0.01" value="${p.costo ?? ''}" placeholder="Sin costo"></div>
             <div class="f s"><label>Merma %</label><input name="merma_pct" type="number" min="0" max="94" step="0.5" value="${p.merma_pct ?? 0}"></div>
-            <p class="stock-hint" style="flex:1 1 220px;margin:0">Lo que se pierde al limpiar o porcionar. El costo que se usa en las fichas es costo ÷ (1 − merma).${p.fudo_ing_id || p.fudo_bar_ing_id ? ' Si lo cambiás acá, Fudo deja de pisarlo.' : ''}</p></div>
+            <p class="stock-hint" style="flex:1 1 220px;margin:0">Lo que se pierde al limpiar o porcionar. El costo que se usa en las fichas es costo ÷ (1 − merma).</p></div>
           <p class="pr-c-prod" ${esIng ? 'hidden' : ''} style="margin:0">💲 El costo de este producto (por ficha o costo fijo) se carga en <a href="#/costos${p.id ? '?p=' + p.id : ''}">Costos</a>.</p></div>` : ''}
         <label class="check mt"><input type="checkbox" name="activo" ${p.activo ? 'checked' : ''}> Activo</label>
         <div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button><button class="btn">Guardar</button></div>
@@ -6485,12 +6213,6 @@
     };
     fp.gestion_produccion.addEventListener('change', () => { if (fp.gestion_produccion.checked) fp.gestion_stock.checked = true; });
     fp.gestion_stock.addEventListener('change', () => { if (!fp.gestion_stock.checked) fp.gestion_produccion.checked = false; });
-    if ($('#pr-desc-re', m)) $('#pr-desc-re', m).onclick = async (e) => {
-      e.preventDefault(); const a = e.target; a.textContent = 'Publicando…';
-      try { const r = await api(`/api/productos/${p.id}/descripcion-fudo`, { method: 'POST' }); const mal = Object.entries(r.fudo || {}).filter(([, x]) => !x.ok);
-        if (mal.length) { a.textContent = 'Reintentar ahora'; toast(mal.map(([k, x]) => `${k === 'bar' ? 'BAR' : 'GALPON'}: ${x.error}`).join(' · '), true); } else { $('#pr-desc-err', m).innerHTML = '✅ Publicada en Fudo'; p.descripcion_pendiente = false; }
-      } catch (err) { a.textContent = 'Reintentar ahora'; toast(err.message, true); }
-    };
     if ($('#pr-ir-receta', m)) $('#pr-ir-receta', m).onclick = async (e) => { e.preventDefault(); editarReceta(p, await api('/api/productos?todos=1')); };
     $('#f-prod', m).addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -6509,9 +6231,7 @@
         if (f.costo && f.tipo.value === 'INGREDIENTE' && (String(f.costo.value) !== String(p.costo ?? '') || Number(f.merma_pct.value || 0) !== Number(p.merma_pct || 0)))
           await api(`/api/costos/ingrediente/${n ? r.id : p.id}`, { method: 'PUT', body: { costo: f.costo.value === '' ? null : f.costo.value, merma_pct: f.merma_pct.value || 0 } });
         closeModal();
-        const fr = r && r.fudo ? Object.entries(r.fudo) : [];
-        if (fr.length) { const mal = fr.filter(([, x]) => !x.ok); toast(mal.length ? `Producto guardado, pero no se pudo publicar la descripción en Fudo ${mal.map(([k, x]) => `${k === 'bar' ? 'BAR' : 'GALPON'} (${x.error})`).join(' · ')}. Se reintenta en la próxima sincronización.` : `Producto guardado y descripción publicada en Fudo ${fr.map(([k]) => (k === 'bar' ? 'BAR' : 'GALPON')).join(' y ')}`, mal.length > 0); }
-        else toast('Producto guardado');
+        toast('Producto guardado');
         if (body.gestion_produccion && !p.gestion_produccion) {
           const todos = await api('/api/productos?todos=1');
           const prod = todos.find((x) => x.id === (n ? r.id : p.id));
@@ -6679,40 +6399,14 @@
           ${provs.filter((p) => p.activo || (u && u.proveedor_id === p.id)).map((p) => `<option value="${p.id}" ${u && u.proveedor_id === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select>
           <div class="stock-hint">El usuario solo verá los pedidos confirmados de este proveedor.</div></div></div>
         <label class="check mt" id="us-comp"><input type="checkbox" name="permiso_compras" ${u && u.permiso_compras ? 'checked' : ''}> Permiso de <b>&nbsp;Compras</b>&nbsp;(crear y confirmar pedidos a proveedores)</label>
-        <div class="card mt" id="us-fudo" style="background:#faf8f5"><b>🧾 Consumo del personal</b> <span class="muted">· cliente de Fudo (cuenta corriente) de este empleado</span>
-          <div id="us-fudo-ctas" class="mt"><span class="muted">Cargando…</span></div>
-          <p class="stock-hint" style="margin:6px 0 0">Lo que se le venda a ese cliente en Fudo aparece como <b>Consumo del personal</b> al importar consumos, y el empleado lo ve en <b>Mis consumos</b>.</p></div>
+        <div class="card mt" id="us-cc" style="background:#faf8f5"><b>🧾 Consumo del personal</b>
+          <div class="f mt"><label>Cuenta corriente en el punto de venta</label><select id="us-cli"><option value="">Sin cuenta corriente</option><option value="nuevo">➕ Crear una para este empleado</option></select></div>
+          <p class="stock-hint" style="margin:6px 0 0">Lo que se cobre a esa cuenta corriente queda como consumo del empleado: lo ve en <b>Mis consumos</b> y se descuenta en su liquidación.</p></div>
         ${u ? `<label class="check mt"><input type="checkbox" name="activo" ${u.activo ? 'checked' : ''}> Activo</label>` : ''}
         <div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button><button class="btn">Guardar</button></div></form>`);
       const f = $('#f-us', m);
-      // Cliente de Fudo por cuenta (GALPON / BAR): buscador con lista de clientes
-      const fudoSel = {};
-      (async () => {
-        const box = $('#us-fudo-ctas', m);
-        let info;
-        try { info = await api(u ? `/api/usuarios/${u.id}/fudo-clientes` : '/api/usuarios/0/fudo-clientes'); } catch (err) { box.innerHTML = `<span class="bad">${esc(err.message)}</span>`; return; }
-        if (!info.cuentas.length) { $('#us-fudo', m).hidden = true; return; }
-        box.innerHTML = info.cuentas.map((c) => { const act = info.clientes.find((x) => x.cuenta === c.id);
-          if (act) fudoSel[c.id] = { cliente_id: act.cliente_id, cliente_nombre: act.cliente_nombre };
-          return `<div class="f" style="margin-bottom:8px"><label>Cliente en Fudo ${esc(c.nombre)}</label>
-            <div style="display:flex;gap:6px"><input data-fcta="${c.id}" list="dl-fudo-${c.id}" placeholder="Escribí para buscar el cliente…" value="${act ? esc(`${act.cliente_nombre || ''} · #${act.cliente_id}`) : ''}" autocomplete="off" style="flex:1">
-            <button type="button" class="btn ghost sm" data-fclr="${c.id}" title="Quitar">✕</button></div><datalist id="dl-fudo-${c.id}"></datalist>
-            <div class="stock-hint" data-fmsg="${c.id}"></div></div>`; }).join('');
-        for (const c of info.cuentas) {
-          const inp = $(`[data-fcta="${c.id}"]`, m), msg = $(`[data-fmsg="${c.id}"]`, m);
-          $(`[data-fclr="${c.id}"]`, m).onclick = () => { inp.value = ''; delete fudoSel[c.id]; msg.textContent = ''; };
-          api('/api/fudo/clientes?cuenta=' + c.id).then((r) => {
-            $(`#dl-fudo-${c.id}`, m).innerHTML = r.clientes.map((x) => `<option value="${esc(`${x.nombre} · #${x.id}`)}">${esc(x.detalle || '')}</option>`).join('');
-            msg.textContent = `${r.clientes.length} clientes en Fudo`;
-            inp.addEventListener('change', () => {
-              const id = (inp.value.match(/#(\w+)\s*$/) || [])[1]; const cl = id && r.clientes.find((x) => x.id === id);
-              if (cl) { fudoSel[c.id] = { cliente_id: cl.id, cliente_nombre: cl.nombre }; msg.textContent = '✓ ' + cl.nombre; }
-              else if (!inp.value.trim()) delete fudoSel[c.id];
-              else { delete fudoSel[c.id]; msg.innerHTML = '<span class="bad">Elegí un cliente de la lista</span>'; }
-            });
-          }).catch((err) => { msg.innerHTML = `<span class="bad">${esc(err.message)}</span>`; });
-        }
-      })();
+      let cliAntes = '';
+      if (u) api(`/api/usuarios/${u.id}/cliente`).then((r) => { const sel = $('#us-cli', m); if (!sel) return; sel.insertAdjacentHTML('beforeend', r.clientes.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')); cliAntes = r.cliente ? String(r.cliente.id) : ''; sel.value = cliAntes; }).catch(() => { $('#us-cc', m).hidden = true; });
       const sync = () => {
         const r = f.rol.value;
         $('#us-prov', m).hidden = r !== 'PROVEEDOR';
@@ -6729,7 +6423,7 @@
         try {
           const r = await api(u ? '/api/usuarios/' + u.id : '/api/usuarios', { method: u ? 'PUT' : 'POST', body });
           const uid = u ? u.id : r && r.id;
-          if (uid && !$('#us-fudo', m).hidden && $('[data-fcta]', m)) await api(`/api/usuarios/${uid}/fudo-clientes`, { method: 'PUT', body: { clientes: Object.entries(fudoSel).map(([cuenta, v]) => ({ cuenta, ...v })) } });
+          if (uid && $('#us-cli', m) && $('#us-cli', m).value !== cliAntes) await api(`/api/usuarios/${uid}/cliente`, { method: 'PUT', body: { cliente_id: $('#us-cli', m).value || null } });
           closeModal(); toast('Usuario guardado'); router();
         } catch (err) { toast(err.message, true); }
       });
@@ -6893,17 +6587,7 @@
   // ---------- Proveedores ----------
   VIEWS.proveedores = async (main) => {
     const provs = await api('/api/proveedores');
-    const fe = await api('/api/fudo/estado').catch(() => null);
-    const u = fe && fe.ultimo;
-    const fudoHtml = !fe ? '' : !fe.configurado
-      ? `<div class="card" style="background:#faf8f5">🔌 <b>Fudo:</b> sincronización no configurada. Cargá <span class="code">FUDO_API_KEY</span> y <span class="code">FUDO_API_SECRET</span> en Render (Environment) para traer los proveedores automáticamente.</div>`
-      : `<div class="card" style="background:#faf8f5;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-          <div style="flex:1;min-width:260px">🔄 <b>Sincronizado con Fudo</b>${fe.minutos ? ` cada ${fe.minutos} min` : ''} · ${fe.vinculados} proveedores vinculados<br>
-          <span class="stock-hint">${u ? `Última: ${fmtFecha(u.fin || u.inicio)} · ${u.ok === false ? `<b class="bad">Error: ${esc(u.detalle || '')}</b>` : u.ok ? `${u.leidos} leídos, ${u.creados} nuevos, ${u.actualizados} actualizados, ${u.desactivados} desactivados` : 'en curso…'}` : 'Todavía no se sincronizó.'}
-          ${u && u.ok && u.detalle ? `<br>⚠ ${esc(u.detalle).replace(/\n/g, '<br>⚠ ')}` : ''}</span></div>
-          <button class="btn sec" id="pv-sync">Sincronizar con Fudo</button></div>`;
     main.innerHTML = `<h1>Proveedores</h1><p class="sub">Para que un proveedor entre al sistema, creá un usuario con rol <b>Proveedor</b> vinculado acá${puede('usuarios') ? ' (en Usuarios)' : ' (lo hace el administrador)'}.</p>
-      ${fudoHtml}
       <div class="toolbar"><div class="grow"><label>Buscar</label><input id="pv-q" placeholder="Nombre, CUIT, comentario…"></div>
         <label class="check" style="margin-bottom:10px"><input type="checkbox" id="pv-inac"> Ver inactivos</label>
         <div class="spacer"></div><button class="btn" id="pv-new">+ Nuevo proveedor</button></div>
@@ -6912,14 +6596,14 @@
       const q = $('#pv-q').value.trim().toLowerCase();
       const rows = provs.filter((p) => ($('#pv-inac').checked || p.activo) && (!q || [p.nombre, p.cuit, p.comentario, p.contacto, p.email].join(' ').toLowerCase().includes(q)));
       $('#pv-tbl').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Nombre</th><th>CUIT</th><th>Contacto</th><th>Teléfono / Email</th><th>Dirección</th><th>Comentario</th><th class="num">Usuarios</th><th></th></tr></thead><tbody>
-      ${rows.length ? rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td><b>${esc(p.nombre)}</b>${p.fudo_id ? ' <span class="badge b-rol" title="Sincronizado desde Fudo">Fudo</span>' : ''}${p.activo ? '' : ' (inactivo)'}</td><td>${esc(p.cuit || '')}</td><td>${esc(p.contacto || '')}</td>
+      ${rows.length ? rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td><b>${esc(p.nombre)}</b>${p.activo ? '' : ' (inactivo)'}</td><td>${esc(p.cuit || '')}</td><td>${esc(p.contacto || '')}</td>
         <td>${esc(p.telefono || '')}${p.telefono && p.email ? '<br>' : ''}${esc(p.email || '')}</td><td>${esc(p.direccion || '')}</td><td class="muted">${esc(p.comentario || '')}</td>
         <td class="num">${p.usuarios}</td><td class="num"><button class="btn ghost sm" data-ed="${p.id}">Editar</button></td></tr>`).join('') : '<tr><td colspan="8" class="empty">Sin proveedores para el filtro.</td></tr>'}
       </tbody></table></div><p class="muted">${rows.length} de ${provs.length} proveedores</p>`;
       $$('#pv-tbl [data-ed]').forEach((b) => b.addEventListener('click', () => editar(provs.find((x) => x.id == b.dataset.ed))));
     };
     const editar = (p) => {
-      const m = modal(`<h2>${p ? 'Editar' : 'Nuevo'} proveedor</h2>${p && p.fudo_id ? `<p class="obs" style="margin-top:-6px">🔄 Vinculado a Fudo (Id ${esc(p.fudo_id)}): nombre, email, teléfono, dirección, CUIT, comentario y estado se actualizan desde Fudo; los cambios hechos acá se pisan en la próxima sincronización. El campo <b>Contacto</b> es solo de esta app.</p>` : ''}<form id="f-pv">
+      const m = modal(`<h2>${p ? 'Editar' : 'Nuevo'} proveedor</h2><form id="f-pv">
         <div class="f"><label>Razón social / nombre *</label><input name="nombre" value="${esc(p ? p.nombre : '')}" required maxlength="150"></div>
         <div class="row mt"><div class="f"><label>CUIT</label><input name="cuit" value="${esc(p ? p.cuit || '' : '')}" maxlength="20"></div>
           <div class="f"><label>Contacto</label><input name="contacto" value="${esc(p ? p.contacto || '' : '')}" maxlength="120"></div></div>
@@ -6942,14 +6626,6 @@
     };
     $('#pv-new').onclick = () => editar(null);
     ['#pv-q', '#pv-inac'].forEach((sel) => $(sel).addEventListener('input', pintarProv));
-    if ($('#pv-sync')) $('#pv-sync').onclick = async () => {
-      const b = $('#pv-sync'); b.disabled = true; b.textContent = 'Sincronizando…';
-      try {
-        const r = await api('/api/fudo/sincronizar', { method: 'POST' });
-        toast(`Fudo: ${r.creados} nuevos, ${r.actualizados} actualizados, ${r.desactivados} desactivados`);
-        router();
-      } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = 'Sincronizar con Fudo'; }
-    };
     pintarProv();
   };
 
