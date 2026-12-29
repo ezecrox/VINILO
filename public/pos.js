@@ -1420,7 +1420,7 @@
   const sumar = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = ok; s.onerror = () => { s.remove(); mal(new Error('No se pudo cargar la pantalla: revisá la conexión')); }; document.head.appendChild(s); });
   // QR para los clientes: se ve, se copia el link y se baja como imagen o cartel para la mesa
   async function qrCarta(id) {
-    await sumar('/carta-hoja.js?v=1');
+    await sumar('/carta-hoja.js?v=2');
     const [q, h] = await Promise.all([C.api(`/api/pos/cartas/${id}/qr?suc=${P.suc}`), C.api(`/api/pos/cartas/${id}/hoja?suc=${P.suc}`)]), nom = CartaHoja.archivo(`QR ${h.nombre} ${h.local}`);
     const m = C.modal(`<h2>QR de la carta</h2><p class="sub">${esc(h.nombre)} · ${esc(h.local)}</p>${q.activa ? '' : '<p class="bad">La carta está pausada: el cliente no la va a ver hasta que la actives.</p>'}
       <div class="cq-qr">${q.svg}</div><p class="stock-hint" style="text-align:center">El cliente lo escanea y ve la carta en el celular, siempre con los precios de hoy. Si cambiás un precio, el QR sigue sirviendo.</p>
@@ -1435,7 +1435,7 @@
   async function vistaCartas(main) {
     await inicio();
     const q = new URLSearchParams((location.hash.split('?')[1]) || '');
-    if (q.get('d')) { await sumar('/carta-hoja.js?v=1'); await sumar('/carta-diseno.js?v=1'); return window.CartaDiseno.abrir(main, { C, P, id: Number(q.get('d')), volver: () => irA('cartas'), irA }); }
+    if (q.get('d')) { await sumar('/carta-hoja.js?v=2'); await sumar('/carta-diseno.js?v=2'); return window.CartaDiseno.abrir(main, { C, P, id: Number(q.get('d')), volver: () => irA('cartas'), irA }); }
     if (q.get('c')) return editorCarta(main, q.get('c') === 'nueva' ? null : Number(q.get('c')));
     const d = await C.api(`/api/pos/cartas?suc=${P.suc}`);
     const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
@@ -1523,10 +1523,10 @@
         return `<div class="ce-sec ${s === secAct ? 'act' : ''}" data-s="${esc(s)}">
           <div class="ce-sec-cab"><button class="ce-sec-nom" data-sel="${si}" title="Agregar productos acá">${esc(s)} <i>${its.length}</i></button><span class="spacer"></span>
             <button class="btn ghost sm" data-ren="${si}" title="Renombrar">✎</button><button class="btn ghost sm" data-su="${si}" ${si ? '' : 'disabled'} title="Subir">↑</button><button class="btn ghost sm" data-sb="${si}" ${si < secciones.length - 1 ? '' : 'disabled'} title="Bajar">↓</button><button class="btn ghost sm" data-sd="${si}" title="Quitar sección">🗑</button></div>
-          ${its.length ? its.map((i) => { const k = items.indexOf(i); return `<div class="ce-it ${i.activo === false ? 'off' : ''}"><span class="ce-it-n">${esc(i.nombre)}${i.activo === false ? ' <small>(inactivo)</small>' : ''}</span>
+          ${its.length ? its.map((i) => { const k = items.indexOf(i); return `<div class="ce-it ${i.activo === false ? 'off' : ''}"><span class="ce-it-n">${esc(i.nombre_carta || i.nombre)}${i.nombre_carta ? ` <small class="muted">(${esc(i.nombre)})</small>` : ''}${i.descripcion_carta ? `<small class="ce-pro">${esc(i.descripcion_carta)}</small>` : ''}${i.activo === false ? ' <small>(inactivo)</small>' : ''}</span>
             <span class="ce-it-p"><input type="number" min="0" step="0.01" data-pr="${k}" value="${i.precio ?? ''}" placeholder="${ambas ? 'del local' : i.precio_local != null ? Math.round(i.precio_local) : 'sin precio'}" title="Precio en esta carta (vacío = el del local)${ambas ? `\n${preciosTxt(i.precios)}` : ''}"></span>
             ${secciones.length > 1 ? `<select class="ce-it-s" data-is="${k}" title="Pasar a otra sección">${secciones.map((x) => `<option ${x === i.seccion ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
-            <button class="btn ghost sm" data-iu="${k}" title="Subir">↑</button><button class="btn ghost sm" data-ib="${k}" title="Bajar">↓</button><button class="btn ghost sm" data-iq="${k}" title="Quitar">✕</button></div>`; }).join('') : '<p class="muted ce-vacia">Sección vacía: tocá su nombre y agregá productos desde la derecha.</p>'}</div>`;
+            <button class="btn ghost sm" data-it="${k}" title="Nombre y descripción en esta carta" aria-label="Nombre y descripción de ${esc(i.nombre)} en esta carta">✎</button><button class="btn ghost sm" data-iu="${k}" title="Subir">↑</button><button class="btn ghost sm" data-ib="${k}" title="Bajar">↓</button><button class="btn ghost sm" data-iq="${k}" title="Quitar">✕</button></div>`; }).join('') : '<p class="muted ce-vacia">Sección vacía: tocá su nombre y agregá productos desde la derecha.</p>'}</div>`;
       }).join('') : '<div class="card empty">Agregá una sección (por ejemplo "Pizzas") o tocá "+ Toda la categoría" en un producto de la derecha.</div>';
       $$('[data-sel]').forEach((b) => (b.onclick = () => { secAct = secciones[Number(b.dataset.sel)]; pintarCarta(); pintarProds(); }));
       $$('[data-ren]').forEach((b) => (b.onclick = async () => { const i = Number(b.dataset.ren), viejo = secciones[i]; const nv = await pedir('Nombre de la sección', { valor: viejo }); if (!nv || nv === viejo) return; if (secciones.includes(nv)) return C.toast('Ya hay una sección con ese nombre', true); secciones[i] = nv; renombres.push([viejo, nv]); items.forEach((x) => { if (x.seccion === viejo) x.seccion = nv; }); if (secAct === viejo) secAct = nv; marcar(); pintarCarta(); }));
@@ -1537,6 +1537,13 @@
       const moverIt = (k, d) => { const s = items[k].seccion; const mismos = items.map((x, i) => i).filter((i) => items[i].seccion === s); const p = mismos.indexOf(k), q2 = mismos[p + d]; if (q2 === undefined) return; [items[k], items[q2]] = [items[q2], items[k]]; marcar(); pintarCarta(); };
       $$('[data-iu]').forEach((b) => (b.onclick = () => moverIt(Number(b.dataset.iu), -1)));
       $$('[data-ib]').forEach((b) => (b.onclick = () => moverIt(Number(b.dataset.ib), 1)));
+      $$('[data-it]').forEach((b) => (b.onclick = () => {
+        const it = items[Number(b.dataset.it)], m = C.modal(`<h2>${esc(it.nombre)}</h2><p class="stock-hint">Así lo ve el cliente en esta carta. Vacío = como está en Productos. No cambia el producto ni lo que sale en la comanda.</p>
+          <div class="f"><label>Nombre en la carta</label><input id="ci-n" maxlength="120" value="${esc(it.nombre_carta || '')}" placeholder="${esc(it.nombre)}"></div>
+          <div class="f mt"><label>Descripción en la carta</label><textarea id="ci-d" rows="3" maxlength="500" placeholder="${esc(it.descripcion || 'Ej.: Gin, Campari, Cinzano Rosso')}">${esc(it.descripcion_carta || '')}</textarea></div>
+          <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="ci-ok">Listo</button></div>`);
+        $('#ci-ok', m).onclick = () => { it.nombre_carta = $('#ci-n', m).value.trim() || null; it.descripcion_carta = $('#ci-d', m).value.trim() || null; C.closeModal(); marcar(); pintarCarta(); };
+      }));
       $$('[data-iq]').forEach((b) => (b.onclick = () => { items.splice(Number(b.dataset.iq), 1); marcar(); pintarCarta(); pintarProds(); }));
       $$('[data-is]').forEach((x) => (x.onchange = () => { const it = items[Number(x.dataset.is)]; items.splice(Number(x.dataset.is), 1); it.seccion = x.value; items.push(it); marcar(); pintarCarta(); }));
       $$('[data-pr]').forEach((x) => (x.oninput = () => { items[Number(x.dataset.pr)].precio = x.value === '' ? null : Number(x.value); marcar(); }));

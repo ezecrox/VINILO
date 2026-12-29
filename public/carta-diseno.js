@@ -13,9 +13,10 @@
         <div class="cd-caja" id="cd-sel"></div>
         <div class="cd-caja"><h3>Fondo</h3><div class="cd-fondo" id="cd-fondo"></div><input type="file" id="cd-file" accept="image/jpeg,image/png,image/webp" hidden></div>
         <div class="cd-caja"><h3>Colores</h3><div class="cd-temas">${Object.entries(TEMAS).map(([k, t]) => `<button data-tema="${k}" style="background:${t.papel};color:${t.texto}"><b style="color:${t.acento}">Aa</b>${NTEMA[k]}</button>`).join('')}</div>
-          <div class="cd-cols">${[['acento', 'Títulos'], ['texto', 'Letra'], ['papel', 'Hoja'], ['recuadro', 'Recuadro']].map(([k, t]) => `<label><input type="color" data-col="${k}">${t}</label>`).join('')}</div>
+          <div class="cd-cols">${[['acento', 'Títulos'], ['nombres', 'Productos'], ['texto', 'Detalle'], ['papel', 'Hoja'], ['recuadro', 'Recuadro']].map(([k, t]) => `<label><input type="color" data-col="${k}">${t}</label>`).join('')}</div>
           <label class="cd-rg">Recuadro detrás del texto <output id="cd-opv"></output><input type="range" id="cd-op" min="0" max="100" step="5"></label></div>
         <div class="cd-caja"><h3>Hoja</h3><div class="cd-dos"><label>Tamaño<select id="cd-hoja">${Object.entries(H.HOJAS).map(([k, v]) => `<option value="${k}">${v[2]}</option>`).join('')}</select></label><label>Columnas<select id="cd-colu"><option>1</option><option>2</option><option>3</option></select></label></div>
+          <label class="cd-uno">Letra<select id="cd-letra"><option value="angosta">Angosta (entran más productos)</option><option value="ancha">Ancha (como la carta impresa)</option></select></label>
           <div class="cd-dos"><label>Título<input id="cd-tit" maxlength="60" placeholder="${esc(datos.nombre)}"></label><label>Logo<select id="cd-logo"><option value="auto">El del local</option><option value="galpon">Galpón</option><option value="bar">Bar</option><option value="no">Sin logo</option></select></label></div>
           <label class="check"><input type="checkbox" id="cd-desc"> Mostrar descripciones</label>
           <button class="btn sec" id="cd-auto">Acomodar todo solo</button></div>
@@ -43,7 +44,7 @@
       const b = sel && d.bloques[sel], ocultas = datos.secciones.filter((s) => s.items.length && d.bloques[s.nombre] && d.bloques[s.nombre].no), sale = B.filter((x) => x.py + x.alto > H.medidas(d)[1] + 2);
       $('#cd-sel').innerHTML = `${b ? `<h3>${esc(nomb(sel))}<button class="btn ghost sm" id="cs-listo">Listo</button></h3><label class="cd-rg">Tamaño de letra <output>${Math.round((b.e || 1) * 100)} %</output><input type="range" id="cs-e" min="50" max="180" step="5" value="${Math.round((b.e || 1) * 100)}"></label>
           <label class="cd-rg">Ancho <output>${Math.round(b.w)} %</output><input type="range" id="cs-w" min="15" max="100" step="1" value="${Math.round(b.w)}"></label>
-          ${sel === H.CAB ? '' : `<div class="cd-seg" role="group" aria-label="Columnas de la sección">${[1, 2, 3].map((c) => `<button data-cc="${c}" class="${(b.c || 1) === c ? 'on' : ''}">${c} ${c === 1 ? 'columna' : 'col.'}</button>`).join('')}</div>`}
+          ${sel === H.CAB ? '' : `<label class="cd-rg">Espacio <output>${b.g == null ? 6 : b.g}</output><input type="range" id="cs-g" min="0" max="40" step="1" value="${b.g == null ? 6 : b.g}"></label><label class="check cd-ti"><input type="checkbox" id="cs-t" ${b.t === false ? '' : 'checked'}> Mostrar título</label><div class="cd-seg" role="group" aria-label="Columnas de la sección">${[1, 2, 3].map((c) => `<button data-cc="${c}" class="${(b.c || 1) === c ? 'on' : ''}">${c} ${c === 1 ? 'columna' : 'col.'}</button>`).join('')}</div>`}
           <div class="cd-fila"><button class="btn ghost sm" id="cs-ant" ${b.p ? '' : 'disabled'}>← Página</button><button class="btn ghost sm" id="cs-sig">Página →</button><button class="btn ghost sm" id="cs-no">Ocultar</button></div>`
         : '<h3>Secciones</h3><p class="stock-hint" style="margin:0">Arrastrá cada sección a su lugar. Tocá una para moverla o cambiarle el tamaño de letra o el ancho.</p>'}
         ${sale.length ? `<p class="cd-av">No entra en la hoja: ${sale.map((x) => esc(nomb(x.k))).join(', ')}. Achicá la letra, usá más columnas o pasala a otra página.</p>` : ''}
@@ -52,6 +53,7 @@
       const cs = $('#cd-sel'), rg = (q, f) => { const e = $(q, cs); if (e) e.oninput = () => { f(Number(e.value)); e.previousElementSibling.textContent = `${e.value} %`; marcar(); refrescar(b.p); }; };
       rg('#cs-e', (v) => { b.e = v / 100; }); rg('#cs-w', (v) => { b.w = v; if (b.x + v > 100) b.x = Math.max(0, 100 - v); });
       if ($('#cs-e', cs)) ['#cs-e', '#cs-w'].forEach((q) => ($(q, cs).onchange = () => marcarSel()));
+      if ($('#cs-g', cs)) { $('#cs-g', cs).oninput = (e) => { b.g = Number(e.target.value); e.target.previousElementSibling.textContent = b.g; marcar(); refrescar(b.p); }; $('#cs-g', cs).onchange = () => marcarSel(); $('#cs-t', cs).onchange = (e) => { b.t = e.target.checked; marcar(); pintar(); }; }
       $$('[data-cc]', cs).forEach((x) => (x.onclick = () => { b.c = Number(x.dataset.cc); marcar(); pintar(); }));
       if ($('#cs-listo', cs)) $('#cs-listo', cs).onclick = () => { sel = null; if (document.activeElement) document.activeElement.blur(); marcarSel(); };
       const pag = (dp) => { b.p = Math.max(0, Math.min(11, b.p + dp)); marcar(); pintar(); const e = $(`.cd-pag[data-p="${b.p}"]`); if (e) e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
@@ -81,7 +83,7 @@
       };
     }
     function pintarPanel() {
-      ['acento', 'texto', 'papel', 'recuadro'].forEach((k) => ($(`[data-col=${k}]`).value = d[k])); $('#cd-op').value = d.opacidad; $('#cd-opv').textContent = d.opacidad ? `${d.opacidad} %` : 'sin recuadro';
+      ['acento', 'nombres', 'texto', 'papel', 'recuadro'].forEach((k) => ($(`[data-col=${k}]`).value = d[k] || d.texto)); $('#cd-letra').value = d.letra; $('#cd-op').value = d.opacidad; $('#cd-opv').textContent = d.opacidad ? `${d.opacidad} %` : 'sin recuadro';
       $('#cd-hoja').value = d.hoja; $('#cd-colu').value = String(d.columnas); $('#cd-tit').value = d.titulo; $('#cd-logo').value = d.logo; $('#cd-desc').checked = d.descripciones;
       const hay = !!X.fondo; $('#cd-fondo').innerHTML = `${hay ? `<img src="${esc(X.fondo.src)}" alt="Fondo actual">` : ''}<div><button class="btn ${hay ? 'sec' : ''} sm" id="cf-subir">${hay ? 'Cambiar imagen' : 'Cargar imagen de fondo'}</button>${hay ? '<button class="btn ghost sm" id="cf-quitar">Quitar</button>' : ''}<small>JPG, PNG o WEBP. Se ajusta sola al tamaño de la hoja.</small></div>`;
       $('#cf-subir').onclick = () => $('#cd-file').click();
@@ -94,10 +96,11 @@
       fondoNuevo = cv.toDataURL('image/jpeg', 0.86); X.fondo = await H.cargarImg(fondoNuevo); if (!d.opacidad) d.opacidad = 75; marcar(); pintarPanel(); pintar();
       if (Math.max(im.width, im.height) < 1100) toast('La imagen es chica: impresa se puede ver borrosa', true);
     };
-    $$('[data-tema]').forEach((b) => (b.onclick = () => { Object.assign(d, TEMAS[b.dataset.tema]); marcar(); pintarPanel(); pintar(); }));
+    $$('[data-tema]').forEach((b) => (b.onclick = () => { Object.assign(d, TEMAS[b.dataset.tema], { nombres: '' }); marcar(); pintarPanel(); pintar(); }));
     $$('[data-col]').forEach((i) => (i.oninput = () => { d[i.dataset.col] = i.value; marcar(); for (let p = 0; p < H.paginas(d); p++) lienzo(p); }));
     $('#cd-op').oninput = () => { d.opacidad = Number($('#cd-op').value); $('#cd-opv').textContent = d.opacidad ? `${d.opacidad} %` : 'sin recuadro'; marcar(); for (let p = 0; p < H.paginas(d); p++) lienzo(p); };
     const auto = () => { d.bloques = H.acomodar(X.ctx, datos, d, X.logo); sel = null; marcar(); pintar(); };
+    $('#cd-letra').onchange = () => { d.letra = $('#cd-letra').value; marcar(); pintar(); };
     $('#cd-hoja').onchange = () => { d.hoja = $('#cd-hoja').value; auto(); }; $('#cd-colu').onchange = () => { d.columnas = Number($('#cd-colu').value); auto(); };
     $('#cd-auto').onclick = () => { if (!cambios || confirm('Se vuelven a ubicar todas las secciones. ¿Seguir?')) auto(); };
     $('#cd-desc').onchange = () => { d.descripciones = $('#cd-desc').checked; marcar(); pintar(); }; $('#cd-tit').oninput = () => { d.titulo = $('#cd-tit').value; marcar(); pintar(); };

@@ -2132,3 +2132,7 @@ CREATE TABLE IF NOT EXISTS pos_carta_fondos (
   b64      TEXT NOT NULL,
   version  VARCHAR(16) NOT NULL
 );
+
+-- Cartas: nombre y descripción propios de la carta (vacío = los del producto)
+ALTER TABLE pos_carta_items ADD COLUMN IF NOT EXISTS nombre VARCHAR(120);
+ALTER TABLE pos_carta_items ADD COLUMN IF NOT EXISTS descripcion TEXT;
