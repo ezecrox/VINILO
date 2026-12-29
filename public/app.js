@@ -3143,7 +3143,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'monitor-cocina', 'monitor-barra', 'monitor-salon', 'monitor-canillas', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=31');
+      await cargarScript('/pos.js?v=32');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };
@@ -3518,30 +3518,44 @@
   };
 
   // ---------- Manuales ----------
+  // g: grupo en pantalla · mod: ícono del módulo. Los PDF y videos están en public/manuales
   const MANUALES = [
-    { id: 'cartas', titulo: 'Cartas, PDF y QR', para: 'Quien arma las cartas', desc: 'Armar la carta de cada local, poner fondo, mover las secciones, descargar el PDF, dar el QR a los clientes y cómo se actualizan los precios.', paginas: 7, video: { src: '/manuales/video-cartas.mp4', poster: '/manuales/video-cartas.jpg', dur: '1:26' }, ok: () => true },
-    { id: 'gastos', titulo: 'Gastos y pagos a proveedores', para: 'Quien carga compras y pagos', desc: 'Cargar gastos con una foto, sumar stock y actualizar costos, cuentas corrientes de proveedores, pagos, borradores y cómo anular.', paginas: 10, video: { src: '/manuales/video-gastos.mp4', poster: '/manuales/video-gastos.jpg', dur: '1:23' }, ok: () => true },
-    { id: 'fichar', titulo: 'Fichar con QR', para: 'Todo el personal y encargados', desc: 'Fichar la entrada y la salida escaneando el QR del local, ver tus horas, qué hacer si no se registra y cómo poner la pantalla o el QR impreso.', paginas: 8, video: { src: '/manuales/video-fichar.mp4', poster: '/manuales/video-fichar.jpg', dur: '55 s' }, ok: () => true },
-    { id: 'empleado', titulo: 'Manual del Empleado', para: 'Todo el personal', desc: 'Ingresar a la app, pedir adelantos, vacaciones y licencias, seguir las solicitudes y ver las horas trabajadas.', paginas: 7, ok: () => true },
-    { id: 'programador', titulo: 'Manual del Programador de días', para: 'Quien arma la programación', desc: 'Sucursales, asignación de empleados, grilla semanal, programar uno o varios días y copiar la semana.', paginas: 9, ok: () => puede('programacion') || puede('sucursales') },
-    { id: 'conteo', titulo: 'Manual de Conteo de Inventario', para: 'Quien cuenta y quien aplica', desc: 'Crear un conteo, contar desde el celular entre varios, sumar, escanear códigos y revisar y aplicar las diferencias.', paginas: 7, ok: () => puede('contar') || puede('ajustar') },
-    { id: 'checklist', titulo: 'Manual de Checklist de Apertura y Cierre', para: 'Personal del local y encargados', desc: 'Completar la apertura y el cierre desde el celular, anotar temperaturas y caja, finalizar, historial y plantillas.', paginas: 8, ok: () => true },
-    { id: 'coins-clientes', titulo: 'Vinilo Coins: guía para clientes', para: 'Clientes de Vinilo Bar y el Galpón', desc: 'Registrarse, mostrar el QR para sumar coins, niveles, canjear premios y usar los cupones. Para compartir con los clientes.', paginas: 5, ok: () => true },
-  ];
+    { id: 'inicio', g: 'Para empezar', ico: 'casa', col: '#c3e3cd', titulo: 'Primeros pasos', para: 'Todo el equipo', desc: 'Entrar, moverse por las áreas, buscar, tenerla en el celular y activar los avisos.' },
+    { id: 'empleado', g: 'Para empezar', ico: 'persona', col: '#bfdcee', titulo: 'Guía del empleado', para: 'Todo el personal', desc: 'Fichar, tus turnos y horas, pedir adelantos o licencias, tus recibos y tu legajo.' },
+    { id: 'fichar', g: 'Para empezar', ico: 'qr', col: '#fbe0a0', titulo: 'Fichar con QR', para: 'Todo el personal y encargados', desc: 'Registrar la entrada y la salida, qué hacer si falla y cómo poner el QR en el local.' },
+    { id: 'pos', g: 'Por área', ico: 'a_pos', col: '#f8cfd6', titulo: 'Vender', para: 'Mozos, cajeros, cocina y encargados', desc: 'Abrir la caja, salón, mostrador, delivery, pedidos listos, cobrar, monitores, canillas y cierre.' },
+    { id: 'clientes', g: 'Por área', ico: 'a_clientes', col: '#f8c9a0', titulo: 'Clientes', para: 'Encargados y caja', desc: 'Reservas, presupuestos de eventos, WhatsApp, cuentas corrientes, Coins y juegos.' },
+    { id: 'proveedores', g: 'Por área', ico: 'a_proveedores', col: '#fbe0a0', titulo: 'Proveedores', para: 'Quien compra y quien recibe', desc: 'Cargar y catalogar proveedores, hacer pedidos y recibir la mercadería.' },
+    { id: 'logistica', g: 'Por área', ico: 'a_logistica', col: '#c3e3cd', titulo: 'Logística', para: 'Depósito, cocina, barra y encargados', desc: 'Stock, mover mercadería, conteos, productos, precios, costos, producción y controles del local.' },
+    { id: 'reportes', g: 'Por área', ico: 'a_reportes', col: '#bfdcee', titulo: 'Reportes', para: 'Dueños y encargados', desc: 'Tablero en vivo, ventas, la semana, el informe semanal y los bancos.' },
+    { id: 'rrhh', g: 'Por área', ico: 'a_rrhh', col: '#d9cdf0', titulo: 'Recursos Humanos', para: 'Encargados y administración', desc: 'Armar la semana, controlar horas, responder pedidos, liquidar sueldos y legajos.' },
+    { id: 'sistema', g: 'Por área', ico: 'a_sistema', col: '#e6ddcd', titulo: 'Sistema', para: 'Administradores', desc: 'Usuarios, roles, configuración del POS, impresoras, facturación, avisos y claves.' },
+    { id: 'gastos', g: 'En detalle', ico: 'receta', col: '#fbe0a0', titulo: 'Gastos y pagos a proveedores', para: 'Quien carga compras y pagos', desc: 'Cargar la factura con una foto, sumar stock, cuentas corrientes y pagos.' },
+    { id: 'cartas', g: 'En detalle', ico: 'receta', col: '#f8cfd6', titulo: 'Cartas, PDF y QR', para: 'Quien arma las cartas', desc: 'Armar la carta, diseñarla, descargar el PDF y dar el QR a los clientes.' },
+    { id: 'coins-clientes', g: 'En detalle', ico: 'moneda', col: '#f8c9a0', titulo: 'Vinilo Coins: guía para clientes', para: 'Para compartir con los clientes', desc: 'Registrarse, sumar coins, canjear premios y usar los cupones.', sinVideo: true },
+  ].map((m) => ({ ...m, video: m.sinVideo ? null : { src: `/manuales/video-${m.id}.mp4`, poster: `/manuales/video-${m.id}.jpg` } }));
   VIEWS.manuales = async (main) => {
-    const lista = MANUALES; // todos los manuales son públicos para todos los usuarios
-    main.innerHTML = `<h1>Manuales</h1><p class="sub">Guías paso a paso de la app, con capturas de las pantallas. Se pueden ver en el celular, descargar o imprimir.</p>
-      <div class="man-grid">${lista.map((m) => `<div class="card man-card">
-        <a class="man-tapa" href="/manuales/manual-${m.id}.pdf" target="_blank" rel="noopener"><img src="/manuales/tapa-${m.id}.png" alt="Tapa del ${esc(m.titulo)}" loading="lazy"></a>
-        <div class="man-info"><b>${esc(m.titulo)}</b><span class="badge">${esc(m.para)}</span><p>${esc(m.desc)}</p><small class="muted">PDF · ${m.paginas} páginas</small>
-          <div class="man-acc">${m.video ? `<button class="btn sm" data-video="${m.id}">▶ Video · ${esc(m.video.dur)}</button>` : ''}<a class="btn sm ${m.video ? 'sec' : ''}" href="/manuales/manual-${m.id}.pdf" target="_blank" rel="noopener">${m.video ? 'Manual' : 'Ver'}</a><a class="btn sm sec" href="/manuales/manual-${m.id}.pdf" download="Vinilo - ${esc(m.titulo)}.pdf">Descargar</a></div></div></div>`).join('')}</div>`;
-    $$('[data-video]').forEach((b) => (b.onclick = () => verVideoManual(MANUALES.find((m) => m.id === b.dataset.video))));
-    const q = new URLSearchParams(location.hash.split('?')[1] || ''); const m = MANUALES.find((x) => x.id === q.get('m'));
-    if (m && m.video && q.get('video')) verVideoManual(m);
-    else if (m) { const el = $(`[data-video="${m.id}"]`) || $(`a[href="/manuales/manual-${m.id}.pdf"]`); if (el) { const c = el.closest('.man-card'); c.classList.add('man-dest'); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
+    main.innerHTML = `<div class="pv lgt"><div class="pv-cab"><h1>Manuales</h1><input id="mn-q" class="pv-q" type="search" placeholder="¿Qué querés aprender?" aria-label="Buscar en los manuales" autocomplete="off"></div><div id="mn-l"></div></div>`;
+    const abrir = (m) => {
+      const x = modal(`<button type="button" class="pv-cerrar" data-close aria-label="Cerrar">✕</button><div class="mn-f"><span style="--c:${m.col}">${VIC.svg(m.ico, 64)}</span><div><h2>${esc(m.titulo)}</h2><small class="muted">${esc(m.para)}</small></div></div><p>${esc(m.desc)}</p>
+        ${m.video ? '<button class="btn lgt-ok" id="mn-v">Ver el video</button>' : ''}<div class="mn-b"><a class="btn sec" href="/manuales/manual-${m.id}.pdf" target="_blank" rel="noopener">Leer el manual</a><a class="btn sec" href="/manuales/manual-${m.id}.pdf" download="Vinilo - ${esc(m.titulo.replace(':', ''))}.pdf">Descargar PDF</a></div>`);
+      x.parentElement.classList.add('pv-hoja'); if (m.video) $('#mn-v', x).onclick = () => verVideoManual(m);
+    };
+    const pintar = () => {
+      const q = sinAcento($('#mn-q').value.trim()), l = MANUALES.filter((m) => !q || sinAcento(`${m.titulo} ${m.desc} ${m.para}`).includes(q));
+      $('#mn-l').innerHTML = [...new Set(l.map((m) => m.g))].map((g) => `<h3 class="pv-h">${g}</h3><div class="mn-g">${l.filter((m) => m.g === g).map((m) => `<button data-mn="${m.id}" style="--c:${m.col}">${VIC.svg(m.ico, 54)}<b>${esc(m.titulo)}</b><small>${esc(m.desc)}</small><i>${m.video ? 'Video y manual' : 'Manual'}</i></button>`).join('')}</div>`).join('') || '<div class="card empty">No hay un manual con esas palabras. Probá con otra, por ejemplo «stock» o «cobrar».</div>';
+      if (S.user.rol === 'ADMIN' && !q) $('#mn-l').insertAdjacentHTML('beforeend', '<h3 class="pv-h">Para quien mantiene la app</h3><div class="pv-l"><button class="pv-f" id="mn-t">' + VIC.svg('a_sistema', 42) + '<span class="pv-n"><b>Especificación técnica</b><small class="muted">Cómo está hecha: código, base, seguridad, conexiones y mantenimiento. Solo la ven los administradores.</small></span><span class="btn sec sm">Descargar</span></button></div>');
+      $$('[data-mn]').forEach((b) => (b.onclick = () => abrir(MANUALES.find((m) => m.id === b.dataset.mn))));
+      if ($('#mn-t')) $('#mn-t').onclick = async () => {
+        try { const r = await fetch('/api/manuales/tecnica', { headers: { Authorization: 'Bearer ' + S.token } }); if (!r.ok) throw new Error('No se pudo descargar'); const u = URL.createObjectURL(await r.blob()), a = document.createElement('a'); a.href = u; a.download = 'Vinilo App - Especificacion tecnica.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 3000); } catch (e) { toast(e.message, true); }
+      };
+    };
+    $('#mn-q').oninput = pintar; pintar();
+    const q = new URLSearchParams(location.hash.split('?')[1] || ''), m = MANUALES.find((x) => x.id === q.get('m'));
+    if (m) { if (q.get('video') && m.video) verVideoManual(m); else abrir(m); }
   };
   function verVideoManual(m) {
-    modal(`<h2>▶ ${esc(m.titulo)}</h2><video class="man-video" src="${m.video.src}" poster="${m.video.poster}" controls autoplay playsinline preload="metadata"></video>
+    modal(`<h2>${esc(m.titulo)}</h2><video class="man-video" src="${m.video.src}" poster="${m.video.poster}" controls autoplay playsinline preload="metadata"></video>
       <div class="form-actions"><a class="btn sec" href="/manuales/manual-${m.id}.pdf" target="_blank" rel="noopener">📖 Abrir el manual</a><button class="btn" data-close>Cerrar</button></div>`, { wide: true });
   }
 

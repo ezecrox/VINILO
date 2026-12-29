@@ -8,6 +8,7 @@
 > - Vinilo Coins suma con el número de venta del ticket.
 > - `src/copia_inicial.js` copia los maestros de la app anterior una sola vez (`ORIGEN_DATABASE_URL`, solo lectura).
 
+> - **La documentación al día está en [`docs/ESPECIFICACION-TECNICA.md`](docs/ESPECIFICACION-TECNICA.md).** Lo que sigue es histórico.
 
 Aplicación web para controlar el stock (en unidades) de los almacenes **CENTRAL**, **VINILO BAR** y **EL GALPON VINILO**:
 recepción de mercadería, transferencias entre depósitos, consumos, ajustes de inventario y notas de pedido.

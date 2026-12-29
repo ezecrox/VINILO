@@ -1,0 +1,31 @@
+import json,base64,sys,os
+from playwright.sync_api import sync_playwright
+import defs
+b=lambda f:'data:image/'+('png' if f.endswith('png') else 'jpeg')+';base64,'+base64.b64encode(open(f,'rb').read()).decode()
+from PIL import Image; import io
+def foto(f):
+    im=Image.open(f).convert('RGB').resize((585,1140),Image.LANCZOS); o=io.BytesIO(); im.save(o,'JPEG',quality=82); return 'data:image/jpeg;base64,'+base64.b64encode(o.getvalue()).decode()
+V='/home/claude/vinilo/public/'; logo=b(V+'logo.png'); gato=b(V+'gato.png')
+CSS='''@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font:400 11pt/1.5 Inter,sans-serif;color:#1d2b36}section{width:210mm;height:297mm;position:relative;page-break-after:always;overflow:hidden;background:#fffdf9}section:last-child{page-break-after:auto}header{background:#0f3557;color:#fff;border-bottom:1.2mm solid #c5221f;height:16mm;padding:0 18mm;display:flex;justify-content:space-between;align-items:center;font-size:9.5pt}header span{display:flex;align-items:center;gap:3mm;font-weight:600}header img{width:8mm;height:8mm;object-fit:contain;background:#fffaf0;border-radius:2mm;padding:.8mm}main{padding:11mm 18mm}h1{color:#0f3557;font-size:22pt;line-height:1.15;margin:0;display:flex;align-items:center;gap:4mm}h1 i{font-style:normal;background:#c5221f;color:#fff;border-radius:50%;width:12mm;height:12mm;display:grid;place-items:center;font-size:15pt;flex:none}.sub{margin:3mm 0 7mm;color:#43515c;font-size:11.5pt}
+.dos{display:grid;grid-template-columns:1fr 54mm;gap:10mm}.tres{display:grid;grid-template-columns:1fr 45mm 45mm;gap:6mm}.uno{display:grid;grid-template-columns:1fr 72mm;gap:10mm}.abajo{display:flex;justify-content:center;gap:14mm;margin-top:7mm}.abajo figure{width:58mm}figure{margin:0;text-align:center}.tel{border:1.3mm solid #10202d;border-radius:6mm;overflow:hidden;background:#10202d}.tel img{width:100%;display:block;border-radius:4.6mm}figcaption{font-size:9.5pt;color:#43515c;margin-top:2mm}ol{list-style:none;counter-reset:n;margin:0;padding:0}ol li{counter-increment:n;padding:0 0 4mm 10mm;position:relative}ol li:before{content:counter(n);position:absolute;left:0;top:.1mm;width:6.4mm;height:6.4mm;border-radius:50%;background:#0f3557;color:#fff;font:700 9.5pt/6.4mm Inter;text-align:center}table{border-collapse:collapse;width:100%;font-size:10.5pt;line-height:1.4;margin-top:7mm}th{background:#0f3557;color:#fff;text-align:left;padding:2mm 3mm}td{padding:2mm 3mm;border-bottom:.2mm solid #d9d3c7;vertical-align:top}.nota{background:#fdf0d8;border-radius:3mm;padding:3.5mm 4.5mm;margin:5mm 0 0;font-size:10.5pt}.nota b.t{color:#0f3557}p{margin:0 0 3mm}footer{position:absolute;left:18mm;right:18mm;bottom:9mm;border-top:.2mm solid #cfc7b8;padding-top:2mm;display:flex;justify-content:space-between;font-size:9pt;color:#5d6b76}
+.tapa{background:radial-gradient(circle at 30% 25%,#1c5583,#0f3557 60%);color:#fff;text-align:center;padding-top:62mm}.tapa img{width:42mm;height:42mm;object-fit:contain;background:#fffaf0;border-radius:9mm;padding:3.5mm;margin:0 3mm}.tapa h3{font-size:42pt;margin:15mm 14mm 5mm;line-height:1.05}.tapa p{font-size:15pt;color:#dfe9f1;padding:0 36mm}.pie{position:absolute;left:18mm;right:18mm;bottom:16mm;display:flex;justify-content:space-between;text-align:left;font-size:10.5pt;color:#dfe9f1}.pie div:last-child{text-align:right}
+.ind{margin-top:6mm}.ind div{display:flex;gap:5mm;align-items:baseline;padding:var(--p) 0;border-bottom:.2mm solid #d9d3c7}.ind b{color:#c5221f;width:9mm;font-size:13pt}.ind span{flex:1}.ind strong{color:#0f3557}.ind small{color:#5d6b76;font-size:10pt;display:block}'''
+def tel(im,t): return f'<figure><div class=tel><img src="{foto(im)}"></div><figcaption>{t}</figcaption></figure>'
+with sync_playwright() as pw:
+    br=pw.chromium.launch()
+    for G in defs.G:
+        if sys.argv[1:] and G['id'] not in sys.argv[1:]: continue
+        S=json.load(open(f"film/{G['id']}/shots.json")); pag=[]; T=G['titulo']
+        def hoja(cuerpo): n=len(pag)+2; pag.append(f'<section><header><span><img src="{logo}">VINILO APP</span><span>{T}</span></header><main>{cuerpo}</main><footer><span>Manual · {T}</span><span>{n}</span></footer></section>')
+        hoja(f"<h1>Qué vas a encontrar</h1><p class=sub>{G['desc']}</p><div class=ind style='--p:{2.6 if len(G['temas'])>10 else 3.1}mm'>"+''.join(f"<div><b>{i+1}</b><span><strong>{t['tit']}</strong><small>{t['cap']}</small></span><span style='flex:0 0 auto'>{i+3}</span></div>" for i,t in enumerate(G['temas']))+'</div>')
+        for i,t in enumerate(G['temas']):
+            fs=[(s['img'],s['fig']) for s in S if s['t']==i and s['fig']]; vis=[]; [vis.append(x) for x in fs if x[1] not in [v[1] for v in vis]]; vis=vis[:2]
+            izq='<ol>'+''.join(f'<li>{x}</li>' for x in t['pasos'])+'</ol>'+(f"<div class=nota><b class=t>{t['nota'][0]}</b><br>{t['nota'][1]}</div>" if t['nota'] else '')
+            fg=''.join(tel(*v) for v in vis)
+            cab=f"<h1><i>{i+1}</i>{t['tit']}</h1><p class=sub>{t['sub']}</p>"
+            hoja(cab+(f"<div>{izq}</div><div class=abajo>{fg}</div>" if len(vis)==2 and not t['extra'] else f"<div class={'tres' if len(vis)==2 else 'dos' if t['extra'] else 'uno'}><div>{izq}</div>{fg}</div>{t['extra']}"))
+        html=f'<meta charset=utf-8><style>{CSS}</style><section class=tapa><img src="{logo}"><img src="{gato}"><h3>{G["tapa"]}</h3><p>{G["baj"]}</p><div class=pie><div>{G["donde"]}</div><div>Versión diciembre 2026<br>Video en Sistema → Manuales</div></div></section>'+''.join(pag)
+        g=br.new_page(); g.set_content(html); g.wait_for_timeout(500)
+        al=g.evaluate("[...document.querySelectorAll('section')].map((s,i)=>{const m=s.querySelector('main');return m&&m.scrollHeight>s.clientHeight-65-18*3.78?[i+1,m.scrollHeight,s.clientHeight]:0}).filter(Boolean)")
+        os.makedirs('sal',exist_ok=True); o=f"sal/manual-{G['id']}.pdf"; g.pdf(path=o,prefer_css_page_size=True,print_background=True); g.set_viewport_size({'width':794,'height':1123}); g.locator('.tapa').screenshot(path='/tmp/t.png'); Image.open('/tmp/t.png').convert('RGB').resize((360,509),Image.LANCZOS).quantize(64).save(f"sal/tapa-{G['id']}.png")
+        print(G['id'],len(pag)+1,'pág',os.path.getsize(o)//1024,'KB','DESBORDA '+str(al) if al else ''); g.close()

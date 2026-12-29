@@ -1075,6 +1075,13 @@ route('GET', '/api/dashboard', async ({ user }) => {
   return res;
 });
 
+// Especificación técnica: no está en public/ para que solo la baje un administrador
+route('GET', '/api/manuales/tecnica', async ({ user }) => {
+  if (user.rol !== 'ADMIN') fail(403, 'Solo la pueden ver los administradores');
+  const f = path.join(__dirname, 'docs', 'especificacion-tecnica.pdf'); if (!fs.existsSync(f)) fail(404, 'No está el archivo');
+  return { __raw: { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store' }, body: fs.readFileSync(f) } };
+});
+
 route('GET', '/healthz', async () => ({ ok: true }), { auth: false });
 
 // ---------- Servidor ----------
