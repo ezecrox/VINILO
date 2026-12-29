@@ -55,7 +55,7 @@ main { flex: 1; display: grid; gap: 1.6vh 2vw; grid-auto-rows: 1fr; }
       lista.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
       lista.innerHTML = cs.map((c) => (c.cerveza ? `<div class="c" style="--cerv:${esc(c.color || '#d99a2b')}"><div class="num">${c.numero}</div>
         <div class="t"><b>${esc(c.cerveza)}${c.ultimos ? '<em>Últimos litros</em>' : ''}</b><span>${[c.cerveceria, c.estilo, c.abv != null ? `${String(c.abv).replace('.', ',')}% ABV` : '', c.ibu != null ? `${c.ibu} IBU` : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
-        <div class="p">${c.vasos.slice(0, 3).map((v) => `<div><small>${v.ml >= 1000 ? 'Jarra' : v.ml >= 400 ? 'Pinta' : 'Media'}</small><b>${pesos(v.precio)}</b></div>`).join('')}</div></div>`
+        <div class="p">${c.vasos.slice(0, 3).map((v) => `<div><small>${v.tamano ? esc(v.tamano.charAt(0) + v.tamano.slice(1).toLowerCase()) : v.ml >= 1000 ? 'Jarra' : v.ml >= 400 ? 'Pinta' : 'Media'}</small><b>${pesos(v.precio)}</b></div>`).join('')}</div></div>`
         : `<div class="c vacia"><div class="num">${c.numero}</div><div class="t"><b>Próximamente</b></div></div>`)).join('');
     } catch (e) { lista.innerHTML = `<p class="vacio">${esc(e.message)}</p>`; }
   }

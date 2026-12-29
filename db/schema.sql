@@ -2146,3 +2146,9 @@ DO $$ BEGIN
     ALTER TABLE pos_carta_fondos ADD PRIMARY KEY (carta_id, pagina);
   END IF;
 END $$;
+
+-- Cada canilla es un producto: sus tamaños (pinta, jarra…) son productos propios que siguen al barril conectado
+ALTER TABLE canillas ADD COLUMN IF NOT EXISTS en_venta BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS propio BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS tamano VARCHAR(30);
+ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS quitado BOOLEAN NOT NULL DEFAULT FALSE;

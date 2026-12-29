@@ -45,6 +45,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   // ---------- Versión por sucursal: las pantallas consultan cada 2 s y recargan cuando cambia ----------
   const version = new Map(), puente = new Map();
   const bump = (suc) => version.set(Number(suc), (version.get(Number(suc)) || 0) + 1);
+  module.exports.bump = bump;
   const CARTAS = require('./cartas');
   CARTAS({ route, query, tx, fail, permitir, toInt, str, bump });
   const algunoPos = (u) => permitirAlguno(u, ...PERMS_POS);
