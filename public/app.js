@@ -709,9 +709,10 @@
       ['En vivo', ['tablero']],
       ['Ventas', ['ventas', 'ventas-semana', 'ventas-producto']],
       ['Informe y finanzas', ['informes', 'finanzas']]] },
-    { id: 'sistema', lbl: 'SISTEMA', ico: 'pos-config', desc: 'Personal, usuarios, configuración y ayuda', grupos: [
+    { id: 'rrhh', lbl: 'RRHH', ico: 'usuarios', desc: 'Horas, sueldos, legajos y solicitudes', grupos: [
       ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos', 'mi-legajo']],
-      ['El equipo', ['programacion', 'horas', 'solicitudes', 'consumos-personal', 'sueldos', 'legajos', 'postulaciones']],
+      ['El equipo', ['programacion', 'horas', 'solicitudes', 'consumos-personal', 'sueldos', 'legajos', 'postulaciones']]] },
+    { id: 'sistema', lbl: 'SISTEMA', ico: 'pos-config', desc: 'Usuarios, configuración y ayuda', grupos: [
       ['Configuración', ['pos-config', 'usuarios', 'sucursales', 'avisos', 'notificaciones', 'integraciones', 'reseteo']],
       ['Ayuda', ['manuales']]] },
   ].map((x) => ({ ...x, mods: x.grupos.flatMap(([, m]) => m) }));

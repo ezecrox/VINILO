@@ -98,7 +98,8 @@
     "candado": "<rect x=\"9\" y=\"21\" width=\"30\" height=\"22\" rx=\"4\" fill=\"#f0b23c\" class=\"l\"></rect><path d=\"M15 21v-6a9 9 0 0 1 18 0v6M24 29v6\" fill=\"none\" class=\"l\"></path>",
     "casa": "<path d=\"M6 23L24 7l18 16v20H6z\" fill=\"#fff\" class=\"l\"></path><path d=\"M3 24L24 5l21 19-4 4L24 13 7 28z\" fill=\"#c0221f\" class=\"l\"></path><rect x=\"19\" y=\"29\" width=\"10\" height=\"14\" rx=\"0\" fill=\"#7db8dc\" class=\"l\"></rect>",
     "grafico": "<path d=\"M6 5v37h38\" fill=\"none\" class=\"l\"></path><path d=\"M11 33l9-10 8 6 13-17\" fill=\"none\" class=\"l\"></path><circle cx=\"20\" cy=\"23\" r=\"3\" fill=\"#7db8dc\" class=\"l\"></circle><circle cx=\"28\" cy=\"29\" r=\"3\" fill=\"#f0b23c\" class=\"l\"></circle><circle cx=\"41\" cy=\"12\" r=\"3\" fill=\"#c0221f\" class=\"l\"></circle>",
-    "idea": "<path d=\"M16 32c0-6-6-8-6-16a14 14 0 0 1 28 0c0 8-6 10-6 16z\" fill=\"#f0b23c\" class=\"l\"></path><rect x=\"17\" y=\"33\" width=\"14\" height=\"10\" rx=\"2\" fill=\"#c4ccd6\" class=\"l\"></rect><path d=\"M17 38h14\" fill=\"none\" class=\"l\"></path>"
+    "idea": "<path d=\"M16 32c0-6-6-8-6-16a14 14 0 0 1 28 0c0 8-6 10-6 16z\" fill=\"#f0b23c\" class=\"l\"></path><rect x=\"17\" y=\"33\" width=\"14\" height=\"10\" rx=\"2\" fill=\"#c4ccd6\" class=\"l\"></rect><path d=\"M17 38h14\" fill=\"none\" class=\"l\"></path>",
+    "a_rrhh": "<path d=\"M4 14h40v28H4z\" fill=\"#fff\" class=\"l\"></path><path d=\"M4 14h40v7H4z\" fill=\"#c0221f\" class=\"l\"></path><path d=\"M18 14V7h12v7\" fill=\"none\" class=\"l\"></path><circle cx=\"16\" cy=\"28\" r=\"4\" fill=\"#f2c49b\" class=\"l\"></circle><path d=\"M9 39c0-4 3-6 7-6s7 2 7 6z\" fill=\"#7db8dc\" class=\"l\"></path><path d=\"M29 28h10M29 34h10\" fill=\"none\" class=\"l\"></path>"
   };
   const svg = (k, s = 44) => `<svg class="vic" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">${D[k] || D.OTROS}</svg>`;
   // Categoría: dibujo y color de fondo
