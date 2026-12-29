@@ -1420,7 +1420,7 @@
   const sumar = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = ok; s.onerror = () => { s.remove(); mal(new Error('No se pudo cargar la pantalla: revisá la conexión')); }; document.head.appendChild(s); });
   // QR para los clientes: se ve, se copia el link y se baja como imagen o cartel para la mesa
   async function qrCarta(id) {
-    await sumar('/carta-hoja.js?v=2');
+    await sumar('/carta-hoja.js?v=3');
     const [q, h] = await Promise.all([C.api(`/api/pos/cartas/${id}/qr?suc=${P.suc}`), C.api(`/api/pos/cartas/${id}/hoja?suc=${P.suc}`)]), nom = CartaHoja.archivo(`QR ${h.nombre} ${h.local}`);
     const m = C.modal(`<h2>QR de la carta</h2><p class="sub">${esc(h.nombre)} · ${esc(h.local)}</p>${q.activa ? '' : '<p class="bad">La carta está pausada: el cliente no la va a ver hasta que la actives.</p>'}
       <div class="cq-qr">${q.svg}</div><p class="stock-hint" style="text-align:center">El cliente lo escanea y ve la carta en el celular, siempre con los precios de hoy. Si cambiás un precio, el QR sigue sirviendo.</p>
@@ -1435,7 +1435,7 @@
   async function vistaCartas(main) {
     await inicio();
     const q = new URLSearchParams((location.hash.split('?')[1]) || '');
-    if (q.get('d')) { await sumar('/carta-hoja.js?v=2'); await sumar('/carta-diseno.js?v=2'); return window.CartaDiseno.abrir(main, { C, P, id: Number(q.get('d')), volver: () => irA('cartas'), irA }); }
+    if (q.get('d')) { await sumar('/carta-hoja.js?v=3'); await sumar('/carta-diseno.js?v=3'); return window.CartaDiseno.abrir(main, { C, P, id: Number(q.get('d')), volver: () => irA('cartas'), irA }); }
     if (q.get('c')) return editorCarta(main, q.get('c') === 'nueva' ? null : Number(q.get('c')));
     const d = await C.api(`/api/pos/cartas?suc=${P.suc}`);
     const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
@@ -1539,10 +1539,11 @@
       $$('[data-ib]').forEach((b) => (b.onclick = () => moverIt(Number(b.dataset.ib), 1)));
       $$('[data-it]').forEach((b) => (b.onclick = () => {
         const it = items[Number(b.dataset.it)], m = C.modal(`<h2>${esc(it.nombre)}</h2><p class="stock-hint">Así lo ve el cliente en esta carta. Vacío = como está en Productos. No cambia el producto ni lo que sale en la comanda.</p>
-          <div class="f"><label>Nombre en la carta</label><input id="ci-n" maxlength="120" value="${esc(it.nombre_carta || '')}" placeholder="${esc(it.nombre)}"></div>
+          <div class="f"><label>Nombre en la carta</label><textarea id="ci-n" rows="2" maxlength="500" placeholder="${esc(it.nombre)}">${esc(it.nombre_carta || '')}</textarea><p class="stock-hint">Si escribís varios renglones, cada uno sale como un producto con el mismo precio (por ejemplo, una empanada en tres sabores).</p></div>
           <div class="f mt"><label>Descripción en la carta</label><textarea id="ci-d" rows="3" maxlength="500" placeholder="${esc(it.descripcion || 'Ej.: Gin, Campari, Cinzano Rosso')}">${esc(it.descripcion_carta || '')}</textarea></div>
+          ${it.descripcion ? `<label class="check"><input type="checkbox" id="ci-s" ${it.descripcion_carta === '' ? 'checked' : ''}> Sin descripción en esta carta</label>` : ''}
           <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="ci-ok">Listo</button></div>`);
-        $('#ci-ok', m).onclick = () => { it.nombre_carta = $('#ci-n', m).value.trim() || null; it.descripcion_carta = $('#ci-d', m).value.trim() || null; C.closeModal(); marcar(); pintarCarta(); };
+        $('#ci-ok', m).onclick = () => { it.nombre_carta = $('#ci-n', m).value.trim() || null; const sin = $('#ci-s', m); it.descripcion_carta = sin && sin.checked ? '' : $('#ci-d', m).value.trim() || null; C.closeModal(); marcar(); pintarCarta(); };
       }));
       $$('[data-iq]').forEach((b) => (b.onclick = () => { items.splice(Number(b.dataset.iq), 1); marcar(); pintarCarta(); pintarProds(); }));
       $$('[data-is]').forEach((x) => (x.onchange = () => { const it = items[Number(x.dataset.is)]; items.splice(Number(x.dataset.is), 1); it.seccion = x.value; items.push(it); marcar(); pintarCarta(); }));

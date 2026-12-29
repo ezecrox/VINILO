@@ -100,16 +100,17 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
   async function guardarItems(db, cartaId, body) {
     if (!Array.isArray(body.items)) return;
     const vistos = new Set();
+    // Descripción: null = la del producto; vacía = no se muestra en esta carta
     // Si la pantalla no manda los textos propios (versión vieja abierta), se conservan los que había
     const { rows: ant } = await db.query('SELECT producto_id, nombre, descripcion FROM pos_carta_items WHERE carta_id = $1', [cartaId]), previo = new Map(ant.map((x) => [Number(x.producto_id), x]));
-    const propio = (it, k, campo, max) => (it[k] === undefined ? (previo.get(toInt(it.producto_id)) || {})[campo] || null : String(it[k] || '').trim().slice(0, max) || null);
+    const propio = (it, k, campo, max) => (it[k] === undefined ? (previo.get(toInt(it.producto_id)) || {})[campo] ?? null : it[k] === null ? null : String(it[k]).trim().slice(0, max));
     await db.query('DELETE FROM pos_carta_items WHERE carta_id = $1', [cartaId]);
     let k = 0;
     for (const it of body.items) {
       const pid = toInt(it.producto_id); if (!pid || vistos.has(pid)) continue; vistos.add(pid);
       const precio = it.precio === '' || it.precio == null ? null : Number(String(it.precio).replace(',', '.'));
       if (precio != null && !(precio >= 0)) fail(400, 'Hay un precio inválido');
-      await db.query('INSERT INTO pos_carta_items (carta_id, producto_id, seccion, orden, precio, nombre, descripcion) VALUES ($1,$2,$3,$4,$5,$6,$7)', [cartaId, pid, str(it.seccion, 60), (k += 10), precio, propio(it, 'nombre_carta', 'nombre', 120), propio(it, 'descripcion_carta', 'descripcion', 500)]);
+      await db.query('INSERT INTO pos_carta_items (carta_id, producto_id, seccion, orden, precio, nombre, descripcion) VALUES ($1,$2,$3,$4,$5,$6,$7)', [cartaId, pid, str(it.seccion, 60), (k += 10), precio, propio(it, 'nombre_carta', 'nombre', 500) || null, propio(it, 'descripcion_carta', 'descripcion', 500)]);
     }
   }
   const seccionesOk = (s) => JSON.stringify([...new Set((Array.isArray(s) ? s : []).map((x) => String(x || '').trim().slice(0, 60)).filter(Boolean))].slice(0, 60));
@@ -153,17 +154,23 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
   });
   // ---------- Diseño de la hoja, fondo, QR y carta pública ----------
   const HEX = /^#[0-9a-f]{6}$/i, lim = (v, a, b, def) => { const x = Number(v); return Number.isFinite(x) ? Math.min(b, Math.max(a, Math.round(x * 100) / 100)) : def; };
+  const LETRAS = ['angosta', 'ancha', 'mixta', 'fina'];
   function disenoOk(d) {
     if (!d || typeof d !== 'object') fail(400, 'Diseño inválido');
     const col = (v, def) => (HEX.test(String(v || '')) ? v : def), bloques = {};
-    Object.entries(d.bloques || {}).slice(0, 80).forEach(([k, b]) => { if (!b || typeof b !== 'object' || k === '__proto__') return; bloques[String(k).slice(0, 60)] = { p: Math.round(lim(b.p, 0, 11, 0)), x: lim(b.x, 0, 98, 0), y: lim(b.y, 0, 1600, 0), w: lim(b.w, 10, 100, 45), e: lim(b.e, 0.4, 2, 1), c: Math.round(lim(b.c, 1, 3, 1)), g: lim(b.g == null ? 6 : b.g, 0, 60, 6), ...(b.t === false ? { t: false } : {}), ...(b.no ? { no: true } : {}) }; });
-    return { hoja: ['A4', 'A4H', 'A5', 'A3', 'TIRA'].includes(d.hoja) ? d.hoja : 'A4', papel: col(d.papel, '#fdf6ec'), texto: col(d.texto, '#1d2430'), acento: col(d.acento, '#c0221f'), nombres: col(d.nombres, ''), letra: d.letra === 'ancha' ? 'ancha' : 'angosta', recuadro: col(d.recuadro, '#ffffff'), opacidad: lim(d.opacidad, 0, 100, 0),
+    Object.entries(d.bloques || {}).slice(0, 80).forEach(([k, b]) => { if (!b || typeof b !== 'object' || k === '__proto__') return; bloques[String(k).slice(0, 60)] = { p: Math.round(lim(b.p, 0, 11, 0)), x: lim(b.x, 0, 98, 0), y: lim(b.y, 0, 1600, 0), w: lim(b.w, 10, 100, 45), e: lim(b.e, 0.4, 2, 1), c: Math.round(lim(b.c, 1, 3, 1)), g: lim(b.g == null ? 6 : b.g, 0, 60, 6), ...(b.t === false ? { t: false } : {}), ...(LETRAS.includes(b.l) ? { l: b.l } : {}), ...(HEX.test(b.ct || '') ? { ct: b.ct } : {}), ...(HEX.test(b.cn || '') ? { cn: b.cn } : {}), ...(b.no ? { no: true } : {}) }; });
+    return { hoja: ['A4', 'A4H', 'A5', 'A3', 'TIRA'].includes(d.hoja) ? d.hoja : 'A4', papel: col(d.papel, '#fdf6ec'), texto: col(d.texto, '#1d2430'), acento: col(d.acento, '#c0221f'), nombres: col(d.nombres, ''), letra: LETRAS.includes(d.letra) ? d.letra : 'angosta', fondoweb: d.fondoweb !== false, recuadro: col(d.recuadro, '#ffffff'), opacidad: lim(d.opacidad, 0, 100, 0),
       columnas: Math.round(lim(d.columnas, 1, 3, 2)), descripciones: d.descripciones !== false, logo: ['auto', 'galpon', 'bar', 'no'].includes(d.logo) ? d.logo : 'auto', titulo: str(d.titulo, 60) || '', bloques };
   }
   async function codigoDe(c) {
     if (c.codigo) return c.codigo;
     const { rows } = await query('UPDATE pos_cartas SET codigo = COALESCE(codigo, $2) WHERE id = $1 RETURNING codigo', [c.id, crypto.randomBytes(9).toString('base64url')]);
     return rows[0].codigo;
+  }
+  // Un fondo por hoja: { 0: url, 1: url }
+  async function fondosDe(c) {
+    const { rows } = await query('SELECT pagina, version FROM pos_carta_fondos WHERE carta_id = $1 ORDER BY pagina', [c.id]); if (!rows.length) return {};
+    const cod = encodeURIComponent(await codigoDe(c)); return Object.fromEntries(rows.map((r) => [r.pagina, `/api/carta/fondo?c=${cod}&p=${r.pagina}&v=${r.version}`]));
   }
   // La carta lista para mostrar en un local: secciones en orden, variantes juntas y solo lo que tiene precio
   async function hojaDe(c, suc) {
@@ -178,14 +185,14 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
       if (!S.has(x.seccion)) S.set(x.seccion, []);
       const d = x.descripcion && String(x.descripcion).trim(), k = x.variante_grupo && !x.propio ? `${x.seccion}|${x.variante_grupo}` : null;
       if (k && x.variante) { let g = G.get(k); if (!g) { g = { nombre: x.variante_grupo, descripcion: d || null, opciones: [] }; G.set(k, g); S.get(x.seccion).push(g); } g.descripcion = g.descripcion || d || null; g.opciones.push({ nombre: min(x.variante), precio }); return; }
-      S.get(x.seccion).push({ nombre: x.nombre, descripcion: d || null, precio });
+      // Nombre propio de varios renglones: cada uno es un producto con el mismo precio (ej.: empanada sin TACC de carne / de verdura)
+      (x.propio ? String(x.propio).split('\n').map((t) => t.trim()).filter(Boolean) : [x.nombre]).forEach((nombre) => S.get(x.seccion).push({ nombre, descripcion: d || null, precio }));
     });
     G.forEach((g) => g.opciones.sort((a, b) => a.precio - b.precio));
-    const { rows: f } = await query('SELECT version FROM pos_carta_fondos WHERE carta_id = $1', [c.id]);
     let diseno = null; try { diseno = c.diseno ? JSON.parse(c.diseno) : null; } catch (_) { /* se acomoda sola */ }
     const nombreLocal = /galp/i.test(ls[0].nombre) ? 'Galpón Vinilo' : /bar/i.test(ls[0].nombre) ? 'Vinilo Bar' : ls[0].nombre;
     return { id: Number(c.id), nombre: c.nombre, descripcion: c.descripcion || null, local: nombreLocal, secciones: [...S].map(([nombre, items]) => ({ nombre, items })), sin_precio: sin, diseno,
-      fondo: f[0] ? `/api/carta/fondo?c=${encodeURIComponent(await codigoDe(c))}&v=${f[0].version}` : null };
+      fondos: await fondosDe(c) };
   }
   const sucDe = (c, v, user) => { const s = c.sucursal_id == null ? toInt(v) : Number(c.sucursal_id); if (!s) fail(400, 'Elegí el local'); if (user && user.sucursales && !user.sucursales.map(Number).includes(s)) fail(403, 'No tenés acceso a esa sucursal'); return s; };
   const base = (req) => (process.env.PUBLIC_URL || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}`).replace(/\/$/, '');
@@ -199,14 +206,14 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
     permitir(user, 'posConfig');
     const c = await leer({ query }, toInt(params.id), user);
     if (body.diseno !== undefined) await query('UPDATE pos_cartas SET diseno = $2 WHERE id = $1', [c.id, JSON.stringify(disenoOk(body.diseno))]);
-    if (body.fondo === null) await query('DELETE FROM pos_carta_fondos WHERE carta_id = $1', [c.id]);
-    else if (body.fondo) {
-      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.fondo)); if (!m) fail(400, 'El fondo tiene que ser una imagen JPG, PNG o WEBP');
+    for (const [k, v] of Object.entries(body.fondos || {}).slice(0, 12)) {
+      const pag = Number(k); if (!Number.isInteger(pag) || pag < 0 || pag > 11) continue;
+      if (v === null) { await query('DELETE FROM pos_carta_fondos WHERE carta_id = $1 AND pagina = $2', [c.id, pag]); continue; }
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(v)); if (!m) fail(400, 'El fondo tiene que ser una imagen JPG, PNG o WEBP');
       if (m[2].length * 0.75 > 5 * 1024 * 1024) fail(400, 'El fondo es demasiado pesado (máximo 5 MB)');
-      await query('INSERT INTO pos_carta_fondos (carta_id, mime, b64, version) VALUES ($1,$2,$3,$4) ON CONFLICT (carta_id) DO UPDATE SET mime = EXCLUDED.mime, b64 = EXCLUDED.b64, version = EXCLUDED.version', [c.id, m[1], m[2], Date.now().toString(36)]);
+      await query('INSERT INTO pos_carta_fondos (carta_id, mime, b64, version, pagina) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (carta_id, pagina) DO UPDATE SET mime = EXCLUDED.mime, b64 = EXCLUDED.b64, version = EXCLUDED.version', [c.id, m[1], m[2], Date.now().toString(36), pag]);
     }
-    const { rows: f } = await query('SELECT version FROM pos_carta_fondos WHERE carta_id = $1', [c.id]);
-    return { ok: true, fondo: f[0] ? `/api/carta/fondo?c=${encodeURIComponent(await codigoDe(c))}&v=${f[0].version}` : null };
+    return { ok: true, fondos: await fondosDe(c) };
   });
   route('GET', '/api/pos/cartas/:id/qr', async ({ user, params, url, req }) => {
     permitir(user, 'posConfig');
@@ -221,7 +228,7 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
     const { id, sin_precio, ...h } = await hojaDe(c, sucDe(c, url.searchParams.get('l'))); return h;
   }, { auth: false });
   route('GET', '/api/carta/fondo', async ({ url }) => {
-    const c = await porCodigo(url.searchParams.get('c')), { rows } = await query('SELECT mime, b64 FROM pos_carta_fondos WHERE carta_id = $1', [c.id]); if (!rows[0]) fail(404, 'Sin fondo');
+    const c = await porCodigo(url.searchParams.get('c')), { rows } = await query('SELECT mime, b64 FROM pos_carta_fondos WHERE carta_id = $1 AND pagina = $2', [c.id, toInt(url.searchParams.get('p')) || 0]); if (!rows[0]) fail(404, 'Sin fondo');
     return { __raw: { headers: { 'Content-Type': rows[0].mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }, body: Buffer.from(rows[0].b64, 'base64') } };
   }, { auth: false });
 
@@ -237,7 +244,7 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
       const { rows } = await db.query(`INSERT INTO pos_cartas (sucursal_id, nombre, descripcion, canales, dias, desde, hasta, activa, secciones, diseno, orden)
         SELECT $2, $3, descripcion, canales, dias, desde, hasta, ${mismo ? 'FALSE' : 'activa'}, secciones, diseno, (SELECT COALESCE(max(orden), 0) + 10 FROM pos_cartas WHERE sucursal_id IS NOT DISTINCT FROM $2::int) FROM pos_cartas WHERE id = $1 RETURNING id`, [c.id, destino, nombre]);
       const nueva = Number(rows[0].id);
-      await db.query('INSERT INTO pos_carta_fondos (carta_id, mime, b64, version) SELECT $2, mime, b64, version FROM pos_carta_fondos WHERE carta_id = $1', [c.id, nueva]);
+      await db.query('INSERT INTO pos_carta_fondos (carta_id, mime, b64, version, pagina) SELECT $2, mime, b64, version, pagina FROM pos_carta_fondos WHERE carta_id = $1', [c.id, nueva]);
       const { rows: it } = await db.query(`INSERT INTO pos_carta_items (carta_id, producto_id, seccion, orden, precio, nombre, descripcion)
         SELECT $2, i.producto_id, i.seccion, i.orden, i.precio, i.nombre, i.descripcion FROM pos_carta_items i
         WHERE i.carta_id = $1 AND ($3::int IS NULL OR NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = i.producto_id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = i.producto_id AND ps.sucursal_id = $3))

@@ -2136,3 +2136,13 @@ CREATE TABLE IF NOT EXISTS pos_carta_fondos (
 -- Cartas: nombre y descripción propios de la carta (vacío = los del producto)
 ALTER TABLE pos_carta_items ADD COLUMN IF NOT EXISTS nombre VARCHAR(120);
 ALTER TABLE pos_carta_items ADD COLUMN IF NOT EXISTS descripcion TEXT;
+
+-- Cartas: un fondo por hoja, y nombre propio de varios renglones (cada renglón se muestra como un producto con el mismo precio)
+ALTER TABLE pos_carta_items ALTER COLUMN nombre TYPE TEXT;
+ALTER TABLE pos_carta_fondos ADD COLUMN IF NOT EXISTS pagina INT NOT NULL DEFAULT 0;
+DO $$ BEGIN
+  IF (SELECT array_length(conkey, 1) FROM pg_constraint WHERE conrelid = 'pos_carta_fondos'::regclass AND contype = 'p') = 1 THEN
+    ALTER TABLE pos_carta_fondos DROP CONSTRAINT pos_carta_fondos_pkey;
+    ALTER TABLE pos_carta_fondos ADD PRIMARY KEY (carta_id, pagina);
+  END IF;
+END $$;

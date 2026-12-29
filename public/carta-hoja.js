@@ -4,11 +4,14 @@
   const HOJAS = { A4: [794, 1123, 'A4 vertical'], A4H: [1123, 794, 'A4 horizontal'], A5: [559, 794, 'A5 (media hoja)'], A3: [1123, 1587, 'A3 vertical'], TIRA: [397, 1123, 'Tira: media A4 a lo largo (salen 2 por hoja)'] };
   const TIT = "'Barlow Condensed', 'Arial Narrow', sans-serif", TXT = "Inter, system-ui, 'Segoe UI', Roboto, Arial, sans-serif", CAB = '__cab';
   // Medidas de cada letra: cab = título de la carta, sec = título de sección, nom = producto, des = descripción
-  const ANCHA = "'Archivo Ancha', 'Arial Black', sans-serif", LETRAS = {
+  const ANCHA = "'Archivo Ancha', 'Arial Black', sans-serif", FINA = "'Archivo Fina', 'Arial Narrow', sans-serif", LETRAS = {
     angosta: { tit: TIT, txt: TXT, pc: 700, ps: 700, pn: 600, pp: 700, cab: 46, cabl: 46, sec: 30, secl: 31, nom: 19, noml: 21, op: 17, des: 11.5, desl: 15 },
-    ancha: { tit: ANCHA, txt: ANCHA, pc: 700, ps: 800, pn: 800, pp: 800, cab: 34, cabl: 38, sec: 17, secl: 22, nom: 15, noml: 17, op: 14, des: 12.5, desl: 15 },
+    ancha: { tit: ANCHA, txt: ANCHA, pc: 700, ps: 800, pn: 800, pp: 800, cab: 34, cabl: 38, sec: 17, secl: 22, nom: 15, noml: 17, op: 14, des: 12.5, desl: 15, punto: 1.7 },
+    // mixta: producto ancho; detalle y precio finos, con el precio al final del detalle. fina: todo angosto
+    mixta: { tit: ANCHA, txt: FINA, pc: 700, ps: 700, pn: 900, pp: 400, fp: FINA, tp: 15, cab: 34, cabl: 38, sec: 20, secl: 26, nom: 14, noml: 15, op: 13, des: 14.3, desl: 17, punto: 1.1, abajo: true },
+    fina: { tit: ANCHA, tn: FINA, txt: FINA, pc: 700, ps: 700, pn: 700, pp: 400, fp: FINA, tp: 14.5, cab: 34, cabl: 38, sec: 20, secl: 26, nom: 14.5, noml: 15, op: 14, des: 13.5, desl: 15, punto: 1.1 },
   };
-  const letra = (d) => LETRAS[d.letra] || LETRAS.angosta;
+  const letra = (d, b) => LETRAS[(b && b.l) || d.letra] || LETRAS.angosta;
   const pesos = (v) => '$ ' + Number(v).toLocaleString('es-AR', { maximumFractionDigits: 2 });
   const BASE = { hoja: 'A4', papel: '#fdf6ec', texto: '#1d2430', acento: '#c0221f', recuadro: '#ffffff', opacidad: 0, columnas: 2, descripciones: true, logo: 'auto', titulo: '', letra: 'angosta', nombres: '', bloques: {} };
   const completo = (d) => ({ ...BASE, ...(d || {}), bloques: { ...((d && d.bloques) || {}) } });
@@ -21,14 +24,14 @@
   }
   // Devuelve { alto, ops } de una sección con un ancho dado; las ops se dibujan después corridas a su lugar
   function medirSeccion(ctx, sec, ancho, esc, cols, d) {
-    const L = letra(d), bq = d.bloques[sec.nombre] || {}, aire = bq.g == null ? 6 : bq.g, pad = 14 * esc, util = ancho - pad * 2, ops = [], f = (w, t, fam) => `${w} ${t * esc}px ${fam}`;
+    const bq = d.bloques[sec.nombre] || {}, L = letra(d, bq), aire = bq.g == null ? 6 : bq.g, pad = 14 * esc, util = ancho - pad * 2, ops = [], f = (w, t, fam) => `${w} ${t * esc}px ${fam}`;
     let y = pad;
     if (bq.t !== false) {
       const ft = f(L.ps, L.sec, L.tit); ctx.font = ft;
-      renglones(ctx, sec.nombre, util).forEach((t) => { ops.push({ t, x: pad, y: y + L.sec * 0.84 * esc, font: ft, c: 'acento' }); y += L.secl * esc; });
+      renglones(ctx, sec.nombre, util).forEach((t) => { ops.push({ t, x: pad, y: y + L.sec * 0.84 * esc, font: ft, c: bq.ct || 'acento' }); y += L.secl * esc; });
       y += 7 * esc;
     }
-    const gap = 26 * esc, cw = (util - gap * (cols - 1)) / cols, bloques = sec.items.map((it) => item(ctx, it, cw, esc, d, f, L, aire));
+    const gap = 26 * esc, cw = (util - gap * (cols - 1)) / cols, bloques = sec.items.map((it) => item(ctx, it, cw, esc, d, f, L, aire, bq.cn || 'nombre'));
     // Reparte los productos en columnas parejas, sin cortar ninguno
     const total = bloques.reduce((t, b) => t + b.alto, 0), corte = [];
     let meta = total / cols, col = 0, yc = 0, max = 0;
@@ -36,19 +39,26 @@
     bloques.forEach((b, i) => { const [k, dy] = corte[i], x0 = pad + k * (cw + gap); b.ops.forEach((o) => ops.push({ ...o, x: o.x + x0, y: o.y + y + dy, ...(o.x2 !== undefined ? { x2: o.x2 + x0 } : {}) })); });
     return { alto: y + max + pad - 4 * esc, ops };
   }
-  function item(ctx, it, cw, esc, d, f, L, aire) {
-    const ops = [], fn = f(L.pn, L.nom, L.tit), fp = f(L.pp, L.nom, L.tit), by = L.nom * 0.89 * esc; let y = 0;
+  function item(ctx, it, cw, esc, d, f, L, aire, color) {
+    const ops = [], fam = L.tn || L.tit, fn = f(L.pn, L.nom, fam), fp = f(L.pp, L.tp || L.nom, L.fp || L.tit), by = L.nom * 0.89 * esc; let y = 0;
+    const anchoP = (p) => { ctx.font = fp; return ctx.measureText(pesos(p)).width; };
+    const alPie = (x, pw, precio, yb) => { ops.push({ puntos: true, x: x + (L.punto ? 3 : 6) * esc, x2: cw - pw - (L.punto ? 3 : 6) * esc, y: yb - esc, e: esc, s: L.punto, c: color }); ops.push({ t: pesos(precio), x: cw, y: yb, font: fp, c: color, der: true }); };
+    const des = d.descripciones && it.descripcion, abajo = L.abajo && des && !it.opciones;
     const linea = (nombre, precio, sang, fuente) => {
-      ctx.font = fp; const pw = precio == null ? 0 : ctx.measureText(pesos(precio)).width; ctx.font = fuente;
-      const rs = renglones(ctx, nombre, cw - sang - (pw ? pw + 16 * esc : 0));
+      const pw = precio == null ? 0 : anchoP(precio); ctx.font = fuente;
+      const rs = renglones(ctx, nombre, cw - sang - (pw ? pw + (L.fp ? 8 : 16) * esc : 0));
       rs.forEach((t, i) => {
-        ops.push({ t, x: sang, y: y + by, font: fuente, c: 'nombre' });
-        if (i === rs.length - 1 && precio != null) { const nw = ctx.measureText(t).width; ops.push({ puntos: true, x: sang + nw + 6 * esc, x2: cw - pw - 6 * esc, y: y + by - esc, e: esc }); ops.push({ t: pesos(precio), x: cw, y: y + by, font: fp, c: 'nombre', der: true }); }
+        ops.push({ t, x: sang, y: y + by, font: fuente, c: color });
+        if (i === rs.length - 1 && precio != null) alPie(sang + ctx.measureText(t).width, pw, precio, y + by);
         y += L.noml * esc;
       });
     };
-    if (it.opciones) { linea(it.nombre, null, 0, fn); it.opciones.forEach((o) => linea(o.nombre, o.precio, 12 * esc, f(L.pn, L.op, L.tit))); } else linea(it.nombre, it.precio, 0, fn);
-    if (d.descripciones && it.descripcion) { const fd = f(400, L.des, L.txt); ctx.font = fd; String(it.descripcion).split('\n').forEach((r) => renglones(ctx, r, cw - 4 * esc).forEach((t) => { ops.push({ t, x: 0, y: y + L.des * 0.95 * esc, font: fd, c: 'suave' }); y += L.desl * esc; })); }
+    if (it.opciones) { linea(it.nombre, null, 0, fn); it.opciones.forEach((o) => linea(o.nombre, o.precio, 12 * esc, f(L.pn, L.op, fam))); } else linea(it.nombre, abajo ? null : it.precio, 0, fn);
+    if (des) {
+      const pw = abajo ? anchoP(it.precio) : 0, fd = f(400, L.des, L.txt); ctx.font = fd;
+      const rs = String(des).split('\n').flatMap((r) => renglones(ctx, r, cw - (pw ? pw + 7 * esc : 4 * esc)));
+      rs.forEach((t, i) => { const yb = y + L.des * 0.95 * esc; ops.push({ t, x: 0, y: yb, font: fd, c: 'suave' }); if (abajo && i === rs.length - 1) { ctx.font = fd; alPie(ctx.measureText(t).width, pw, it.precio, yb); } y += L.desl * esc; });
+    }
     return { ops, alto: y + aire * esc };
   }
   function medirCab(ctx, datos, ancho, esc, d, logo) {
@@ -63,15 +73,16 @@
   const rgba = (hex, a) => { const n = parseInt(String(hex).slice(1), 16) || 0; return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
   // El logo del bar viene con fondo blanco: se recorta redondo para que no quede un cuadrado sobre el fondo
   function logoEn(ctx, img, x, y, w, h) { ctx.save(); if (/gato\.png/.test(img.src)) { ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip(); } ctx.drawImage(img, x, y, w, h); ctx.restore(); }
+  const tinta = (c, d) => (String(c)[0] === '#' ? c : c === 'acento' ? d.acento : c === 'nombre' ? d.nombres || d.texto : c === 'suave' ? rgba(d.texto, d.letra !== 'angosta' ? 1 : 0.78) : d.texto);
   function pintar(ctx, ops, x0, y0, d) {
     ops.forEach((o) => {
       if (o.img) return logoEn(ctx, o.img, x0 + o.x, y0 + o.y, o.w, o.h);
-      if (o.puntos) { if (o.x2 - o.x < 8) return; ctx.fillStyle = d.letra === 'ancha' ? d.nombres || d.texto : rgba(d.texto, 0.45); const pt = (d.letra === 'ancha' ? 1.7 : 1.3) * o.e; for (let x = o.x; x < o.x2; x += 5 * o.e) ctx.fillRect(x0 + x, y0 + o.y - pt + 1.3 * o.e, pt, pt); return; }
-      ctx.font = o.font; ctx.textAlign = o.der ? 'right' : 'left'; ctx.fillStyle = o.c === 'acento' ? d.acento : o.c === 'nombre' ? d.nombres || d.texto : o.c === 'suave' ? rgba(d.texto, d.letra === 'ancha' ? 1 : 0.78) : d.texto; ctx.fillText(o.t, x0 + o.x, y0 + o.y);
+      if (o.puntos) { if (o.x2 - o.x < 8) return; ctx.fillStyle = o.s ? tinta(o.c, d) : rgba(d.texto, 0.45); const pt = (o.s || 1.3) * o.e, paso = (o.s && o.s < 1.5 ? 3.4 : 5) * o.e; for (let x = o.x; x < o.x2; x += paso) ctx.fillRect(x0 + x, y0 + o.y - pt + 1.3 * o.e, pt, pt); return; }
+      ctx.font = o.font; ctx.textAlign = o.der ? 'right' : 'left'; ctx.fillStyle = tinta(o.c, d); ctx.fillText(o.t, x0 + o.x, y0 + o.y);
     });
   }
   const cargarImg = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-  async function fuentes() { if (!document.getElementById('ch-f')) { const s = document.createElement('style'); s.id = 'ch-f'; s.textContent = [['400', 'texto'], ['700', 'titulo'], ['800', 'nombre']].map(([w, n]) => `@font-face{font-family:'Archivo Ancha';font-weight:${w};font-display:swap;src:url(/fonts/archivo-ancha-${n}.woff2) format('woff2')}`).join(''); document.head.appendChild(s); } try { await Promise.all([...['500', '600', '700'].map((w) => `${w} 20px 'Barlow Condensed'`), ...['400', '700', '800'].map((w) => `${w} 20px 'Archivo Ancha'`)].map((x) => document.fonts.load(x))); } catch (_) { /* usa la de reserva */ } }
+  async function fuentes() { if (!document.getElementById('ch-f')) { const s = document.createElement('style'); s.id = 'ch-f'; s.textContent = [['400', 'ancha-texto', 'Ancha'], ['700', 'ancha-titulo', 'Ancha'], ['800', 'ancha-nombre', 'Ancha'], ['900', 'media-nombre', 'Ancha'], ['400', 'fina-texto', 'Fina'], ['700', 'fina-nombre', 'Fina']].map(([w, n, f]) => `@font-face{font-family:'Archivo ${f}';font-weight:${w};font-display:swap;src:url(/fonts/archivo-${n}.woff2) format('woff2')}`).join(''); document.head.appendChild(s); } try { await Promise.all([...['500', '600', '700'].map((w) => `${w} 20px 'Barlow Condensed'`), ...['400', '700', '800', '900'].map((w) => `${w} 20px 'Archivo Ancha'`), "400 20px 'Archivo Fina'", "700 20px 'Archivo Fina'"].map((x) => document.fonts.load(x))); } catch (_) { /* usa la de reserva */ } }
   const logoDe = (d, datos) => (d.logo === 'no' ? null : d.logo === 'galpon' ? '/logo.png' : d.logo === 'bar' ? '/gato.png' : /galp/i.test(datos.local || '') ? '/logo.png' : '/gato.png');
 
   // Lugar de cada bloque: { p: página, x, y, w (en % de la hoja), e: tamaño, c: columnas }
@@ -110,8 +121,11 @@
       if (Math.max(...ys) > mg + 1 && Math.max(...ys) + mm.alto > H - mg) nueva();
       const y = Math.max(...ys); bl[s.nombre] = { p, x: pc(mg), y: Math.round(y), w: pc(w), e, c }; col = 0; ys = Array(n).fill(y + mm.alto + gap);
     });
+    Object.entries(d.bloques).forEach(([k, a]) => { if (bl[k]) ['l', 'ct', 'cn', 'g', 't'].forEach((q) => { if (a[q] !== undefined) bl[k][q] = a[q]; }); });
     return bl;
   }
+  // Fondo de cada hoja; la que no tiene uno propio usa el de la primera
+  const fondoDe = (P, p) => P.fondos[p] || P.fondos[0] || null;
   const paginas = (d) => 1 + Object.values(d.bloques).filter((b) => !b.no).reduce((m, b) => Math.max(m, b.p), 0);
   function dibujar(canvas, d, bloques, fondo, pag, escala) {
     const [W, H] = medidas(d), ctx = canvas.getContext('2d'); canvas.width = Math.round(W * escala); canvas.height = Math.round(H * escala);
@@ -144,14 +158,14 @@
   // Prepara todo lo necesario para dibujar una carta; si nunca se diseñó, se acomoda sola
   async function preparar(datos) {
     const d = completo(datos.diseno); await fuentes();
-    const [fondo, logo] = await Promise.all([cargarImg(datos.fondo), cargarImg(logoDe(d, datos))]), ctx = document.createElement('canvas').getContext('2d');
+    const fondos = {}, [logo] = await Promise.all([cargarImg(logoDe(d, datos)), ...Object.entries(datos.fondos || {}).map(async ([p, u]) => { fondos[p] = await cargarImg(u); })]), ctx = document.createElement('canvas').getContext('2d');
     if (!Object.keys(d.bloques).length) d.bloques = acomodar(ctx, datos, d, logo);
     else { const f = datos.secciones.filter((s) => s.items.length && !d.bloques[s.nombre]).map((s) => s.nombre); if (f.length) d.bloques = acomodar(ctx, datos, d, logo, f); }
-    return { d, fondo, logo, ctx };
+    return { d, fondos, logo, ctx };
   }
   async function pdf(datos, prep = null, { suelta = false } = {}) {
     const P = prep || await preparar(datos), [W, H] = medidas(P.d), bl = calcular(P.ctx, datos, P.d, P.logo), imgs = [], esc = Math.min(P.d.hoja === 'TIRA' ? 3 : 2.3, Math.sqrt(9e6 / (W * H)));
-    for (let i = 0; i < paginas(P.d); i++) { const cv = document.createElement('canvas'); dibujar(cv, P.d, bl, P.fondo, i, esc); 
+    for (let i = 0; i < paginas(P.d); i++) { const cv = document.createElement('canvas'); dibujar(cv, P.d, bl, fondoDe(P, i), i, esc); 
       if (P.d.hoja === 'TIRA' && !suelta) { // dos tiras por A4, con marcas de corte
         const a4 = document.createElement('canvas'), c = a4.getContext('2d'), m = cv.width; a4.width = m * 2; a4.height = cv.height; c.drawImage(cv, 0, 0); c.drawImage(cv, m, 0); c.fillStyle = '#9a938a'; c.fillRect(m - 1, 0, 2, 22 * esc); c.fillRect(m - 1, a4.height - 22 * esc, 2, 22 * esc);
         imgs.push({ W: W * 2, H, w: a4.width, h: a4.height, jpg: await jpgDe(a4, 0.93) }); a4.width = a4.height = 0;
@@ -168,5 +182,5 @@
     c.fillStyle = '#fff'; c.beginPath(); if (c.roundRect) c.roundRect(58, 188, 281, 281, 18); else c.rect(58, 188, 281, 281); c.fill(); c.imageSmoothingEnabled = false; c.drawImage(qr, 66, 196, 265, 265);
     c.fillStyle = tinta; c.font = `500 19px ${TXT}`; c.fillText('Apuntá con la cámara del celular', W / 2, 508); return { cv, W, H };
   }
-  window.CartaHoja = { fuentes, HOJAS, CAB, BASE, completo, medidas, preparar, calcular, acomodar, paginas, dibujar, pdf, pdfDe, jpgDe, bajar, archivo, cartelQR, cargarImg, logoDe, pesos };
+  window.CartaHoja = { fuentes, fondoDe, HOJAS, CAB, BASE, completo, medidas, preparar, calcular, acomodar, paginas, dibujar, pdf, pdfDe, jpgDe, bajar, archivo, cartelQR, cargarImg, logoDe, pesos };
 })();
