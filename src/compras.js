@@ -1,4 +1,5 @@
 const { toCant, r3 } = require('./cantidad');
+const RUBROS = require('./rubros');
 // Notas de pedido a proveedores (órdenes de compra), archivos de remito/factura y recepción validada.
 const MAX_ARCHIVO = 8 * 1024 * 1024; // 8 MB
 const TIPOS_ARCHIVO = {
@@ -27,7 +28,7 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
   function datosProveedor(body) {
     const nombre = str(body.nombre, 150);
     if (!nombre) fail(400, 'El nombre del proveedor es obligatorio');
-    return [nombre, str(body.cuit, 20), str(body.email, 150), str(body.telefono, 50), str(body.contacto, 120), str(body.direccion, 200), str(body.comentario, 1000)];
+    return [nombre, str(body.cuit, 20), str(body.email, 150), str(body.telefono, 50), str(body.contacto, 120), str(body.direccion, 200), str(body.comentario, 1000), RUBROS.includes(body.rubro) ? body.rubro : null];
   }
   // RED BOX y REDBOX son el mismo: se compara sin espacios, acentos, signos ni SRL / SA
   const clave = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\bS\.?\s?(R\.?\s?L|A\.?\s?S|A)\b\.?/g, '').replace(/[^A-Z0-9]/g, '');
@@ -42,7 +43,7 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
     permitir(user, 'proveedores');
     await sinRepetir(body.nombre);
     try {
-      const { rows } = await query('INSERT INTO proveedores (nombre, cuit, email, telefono, contacto, direccion, comentario) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', datosProveedor(body));
+      const { rows } = await query('INSERT INTO proveedores (nombre, cuit, email, telefono, contacto, direccion, comentario, rubro) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id', datosProveedor(body));
       return { id: Number(rows[0].id) };
     } catch (e) { return dup(e); }
   });
@@ -51,9 +52,18 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
     permitir(user, 'proveedores');
     await sinRepetir(body.nombre, toInt(params.id));
     try {
-      await query('UPDATE proveedores SET nombre=$2, cuit=$3, email=$4, telefono=$5, contacto=$6, direccion=$7, comentario=$8, activo=$9 WHERE id=$1',
+      await query('UPDATE proveedores SET nombre=$2, cuit=$3, email=$4, telefono=$5, contacto=$6, direccion=$7, comentario=$8, rubro=$9, activo=$10 WHERE id=$1',
         [toInt(params.id), ...datosProveedor(body), body.activo === undefined ? true : !!body.activo]);
     } catch (e) { return dup(e); }
+    return { ok: true };
+  });
+
+  route('GET', '/api/proveedores/rubros', async ({ user }) => { permitirAlguno(user, 'compras', 'verCompras', 'proveedores', 'gastos'); return RUBROS; });
+  route('PUT', '/api/proveedores/:id/rubro', async ({ user, body, params }) => {
+    permitir(user, 'proveedores');
+    if (body.rubro && !RUBROS.includes(body.rubro)) fail(400, 'Rubro inválido');
+    const { rowCount } = await query('UPDATE proveedores SET rubro = $2 WHERE id = $1', [toInt(params.id), body.rubro || null]);
+    if (rowCount === 0) fail(404, 'Proveedor inexistente');
     return { ok: true };
   });
 

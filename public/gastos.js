@@ -208,7 +208,7 @@
     }
     const cambiarProv = (p) => { F.proveedor_id = p.id; F.proveedor_nuevo = null; F.proveedor_nombre = p.nombre; const u = p.ult; if (u) { if (!F.categoria_id) F.categoria_id = u.categoria_id; if (F.clase === 'PROVEEDOR' && u.pagado === false) F.pagado = false; } };
     async function elegirProv() {
-      const r = await elegir({ titulo: 'Proveedor', opciones: O.proveedores.map((p) => ({ id: p.id, nombre: p.nombre, sub: p.cuit ? 'CUIT ' + p.cuit : '', busca: p.cuit || '' })), crear: 'Crear proveedor', vacio: F.clase === 'EVENTUAL' ? 'Sin proveedor' : null, placeholder: 'Buscar por nombre o CUIT…' });
+      const r = await elegir({ titulo: 'Proveedor', opciones: O.proveedores.map((p) => ({ id: p.id, nombre: p.nombre, sub: [p.rubro && p.rubro.charAt(0) + p.rubro.slice(1).toLowerCase(), p.cuit && 'CUIT ' + p.cuit].filter(Boolean).join(' · '), busca: `${p.cuit || ''} ${p.rubro || ''}` })), crear: 'Crear proveedor', vacio: F.clase === 'EVENTUAL' ? 'Sin proveedor' : null, placeholder: 'Buscar por nombre o CUIT…' });
       if (r === undefined) return; if (r === null) { F.proveedor_id = null; F.proveedor_nuevo = null; F.proveedor_nombre = null; } else if (r.crear) { F.proveedor_id = null; F.proveedor_nuevo = { nombre: r.crear, cuit: F.cuit }; F.proveedor_nombre = r.crear; } else cambiarProv(O.proveedores.find((p) => p.id === r.id));
       pintar(); recordar();
     }

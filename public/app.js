@@ -5515,7 +5515,7 @@
 
   // Módulo Gastos (public/gastos.js se carga al entrar)
   VIEWS.gastos = async (main) => {
-    await cargarScript('/gastos.js?v=4');
+    await cargarScript('/gastos.js?v=5');
     window.GASTOS.init({ api, $, $$, esc, toast, S, puede, prepararFoto, leerTexto, fechaHora, descargarExcel, actualizarPill });
     return window.GASTOS.vista(main);
   };
@@ -6599,26 +6599,49 @@
   }
 
   // ---------- Proveedores ----------
+  // Proveedores por rubro, con el estilo de Productos
+  const RUBRO_VIS = { 'BEBIDAS Y HIELO': ['botella', '#bfdcee'], 'VINOS Y BODEGAS': ['vino', '#f8cfd6'], 'ALMACÉN Y ALIMENTOS': ['frasco', '#fbe0a0'], 'CARNES, POLLO Y HUEVOS': ['carne', '#f8c9a0'], 'VERDULERÍA': ['fresco', '#c3e3cd'], 'PANADERÍA Y MASAS': ['ENTRANTES', '#fbe0a0'], 'SUPERMERCADOS Y KIOSCOS': ['carrito', '#f8c9a0'],
+    'BAZAR Y VAJILLA': ['plato', '#d9cdf0'], 'DESCARTABLES Y LIMPIEZA': ['OTROS', '#c3e3cd'], 'FERRETERÍA Y MATERIALES': ['llave', '#dbe1e8'], 'MANTENIMIENTO Y OFICIOS': ['a_sistema', '#dbe1e8'], 'EQUIPAMIENTO Y AMBIENTACIÓN': ['mesa', '#fbe0a0'], 'FLETES, DELIVERY Y COMBUSTIBLE': ['ENVIOS', '#c3e3cd'], 'SERVICIOS Y ALQUILERES': ['casa', '#bfdcee'],
+    'IMPUESTOS, SEGUROS Y PROFESIONALES': ['banco', '#f8cfd6'], 'IMPRENTA, LIBRERÍA Y ROPA': ['impresora', '#d9cdf0'], 'OTRAS COMPRAS': ['etiqueta', '#e6ddcd'] };
   VIEWS.proveedores = async (main) => {
-    const provs = await api('/api/proveedores');
-    main.innerHTML = `<h1>Proveedores</h1><p class="sub">Para que un proveedor entre al sistema, creá un usuario con rol <b>Proveedor</b> vinculado acá${puede('usuarios') ? ' (en Usuarios)' : ' (lo hace el administrador)'}.</p>
-      <div class="toolbar"><div class="grow"><label>Buscar</label><input id="pv-q" placeholder="Nombre, CUIT, comentario…"></div>
-        <label class="check" style="margin-bottom:10px"><input type="checkbox" id="pv-inac"> Ver inactivos</label>
-        <div class="spacer"></div><button class="btn" id="pv-new">+ Nuevo proveedor</button></div>
-      <div id="pv-tbl"></div>`;
+    const [provs, RUB] = await Promise.all([api('/api/proveedores'), api('/api/proveedores/rubros')]);
+    const edita = puede('proveedores'), SIN = 'SIN CATALOGAR', compu = matchMedia('(min-width: 1000px)'), vis = (r) => RUBRO_VIS[r] || ['a_proveedores', '#fbe6d3'];
+    const F = { r: decodeURIComponent((location.hash.match(/[?&]r=([^&]+)/) || [])[1] || ''), inac: false }; let q = '';
+    const de = (p) => p.rubro || SIN, nor = (t) => sinAcento(String(t || ''));
+    main.innerHTML = `<div class="pv prv" id="prv"><div class="pv-cab"><button class="pv-volver" id="pv-volver" aria-label="Volver a los rubros"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"></path></svg></button><h1 id="pv-tit"></h1>
+        <input id="pv-q" class="pv-q" type="search" placeholder="Buscar proveedor, CUIT o contacto" aria-label="Buscar proveedor" autocomplete="off">
+        <details class="pm-mas"><summary class="pv-redondo" aria-label="Más opciones">⋯</summary><div><button id="pv-inac">Ver inactivos</button>${puede('usuarios') ? '<a href="#/usuarios">Darle acceso a un proveedor</a>' : ''}</div></details>
+        ${edita ? '<button class="btn pv-new" id="pv-new">+ Nuevo</button>' : ''}</div>
+      <div id="pv-avi"></div><div class="pv-cuerpo"><nav class="pv-cats" id="pv-cats" aria-label="Rubros"></nav><div class="pv-medio" id="pv-tbl"></div></div></div>`;
+    const ir = (r) => { F.r = r; q = ''; $('#pv-q').value = ''; history[compu.matches ? 'replaceState' : 'pushState'](null, '', r ? `#/proveedores?r=${encodeURIComponent(r)}` : '#/proveedores'); pintarProv(); window.scrollTo(0, 0); };
     const pintarProv = () => {
-      const q = $('#pv-q').value.trim().toLowerCase();
-      const rows = provs.filter((p) => ($('#pv-inac').checked || p.activo) && (!q || [p.nombre, p.cuit, p.comentario, p.contacto, p.email].join(' ').toLowerCase().includes(q)));
-      $('#pv-tbl').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Nombre</th><th>CUIT</th><th>Contacto</th><th>Teléfono / Email</th><th>Dirección</th><th>Comentario</th><th class="num">Usuarios</th><th></th></tr></thead><tbody>
-      ${rows.length ? rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td><b>${esc(p.nombre)}</b>${p.activo ? '' : ' (inactivo)'}</td><td>${esc(p.cuit || '')}</td><td>${esc(p.contacto || '')}</td>
-        <td>${esc(p.telefono || '')}${p.telefono && p.email ? '<br>' : ''}${esc(p.email || '')}</td><td>${esc(p.direccion || '')}</td><td class="muted">${esc(p.comentario || '')}</td>
-        <td class="num">${p.usuarios}</td><td class="num"><button class="btn ghost sm" data-ed="${p.id}">Editar</button></td></tr>`).join('') : '<tr><td colspan="8" class="empty">Sin proveedores para el filtro.</td></tr>'}
-      </tbody></table></div><p class="muted">${rows.length} de ${provs.length} proveedores</p>`;
-      $$('#pv-tbl [data-ed]').forEach((b) => b.addEventListener('click', () => editar(provs.find((x) => x.id == b.dataset.ed))));
+      const base = provs.filter((p) => (F.inac ? !p.activo : p.activo)), n = (r) => base.filter((p) => de(p) === r).length, sin = n(SIN), cats = [...(sin ? [SIN] : []), ...RUB];
+      if (F.r && !cats.includes(F.r)) F.r = ''; if (compu.matches && !F.r && !q) F.r = cats.find((r) => r !== SIN && n(r)) || cats[0];
+      const ini = !F.r && !q; $('#prv').className = `pv prv ${ini ? 'en-inicio' : 'en-lista'} ${q ? 'buscando' : ''}`;
+      $('#pv-tit').innerHTML = compu.matches || ini || q ? 'Proveedores' : `${VIC.svg(vis(F.r)[0], 38)}<span>${esc(F.r)}</span>`;
+      $('#pv-inac').textContent = F.inac ? 'Ver activos' : 'Ver inactivos';
+      $('#pv-avi').innerHTML = F.inac ? '<div class="pv-filtro"><b>Proveedores inactivos</b><button id="pv-x">Quitar ✕</button></div>' : sin && edita && (ini || compu.matches) && !q ? `<button class="pv-falta" id="pv-cat">${VIC.svg('a_proveedores', 36)}<span>${sin === 1 ? 'Queda 1 proveedor sin catalogar' : `Quedan ${sin} proveedores sin catalogar`}</span><b>Catalogar</b></button>` : '';
+      if ($('#pv-x')) $('#pv-x').onclick = () => { F.inac = false; pintarProv(); }; if ($('#pv-cat')) $('#pv-cat').onclick = () => catalogar();
+      $('#pv-cats').innerHTML = cats.map((r) => `<button data-r="${esc(r)}" class="${r === F.r && !q ? 'on' : ''}" style="--c:${vis(r)[1]}">${VIC.svg(vis(r)[0], 60)}<span><b>${esc(r)}</b><i>${n(r)}</i></span></button>`).join('');
+      $$('#pv-cats [data-r]').forEach((b) => (b.onclick = () => ir(b.dataset.r)));
+      const ws = nor(q).split(/\s+/).filter(Boolean), l = base.filter((p) => (ws.length ? ws.every((w) => nor([p.nombre, p.cuit, p.contacto, p.telefono, p.email, p.comentario, p.rubro].join(' ')).includes(w)) : de(p) === F.r)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+      $('#pv-tbl').innerHTML = l.length ? `<div class="pv-l">${l.map((p) => { const dat = [p.contacto, p.telefono, p.email, p.cuit && `CUIT ${p.cuit}`, p.direccion, p.comentario].filter(Boolean).map(esc).join(' · '); return `<${edita ? 'button' : 'div'} class="pv-f" data-ed="${p.id}">${VIC.svg(vis(p.rubro)[0], 42)}<span class="pv-n"><b>${esc(p.nombre)}</b><small class="muted">${ws.length ? esc(de(p)) + (dat ? ' · ' : '') : ''}${dat || (ws.length ? '' : 'Sin datos de contacto')}</small></span>${!p.rubro && edita ? `<span class="btn sec sm" data-cat="${p.id}" role="button">Catalogar</span>` : ''}</${edita ? 'button' : 'div'}>`; }).join('')}</div>` : `<div class="card empty">${ws.length ? 'No hay proveedores con esa búsqueda.' : 'No hay proveedores en este rubro.'}</div>`;
+      if (edita) $$('#pv-tbl [data-ed]').forEach((b) => (b.onclick = (e) => { const c = e.target.closest('[data-cat]'); if (c) return catalogar(Number(c.dataset.cat)); editar(provs.find((x) => x.id === Number(b.dataset.ed))); }));
+    };
+    // Catalogar uno atrás de otro: se toca el rubro y pasa al siguiente
+    const saltados = new Set();
+    const catalogar = (id = null) => {
+      const falt = provs.filter((p) => p.activo && !p.rubro && !saltados.has(p.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), p = id ? provs.find((x) => x.id === id) : falt[0];
+      if (!p) { saltados.clear(); closeModal(); pintarProv(); return toast('No queda ninguno por ver'); }
+      const m = modal(`<button type="button" class="pv-cerrar" data-close aria-label="Cerrar">✕</button><div class="prv-q"><small>${id ? 'Elegí el rubro' : `Faltan ${falt.length}`}</small><h2>${esc(p.nombre)}</h2></div><div class="prv-r">${RUB.map((r) => `<button data-r="${esc(r)}" style="--c:${vis(r)[1]}">${VIC.svg(vis(r)[0], 34)}<b>${esc(r)}</b></button>`).join('')}</div><div class="form-actions">${id ? '' : '<button class="btn sec" id="cr-s">No sé, saltear</button>'}</div>`, { wide: true });
+      m.parentElement.classList.add('pv-hoja'); $$('[data-close]', m).forEach((b) => b.addEventListener('click', pintarProv));
+      if ($('#cr-s', m)) $('#cr-s', m).onclick = () => { saltados.add(p.id); catalogar(); };
+      $$('[data-r]', m).forEach((b) => (b.onclick = async () => { $$('[data-r]', m).forEach((x) => (x.disabled = true)); try { await api(`/api/proveedores/${p.id}/rubro`, { method: 'PUT', body: { rubro: b.dataset.r } }); p.rubro = b.dataset.r; toast(`${p.nombre}: ${b.dataset.r}`); if (id) { closeModal(); pintarProv(); } else catalogar(); } catch (e) { toast(e.message, true); $$('[data-r]', m).forEach((x) => (x.disabled = false)); } }));
     };
     const editar = (p) => {
       const m = modal(`<h2>${p ? 'Editar' : 'Nuevo'} proveedor</h2><form id="f-pv">
         <div class="f"><label>Razón social / nombre *</label><input name="nombre" value="${esc(p ? p.nombre : '')}" required maxlength="150" style="text-transform:uppercase"></div>
+        <div class="f mt"><label>Rubro</label><select name="rubro"><option value="">Sin catalogar</option>${RUB.map((r) => `<option ${(p ? p.rubro : F.r) === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
         <div class="row mt"><div class="f"><label>CUIT</label><input name="cuit" value="${esc(p ? p.cuit || '' : '')}" maxlength="20"></div>
           <div class="f"><label>Contacto</label><input name="contacto" value="${esc(p ? p.contacto || '' : '')}" maxlength="120"></div></div>
         <div class="row mt"><div class="f"><label>Email</label><input type="email" name="email" value="${esc(p ? p.email || '' : '')}" maxlength="150"></div>
@@ -6631,15 +6654,17 @@
         e.preventDefault();
         const f = e.target;
         const body = { nombre: f.nombre.value, cuit: f.cuit.value, contacto: f.contacto.value, email: f.email.value, telefono: f.telefono.value,
-          direccion: f.direccion.value, comentario: f.comentario.value, activo: p ? f.activo.checked : true };
+          direccion: f.direccion.value, comentario: f.comentario.value, rubro: f.rubro.value, activo: p ? f.activo.checked : true };
         try {
           await api(p ? '/api/proveedores/' + p.id : '/api/proveedores', { method: p ? 'PUT' : 'POST', body });
           closeModal(); toast('Proveedor guardado'); router();
         } catch (err) { toast(err.message, true); }
       });
     };
-    $('#pv-new').onclick = () => editar(null);
-    ['#pv-q', '#pv-inac'].forEach((sel) => $(sel).addEventListener('input', pintarProv));
+    if ($('#pv-new')) $('#pv-new').onclick = () => editar(null);
+    $('#pv-inac').onclick = (e) => { F.inac = !F.inac; e.target.closest('details').open = false; pintarProv(); };
+    $('#pv-q').oninput = (e) => { q = e.target.value.trim(); pintarProv(); };
+    $('#pv-volver').onclick = () => ir('');
     pintarProv();
   };
 

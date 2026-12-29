@@ -162,11 +162,11 @@ module.exports = function registrarGastos({ route, query, tx, fail, permitir, to
   async function listas(db = { query }) {
     const { rows: cats } = await db.query('SELECT id, nombre, financiera, activa FROM gasto_categorias ORDER BY lower(nombre)');
     const { rows: med } = await db.query("SELECT id, nombre, tipo FROM pos_medios WHERE activo AND tipo <> 'CUENTA_CORRIENTE' ORDER BY orden, id");
-    const { rows: prov } = await db.query('SELECT id, nombre, cuit FROM proveedores WHERE activo ORDER BY lower(nombre)');
+    const { rows: prov } = await db.query('SELECT id, nombre, cuit, rubro FROM proveedores WHERE activo ORDER BY lower(nombre)');
     return {
       categorias: cats.filter((c) => si(c.activa)).map((c) => ({ id: Number(c.id), nombre: c.nombre, financiera: c.financiera })),
       medios: med.map((m) => ({ id: Number(m.id), nombre: m.nombre, tipo: m.tipo })),
-      proveedores: prov.map((p) => ({ id: Number(p.id), nombre: p.nombre, cuit: soloDig(p.cuit) || null })),
+      proveedores: prov.map((p) => ({ id: Number(p.id), nombre: p.nombre, cuit: soloDig(p.cuit) || null, rubro: p.rubro || null })),
     };
   }
   const almacenesDe = async (user, db = { query }) => (await db.query('SELECT id, nombre, sucursal_id FROM almacenes WHERE activo ORDER BY id')).rows
