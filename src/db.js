@@ -72,12 +72,6 @@ async function migrate() {
   // Copia de los maestros de la app anterior (una sola vez, si está ORIGEN_DATABASE_URL)
   await require('./copia_inicial').copiar(pool);
   await require('./canillas').sincronizarTodas(pool);
-  // Única vez: la caja del Galpón estaba cargada en el Bar
-  if ((await pool.query("INSERT INTO app_config (clave, valor) VALUES ('cp_caja_galpon', '1') ON CONFLICT (clave) DO NOTHING RETURNING clave")).rowCount) {
-    const r = await pool.query(`UPDATE pos_cajas c SET sucursal_id = g.id FROM sucursales g WHERE g.nombre ILIKE '%GALPON%' AND c.nombre ILIKE '%GALPON%' AND c.sucursal_id <> g.id
-      AND NOT EXISTS (SELECT 1 FROM pos_turnos t WHERE t.caja_id = c.id)`);
-    console.log(`Cajas del Galpón corregidas: ${r.rowCount}`);
-  }
 }
 
 module.exports = { pool, query, tx, migrate };
