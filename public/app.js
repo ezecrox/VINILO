@@ -683,35 +683,32 @@
   // Áreas del inicio: agrupan los módulos para no mostrar todo junto
   // Áreas → grupos → módulos (el menú en cascada sale de acá)
   const AREAS = [
-    { id: 'ventas', lbl: 'Ventas', ico: 'salon', desc: 'Atención, reservas, caja y cartas', grupos: [
-      ['Atender', ['salon', 'mostrador', 'delivery', 'online', 'cocina']],
-      ['Clientes por WhatsApp', ['whatsapp']],
-      ['Reservas y eventos', ['reservas', 'presupuestos']],
-      ['Caja y cobros', ['caja', 'cuentas']],
+    { id: 'pos', lbl: 'POS', ico: 'mostrador', desc: 'Vender, cobrar, caja y carta', grupos: [
+      ['Vender', ['salon', 'mostrador', 'delivery', 'online', 'cocina']],
+      ['Caja', ['caja']],
       ['Carta y canillas', ['cartas', 'canillas']],
-      ['Reportes y ajustes', ['ventas', 'pos-config']]] },
-    { id: 'logistica', lbl: 'Logística', ico: 'stock', desc: 'Tablero, stock, movimientos y productos', grupos: [
+      ['Ajustes', ['pos-config']]] },
+    { id: 'clientes', lbl: 'CLIENTES', ico: 'usuarios', desc: 'Reservas, cuentas, WhatsApp y Coins', grupos: [
+      ['Reservas y eventos', ['reservas', 'presupuestos']],
+      ['Atención y cuentas', ['whatsapp', 'cuentas']],
+      ['Vinilo Coins y juegos', ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts']]] },
+    { id: 'proveedores', lbl: 'PROVEEDORES', ico: 'proveedores', desc: 'Pedidos, gastos y pagos', grupos: [
+      ['Compras', ['compras', 'proveedores']],
+      ['Gastos y pagos', ['gastos']]] },
+    { id: 'logistica', lbl: 'LOGÍSTICA', ico: 'stock', desc: 'Productos, stock y movimientos', grupos: [
       ['Tablero', ['kanban']],
+      ['Productos y almacenes', ['productos', 'costos', 'almacenes']],
       ['Stock', ['stock', 'movimientos', 'conteo', 'ajuste', 'stock-texto']],
-      ['Mover mercadería', ['pedidos', 'transferencia', 'recepcion', 'consumo', 'produccion']],
-      ['Productos y almacenes', ['productos', 'costos', 'almacenes']]] },
-    { id: 'compras', lbl: 'Compras', ico: 'compras', desc: 'Proveedores, pedidos y gastos', grupos: [
-      ['Proveedores', ['compras', 'proveedores']],
-      ['Gastos', ['gastos']]] },
-    { id: 'personal', lbl: 'Personal', ico: 'programacion', desc: 'Lo tuyo, el local y el equipo', grupos: [
+      ['Mover mercadería', ['pedidos', 'recepcion', 'transferencia', 'consumo', 'produccion']],
+      ['Apertura y cierre', ['checklist']]] },
+    { id: 'reportes', lbl: 'REPORTES', ico: 'tablero', desc: 'Tableros, ventas, bancos e informe semanal', grupos: [
+      ['En vivo', ['tablero']],
+      ['Ventas', ['ventas', 'ventas-semana', 'ventas-producto']],
+      ['Informe y finanzas', ['informes', 'finanzas']]] },
+    { id: 'sistema', lbl: 'SISTEMA', ico: 'pos-config', desc: 'Personal, usuarios, configuración y ayuda', grupos: [
       ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos', 'mi-legajo']],
-      ['En el local', ['checklist', 'programacion']],
-      ['El equipo', ['horas', 'solicitudes', 'consumos-personal', 'sueldos', 'legajos', 'postulaciones']]] },
-    { id: 'gestion', lbl: 'Gestión', ico: 'tablero', desc: 'Informe semanal, tableros, ventas, bancos y avisos', grupos: [
-      ['Informe del agente', ['informes']],
-      ['Tableros', ['tablero', 'ventas-semana', 'ventas-producto']],
-      ['Finanzas', ['finanzas']],
-      ['Comunicación', ['avisos']]] },
-    { id: 'clientes', lbl: 'Clientes y juegos', ico: 'coins', desc: 'Vinilo Coins y juegos para las pantallas', grupos: [
-      ['Vinilo Coins', ['coins', 'bolsa']],
-      ['Juegos', ['pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts']]] },
-    { id: 'config', lbl: 'Configuración', ico: 'usuarios', desc: 'Usuarios, locales, avisos y ayuda', grupos: [
-      ['La empresa', ['sucursales', 'usuarios', 'notificaciones', 'integraciones', 'reseteo']],
+      ['El equipo', ['programacion', 'horas', 'solicitudes', 'consumos-personal', 'sueldos', 'legajos', 'postulaciones']],
+      ['Configuración', ['usuarios', 'sucursales', 'avisos', 'notificaciones', 'integraciones', 'reseteo']],
       ['Ayuda', ['manuales']]] },
   ].map((x) => ({ ...x, mods: x.grupos.flatMap(([, m]) => m) }));
   const areaDe = (id) => AREAS.find((x) => x.mods.includes(id));
@@ -844,7 +841,7 @@
       <div class="ini-cab"><div><h1>${saludo}, ${esc(String(S.user.nombre || '').split(' ')[0])}</h1><p class="sub">${hoy.charAt(0).toUpperCase() + hoy.slice(1)} · ¿Qué querés hacer?</p></div>
         <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
       <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : x.id === 'logistica' && x.items.some((n) => n.id === 'kanban') ? '#/kanban' : `#/inicio?a=${x.id}`}">
-        <span class="ini-ico">${icono(x.ico)}</span><span class="ini-txt"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></span>
+        ${VIC.svg('a_' + x.id, 84)}<span class="ini-txt"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></span>
         ${x.items.map(pillHtml).join('')}</a>`).join('')}</div>
       <div class="ini-grid" id="ini-res" hidden>${todos.map(({ n, x }) => tarjetaMod(n, x)).join('')}</div>
       <p class="muted ini-vacio" id="ini-vacio" hidden>No hay módulos con ese nombre.</p>

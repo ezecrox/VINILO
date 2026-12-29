@@ -239,8 +239,8 @@ body.en-inicio .hd-home { display: none; }
 .ini-area .pill { position: absolute; top: 10px; right: 10px; background: var(--accent); color: #fff; font-size: .74rem; font-weight: 600; border-radius: 99px; padding: 2px 9px; }
 .ini-area .pill ~ .pill:not([hidden]) { right: 48px; }
 .ini-area .pill[hidden] { display: none; }
-.ini-area[data-area=ventas] .ini-ico, .ini-grid[data-area=ventas] .ini-ico { background: rgba(192,34,31,.07); color: var(--accent); }
-.ini-area[data-area=personal] .ini-ico, .ini-area[data-area=config] .ini-ico, .ini-grid[data-area=personal] .ini-ico, .ini-grid[data-area=config] .ini-ico { background: rgba(15,53,87,.07); color: var(--side); }
+.ini-area[data-area=clientes] .ini-ico, .ini-grid[data-area=clientes] .ini-ico { background: rgba(192,34,31,.07); color: var(--accent); }
+.ini-area[data-area=sistema] .ini-ico, .ini-area[data-area=sistema] .ini-ico, .ini-grid[data-area=sistema] .ini-ico, .ini-grid[data-area=sistema] .ini-ico { background: rgba(15,53,87,.07); color: var(--side); }
 .ini-volver { display: inline-block; font-size: .86rem; color: var(--muted); text-decoration: none; margin-bottom: 6px; }
 .ini-volver:hover { color: var(--brand-blue); }
 @media (max-width: 700px) {
@@ -1350,3 +1350,9 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 }
 #pv-aviso:empty { display: none; } .pv-subs button { width: 94px; }
 @media (max-width: 999px) { .pv-cats button:not(.ch):last-child:nth-child(odd) { grid-column: 1 / -1; height: 112px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; } .pv-cats button:not(.ch):last-child:nth-child(odd) .vic { width: 70px; height: 70px; } }
+/* Inicio: seis áreas con dibujo y color */
+.ini-areas { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.ini-area { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; min-height: 196px; padding: 16px; border: 0; border-radius: 22px; }
+.ini-area[data-area=pos] { background: #f8cfd6; } .ini-area[data-area=clientes] { background: #f8c9a0; } .ini-area[data-area=proveedores] { background: #fbe0a0; } .ini-area[data-area=logistica] { background: #c3e3cd; } .ini-area[data-area=reportes] { background: #bfdcee; } .ini-area[data-area=sistema] { background: #e6ddcd; }
+.ini-area .ini-txt b { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 26px; line-height: 1; } .ini-area .ini-txt small { color: #33445a; font-size: .86rem; margin-top: 6px; }
+@media (max-width: 1100px) { .ini-areas { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; } .ini-area { grid-column: span 3; min-height: 164px; padding: 14px; } .ini-area:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; justify-content: flex-start; } .ini-area .ini-txt b { font-size: 24px; } .ini-area .vic { width: 74px; height: 74px; } .ini-area .ini-txt small { display: block; font-size: .8rem; } }
