@@ -72,6 +72,13 @@ async function migrate() {
   // Copia de los maestros de la app anterior (una sola vez, si está ORIGEN_DATABASE_URL)
   await require('./copia_inicial').copiar(pool);
   await require('./canillas').sincronizarTodas(pool);
+  // UNICA: las cervezas tiradas ahora salen de las canillas; se sacan los productos sueltos (quedan inactivos)
+  const { rowCount: tiradas } = await pool.query("INSERT INTO app_config (clave, valor) VALUES ('cp_sin_tiradas', '1') ON CONFLICT (clave) DO NOTHING");
+  if (tiradas) {
+    const r = await pool.query(`UPDATE productos p SET activo = FALSE WHERE p.activo AND p.tipo = 'PRODUCTO' AND p.categoria = 'BEBIDAS / CERVEZAS EN CANILLA'
+      AND p.id = ANY('{661,660,655,673,672,731,705,627,427,430,304,315,309,519,711,540,520,676,678,675,605,606,457,629,626,547,546,545,633,577}'::int[]) AND NOT EXISTS (SELECT 1 FROM canilla_productos c WHERE c.producto_id = p.id AND c.propio)`);
+    console.log(`Cervezas tiradas desactivadas: ${r.rowCount}`);
+  }
 }
 
 module.exports = { pool, query, tx, migrate };
