@@ -516,11 +516,11 @@
     { id: 'mis-consumos', lbl: 'Mis consumos', ok: () => S.user.rol !== 'PROVEEDOR' },
     { id: 'mi-legajo', lbl: 'Mi legajo', ok: () => S.user.rol !== 'PROVEEDOR' },
     { id: 'mis-recibos', lbl: 'Mis recibos de sueldo', ok: () => S.user.rol !== 'PROVEEDOR' && (puede('misHoras') || puede('solicitudes') || puede('sueldos')) },
-    { id: 'sueldos', lbl: 'Liquidación de sueldos', ok: () => puede('sueldos') },
-    { id: 'legajos', lbl: 'Legajos del personal', ok: () => puede('legajos') },
+    { id: 'sueldos', lbl: 'Sueldos', ok: () => puede('sueldos') },
+    { id: 'legajos', lbl: 'Legajos', ok: () => puede('legajos') },
     { id: 'postulaciones', lbl: 'Postulaciones', ok: () => puede('postulaciones') },
     { id: 'consumos-personal', lbl: 'Consumo del personal', ok: () => S.user.rol === 'ADMIN' || puede('verHoras') || puede('usuarios') },
-    { id: 'solicitudes', lbl: 'Solicitudes del personal', ok: () => puede('gestionarSolicitudes'), pillSolG: true },
+    { id: 'solicitudes', lbl: 'Pedidos del personal', ok: () => puede('gestionarSolicitudes'), pillSolG: true },
     { id: 'programacion', lbl: 'Programación', ok: () => puede('programacion') },
     { id: 'horas', lbl: 'Horas del personal', ok: () => puede('verHoras') },
     { sec: 'Parametrización', ok: () => puede('productos') || puede('almacenes') || puede('sucursales') || puede('notificaciones') || puede('usuarios') },
@@ -831,6 +831,7 @@
     const areas = areasVisibles();
     const aid = (location.hash.match(/[?&]a=([\w-]+)/) || [])[1];
     const area = areas.find((x) => x.id === aid);
+    if (area && area.id === 'rrhh') return (await rrhh()).portada(main);
     if (area && area.id === 'logistica') return (await logistica()).portada(main);
     if (area) {
       main.innerHTML = `<div class="ini"><div class="ini-cab"><div><a class="ini-volver" href="#/inicio">← Inicio</a><h1>${esc(area.lbl)}</h1><p class="sub">${esc(area.desc)}</p></div></div>
@@ -1195,6 +1196,22 @@
         ${h.incompletas ? `<a href="#/mis-horas"><span>Fichadas incompletas</span><b style="color:var(--accent)">${h.incompletas}</b><small>avisá a tu encargado</small></a>` : ''}</div>`;
     }).catch(() => {});
   };
+
+  // Hoja con las opciones que se usan de vez en cuando: [ícono, título, detalle, acción]
+  function menuHoja(titulo, ops, pie = '') {
+    const m = modal(`<button type="button" class="pv-cerrar" data-close aria-label="Cerrar">✕</button><h2>${esc(titulo)}</h2><div class="pv-l">${ops.map(([i, t, d], k) => `<button type="button" class="pv-f" data-op="${k}">${VIC.svg(i, 40)}<span class="pv-n"><b>${esc(t)}</b>${d ? `<small class="muted">${esc(d)}</small>` : ''}</span></button>`).join('')}</div>${pie ? `<p class="muted">${esc(pie)}</p>` : ''}`);
+    m.parentElement.classList.add('pv-hoja'); $$('[data-op]', m).forEach((b) => (b.onclick = () => { closeModal(); ops[b.dataset.op][3](); }));
+  }
+  const chipsLoc = (l, sel, attr, todos = false) => `<div class="pv-sucs lgt-alms">${todos ? `<button ${attr}="" class="${sel ? '' : 'on'}"><span>Todos</span></button>` : ''}${l.map((x) => { const g = /galp/i.test(x.nombre), b = /bar/i.test(x.nombre); return `<button ${attr}="${x.id}" class="${String(x.id) === String(sel) ? 'on' : ''}">${g || b ? `<img class="pv-lg ${b ? 'r' : ''}" src="${g ? '/logo.png' : '/gato.png'}" alt="" width="24" height="24">` : ''}<span>${esc(String(x.nombre).replace(/^VINILO\s+/i, '').replace(/GALPON/i, 'GALPÓN'))}</span></button>`; }).join('')}</div>`;
+
+  // ---------- Recursos Humanos (public/rrhh.js se carga al entrar) ----------
+  async function rrhh() {
+    await cargarScript('/rrhh.js?v=1');
+    window.RRHH.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, hm, fmtDia, fmtN, fmtFecha, pesos2, hoyISO, descargarExcel, menuHoja, chipsLoc, diaSem, addDias, horario, presetsPeriodo, configFicharQR, verSolicitud, periodoSol, SOL_EST, misProximosDias,
+      tablaConsumos, excelConsumos, feriadosSueldos, nuevaLiquidacion, editarSueldo, perLbl, excelLegajos, visible: (id) => NAV.some((n) => n.id === id && (!n.ok || n.ok())) });
+    return window.RRHH;
+  }
+  for (const v of ['solicitudes', 'horas', 'mis-horas', 'consumos-personal']) VIEWS[v] = async (main) => (await rrhh()).vistas[v](main);
 
   // ---------- Logística (public/logistica.js se carga al entrar) ----------
   async function logistica() {
@@ -1629,44 +1646,6 @@
     if (params.get('nueva')) nuevaSolicitud(params.get('nueva'), tipos, recargar);
   };
 
-  VIEWS.solicitudes = async (main) => {
-    const params = new URLSearchParams(location.hash.split('?')[1] || '');
-    const [tipos, usuarios, aus] = await Promise.all([api('/api/solicitudes/tipos'), puede('usuarios') ? api('/api/usuarios') : Promise.resolve([]), api('/api/solicitudes-ausencias')]);
-    main.innerHTML = `<h1>Solicitudes del personal</h1><p class="sub">Adelantos de sueldo, vacaciones y licencias pedidas por los empleados.</p>
-      ${aus.length ? `<div class="card" style="background:#eaf2fa;border-color:#c9d6e3"><b>🗓️ Ausencias aprobadas (próximos 60 días)</b>
-        <div class="aus-lista">${aus.map((a) => `<span class="aus"><b>${esc(a.empleado)}</b> ${SOL_ICO[a.tipo] || ''} ${esc(a.tipo_nombre)} · ${fmtDia(a.desde)}${a.hasta !== a.desde ? '–' + fmtDia(a.hasta) : ''}</span>`).join('')}</div></div>` : ''}
-      <div class="toolbar">
-        <div class="f"><label>Estado</label><select id="sg-e"><option value="PENDIENTE">Pendientes</option><option value="">Todas</option>${Object.entries(SOL_EST).filter(([k]) => k !== 'PENDIENTE').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-        <div class="f"><label>Tipo</label><select id="sg-t"><option value="">Todos</option>${tipos.map((t) => `<option value="${t.codigo}">${esc(t.nombre)}</option>`).join('')}</select></div>
-        ${usuarios.length ? `<div class="f"><label>Empleado</label><select id="sg-u"><option value="">Todos</option>${usuarios.filter((u) => u.rol !== 'PROVEEDOR').map((u) => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('')}</select></div>` : ''}
-        <div class="spacer"></div><button class="btn sec" id="sg-csv">⬇ Descargar</button>
-      </div><div id="sg-res" class="resumen" style="margin-bottom:12px"></div><div id="sg-tbl"></div>`;
-    let lista = [];
-    const cargar = async () => {
-      const qs = new URLSearchParams({ todas: '1' });
-      if ($('#sg-e').value) qs.set('estado', $('#sg-e').value);
-      if ($('#sg-t').value) qs.set('tipo', $('#sg-t').value);
-      if ($('#sg-u') && $('#sg-u').value) qs.set('usuario_id', $('#sg-u').value);
-      const d = await api('/api/solicitudes?' + qs);
-      lista = d.solicitudes;
-      $('#sg-res').innerHTML = d.resumen ? `<a><span>Vacaciones ${new Date().getFullYear()}</span><b>${d.resumen.vacaciones}</b><small>días aprobados</small></a>
-        <a><span>Licencias ${new Date().getFullYear()}</span><b>${d.resumen.licencias}</b><small>días aprobados</small></a><a><span>Adelantos del mes</span><b>${fmt$(d.resumen.adelantos_mes)}</b><small>aprobados</small></a>` : '';
-      $('#sg-tbl').innerHTML = lista.length ? `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Empleado</th><th>Tipo</th><th>Período / monto</th><th>Estado</th><th>Pedida</th><th class="num">📎</th><th></th></tr></thead><tbody>
-        ${lista.map((x) => `<tr><td>${x.id}</td><td><b>${esc(x.empleado)}</b></td><td>${SOL_ICO[x.tipo] || ''} ${esc(x.tipo_nombre)}</td><td>${periodoSol(x)}</td>
-          <td><span class="badge sol-${x.estado}">${SOL_EST[x.estado]}</span></td><td class="muted">${fmtFecha(x.creado_en)}</td><td class="num">${x.archivos || ''}</td>
-          <td class="num"><button class="btn ${x.estado === 'PENDIENTE' && x.usuario_id !== S.user.id ? '' : 'ghost'} sm" data-ver="${x.id}">${x.estado === 'PENDIENTE' && x.usuario_id !== S.user.id ? 'Responder' : 'Ver'}</button></td></tr>`).join('')}
-        </tbody></table></div>` : '<div class="card empty">No hay solicitudes para el filtro.</div>';
-      $$('#sg-tbl [data-ver]').forEach((b) => b.addEventListener('click', () => verSolicitud(Number(b.dataset.ver), cargar)));
-    };
-    ['#sg-e', '#sg-t', '#sg-u'].forEach((sel) => { if ($(sel)) $(sel).addEventListener('change', () => cargar().catch((e) => toast(e.message, true))); });
-    $('#sg-csv').onclick = () => descargarExcel(`Solicitudes ${hoyISO()}.xlsx`, [{ nombre: 'Solicitudes', formatos: { 5: 'num', 6: 'pesos', 7: 'pesos' }, filas: [
-      ['Id', 'Empleado', 'Tipo', 'Desde', 'Hasta', 'Dias', 'Monto', 'Monto aprobado', 'Estado', 'Motivo', 'Respuesta', 'Pedida', 'Resuelta por'],
-      ...lista.map((x) => [x.id, x.empleado, x.tipo_nombre, x.desde || '', x.hasta || '', x.dias == null ? '' : Number(x.dias), x.monto == null ? '' : Number(x.monto), x.monto_aprobado == null ? '' : Number(x.monto_aprobado), SOL_EST[x.estado], x.motivo || '', x.respuesta || '', fmtFecha(x.creado_en), x.resuelto_por_nombre || '']),
-    ] }]);
-    await cargar();
-    if (params.get('id')) verSolicitud(Number(params.get('id')), cargar);
-  };
-
   async function verSolicitud(id, onDone) {
     let x;
     try { x = await api('/api/solicitudes/' + id); } catch (err) { return toast(err.message, true); }
@@ -1711,12 +1690,6 @@
       mesAnt: [isoLocal(new Date(y, m - 1, 1)), isoLocal(new Date(y, m, 0))],
     };
   }
-  function tablaDias(dias, nomSuc) {
-    return `<table class="dias-tbl"><thead><tr><th>Jornada</th><th>Fichadas</th><th>Tramos</th><th class="num">Horas</th></tr></thead><tbody>
-      ${dias.map((d) => `<tr class="${d.incompleta ? 'inc' : ''}"><td><b>${diaSem(d.fecha)}</b> ${fmtDia(d.fecha)}</td><td class="code">${d.marcas.join(' · ')}</td>
-        <td>${d.tramos.map((t) => `${t.entrada}–${t.salida || '<b class="bad">sin salida</b>'}${nomSuc ? ` <span class="hs-loc ${t.suc ? '' : 'sin'}">${esc(nomSuc(t.suc))}</span>` : ''}`).join(', ')}</td>
-        <td class="num">${hm(d.minutos)}${d.incompleta ? ' <span class="badge b-PENDIENTE">incompleta</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
-  }
 
   // ---------- Programación de días de trabajo ----------
   const addDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoLocal(d); };
@@ -1732,29 +1705,24 @@
     const activas = sucs.filter((s) => s.activo);
     const st = VIEWS.programacion._st || (VIEWS.programacion._st = { lunes: lunesDe(hoy), suc: '' });
     const ultHorario = VIEWS.programacion._h || (VIEWS.programacion._h = {});
-    main.innerHTML = `<h1>Programación</h1><p class="sub">Días y horarios que trabaja cada empleado en cada sucursal. Tocá un día para programarlo o cambiarlo.</p>
-      <div class="toolbar">
-        <div class="f"><label>Sucursal</label><select id="pg-suc"><option value="">Todas</option>${activas.map((s) => `<option value="${s.id}" ${String(s.id) === String(st.suc) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>
-        <div style="display:flex;gap:6px;align-items:center;margin-bottom:2px"><button class="btn ghost sm" id="pg-prev" title="Semana anterior">◀</button>
-          <b id="pg-tit" style="min-width:190px;text-align:center"></b><button class="btn ghost sm" id="pg-next" title="Semana siguiente">▶</button>
-          <button class="btn ghost sm" id="pg-hoy">Hoy</button></div>
-        <div class="spacer"></div>
-        <button class="btn sec" id="pg-copiar" title="Copia lo programado la semana anterior a esta semana (sin eventos)">Copiar semana ant.</button>
-        <button class="btn sec" id="pg-evento">🎉 Nuevo evento</button>
-        <button class="btn" id="pg-varios">Programar varios días</button>
-      </div>
-      <div class="pg-leyenda">${activas.map((s) => `<span><i style="background:${sucColor(s.id, sucs)}"></i>${esc(s.nombre)}</span>`).join('')}<span><i class="lg-lic"></i>Vacaciones / licencia aprobada</span><span><i class="lg-pend"></i>Pedida, sin aprobar</span></div>
-      <div id="pg-tbl"><p class="muted">Cargando…</p></div>`;
+    const compu = window.matchMedia('(min-width: 861px)'); if (!st.dia) st.dia = hoy;
+    main.innerHTML = `<div class="pv lgt rh"><div class="pv-cab"><h1>Programación</h1><button type="button" class="pv-redondo" id="pg-mas" aria-label="Más opciones">⋯</button><button class="btn pv-new" id="pg-varios">+ Programar</button></div>
+      ${activas.length > 1 ? '<div id="pg-suc"></div>' : ''}
+      <div class="rh-mes"><button type="button" id="pg-prev" aria-label="Semana anterior">‹</button><b id="pg-tit"></b><button type="button" id="pg-next" aria-label="Semana siguiente">›</button><button type="button" class="btn ghost sm" id="pg-hoy">Hoy</button></div>
+      <div id="pg-tbl"><p class="muted">Cargando…</p></div></div>`;
+    const pintarSuc = () => { if (!$('#pg-suc')) return; $('#pg-suc').innerHTML = chipsLoc(activas, st.suc, 'data-ps', true); $$('[data-ps]').forEach((b) => (b.onclick = () => { st.suc = b.dataset.ps; pintarSuc(); cargar(); })); };
     let data = null;
     const cargar = async () => {
       const dias = [...Array(7)].map((_, i) => addDias(st.lunes, i));
-      $('#pg-tit').textContent = `${fmtDia(dias[0]).slice(0, 5)} al ${fmtDia(dias[6])}`;
+      if (!$('#pg-tit')) return;
+      $('#pg-tit').textContent = `${fmtDia(dias[0]).slice(0, 5)} al ${fmtDia(dias[6]).slice(0, 5)}`; $('#pg-hoy').hidden = st.lunes === lunesDe(hoy);
       data = await api(`/api/programacion?desde=${dias[0]}&hasta=${dias[6]}${st.suc ? '&sucursal_id=' + st.suc : ''}`);
       if (!data.empleados.length) {
         $('#pg-tbl').innerHTML = `<div class="card empty" style="padding:32px"><div style="font-size:2rem">🗓️</div><b>No hay empleados asignados${st.suc ? ' a esta sucursal' : ' a sucursales'}.</b><br>
           Asignalos en ${puede('sucursales') ? '<a href="#/sucursales">Sucursales</a>' : 'Sucursales'}${puede('usuarios') ? ' o en <a href="#/usuarios">Usuarios</a>' : ''}.</div>`;
         return;
       }
+      if (!compu.matches) return porDia(dias);
       const porCelda = new Map();
       for (const t of data.turnos) { const k = t.usuario_id + '|' + t.fecha; if (!porCelda.has(k)) porCelda.set(k, []); porCelda.get(k).push(t); }
       const licDe = (u, f) => { const ls = data.licencias.filter((l) => l.usuario_id === u && l.desde <= f && l.hasta >= f); return ls.find((l) => l.estado === 'APROBADA') || ls[0]; };
@@ -1785,12 +1753,33 @@
         ${f >= hoy ? `<button class="pg-add pg-add-ev" data-evf="${f}" title="Nuevo evento">+</button>` : ''}</td>`).join('')}<td></td></tr>`;
       $('#pg-tbl').innerHTML = `<div class="tbl-wrap"><table class="pg-tabla"><thead><tr><th>Empleado</th>${dias.map((f) => `<th class="${f === hoy ? 'hoy' : ''}">${diaSem(f)}<small>${fmtDia(f).slice(0, 5)}</small></th>`).join('')}<th class="num">Semana</th></tr></thead>
         <tbody>${filaEv}${filas}</tbody><tfoot><tr><th>Personas por día</th>${pie}<td></td></tr></tfoot></table></div>
+        <div class="pg-leyenda">${activas.map((s) => `<span><i style="background:${sucColor(s.id, sucs)}"></i>${esc(sucCorto(s.nombre))}</span>`).join('')}<span><i class="lg-lic"></i>Licencia aprobada</span><span><i class="lg-pend"></i>Pedida, sin aprobar</span></div>
         <p class="stock-hint mt">Un día sin programar es franco. Los turnos que pasan la medianoche (ej. 20:00–04:00) se cargan en el día en que empiezan.</p>`;
       $$('.pg-ev').forEach((b) => b.addEventListener('click', () => editarEvento(data.eventos.find((e) => e.id == b.dataset.ev))));
       $$('.pg-add-ev').forEach((b) => b.addEventListener('click', () => editarEvento(null, b.dataset.evf)));
       $$('.pg-add:not(.pg-add-ev)').forEach((b) => b.addEventListener('click', () => editarDia(data.empleados.find((e) => e.id == b.dataset.u), b.dataset.f, null)));
       $$('.pg-chip').forEach((b) => b.addEventListener('click', () => { const t = data.turnos.find((x) => x.id == b.dataset.t); editarDia(data.empleados.find((e) => e.id === t.usuario_id), t.fecha, t); }));
     };
+    // En el celular: un día por vez, con quién trabaja y quién está libre
+    function porDia(dias) {
+      if (!dias.includes(st.dia)) st.dia = dias.includes(hoy) ? hoy : dias[0];
+      const f = st.dia, ts = data.turnos.filter((t) => t.fecha === f), E = new Map(data.empleados.map((e) => [e.id, e])), cara = window.RRHH.cara;
+      const lics = data.licencias.filter((l) => l.desde <= f && l.hasta >= f && E.has(l.usuario_id)), apr = new Set(lics.filter((l) => l.estado === 'APROBADA').map((l) => l.usuario_id));
+      const evs = data.eventos.filter((e) => e.fecha === f), porSuc = activas.map((s) => [s, ts.filter((t) => t.sucursal_id === s.id).sort((a, b) => String(a.hora_desde || '99').localeCompare(String(b.hora_desde || '99')))]).filter(([, l]) => l.length);
+      const sucE = (e) => e.sucursales.filter((id) => activas.some((s) => s.id === id) && (!st.suc || String(id) === String(st.suc)));
+      const libres = data.empleados.filter((e) => !apr.has(e.id) && !ts.some((t) => t.usuario_id === e.id) && sucE(e).length);
+      $('#pg-tbl').innerHTML = `<div class="rh-sem">${dias.map((d) => { const n = new Set(data.turnos.filter((t) => t.fecha === d).map((t) => t.usuario_id)).size; return `<button data-dia="${d}" class="${d === f ? 'on' : ''} ${d === hoy ? 'hoy' : ''}" aria-label="${diaSem(d)} ${fmtDia(d).slice(0, 5)}, ${n} programados"><small>${diaSem(d)}</small><b>${Number(d.slice(8))}</b><i class="${n ? '' : 'no'}">${n}</i>${data.eventos.some((e) => e.fecha === d) ? '<em></em>' : ''}</button>`; }).join('')}</div>
+        ${evs.map((e) => `<button class="rh-ev" data-ev="${e.id}">${VIC.svg('EVENTOS', 44)}<span><b>${esc(e.nombre)}</b><small>${esc(sucCorto(e.sucursal).replace('GALPON', 'GALPÓN'))}${e.hora_desde ? ' · ' + horario(e) : ''} · ${e.personal.length} ${e.personal.length === 1 ? 'persona' : 'personas'}</small></span></button>`).join('')}
+        ${porSuc.map(([s, l]) => `<h3 class="pv-h">${esc(sucCorto(s.nombre).replace('GALPON', 'GALPÓN'))} <i>${l.length}</i></h3><div class="pv-l">${l.map((t) => { const e = E.get(t.usuario_id) || {}, p = lics.find((x) => x.usuario_id === t.usuario_id && x.estado !== 'APROBADA'); return `<button class="pv-f" data-t="${t.id}">${cara(e.nombre || '')}<span class="pv-n"><b>${esc(e.nombre || 'Empleado')}</b><small class="muted">${[e.rol_nombre, t.evento && `evento: ${t.evento}`, t.nota].filter(Boolean).map(esc).join(' · ')}${p ? ` · <span class="bad">pidió ${esc(p.tipo_nombre.toLowerCase())}</span>` : ''}</small></span><span class="rh-hr">${t.hora_desde ? `${t.hora_desde}<br>${t.hora_hasta}` : '<small class="muted">sin horario</small>'}</span></button>`; }).join('')}</div>`).join('')
+          || `<div class="card empty">Nadie programado el ${diaSem(f).toLowerCase()} ${fmtDia(f).slice(0, 5)}.${libres.length ? ' Tocá a alguien de abajo para sumarlo.' : ''}</div>`}
+        ${apr.size ? `<h3 class="pv-h">De licencia <i>${apr.size}</i></h3><div class="pv-l">${lics.filter((l) => l.estado === 'APROBADA').map((l) => `<div class="pv-f">${cara(E.get(l.usuario_id).nombre)}<span class="pv-n"><b>${esc(E.get(l.usuario_id).nombre)}</b><small class="muted">${esc(l.tipo_nombre)} hasta el ${fmtDia(l.hasta).slice(0, 5)}</small></span></div>`).join('')}</div>` : ''}
+        ${libres.length ? `<h3 class="pv-h">Libres <i>${libres.length}</i></h3><div class="pv-l">${libres.map((e) => `<button class="pv-f" data-u="${e.id}">${cara(e.nombre)}<span class="pv-n"><b>${esc(e.nombre)}</b><small class="muted">${esc(e.rol_nombre || '')}</small></span><i class="lgt-mas1" aria-hidden="true">+</i></button>`).join('')}</div>` : ''}`;
+      const c = $('#pg-tbl');
+      $$('[data-dia]', c).forEach((b) => (b.onclick = () => { st.dia = b.dataset.dia; porDia(dias); }));
+      $$('[data-ev]', c).forEach((b) => (b.onclick = () => editarEvento(data.eventos.find((e) => e.id == b.dataset.ev))));
+      $$('[data-t]', c).forEach((b) => (b.onclick = () => { const t = data.turnos.find((x) => x.id == b.dataset.t); editarDia(E.get(t.usuario_id), t.fecha, t); }));
+      $$('[data-u]', c).forEach((b) => (b.onclick = () => editarDia(E.get(Number(b.dataset.u)), f, null)));
+    }
     const opcSuc = (ids, sel) => ids.map((id) => sucs.find((s) => s.id === id)).filter((s) => s && (s.activo || s.id === sel))
       .map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('');
     const editarDia = (e, f, t) => {
@@ -1931,17 +1920,19 @@
         } catch (err) { toast(err.message, true); }
       });
     };
-    $('#pg-suc').addEventListener('change', (e) => { st.suc = e.target.value; cargar(); });
-    $('#pg-prev').addEventListener('click', () => { st.lunes = addDias(st.lunes, -7); cargar(); });
-    $('#pg-next').addEventListener('click', () => { st.lunes = addDias(st.lunes, 7); cargar(); });
-    $('#pg-hoy').addEventListener('click', () => { st.lunes = lunesDe(hoy); cargar(); });
-    $('#pg-evento').addEventListener('click', () => { if (!activas.length) return toast('Primero cargá una sucursal', true); editarEvento(null, hoy > st.lunes && hoy <= addDias(st.lunes, 6) ? hoy : st.lunes); });
-    $('#pg-varios').addEventListener('click', () => { if (!activas.length) return toast('Primero cargá una sucursal', true); varios(); });
-    $('#pg-copiar').addEventListener('click', async () => {
+    $('#pg-prev').onclick = () => { st.lunes = addDias(st.lunes, -7); st.dia = addDias(st.dia, -7); cargar(); };
+    $('#pg-next').onclick = () => { st.lunes = addDias(st.lunes, 7); st.dia = addDias(st.dia, 7); cargar(); };
+    $('#pg-hoy').onclick = () => { st.lunes = lunesDe(hoy); st.dia = hoy; cargar(); };
+    const conSuc = (fn) => () => (activas.length ? fn() : toast('Primero cargá una sucursal', true));
+    $('#pg-varios').onclick = conSuc(() => varios());
+    const copiar = async () => {
       if (!confirm(`¿Copiar lo programado la semana anterior a la semana del ${fmtDia(st.lunes)}${st.suc ? ' (solo esta sucursal)' : ''}? Los días que ya estén programados no se tocan.`)) return;
       try { const r = await api('/api/programacion/copiar-semana', { method: 'POST', body: { desde: st.lunes, sucursal_id: st.suc ? Number(st.suc) : null } }); toast(r.copiados ? `${r.copiados} días copiados` : 'No había nada nuevo para copiar'); cargar(); }
       catch (err) { toast(err.message, true); }
-    });
+    };
+    $('#pg-mas').onclick = () => menuHoja('Programación', [['flechas', 'Copiar la semana anterior', 'Repite los mismos días y horarios, sin los eventos', copiar], ['EVENTOS', 'Nuevo evento', 'Con su personal y su horario', conSuc(() => editarEvento(null, compu.matches ? (hoy > st.lunes && hoy <= addDias(st.lunes, 6) ? hoy : st.lunes) : st.dia))]], 'Un día sin programar es franco. Cada empleado ve sus días en «Mis horas».');
+    compu.onchange = () => { if ($('#pg-tbl')) cargar(); };
+    await rrhh(); pintarSuc();
     await cargar();
   };
 
@@ -4096,23 +4087,8 @@
   ] });
 
   VIEWS.sueldos = async (main) => {
-    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
-    const liqId = Number(qs.get('id')) || null;
-    const tab = qs.get('t') || 'liq';
-    if (liqId) return verLiquidacion(main, liqId);
-    main.innerHTML = `<h1>Liquidación de sueldos</h1><p class="sub">Liquidación interna: horas fichadas, sueldos, recargos, adelantos, consumos y ajustes. Elegís el período que quieras.</p>
-      <div class="tabs gf-tabs"><a class="${tab === 'liq' ? 'on' : ''}" href="#/sueldos">Liquidaciones</a><a class="${tab === 'cfg' ? 'on' : ''}" href="#/sueldos?t=cfg">Cómo cobra cada uno</a><a class="${tab === 'fer' ? 'on' : ''}" href="#/sueldos?t=fer">Feriados y recargos</a></div>
-      <div id="su-body"><p class="muted">Cargando…</p></div>`;
-    const body = $('#su-body');
-    if (tab === 'cfg') return configSueldos(body);
-    if (tab === 'fer') return feriadosSueldos(body);
-    const lista = await api('/api/sueldos/liquidaciones');
-    body.innerHTML = `<div class="toolbar"><button class="btn" id="su-nueva">+ Nueva liquidación</button></div>
-      ${lista.length ? `<div class="tbl-wrap"><table><thead><tr><th>Liquidación</th><th>Período</th><th>Estado</th><th class="num">Empleados</th><th class="num">Neto</th><th class="num">Pagado</th><th></th></tr></thead><tbody>
-      ${lista.map((l) => `<tr class="${l.estado === 'ANULADA' ? 'muted' : ''}"><td><b>${esc(l.nombre || `Liquidación #${l.id}`)}</b></td><td>${perLbl(l.desde, l.hasta)}</td><td><span class="badge ${LIQ_EST[l.estado][1]}">${LIQ_EST[l.estado][0]}</span></td>
-        <td class="num">${l.empleados}</td><td class="num"><b>${pesos2(l.neto)}</b></td><td class="num">${l.estado === 'CERRADA' ? `${l.pagados}/${l.empleados}` : '—'}</td><td class="num"><a class="btn ghost sm" href="#/sueldos?id=${l.id}">Abrir</a></td></tr>`).join('')}
-      </tbody></table></div>` : `<div class="card empty">Todavía no hay liquidaciones. Primero configurá <a href="#/sueldos?t=cfg">cómo cobra cada uno</a> y después armá la primera.</div>`}`;
-    $('#su-nueva').onclick = nuevaLiquidacion;
+    const id = Number(new URLSearchParams(location.hash.split('?')[1] || '').get('id')) || null;
+    return id ? verLiquidacion(main, id) : (await rrhh()).vistas.sueldos(main);
   };
 
   function nuevaLiquidacion() {
@@ -4227,21 +4203,6 @@
     };
   }
 
-  async function configSueldos(body) {
-    const d = await api('/api/sueldos/config');
-    const MODS = d.modalidades;
-    const valores = (c) => !c ? '<span class="muted">Sin configurar</span>' : c.modalidad === 'HORA' ? `${pesos2(c.valor_hora)} la hora`
-      : c.modalidad === 'JORNADA' ? `${pesos2(c.valor_jornada)} la jornada`
-      : `${pesos2(c.sueldo_mensual)} por mes${c.modalidad === 'FIJO_EXTRA' ? ` · extras después de ${fmtN(c.horas_mes)} h${c.valor_hora_extra ? ` a ${pesos2(c.valor_hora_extra)}` : ` (+${d.params.extra_pct} %)`}` : ''}`;
-    const conf = d.empleados.filter((e) => e.config), sin = d.empleados.filter((e) => !e.config && e.activo);
-    body.innerHTML = `<p class="muted">Cargá cómo cobra cada empleado. Las horas salen de las fichadas (el usuario tiene que tener su N° de reloj cargado).</p>
-      <div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th>N° reloj</th><th>Forma de pago</th><th>Valores</th><th>Consumos</th><th></th></tr></thead><tbody>
-      ${[...conf, ...sin].map((e) => `<tr class="${e.activo ? '' : 'muted'}"><td><b>${esc(e.nombre)}</b>${e.activo ? '' : ' <small>(inactivo)</small>'}${e.rol ? `<br><small class="muted">${esc(e.rol)}</small>` : ''}</td><td class="code">${esc(e.legajo || '—')}</td>
-        <td>${e.config ? esc(MODS[e.config.modalidad]) : '<span class="muted">—</span>'}</td><td>${valores(e.config)}</td><td>${e.config ? (e.config.descontar_consumos ? 'Se descuentan' : '<span class="muted">No se descuentan</span>') : ''}</td>
-        <td class="num"><button class="btn ${e.config ? 'ghost' : 'sec'} sm" data-e="${e.id}">${e.config ? 'Editar' : 'Configurar'}</button></td></tr>`).join('')}
-      </tbody></table></div>`;
-    $$('[data-e]', body).forEach((b) => (b.onclick = () => editarSueldo(d, d.empleados.find((x) => x.id === Number(b.dataset.e)), () => configSueldos(body))));
-  }
   function editarSueldo(d, e, listo) {
     const c = e.config || { modalidad: 'HORA', horas_mes: 200, descontar_consumos: true };
     const m = modal(`<h2>${esc(e.nombre)}</h2><p class="muted">${e.legajo ? `N° de reloj ${esc(e.legajo)}` : '⚠️ No tiene N° de reloj: sus horas no se van a poder calcular. Cargalo en Usuarios.'}</p>
@@ -4394,91 +4355,6 @@
     cargar();
   };
 
-  VIEWS['consumos-personal'] = async (main) => {
-    let mes = mesActual();
-    main.innerHTML = `<h1>Consumo del personal</h1><p class="sub">Lo que se cobró a la cuenta corriente de cada empleado. La cuenta se activa en Usuarios → Editar.</p>
-      <div class="toolbar"><div class="f"><label>Mes</label>${selMes('cp-mes', mes)}</div><div class="spacer"></div>
-        <button class="btn sec" id="cp-xls" title="Resumen, por producto, detalle y una hoja por empleado" disabled>⬇ Descargar el mes</button></div><div id="cp-body"><div class="card empty">Cargando…</div></div>`;
-    const cargar = async () => {
-      $('#cp-xls').disabled = true;
-      let d; try { d = await api('/api/consumos-personal?mes=' + mes); } catch (err) { $('#cp-body').innerHTML = `<div class="card empty bad">${esc(err.message)}</div>`; return; }
-      d.empleados.sort((a, b) => b.total - a.total);
-      $('#cp-xls').disabled = !d.empleados.length;
-      $('#cp-xls').onclick = () => excelConsumos(mes, d.empleados);
-      $('#cp-body').innerHTML = !d.empleados.length ? '<div class="card empty">No hay consumos del personal en este mes.</div>'
-        : `<div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th class="num">Productos</th><th class="num">Descuentos</th><th class="num">A pagar</th><th></th></tr></thead><tbody>
-          ${d.empleados.map((e, i) => `<tr><td><b>${esc(e.empleado)}</b></td><td class="num">${fmtN(e.unidades)}</td><td class="num">${e.lista - e.total >= 0.01 ? `<span class="cp-desc">−${fmtPesos(e.lista - e.total)}</span>` : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtPesos(e.total)}</b>${e.sin_precio ? ` <span class="muted" title="Ítems sin precio">(+${e.sin_precio} s/precio)</span>` : ''}</td>
-            <td class="num"><button class="btn ghost sm" data-cp="${i}">Ver detalle</button> <button class="btn ghost sm" data-cpx="${i}" title="Descargar el detalle de ${esc(e.empleado)} (Excel o PDF)">⬇</button></td></tr>`).join('')}
-          <tr><td><b>Total</b></td><td></td><td class="num">${(() => { const l = d.empleados.reduce((t, e) => t + e.lista, 0); return l - d.total >= 0.01 ? `<span class="cp-desc">−${fmtPesos(l - d.total)}</span>` : ''; })()}</td><td class="num"><b>${fmtPesos(d.total)}</b></td><td></td></tr></tbody></table></div>
-          <p class="stock-hint mt">«A pagar» ya tiene aplicados los descuentos de cada venta (repartidos entre los productos de esa venta).</p>`;
-      const xlsEmp = (e) => excelConsumos(mes, [e], `Consumo ${e.empleado} ${mes}.xlsx`);
-      $$('[data-cpx]').forEach((b) => (b.onclick = () => xlsEmp(d.empleados[b.dataset.cpx])));
-      $$('[data-cp]').forEach((b) => (b.onclick = () => { const e = d.empleados[b.dataset.cp];
-        const m = modal(`<h2>${esc(e.empleado)} · ${esc(mes)}</h2><p class="muted">${fmtN(e.unidades)} productos · ${e.lista - e.total >= 0.01 ? `${fmtPesos(e.lista)} − descuentos ${fmtPesos(e.lista - e.total)} = ` : ''}<b>${fmtPesos(e.total)}</b></p>${tablaConsumos(e.items)}<div class="form-actions"><button class="btn sec" id="cp-xe">⬇ Descargar</button><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
-        (m && m.querySelector ? m.querySelector('#cp-xe') : $('#cp-xe')).onclick = () => xlsEmp(e); }));
-    };
-    $('#cp-mes').onchange = (e) => { mes = e.target.value; cargar(); };
-    cargar();
-  };
-
-  VIEWS['mis-horas'] = async (main) => {
-    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-    const hoy = new Date();
-    let y = hoy.getFullYear(), m = hoy.getMonth(), vista = 'mes';
-    main.innerHTML = `<h1>Mis horas</h1><p class="sub">Tus días programados, tus fichadas (del reloj o del QR del local) y las horas trabajadas en cada jornada. <a href="#/manuales?m=fichar&video=1">📱 ¿Cómo fichar con QR?</a></p>
-      <div id="mh-prog"></div><h2 class="mt" style="margin-top:18px">Horas trabajadas</h2>
-      <div class="toolbar">
-        <div style="display:flex;gap:6px;align-items:center">
-          <button class="btn ghost sm" id="mh-prev" title="Mes anterior">◀</button>
-          <b id="mh-tit" style="min-width:150px;text-align:center;text-transform:capitalize"></b>
-          <button class="btn ghost sm" id="mh-next" title="Mes siguiente">▶</button></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn ghost sm" data-v="semana">Esta semana</button><button class="btn ghost sm" data-v="q1">1ª quincena</button>
-          <button class="btn ghost sm" data-v="q2">2ª quincena</button><button class="btn ghost sm" data-v="mes">Mes completo</button></div>
-      </div><div id="mh-res"><p class="muted">Cargando…</p></div>`;
-    const rangoVista = () => {
-      const fin = new Date(y, m + 1, 0); const lim = (d) => isoLocal(d > hoy ? hoy : d);
-      if (vista === 'semana') { const l = new Date(hoy); l.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7)); return [isoLocal(l), isoLocal(hoy), 'Esta semana']; }
-      if (vista === 'q1') return [isoLocal(new Date(y, m, 1)), lim(new Date(y, m, 15)), `1ª quincena de ${MESES[m]}`];
-      if (vista === 'q2') return [isoLocal(new Date(y, m, 16)), lim(fin), `2ª quincena de ${MESES[m]}`];
-      return [isoLocal(new Date(y, m, 1)), lim(fin), `${MESES[m]} ${y}`];
-    };
-    const cargar = async () => {
-      const futuro = new Date(y, m, vista === 'q2' ? 16 : 1) > hoy;
-      $('#mh-tit').textContent = `${MESES[m]} ${y}`;
-      $('#mh-next').disabled = y === hoy.getFullYear() && m === hoy.getMonth();
-      $$('[data-v]').forEach((b) => b.classList.toggle('sec', b.dataset.v === vista));
-      if (futuro) { $('#mh-res').innerHTML = '<div class="card empty">Ese período todavía no empezó.</div>'; return; }
-      const [desde, hasta, nombre] = rangoVista();
-      $('#mh-res').innerHTML = '<p class="muted">Cargando…</p>';
-      let h;
-      try { h = await api(`/api/horas/mias?desde=${desde}&hasta=${hasta}`); } catch (err) { $('#mh-res').innerHTML = `<div class="card empty">${esc(err.message)}</div>`; return; }
-      const act = h.actualizado ? `Datos del reloj actualizados ${fmtFecha(h.actualizado)}.` : '';
-      if (!h.vinculado) {
-        $('#mh-res').innerHTML = `<div class="card empty" style="padding:32px"><div style="font-size:2rem">⏱️</div>
-          <b>Todavía no tenés tu número del reloj vinculado.</b><br>Pedile al administrador que cargue tu N° en el reloj en tu usuario y vas a ver acá tus horas.</div>`;
-        return;
-      }
-      const prom = h.dias_trabajados ? Math.round(h.minutos / h.dias_trabajados) : 0;
-      $('#mh-res').innerHTML = `<div class="resumen" style="margin-bottom:14px">
-          <a><span>Horas trabajadas</span><b>${hm(h.minutos)}</b><small>${esc(nombre)} · del ${fmtDia(h.desde)} al ${fmtDia(h.hasta)}</small></a>
-          <a><span>Días trabajados</span><b>${h.dias_trabajados}</b><small>con fichadas</small></a>
-          <a><span>Promedio por día</span><b>${prom ? hm(prom) : '—'}</b><small>jornadas completas</small></a>
-          ${h.incompletas ? `<a><span>Jornadas incompletas</span><b style="color:var(--accent)">${h.incompletas}</b><small>falta una fichada</small></a>` : ''}</div>
-        ${h.incompletas ? `<div class="card" style="background:#fff6e5;border-color:#f3d9a4">⚠️ Hay ${h.incompletas === 1 ? 'una jornada' : h.incompletas + ' jornadas'} con una fichada de menos (entrada sin salida o al revés). Esas horas no se cuentan: avisale a tu encargado para que la corrija.</div>` : ''}
-        ${h.dias.length ? `<div class="tbl-wrap">${tablaDias([...h.dias].reverse())}</div>` : '<div class="card empty">No hay fichadas en este período.</div>'}
-        <p class="stock-hint mt">N° en el reloj: <b>${esc(h.legajo)}</b>${h.ultima_fichada ? ` · tu última fichada: ${fmtFecha(h.ultima_fichada)}` : ''}. ${act}
-          Los turnos que pasan la medianoche cuentan para el día en que empezaron.</p>`;
-    };
-    $('#mh-prev').addEventListener('click', () => { if (--m < 0) { m = 11; y--; } if (vista === 'semana') vista = 'mes'; cargar(); });
-    $('#mh-next').addEventListener('click', () => { if (++m > 11) { m = 0; y++; } if (vista === 'semana') vista = 'mes'; cargar(); });
-    $$('[data-v]').forEach((b) => b.addEventListener('click', () => {
-      vista = b.dataset.v; if (vista === 'semana') { y = hoy.getFullYear(); m = hoy.getMonth(); } cargar();
-    }));
-    misProximosDias($('#mh-prog'));
-    cargar();
-  };
-
   // ---------- Fichar con QR (el empleado escaneó el código del local) ----------
   const ubicacion = () => new Promise((ok) => {
     if (!navigator.geolocation) return ok(null);
@@ -4577,118 +4453,6 @@
       $('.fq-regen', sec).onclick = () => { if (confirm('Se invalidan el QR impreso y el link de la pantalla de este local. ¿Seguro?')) guardar(true); };
     });
   }
-
-  VIEWS.horas = async (main) => {
-    const pre = presetsPeriodo();
-    main.innerHTML = `<h1>Horas del personal</h1><p class="sub">Fichadas del reloj (CrossChex Cloud) y del QR de cada local, y horas trabajadas por empleado.</p>
-      <div id="hs-sync"></div>
-      <div class="toolbar">
-        <div class="f"><label>Desde</label><input type="date" id="hs-d" value="${pre.mes[0]}"></div>
-        <div class="f"><label>Hasta</label><input type="date" id="hs-h" value="${pre.mes[1]}"></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-          <button class="btn ghost sm" data-pre="semana">Esta semana</button><button class="btn ghost sm" data-pre="quincena">Quincena</button>
-          <button class="btn ghost sm" data-pre="mes">Este mes</button><button class="btn ghost sm" data-pre="mesAnt">Mes anterior</button></div>
-        <div class="f"><label>Local</label><select id="hs-suc"><option value="">Todos</option></select></div>
-        <div class="spacer"></div><button class="btn sec" id="hs-rel">🏠 Relojes y locales</button><button class="btn sec" id="hs-qr">📱 Fichar con QR</button><button class="btn sec" id="hs-csv">⬇ Descargar</button>
-      </div><div id="hs-avisos"></div><div id="hs-tbl"><p class="muted">Cargando…</p></div>`;
-    $('#hs-qr').onclick = configFicharQR;
-    let datos = null, sucSel = localStorage.getItem('hs_suc') || '';
-    const nomSuc = (id) => { if (!id) return 'Sin local'; const x = (datos.sucursales || []).find((s) => s.id === Number(id)); return x ? x.nombre.replace(/^VINILO\s*/i, '') : `Local ${id}`; };
-    // Empleados con solo los tramos del local elegido (las horas cuentan para el local donde se fichó la entrada)
-    const filtrar = (emps) => !sucSel ? emps : emps.map((e) => {
-      const dias = e.dias.map((d) => { const tr = d.tramos.filter((t) => String(t.suc || 0) === sucSel); return tr.length ? { ...d, tramos: tr, minutos: tr.reduce((a, t) => a + t.minutos, 0), incompleta: tr.some((t) => !t.salida) } : null; }).filter(Boolean);
-      return { ...e, dias, minutos: dias.reduce((a, d) => a + d.minutos, 0), dias_trabajados: dias.filter((d) => d.minutos > 0).length, incompletas: dias.filter((d) => d.incompleta).length };
-    }).filter((e) => e.dias.length);
-    const sucsConHoras = () => { const set = new Set(); for (const e of datos.empleados) for (const k of Object.keys(e.por_sucursal || {})) set.add(Number(k)); return [...set].sort((a, b) => (a || 999) - (b || 999)); };
-    function relojes() {
-      const rs = datos.relojes || [];
-      const m = modal(`<h2>Relojes y locales</h2><p class="muted">Elegí en qué local está cada reloj. Las horas de cada turno cuentan para el local donde se fichó la entrada. Los QR ya saben su local.</p>
-        ${rs.length ? `<div class="tbl-wrap"><table><thead><tr><th>Reloj</th><th class="num">Fichadas</th><th>Última</th><th>Local</th></tr></thead><tbody>
-        ${rs.map((r) => `<tr><td><b>${esc(r.device_name || r.device_sn)}</b><br><span class="code muted">${esc(r.device_sn)}</span></td><td class="num">${fmtN(r.fichadas)}</td><td>${r.ultima ? fmtFecha(r.ultima) : '—'}</td>
-          <td>${r.es_qr ? `<span class="badge">${esc(nomSuc(r.sucursal_id))}</span> <span class="muted">(QR)</span>` : `<select data-rel="${esc(r.device_sn)}"><option value="">— Elegir local —</option>${datos.sucursales.map((s) => `<option value="${s.id}" ${s.id === r.sucursal_id ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Todavía no hay fichadas.</div>'}
-        <div class="form-actions"><button class="btn" data-close>Listo</button></div>`, { wide: true });
-      $$('[data-rel]', m).forEach((sel) => (sel.onchange = async () => {
-        try { await api('/api/horas/relojes', { method: 'POST', body: { device_sn: sel.dataset.rel, sucursal_id: sel.value ? Number(sel.value) : null } }); toast('Local del reloj guardado'); await cargar(); }
-        catch (err) { toast(err.message, true); }
-      }));
-    }
-    $('#hs-rel').onclick = relojes;
-    $('#hs-suc').onchange = () => { sucSel = $('#hs-suc').value; try { localStorage.setItem('hs_suc', sucSel); } catch (_) { /* nada */ } pintarTabla(); };
-    const pintarSync = () => {
-      const u = datos.ultimo;
-      $('#hs-sync').innerHTML = !datos.configurado
-        ? `<div class="card" style="background:#faf8f5">🔌 <b>CrossChex:</b> no configurado. Cargá <span class="code">CROSSCHEX_API_KEY</span> y <span class="code">CROSSCHEX_API_SECRET</span> en Render (Environment) para traer las fichadas del reloj.</div>`
-        : `<div class="card" style="background:#faf8f5;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:260px">⏱️ <b>Reloj conectado</b> · ${fmtN(datos.fichadas_total)} fichadas${datos.ultima_fichada ? ` · última ${fmtFecha(datos.ultima_fichada)}` : ''}<br>
-          <span class="stock-hint">${u ? `Última sincronización: ${fmtFecha(u.fin || u.inicio)} · ${u.ok === false ? `<b class="bad">Error: ${esc(u.detalle || '')}</b>` : u.ok ? `${fmtN(u.leidos)} leídas, ${fmtN(u.creados)} nuevas` : 'en curso…'}` : 'Todavía no se sincronizó.'}
-          · Los turnos que pasan la medianoche cuentan para el día en que empezaron (corte ${datos.corte}:00 h).</span></div>
-          <button class="btn sec" id="hs-sync-btn">Sincronizar</button><button class="btn ghost sm" id="hs-sync-31">Traer últimos 31 días</button></div>`;
-      const sync = async (dias) => {
-        try {
-          await api('/api/horas/sincronizar', { method: 'POST', body: dias ? { dias } : {} });
-          toast('Sincronizando con el reloj… puede tardar un minuto (CrossChex permite una consulta cada 15 segundos).');
-          await cargar();
-        } catch (err) { toast(err.message, true); }
-      };
-      if (datos.sincronizando) {
-        const b = $('#hs-sync-btn'); if (b) { b.disabled = true; b.textContent = 'Sincronizando…'; }
-        if ($('#hs-sync-31')) $('#hs-sync-31').hidden = true;
-        clearTimeout(VIEWS.horas._t);
-        VIEWS.horas._t = setTimeout(async () => {
-          if (!location.hash.startsWith('#/horas')) return;
-          const antes = datos.ultimo && datos.ultimo.id;
-          await cargar().catch(() => {});
-          if (!datos.sincronizando && datos.ultimo) toast(datos.ultimo.ok === false ? `Reloj: ${datos.ultimo.detalle}` : `Reloj sincronizado: ${datos.ultimo.creados} fichadas nuevas`, datos.ultimo.ok === false);
-        }, 5000);
-      }
-      if ($('#hs-sync-btn') && !datos.sincronizando) { $('#hs-sync-btn').onclick = () => sync(); $('#hs-sync-31').onclick = () => sync(31); }
-    };
-    const pintarTabla = () => {
-      const locs = sucsConHoras();
-      // Selector de local: los que tienen horas en el período (y «Sin local» si hay relojes sin asignar)
-      const sel = $('#hs-suc');
-      const opciones = [...new Set([...datos.sucursales.map((x) => x.id), ...locs])].filter((id) => id === 0 ? locs.includes(0) : true);
-      sel.innerHTML = '<option value="">Todos</option>' + opciones.map((id) => `<option value="${id}">${esc(nomSuc(id))}</option>`).join('');
-      if (sucSel && !opciones.map(String).includes(sucSel)) sucSel = '';
-      sel.value = sucSel;
-      const sinLocal = (datos.relojes || []).filter((r) => !r.sucursal_id);
-      $('#hs-avisos').innerHTML = sinLocal.length ? `<div class="card hs-aviso">🏠 ${sinLocal.length === 1 ? `El reloj <b>${esc(sinLocal[0].device_name || sinLocal[0].device_sn)}</b> no tiene` : `${sinLocal.length} relojes no tienen`} local asignado: sus horas aparecen como «Sin local». <button class="btn sm" id="hs-asig">Asignar local</button></div>` : '';
-      if ($('#hs-asig')) $('#hs-asig').onclick = relojes;
-      const emps = filtrar(datos.empleados);
-      const total = emps.reduce((a, e) => a + e.minutos, 0);
-      const cols = !sucSel && locs.length > 1 ? locs : [];
-      const totLoc = (id) => emps.reduce((a, e) => a + ((e.por_sucursal || {})[id] || 0), 0);
-      $('#hs-tbl').innerHTML = emps.length ? `<p class="muted">${emps.length} empleados · ${hm(total)} h en el período${sucSel ? ` en <b>${esc(nomSuc(Number(sucSel)))}</b>` : cols.length ? ` (${cols.map((id) => `${esc(nomSuc(id))} ${hm(totLoc(id))} h`).join(' · ')})` : ''}. Tocá un empleado para ver el detalle por día.</p>
-        <div class="tbl-wrap"><table><thead><tr><th>Empleado</th><th>N° reloj</th><th class="num">Días</th>${cols.map((id) => `<th class="num">${esc(nomSuc(id))}</th>`).join('')}<th class="num">Horas${cols.length ? ' total' : ''}</th><th class="num">Promedio/día</th><th class="num">Incompletas</th></tr></thead><tbody>
-        ${emps.map((e, i) => `<tr class="hs-row" data-i="${i}" style="cursor:pointer"><td><b>${esc(e.usuario || e.nombre || '—')}</b>${e.usuario && e.nombre && e.usuario !== e.nombre ? ` <span class="muted">(${esc(e.nombre)})</span>` : ''}${e.usuario_id ? '' : ' <span class="badge b-CANCELADO" title="Cargá este N° en el usuario">sin usuario</span>'}</td>
-          <td class="code">${esc(e.workno)}</td><td class="num">${e.dias_trabajados}</td>${cols.map((id) => { const m = (e.por_sucursal || {})[id] || 0; return `<td class="num ${m ? '' : 'muted'}">${m ? hm(m) : '—'}</td>`; }).join('')}<td class="num"><b>${hm(e.minutos)}</b></td>
-          <td class="num">${e.dias_trabajados ? hm(Math.round(e.minutos / e.dias_trabajados)) : '—'}</td><td class="num ${e.incompletas ? 'stock-hint bad' : ''}">${e.incompletas || ''}</td></tr>
-          <tr class="hs-det" data-det="${i}" hidden><td colspan="${6 + cols.length}">${tablaDias(e.dias, locs.length > 1 || sucSel ? nomSuc : null)}</td></tr>`).join('')}
-        ${cols.length ? `<tr class="hs-tot"><td><b>Total</b></td><td></td><td></td>${cols.map((id) => `<td class="num"><b>${hm(totLoc(id))}</b></td>`).join('')}<td class="num"><b>${hm(total)}</b></td><td></td><td></td></tr>` : ''}
-        </tbody></table></div>` : `<div class="card empty">${datos.configurado ? `No hay fichadas en el período${sucSel ? ' para ese local' : ''}.` : 'Sin datos del reloj todavía.'}</div>`;
-      $$('.hs-row').forEach((r) => r.addEventListener('click', () => { const d = $(`[data-det="${r.dataset.i}"]`); d.hidden = !d.hidden; }));
-    };
-    const cargar = async () => {
-      datos = await api(`/api/horas?desde=${$('#hs-d').value}&hasta=${$('#hs-h').value}`);
-      pintarSync();
-      pintarTabla();
-    };
-    $$('[data-pre]').forEach((b) => b.addEventListener('click', () => { const [d, h] = pre[b.dataset.pre]; $('#hs-d').value = d; $('#hs-h').value = h; cargar().catch((e) => toast(e.message, true)); }));
-    ['#hs-d', '#hs-h'].forEach((sel) => $(sel).addEventListener('change', () => cargar().catch((e) => toast(e.message, true))));
-    $('#hs-csv').onclick = () => {
-      const emps = filtrar(datos.empleados), locs = sucsConHoras(), cols = !sucSel && locs.length > 1 ? locs : [];
-      const h = (m) => Math.round((m || 0) / 6) / 10;
-      const fmtR = { 3: 'entero' }; cols.forEach((_, i) => { fmtR[4 + i] = 'num'; }); fmtR[4 + cols.length] = 'num'; fmtR[5 + cols.length] = 'entero';
-      const loc = sucSel ? ` ${nomSuc(Number(sucSel))}` : '';
-      descargarExcel(`Horas${loc} ${$('#hs-d').value} al ${$('#hs-h').value}.xlsx`, [{ nombre: 'Resumen', totales: true, formatos: fmtR, filas: [
-        ['Empleado', 'Nombre en reloj', 'N reloj', 'Días trabajados', ...cols.map((id) => `Horas ${nomSuc(id)}`), cols.length ? 'Horas total' : 'Horas', 'Jornadas incompletas'],
-        ...emps.map((e) => [e.usuario || '', e.nombre || '', e.workno, e.dias_trabajados, ...cols.map((id) => h((e.por_sucursal || {})[id])), h(e.minutos), e.incompletas]),
-      ] }, { nombre: 'Detalle por día', totales: true, formatos: { 9: 'num' }, filas: [
-        ['Empleado', 'N reloj', 'Jornada', 'Día', 'Local', 'Entrada', 'Salida', 'Fichadas', 'Horas (h:mm)', 'Horas', 'Incompleta'],
-        ...emps.flatMap((e) => e.dias.flatMap((d) => d.tramos.map((t) => [e.usuario || e.nombre || '', e.workno, d.fecha, diaSem(d.fecha), nomSuc(t.suc), t.entrada, t.salida || 'sin salida', d.marcas.join(' '), hm(t.minutos), h(t.minutos), t.salida ? '' : 'SI']))),
-      ] }]);
-    };
-    await cargar();
-  };
 
   // ---------- Movimientos ----------
   async function verMovimiento(id) {
@@ -7231,7 +6995,7 @@
       ${L.faltan.length || L.faltan_docs.length ? `<div class="card hs-aviso">Falta: ${[...L.faltan.map((k) => NOMB[k] || k), ...L.faltan_docs.map((t) => (L.tipos_doc || {})[t] || t)].map(esc).join(', ')}.</div>` : ''}
       <div class="card lg-auto"><div><b>✨ Autocompletar con tu DNI</b><p class="muted">Sacale una foto al frente y al dorso del DNI: la app lee los datos y los completa. Revisalos antes de guardar. Las fotos quedan en el legajo.</p></div>
         <div class="lg-auto-b"><label class="btn sec">📷 Frente<input type="file" accept="image/*" capture="environment" data-dni="DNI_FRENTE" hidden></label><label class="btn sec">📷 Dorso<input type="file" accept="image/*" capture="environment" data-dni="DNI_DORSO" hidden></label><span id="lg-auto-st" class="muted"></span></div></div>
-      <form id="lg-form" autocomplete="on">${LG_GRUPOS.map(([g, cs]) => `<div class="card"><h3>${g}</h3><div class="lg-grid">${cs.map(([k, t, tipo, ph]) => lgCampo(k, t, tipo, ph, L.datos[k], sucursales, obl)).join('')}</div></div>`).join('')}
+      <form id="lg-form" autocomplete="on">${LG_GRUPOS.map(([g, cs]) => { const fal = cs.filter(([k]) => obl.includes(k) && (L.datos[k] == null || L.datos[k] === '')).length, ob = cs.some(([k]) => obl.includes(k)); return `<details class="card lg-det" ${fal ? 'open' : ''}><summary><h3>${g}</h3><small class="${fal ? 'bad' : ''}">${fal ? `Falta${fal === 1 ? '' : 'n'} ${fal}` : ob ? 'Completo' : `${cs.filter(([k]) => L.datos[k] != null && L.datos[k] !== '').length} de ${cs.length} · opcional`}</small></summary><div class="lg-grid">${cs.map(([k, t, tipo, ph]) => lgCampo(k, t, tipo, ph, L.datos[k], sucursales, obl)).join('')}</div></details>`; }).join('')}
         ${gestion ? `<div class="card lg-lab"><h3>🔒 Datos laborales <small class="muted">(solo los ve quien gestiona legajos)</small></h3><div class="lg-grid">${LG_LAB.map(([k, t, tipo]) => lgCampo(k, t, tipo, '', L.datos[k], sucursales)).join('')}</div></div>`
           : (L.datos.ingreso || L.datos.puesto) ? `<div class="card"><h3>Datos laborales</h3><p>${[L.datos.puesto, L.sucursal, L.datos.ingreso ? 'desde el ' + fmtDia(L.datos.ingreso) : null, L.datos.contratacion].filter(Boolean).map(esc).join(' · ')}</p></div>` : ''}
       </form>
@@ -7254,7 +7018,7 @@
         st.textContent = 'Subiendo la foto…'; fotosDni[inp.dataset.dni] = await subir(inp.dataset.dni, f);
         st.textContent = 'Leyendo el DNI…';
         const r = await api('/api/legajo/leer-dni', { method: 'POST', body: { imagenes: Object.values(fotosDni) } });
-        let n = 0; for (const [k, v] of Object.entries(r.datos || {})) { const el = $(`[data-lg="${k}"]`, box); if (el && v && el.value !== String(v)) { el.value = v; el.classList.add('lg-auto-ok'); n++; } }
+        let n = 0; for (const [k, v] of Object.entries(r.datos || {})) { const el = $(`[data-lg="${k}"]`, box); if (el && v && el.value !== String(v)) { el.value = v; el.classList.add('lg-auto-ok'); const dt = el.closest('details'); if (dt) dt.open = true; n++; } }
         st.innerHTML = n ? `✔ Completé ${n} dato${n === 1 ? '' : 's'} (en verde). Revisalos y tocá <b>Guardar</b>.` : 'Guardé la foto, pero no pude leer datos nuevos. Completalos a mano.';
         if (!fotosDni.DNI_DORSO && inp.dataset.dni === 'DNI_FRENTE') st.innerHTML += ' Sacale también al dorso (trae el domicilio y el CUIL).';
       } catch (e) { st.innerHTML = `<span class="cp-neg">${esc(e.message)}</span>`; }
@@ -7281,40 +7045,18 @@
     const qs = new URLSearchParams(location.hash.split('?')[1] || '');
     const uid = Number(qs.get('u'));
     if (uid) {
-      main.innerHTML = '<p><a href="#/legajos">← Todos los legajos</a></p><h1>Legajo</h1><div id="lg-b"><p class="muted">Cargando…</p></div>';
+      main.innerHTML = '<div class="pv lgt rh"><div class="pv-cab"><a class="pv-volver lgt-vol" href="#/legajos" aria-label="Todos los legajos">' + FLECHA + '</a><h1>Legajo</h1></div></div><div id="lg-b"><p class="muted">Cargando…</p></div>';
       const R = await api('/api/legajos');
       const cargar = async () => { const L = await api(`/api/legajos/${uid}`); lgPantalla($('#lg-b'), { ...L, obligatorios: R.obligatorios }, { gestion: true, sucursales: R.sucursales, alGuardar: cargar }); };
       return cargar();
     }
-    main.innerHTML = '<h1>Legajos del personal</h1><p class="sub">Cada persona completa su legajo desde «Mi legajo» (con el DNI se autocompleta). Acá ves cómo vienen, completás los datos laborales y les pedís que terminen.</p><div id="lg-l"><p class="muted">Cargando…</p></div>';
-    const R = await api('/api/legajos');
-    const hoy = new Date().toISOString().slice(0, 10), en30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
-    const activos = R.legajos.filter((l) => l.activo);
-    const incompletos = activos.filter((l) => l.completo < 100 && l.rol !== 'ADMIN');
-    const venc = activos.filter((l) => l.datos.manipulador_vence && l.datos.manipulador_vence <= en30);
-    let filtro = 'activos', q = '';
-    const pintar = () => {
-      const lista = R.legajos.filter((l) => (filtro === 'todos' || (filtro === 'activos' ? l.activo : filtro === 'incompletos' ? l.activo && l.completo < 100 : !l.activo)) && (!q || `${l.nombre} ${l.datos.dni || ''} ${l.nro_legajo || ''}`.toLowerCase().includes(q)));
-      $('#lg-tb').innerHTML = lista.map((l) => `<tr data-u="${l.usuario_id}" class="${l.activo ? '' : 'muted'}"><td><b>${esc(l.nombre)}</b><small class="muted"> ${l.nro_legajo ? 'n.º ' + esc(l.nro_legajo) : ''}</small>${l.activo ? '' : ' <span class="badge b-CANCELADO">inactivo</span>'}</td>
-        <td>${esc(l.datos.dni || '—')}</td><td class="lg-oc">${esc(l.datos.puesto || '—')}${l.sucursal ? ` · ${esc(l.sucursal)}` : ''}</td><td class="lg-oc">${l.datos.ingreso ? fmtDia(l.datos.ingreso) : '—'}</td>
-        <td class="lg-oc">${l.datos.manipulador_vence ? `<span class="${l.datos.manipulador_vence < hoy ? 'cp-neg' : l.datos.manipulador_vence <= en30 ? 'lg-am' : ''}">${fmtDia(l.datos.manipulador_vence)}</span>` : '—'}</td>
-        <td><div class="lg-mini">${lgBarra(l.completo)}<small>${l.completo}%</small></div></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nadie con ese filtro</td></tr>';
-      $$('#lg-tb [data-u]').forEach((tr) => (tr.onclick = () => { location.hash = `#/legajos?u=${tr.dataset.u}`; }));
-    };
-    $('#lg-l').innerHTML = `<div class="co-tiles"><div class="co-tile"><small>Personal activo</small><b>${activos.length}</b></div><div class="co-tile"><small>Legajos completos</small><b>${activos.filter((l) => l.completo === 100).length}</b><span class="muted">de ${activos.length}</span></div>
-        <div class="co-tile"><small>Para completar</small><b class="${incompletos.length ? 'cp-neg' : ''}">${incompletos.length}</b></div><div class="co-tile"><small>Carnet de manipulador vencido o por vencer</small><b class="${venc.length ? 'cp-neg' : ''}">${venc.length}</b></div></div>
-      <div class="toolbar"><div class="su-pres">${[['activos', 'Activos'], ['incompletos', 'Para completar'], ['inactivos', 'Inactivos'], ['todos', 'Todos']].map(([k, t]) => `<button class="vp-cat ${k === filtro ? 'on' : ''}" data-fl="${k}">${t}</button>`).join('')}</div>
-        <input id="lg-q" placeholder="Buscar nombre, DNI o n.º…"><button class="btn sec" id="lg-pedir" ${incompletos.length ? '' : 'disabled'}>🔔 Pedir que completen (${incompletos.length})</button><button class="btn ghost" id="lg-xls">⬇ Descargar</button></div>
-      <div class="tbl-wrap"><table class="lg-tbl"><thead><tr><th>Persona</th><th>DNI</th><th class="lg-oc">Puesto · local</th><th class="lg-oc">Ingreso</th><th class="lg-oc">Manipulador</th><th>Completo</th></tr></thead><tbody id="lg-tb"></tbody></table></div>`;
-    $$('[data-fl]').forEach((b) => (b.onclick = () => { filtro = b.dataset.fl; $$('[data-fl]').forEach((x) => x.classList.toggle('on', x === b)); pintar(); }));
-    $('#lg-q').oninput = (e) => { q = e.target.value.trim().toLowerCase(); pintar(); };
-    $('#lg-pedir').onclick = async () => { try { const r = await api('/api/legajos/pedir', { method: 'POST', body: {} }); toast(r.avisados ? `Avisamos a ${r.avisados} persona${r.avisados === 1 ? '' : 's'} en el celular` : 'Nadie para avisar (o no tienen las notificaciones activadas)'); } catch (e) { toast(e.message, true); } };
-    $('#lg-xls').onclick = () => { const C = [...LG_GRUPOS.flatMap(([, cs]) => cs), ...LG_LAB.filter(([k]) => k !== 'notas_rrhh')];
-      descargarExcel(`Legajos del personal ${new Date().toISOString().slice(0, 10)}.xlsx`, [{ nombre: 'Legajos', filas: [['Nombre', 'N.º legajo', 'Activo', 'Completo %', ...C.map(([, t]) => t)],
-        ...R.legajos.map((l) => [l.nombre, l.nro_legajo || '', l.activo ? 'Sí' : 'No', l.completo, ...C.map(([k, , tipo]) => { const v = l.datos[k]; return v == null ? '' : tipo === 'date' ? fmtDia(v) : k === 'sucursal_id' ? (R.sucursales.find((s) => s.id === v) || {}).nombre || '' : v; })])] }]); };
-    pintar();
+    return (await rrhh()).vistas.legajos(main);
   };
-
+  function excelLegajos(R) {
+    const C = [...LG_GRUPOS.flatMap(([, cs]) => cs), ...LG_LAB.filter(([k]) => k !== 'notas_rrhh')];
+    descargarExcel(`Legajos del personal ${hoyISO()}.xlsx`, [{ nombre: 'Legajos', filas: [['Nombre', 'N.º legajo', 'Activo', 'Completo %', ...C.map(([, t]) => t)],
+      ...R.legajos.map((l) => [l.nombre, l.nro_legajo || '', l.activo ? 'Sí' : 'No', l.completo, ...C.map(([k, , tipo]) => { const v = l.datos[k]; return v == null ? '' : tipo === 'date' ? fmtDia(v) : k === 'sucursal_id' ? (R.sucursales.find((x) => x.id === v) || {}).nombre || '' : v; })])] }]);
+  }
 
   // ===== Postulaciones (Trabajá con nosotros) =====
   const PO_EST = { NUEVA: ['🆕', 'Nueva'], VISTA: ['👀', 'Vista'], ENTREVISTA: ['🗓️', 'Entrevista'], CONTRATADA: ['✅', 'Contratada'], DESCARTADA: ['✕', 'Descartada'] };
@@ -7334,6 +7076,7 @@
     if (tab === 'busquedas') return poBusquedas(body, R);
     let f = { est: 'activas', puesto: '', local: '', q: '' };
     const pintar = () => {
+      chipsE();
       const L = R.postulaciones.filter((p) => (f.est === 'activas' ? !['DESCARTADA', 'CONTRATADA'].includes(p.estado) : !f.est || p.estado === f.est) && (!f.puesto || p.puestos.includes(f.puesto))
         && (!f.local || p.locales.includes(Number(f.local))) && (!f.q || `${p.nombre} ${p.apellido} ${p.celular} ${p.localidad || ''} ${p.experiencia || ''}`.toLowerCase().includes(f.q)));
       $('#po-l').innerHTML = L.map((p) => `<div class="card po-it ${p.estado === 'NUEVA' ? 'nueva' : ''}" data-p="${p.id}">
@@ -7346,15 +7089,17 @@
       $$('[data-foto]', body).forEach(async (im) => { try { const a = await api(`/api/postulaciones/${im.dataset.foto}/archivo?que=foto`); im.src = a.archivo; } catch (_) { /* sin foto */ } });
     };
     const cuenta = (e) => R.postulaciones.filter((p) => p.estado === e).length;
-    body.innerHTML = `<div class="co-tiles"><div class="co-tile"><small>Nuevas</small><b class="${cuenta('NUEVA') ? 'cp-neg' : ''}">${cuenta('NUEVA')}</b></div><div class="co-tile"><small>Para entrevistar</small><b>${cuenta('ENTREVISTA')}</b></div>
-        <div class="co-tile"><small>Contratadas</small><b>${cuenta('CONTRATADA')}</b></div><div class="co-tile"><small>Total recibidas</small><b>${R.postulaciones.length}</b></div></div>
-      ${R.config.activo ? '' : '<div class="card hs-aviso">La página está <b>cerrada</b>: no se reciben postulaciones. Abrila en «Búsquedas y página».</div>'}
-      <div class="toolbar"><select id="po-e"><option value="activas">Abiertas</option>${Object.entries(PO_EST).map(([k, [, t]]) => `<option value="${k}">${t}</option>`).join('')}<option value="">Todas</option></select>
-        <select id="po-pu"><option value="">Todos los puestos</option>${R.puestos.map((p) => `<option>${esc(p.nombre)}</option>`).join('')}</select>
-        ${R.sucursales.length > 1 ? `<select id="po-lo"><option value="">Los dos locales</option>${R.sucursales.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select>` : ''}
-        <input id="po-q" placeholder="Buscar nombre, celular, experiencia…"><button class="btn ghost" id="po-xls">⬇ Descargar</button></div>
+    body.innerHTML = `${R.config.activo ? '' : '<div class="card hs-aviso">La página está <b>cerrada</b>: no se reciben postulaciones. Abrila en «Búsquedas y página».</div>'}
+      <div id="po-e"></div>
+      <div class="po-fil"><input id="po-q" class="pv-q" type="search" placeholder="Nombre, celular o experiencia" aria-label="Buscar" autocomplete="off"><select id="po-pu" aria-label="Puesto"><option value="">Todos los puestos</option>${R.puestos.map((p) => `<option>${esc(p.nombre)}</option>`).join('')}</select>
+        ${R.sucursales.length > 1 ? `<select id="po-lo" aria-label="Local"><option value="">Los dos locales</option>${R.sucursales.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select>` : ''}<button class="btn sec" id="po-xls">⬇ Descargar</button></div>
       <div id="po-l"></div>`;
-    $('#po-e').onchange = (e) => { f.est = e.target.value; pintar(); }; $('#po-pu').onchange = (e) => { f.puesto = e.target.value; pintar(); };
+    const chipsE = () => {
+      const D = [['activas', 'Abiertas', 'a_clientes', '#e6ddcd', R.postulaciones.filter((p) => !['DESCARTADA', 'CONTRATADA'].includes(p.estado)).length], ['NUEVA', 'Nuevas', 'sobre', '#f8cfd6'], ['VISTA', 'Vistas', 'lista', '#fbe0a0'], ['ENTREVISTA', 'Para entrevistar', 'calendario', '#bfdcee'], ['CONTRATADA', 'Contratadas', 'ok', '#c3e3cd'], ['DESCARTADA', 'Descartadas', 'tacho', '#e6ddcd']];
+      $('#po-e').innerHTML = `<div class="lgt-cats">${D.map(([k, t, ic, c, n]) => `<button data-pe="${k}" class="${f.est === k ? 'on' : ''}" aria-pressed="${f.est === k}" style="--c:${c}">${VIC.svg(ic, 30)}${t} ${n == null ? cuenta(k) : n}</button>`).join('')}</div>`;
+      $$('[data-pe]').forEach((b) => (b.onclick = () => { f.est = b.dataset.pe; pintar(); }));
+    };
+    $('#po-pu').onchange = (e) => { f.puesto = e.target.value; pintar(); };
     if ($('#po-lo')) $('#po-lo').onchange = (e) => { f.local = e.target.value; pintar(); };
     $('#po-q').oninput = (e) => { f.q = e.target.value.trim().toLowerCase(); pintar(); };
     $('#po-xls').onclick = () => descargarExcel(`Postulaciones ${new Date().toISOString().slice(0, 10)}.xlsx`, [{ nombre: 'Postulaciones', filas: [['Fecha', 'Nombre', 'Apellido', 'Edad', 'Celular', 'Email', 'Localidad', 'Puestos', 'Locales', 'Disponibilidad', 'Experiencia', 'Video', 'Completa %', 'Estado', 'Estrellas', 'Notas'],
