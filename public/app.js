@@ -396,7 +396,6 @@
   const ICON_PATHS = {
     panel: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     fichar: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3M14 21h3M21 14v2"/>',
-    kanban: '<rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="9.5" y="3" width="5" height="12" rx="1.5"/><rect x="16" y="3" width="5" height="8" rx="1.5"/>',
     stock: '<path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
     pedidos: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h3"/>',
     compras: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6"/>',
@@ -470,7 +469,7 @@
     { id: 'tablero', lbl: 'Tablero en vivo', ok: () => puede('tablero') },
     { id: 'avisos', lbl: 'Avisos en el panel', ok: () => puede('avisos') },
     { id: 'panel', lbl: 'Panel', ok: () => true },
-    { id: 'stock', lbl: 'Stock por almacén', ok: () => puede('verStock') },
+    { id: 'stock', lbl: 'Stock', ok: () => puede('verStock') },
     { sec: 'Ventas (POS)', ok: () => ['posVender', 'posCobrar', 'posCaja', 'posCocina', 'posCuentas', 'posReportes', 'posConfig', 'presupuestos'].some(puede) },
     { id: 'salon', lbl: 'Salón', ok: () => puede('posVender') || puede('posCobrar') },
     { id: 'mostrador', lbl: 'Mostrador', ok: () => puede('posVender') },
@@ -496,19 +495,18 @@
     { id: 'pedidos', lbl: 'Notas de pedido', ok: () => puede('verPedidos'), pill: true },
     { id: 'compras', lbl: 'Mis pedidos', ok: () => puede('portalProveedor'), pillOc: true },
     { sec: 'Compras', ok: () => puede('compras') || puede('verCompras') || puede('proveedores') },
-    { id: 'kanban', lbl: 'Tablero de logística', ok: () => ['verPedidos', 'compras', 'verCompras'].some(puede) },
     { id: 'compras', lbl: 'Pedidos a proveedores', ok: () => puede('compras') || puede('verCompras'), pillOc: true },
     { id: 'gastos', lbl: 'Gastos', ok: () => puede('gastos') || puede('gastosBorrador'), pillGs: true },
     { id: 'proveedores', lbl: 'Proveedores', ok: () => puede('proveedores') },
     { sec: 'Operaciones', ok: () => ['recibir', 'transferir', 'consumir', 'ajustar', 'contar', 'checklist', 'checklistConfig', 'producir', 'verMovimientos'].some(puede) },
-    { id: 'recepcion', lbl: 'Recepción', ok: () => puede('recibir') },
-    { id: 'transferencia', lbl: 'Transferencia', ok: () => puede('transferir') },
-    { id: 'consumo', lbl: 'Consumo', ok: () => puede('consumir') },
+    { id: 'recepcion', lbl: 'Ingresar mercadería', ok: () => puede('recibir') },
+    { id: 'transferencia', lbl: 'Pasar entre almacenes', ok: () => puede('transferir') },
+    { id: 'consumo', lbl: 'Consumo o merma', ok: () => puede('consumir') },
     { id: 'produccion', lbl: 'Producción', ok: () => puede('producir') },
-    { id: 'checklist', lbl: 'Checklist apertura / cierre', ok: () => puede('checklist') || puede('checklistConfig') },
-    { id: 'conteo', lbl: 'Conteo de inventario', ok: () => puede('contar') || puede('ajustar') },
-    { id: 'ajuste', lbl: 'Ajuste de inventario', ok: () => puede('ajustar') },
-    { id: 'stock-texto', lbl: 'Stock desde texto', ok: () => puede('ajustar') || puede('recibir') || puede('consumir') },
+    { id: 'checklist', lbl: 'Apertura y cierre', ok: () => puede('checklist') || puede('checklistConfig') },
+    { id: 'conteo', lbl: 'Contar el stock', ok: () => puede('contar') || puede('ajustar') },
+    { id: 'ajuste', lbl: 'Corregir stock', ok: () => puede('ajustar') },
+    { id: 'stock-texto', lbl: 'Cargar con una lista', ok: () => puede('ajustar') || puede('recibir') || puede('consumir') },
     { id: 'movimientos', lbl: 'Movimientos', ok: () => puede('verMovimientos') },
     { sec: 'Personal', ok: () => S.user.rol !== 'PROVEEDOR' },
     { id: 'mis-solicitudes', lbl: 'Mis solicitudes', ok: () => puede('solicitudes'), pillSol: true },
@@ -552,7 +550,7 @@
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
     'monitor-cocina': 'Comandas para la cocina', 'monitor-barra': 'Comandas para la barra', 'monitor-salon': 'Mesas en vivo, solo para mirar', 'monitor-canillas': 'Cervezas y precios, solo para mirar', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', whatsapp: 'El agente contesta a los clientes: carta, reservas y pedidos', informes: 'El agente analiza la semana de los dos locales y propone mejoras', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
-    gastos: 'Cargar compras con una foto, stock y costos, y pagos a proveedores', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa',
+    gastos: 'Cargar compras con una foto, stock y costos, y pagos a proveedores', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', 'mi-legajo': 'Tus datos, contacto de emergencia y documentos', legajos: 'Datos y documentos de todo el personal', postulaciones: 'CV que llegan desde «Trabajá con nosotros»', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
@@ -700,10 +698,9 @@
       ['Compras', ['compras', 'proveedores']],
       ['Gastos y pagos', ['gastos']]] },
     { id: 'logistica', lbl: 'LOGÍSTICA', ico: 'stock', desc: 'Productos, stock y movimientos', grupos: [
-      ['Tablero', ['kanban']],
       ['Productos y almacenes', ['productos', 'costos', 'almacenes']],
-      ['Stock', ['stock', 'movimientos', 'conteo', 'ajuste', 'stock-texto']],
-      ['Mover mercadería', ['pedidos', 'recepcion', 'transferencia', 'consumo', 'produccion']],
+      ['Mover mercadería', ['recepcion', 'transferencia', 'consumo', 'produccion', 'pedidos']],
+      ['Stock', ['stock', 'conteo', 'ajuste', 'stock-texto', 'movimientos']],
       ['Apertura y cierre', ['checklist']]] },
     { id: 'reportes', lbl: 'REPORTES', ico: 'tablero', desc: 'Tableros, ventas, bancos e informe semanal', grupos: [
       ['En vivo', ['tablero']],
@@ -833,6 +830,7 @@
     const areas = areasVisibles();
     const aid = (location.hash.match(/[?&]a=([\w-]+)/) || [])[1];
     const area = areas.find((x) => x.id === aid);
+    if (area && area.id === 'logistica') return (await logistica()).portada(main);
     if (area) {
       main.innerHTML = `<div class="ini"><div class="ini-cab"><div><a class="ini-volver" href="#/inicio">← Inicio</a><h1>${esc(area.lbl)}</h1><p class="sub">${esc(area.desc)}</p></div></div>
         ${area.grupos.map((g) => `<div class="ini-sec">${area.grupos.length > 1 ? `<h2>${esc(g.lbl)}</h2>` : ''}<div class="ini-grid" data-area="${area.id}">${g.items.map((n) => tarjetaMod(n, area)).join('')}</div></div>`).join('')}</div>`;
@@ -845,7 +843,7 @@
     main.innerHTML = `<div class="ini">
       <div class="ini-cab"><div><h1>${saludo}, ${esc(String(S.user.nombre || '').split(' ')[0])}</h1><p class="sub">${hoy.charAt(0).toUpperCase() + hoy.slice(1)} · ¿Qué querés hacer?</p></div>
         <div class="ini-busca"><input id="ini-q" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo"></div></div>
-      <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : x.id === 'logistica' && x.items.some((n) => n.id === 'kanban') ? '#/kanban' : `#/inicio?a=${x.id}`}">
+      <div class="ini-areas" id="ini-areas">${areas.map((x) => `<a class="ini-area" data-area="${x.id}" href="${x.items.length === 1 ? `#/${x.items[0].id}` : `#/inicio?a=${x.id}`}">
         ${VIC.svg('a_' + x.id, 84)}<span class="ini-txt"><b>${esc(x.lbl)}</b><small>${esc(x.desc)}</small></span>
         ${x.items.map(pillHtml).join('')}</a>`).join('')}</div>
       <div class="ini-grid" id="ini-res" hidden>${todos.map(({ n, x }) => tarjetaMod(n, x)).join('')}</div>
@@ -866,6 +864,7 @@
  async function router() {
     if (!S.user) return;
     closeModal();
+    if (/^#\/kanban/.test(location.hash)) { location.replace('#/inicio?a=logistica'); return; }
     if (/^#\/cocina(\?|$)/.test(location.hash)) { location.replace(localStorage.getItem('pos_estacion') === 'BARRA' ? '#/monitor-barra' : '#/monitor-cocina'); return; } // enlaces viejos
     const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('?')[0];
     const nav = NAV.find((n) => n.id === id && (!n.ok || n.ok()));
@@ -1165,232 +1164,20 @@
     }).catch(() => {});
   };
 
-  // ---------- Stock ----------
-  VIEWS.stock = async (main) => {
-    const data = await api('/api/stock');
-    const params = new URLSearchParams(location.hash.split('?')[1] || '');
-    const alms = data.almacenes.filter((a) => a.activo);
-    const cats = [...new Set(data.productos.map((p) => p.categoria).filter(Boolean))].sort();
-    main.innerHTML = `
-      <h1>Stock por almacén</h1><p class="sub">Cantidades en unidades. Las alertas las define el administrador en cada producto.</p>
-      <div class="toolbar">
-        <div class="grow"><label>Buscar</label><input id="s-q" placeholder="Código o nombre…"></div>
-        <div class="f"><label>Almacén</label><select id="s-alm"><option value="">Todos</option>${alms.map((a) => `<option value="${a.id}" ${params.get('alm') == a.id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></div>
-        <div class="f"><label>Categoría</label><select id="s-cat"><option value="">Todas</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div>
-        <div class="f"><label>Alerta</label><select id="s-al"><option value="">Todas</option><option value="any">Cualquier alerta</option><option value="venc">Vencimiento próximo</option><option value="cuid">De cuidado</option><option value="frio">Cadena de frío</option></select></div>
-        <label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-cero"> Mostrar sin stock</label>
-        <label class="check" style="margin-bottom:10px"><input type="checkbox" id="s-bajo" ${params.get('bajo') ? 'checked' : ''}> Solo bajo mínimo</label>
-        <div class="spacer"></div>
-        <button class="btn sec" id="s-csv">⬇ Descargar</button>
-      </div>
-      <div id="s-tbl"></div>`;
-    const filtrar = () => {
-      const q = $('#s-q').value.trim().toLowerCase();
-      const almId = $('#s-alm').value;
-      const cat = $('#s-cat').value;
-      const al = $('#s-al').value;
-      const cero = $('#s-cero').checked;
-      const bajo = $('#s-bajo').checked;
-      const cols = almId ? alms.filter((a) => String(a.id) === almId) : alms;
-      const rows = data.productos.filter((p) => {
-        if (q && !(`${p.codigo} ${p.nombre}`.toLowerCase().includes(q))) return false;
-        if (cat && p.categoria !== cat) return false;
-        if (al === 'any' && !tieneAlerta(p)) return false;
-        if (al === 'venc' && !p.alerta_vencimiento) return false;
-        if (al === 'cuid' && !p.alerta_cuidado) return false;
-        if (al === 'frio' && !p.alerta_frio) return false;
-        const cant = almId ? (p.stock[almId] || 0) : p.total;
-        const bajoMin = (almId ? [Number(almId)] : alms.map((a) => a.id)).some((aid) => p.minimos[aid] && (p.stock[aid] || 0) < p.minimos[aid]);
-        if (bajo) return bajoMin;
-        if (!cero && cant === 0) return false;
-        if (!p.activo && cant === 0) return false;
-        return true;
-      });
-      return { cols, rows, almId };
-    };
-    const pintar = () => {
-      const { cols, rows, almId } = filtrar();
-      const totCols = cols.map((a) => rows.reduce((s, p) => s + (p.stock[a.id] || 0), 0));
-      $('#s-tbl').innerHTML = rows.length ? `<div class="tbl-wrap"><table>
-        <thead><tr><th>Código</th><th>Producto</th><th>Alertas</th>${cols.map((a) => `<th class="num">${esc(a.nombre)}</th>`).join('')}${almId ? '' : '<th class="num">Total</th>'}${puede('minimos') ? '<th></th>' : ''}</tr></thead>
-        <tbody>${rows.map((p) => `<tr class="${p.activo ? '' : 'inactive'}"><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)}${p.categoria ? ` <span class="muted">· ${esc(p.categoria)}</span>` : ''}${p.activo ? '' : ' <span class="muted">(inactivo)</span>'}</td>
-          <td>${badgesAlerta(p)}</td>${cols.map((a) => { const v = p.stock[a.id] || 0; const mn = p.minimos[a.id]; const b = mn && v < mn;
-            return `<td class="num ${v ? '' : 'zero'} ${b ? 'bajo-min' : ''}" title="${mn ? `Mínimo ${mn}` : ''}">${fmtN(v)}${mn ? `<small class="min">mín ${fmtN(mn)}</small>` : ''}</td>`; }).join('')}${almId ? '' : `<td class="num tot">${fmtN(p.total)}</td>`}
-          ${puede('minimos') ? `<td class="num"><button class="btn ghost sm" data-min="${p.id}" title="Stock mínimo por almacén">✎</button></td>` : ''}</tr>`).join('')}</tbody>
-        <tfoot><tr><td></td><td><b>${rows.length} productos</b></td><td></td>${totCols.map((t) => `<td class="num tot">${fmtN(t)}</td>`).join('')}${almId ? '' : `<td class="num tot">${fmtN(totCols.reduce((a, b) => a + b, 0))}</td>`}${puede('minimos') ? '<td></td>' : ''}</tr></tfoot>
-        </table></div>` : `<div class="card empty">${bajoSel() ? 'Ningún producto está por debajo de su mínimo.' : 'No hay productos que coincidan con el filtro.'}</div>`;
-      $$('#s-tbl [data-min]').forEach((b) => b.addEventListener('click', () => editarMinimos(data.productos.find((x) => x.id == b.dataset.min))));
-    };
-    const bajoSel = () => $('#s-bajo').checked;
-    const editarMinimos = (p) => {
-      const m = modal(`<h2>Stock mínimo · ${esc(p.nombre)}</h2>
-        <p class="muted">Cuando el stock de un almacén quede por debajo de su mínimo, el producto aparece en el panel como <b>para reponer</b>. Dejá vacío o 0 para no controlar ese almacén.</p>
-        <div class="tbl-wrap"><table><thead><tr><th>Almacén</th><th class="num">Stock actual</th><th class="num" style="width:140px">Mínimo</th></tr></thead><tbody>
-        ${alms.map((a) => `<tr><td>${esc(a.nombre)}</td><td class="num">${fmtN(p.stock[a.id] || 0)}</td>
-          <td class="num"><input type="number" min="0" step="1" data-alm="${a.id}" value="${p.minimos[a.id] || ''}" style="width:110px;text-align:right"></td></tr>`).join('')}
-        </tbody></table></div>
-        <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="mn-ok">Guardar</button></div>`);
-      $('#mn-ok', m).onclick = async () => {
-        const minimos = Object.fromEntries($$('[data-alm]', m).map((i) => [i.dataset.alm, i.value === '' ? 0 : parseInt(i.value, 10)]));
-        try {
-          await api(`/api/productos/${p.id}/minimos`, { method: 'PUT', body: { minimos } });
-          p.minimos = Object.fromEntries(Object.entries(minimos).filter(([, v]) => v > 0).map(([k, v]) => [Number(k), v]));
-          closeModal(); toast('Mínimos guardados'); pintar();
-        } catch (err) { toast(err.message, true); }
-      };
-    };
-    ['#s-q', '#s-alm', '#s-cat', '#s-al', '#s-cero', '#s-bajo'].forEach((s) => $(s).addEventListener('input', pintar));
-    $('#s-csv').onclick = () => {
-      const { cols, rows } = filtrar();
-      descargarExcel(`Stock ${hoyISO()}.xlsx`, [{ nombre: 'Stock', totales: true, formatos: Object.fromEntries(Array.from({ length: cols.length + 1 }, (_, i) => [7 + i, 'num'])), filas: [
-        ['Codigo', 'Producto', 'Categoria', 'Vencimiento proximo', 'Fecha vencimiento', 'Cuidado', 'Cadena de frio', ...cols.map((a) => a.nombre), 'Total'],
-        ...rows.map((p) => [p.codigo, p.nombre, p.categoria || '', p.alerta_vencimiento ? 'SI' : '', p.fecha_vencimiento || '', p.alerta_cuidado ? 'SI' : '', p.alerta_frio ? 'SI' : '',
-          ...cols.map((a) => Number(p.stock[a.id]) || 0), cols.reduce((s, a) => s + (Number(p.stock[a.id]) || 0), 0)]),
-      ] }]);
-    };
-    pintar();
-  };
-
-  // ---------- Formulario de movimientos (recepción / transferencia / consumo / ajuste) ----------
-  function movimientoView(tipo) {
-    return async (main) => {
-      const conStock = tipo !== 'RECEPCION';
-      const stockData = puede('verStock') ? await api('/api/stock') : { productos: await api('/api/productos') };
-      const productos = stockData.productos.filter((p) => p.activo);
-      const pMap = new Map(productos.map((p) => [p.id, p]));
-      const provs = tipo === 'RECEPCION' ? (await api('/api/proveedores').catch(() => [])).filter((p) => p.activo) : [];
-      const cfg = {
-        RECEPCION: { t: 'Recepción de mercadería', s: 'Ingreso de productos a un almacén (compra, remito de proveedor, devolución).', origen: false, destino: true, ref: 'Remito / proveedor', btn: 'Registrar recepción' },
-        TRANSFERENCIA: { t: 'Transferencia entre almacenes', s: 'Mueve unidades de un almacén a otro. Se valida el stock disponible en el origen.', origen: true, destino: true, ref: 'Referencia', btn: 'Registrar transferencia' },
-        CONSUMO: { t: 'Consumo', s: 'Baja de stock por uso, venta en barra, merma o rotura.', origen: true, destino: false, ref: 'Motivo / referencia', btn: 'Registrar consumo' },
-        AJUSTE: { t: 'Ajuste de inventario', s: 'Cargá la cantidad contada físicamente. El sistema registra la diferencia contra el stock actual.', origen: true, destino: false, ref: 'Referencia del conteo', btn: 'Registrar ajuste' },
-      }[tipo];
-      const lineas = [];
-      main.innerHTML = `
-        <h1>${cfg.t}</h1><p class="sub">${cfg.s}</p>
-        <div class="card">
-          ${tipo === 'RECEPCION' ? `
-          <div class="rec-grid">
-            <div class="f"><label>Almacén que recibe *</label><select id="m-destino">${optAlmacenes(S.almacenes.length === 1 ? S.almacenes[0].id : '', { vacio: 'Seleccionar…' })}</select></div>
-            <div>
-              <div class="f"><label>Proveedor</label><input id="m-prov" list="m-prov-list" autocomplete="off" placeholder="Escribí para buscar el proveedor…">
-                <datalist id="m-prov-list">${provs.map((p) => `<option value="${esc(p.nombre)}"></option>`).join('')}</datalist>
-                <div class="stock-hint" id="m-prov-hint">Dejalo vacío si es una devolución u otro ingreso sin proveedor.</div></div>
-              <div class="f mt"><label>N° de remito</label><input id="m-ref" maxlength="60" placeholder="Ej.: 0001-00001234" inputmode="text"></div>
-            </div>
-          </div>` : `
-          <div class="row">
-            ${cfg.origen ? `<div class="f"><label>${tipo === 'TRANSFERENCIA' ? 'Desde (origen)' : 'Almacén'}</label><select id="m-origen">${optAlmacenes('', { vacio: 'Seleccionar…' })}</select></div>` : ''}
-            ${cfg.destino ? `<div class="f"><label>${tipo === 'TRANSFERENCIA' ? 'Hacia (destino)' : 'Almacén que recibe'}</label><select id="m-destino">${optAlmacenes('', { vacio: 'Seleccionar…', todos: tipo === 'TRANSFERENCIA' })}</select></div>` : ''}
-            <div class="f"><label>${cfg.ref}</label><input id="m-ref" maxlength="120"></div>
-          </div>`}
-        </div>
-        <div class="card">
-          <h2>Productos</h2>
-          <div class="row">
-            <div class="f w"><label>Producto (buscá por código o nombre)</label><input id="m-prod" list="m-prod-list" autocomplete="off" placeholder="Escribí para buscar…">
-              <datalist id="m-prod-list">${productos.map((p) => `<option value="${esc(p.codigo)} — ${esc(p.nombre)}"></option>`).join('')}</datalist></div>
-            <div class="f s"><label>${tipo === 'AJUSTE' ? 'Cant. contada' : 'Cantidad'}</label><input id="m-cant" type="number" min="${tipo === 'AJUSTE' ? 0 : 0.001}" step="any" inputmode="decimal"></div>
-            <div><button class="btn sec" id="m-add" type="button">Agregar</button></div>
-          </div>
-          <div id="m-hint" class="stock-hint mt"></div>
-          <div id="m-lines" class="mt"></div>
-          <div class="f mt"><label>Observaciones</label><textarea id="m-obs" maxlength="1000"></textarea></div>
-          <div class="form-actions"><button class="btn sec" id="m-clear" type="button">Limpiar</button><button class="btn" id="m-save" type="button">${cfg.btn}</button></div>
-        </div>`;
-
-      const origenId = () => (cfg.origen ? Number($('#m-origen').value) || null : null);
-      const disponible = (pid) => {
-        const p = pMap.get(pid);
-        const o = origenId();
-        return p && p.stock && o ? (p.stock[o] || 0) : null;
-      };
-      const buscarProducto = (txt) => {
-        const codigo = txt.split(' — ')[0].trim().toUpperCase();
-        return productos.find((p) => p.codigo.toUpperCase() === codigo) ||
-          productos.find((p) => p.nombre.toLowerCase() === txt.trim().toLowerCase());
-      };
-      const hint = () => {
-        const p = buscarProducto($('#m-prod').value);
-        const h = $('#m-hint');
-        if (!p) { h.innerHTML = ''; return; }
-        const d = disponible(p.id);
-        h.innerHTML = `${badgesAlerta(p)} ${p.nota_alerta ? esc(p.nota_alerta) + ' · ' : ''}${conStock && d !== null ? `Stock en origen: <b>${fmtN(d)}</b> ${esc(p.unidad)}` : ''}`;
-      };
-      const pintar = () => {
-        if (!lineas.length) { $('#m-lines').innerHTML = '<div class="empty" style="border:1px dashed var(--line);border-radius:10px">Todavía no agregaste productos.</div>'; return; }
-        $('#m-lines').innerHTML = `<div class="tbl-wrap lines"><table><thead><tr><th>Código</th><th>Producto</th><th>Alertas</th>${conStock ? `<th class="num">${tipo === 'AJUSTE' ? 'Stock sistema' : 'Disponible'}</th>` : ''}<th class="num" style="width:130px">${tipo === 'AJUSTE' ? 'Contado' : 'Cantidad'}</th>${tipo === 'AJUSTE' ? '<th class="num">Diferencia</th>' : ''}<th></th></tr></thead><tbody>
-          ${lineas.map((l, i) => {
-            const p = pMap.get(l.producto_id);
-            const d = disponible(l.producto_id);
-            const bad = (tipo === 'TRANSFERENCIA' || tipo === 'CONSUMO') && d !== null && l.cantidad > d;
-            return `<tr><td class="code">${esc(p.codigo)}</td><td>${esc(p.nombre)}</td><td>${badgesAlerta(p)}</td>
-              ${conStock ? `<td class="num">${d === null ? '—' : fmtN(d)}</td>` : ''}
-              <td class="num"><input type="number" min="${tipo === 'AJUSTE' ? 0 : 0.001}" step="any" value="${l.cantidad}" data-i="${i}" style="width:110px;text-align:right"></td>
-              ${tipo === 'AJUSTE' ? `<td class="num">${d === null ? '—' : ((l.cantidad - d) > 0 ? '+' : '') + fmtN(l.cantidad - d)}</td>` : ''}
-              <td class="num">${bad ? '<span class="stock-hint bad">Supera stock</span> ' : ''}<button class="btn ghost sm" data-del="${i}" title="Quitar">✕</button></td></tr>`;
-          }).join('')}</tbody></table></div>`;
-        $$('#m-lines input[data-i]').forEach((inp) => inp.addEventListener('change', () => { lineas[inp.dataset.i].cantidad = parseFloat(inp.value) || 0; pintar(); }));
-        $$('#m-lines [data-del]').forEach((b) => b.addEventListener('click', () => { lineas.splice(Number(b.dataset.del), 1); pintar(); }));
-      };
-      const agregar = () => {
-        const p = buscarProducto($('#m-prod').value);
-        const cant = parseFloat($('#m-cant').value);
-        if (!p) return toast('Elegí un producto de la lista', true);
-        if (!Number.isInteger(cant) || cant < (tipo === 'AJUSTE' ? 0 : 1)) return toast('Ingresá una cantidad válida', true);
-        const ex = lineas.find((l) => l.producto_id === p.id);
-        if (ex) ex.cantidad = tipo === 'AJUSTE' ? cant : ex.cantidad + cant;
-        else lineas.push({ producto_id: p.id, cantidad: cant });
-        $('#m-prod').value = ''; $('#m-cant').value = ''; $('#m-hint').innerHTML = '';
-        $('#m-prod').focus();
-        pintar();
-      };
-      $('#m-prod').addEventListener('input', hint);
-      $('#m-prod').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#m-cant').focus(); } });
-      $('#m-cant').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); agregar(); } });
-      $('#m-add').onclick = agregar;
-      if (cfg.origen) $('#m-origen').addEventListener('change', () => { hint(); pintar(); });
-      const provSel = () => {
-        const v = ($('#m-prov') && $('#m-prov').value.trim().toLowerCase()) || '';
-        return v ? provs.find((p) => p.nombre.toLowerCase() === v) || null : null;
-      };
-      if ($('#m-prov')) $('#m-prov').addEventListener('input', () => {
-        const v = $('#m-prov').value.trim();
-        const ok = !v || provSel();
-        $('#m-prov-hint').className = 'stock-hint' + (ok ? '' : ' bad');
-        $('#m-prov-hint').textContent = !v ? 'Dejalo vacío si es una devolución u otro ingreso sin proveedor.' : ok ? '✓ Proveedor seleccionado' : 'Elegí un proveedor de la lista';
-      });
-      $('#m-clear').onclick = () => { lineas.length = 0; $('#m-obs').value = ''; $('#m-ref').value = ''; if ($('#m-prov')) $('#m-prov').value = ''; pintar(); };
-      $('#m-save').onclick = async () => {
-        if (!lineas.length) return toast('Agregá al menos un producto', true);
-        if (tipo === 'RECEPCION' && $('#m-prov').value.trim() && !provSel()) return toast('El proveedor no está en la lista: elegilo de las opciones', true);
-        const btn = $('#m-save');
-        btn.disabled = true;
-        try {
-          const r = await api('/api/movimientos', { method: 'POST', body: {
-            tipo, origen_id: cfg.origen ? $('#m-origen').value : null, destino_id: cfg.destino ? $('#m-destino').value : null,
-            referencia: tipo === 'RECEPCION' ? ($('#m-ref').value.trim() ? `Remito ${$('#m-ref').value.trim()}` : '') : $('#m-ref').value,
-            proveedor_id: tipo === 'RECEPCION' && provSel() ? provSel().id : null,
-            observacion: $('#m-obs').value, items: lineas,
-          } });
-          toast(`${TIPO_LBL[tipo]} #${r.id} registrada`);
-          router();
-        } catch (err) { toast(err.message, true); btn.disabled = false; }
-      };
-      pintar();
-    };
+  // ---------- Logística (public/logistica.js se carga al entrar) ----------
+  async function logistica() {
+    await cargarScript('/logistica.js?v=1');
+    window.LOGISTICA.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, hoyISO, descargarExcel, badgesAlerta, tieneAlerta, verMovimiento, atenderPedido, rechazarPedido, actualizarPill, modalEliminar, sucursalesLista, cargarAlmacenes, recargar: () => router(), visible: (id) => NAV.some((n) => n.id === id && (!n.ok || n.ok())) });
+    return window.LOGISTICA;
   }
-  VIEWS.recepcion = movimientoView('RECEPCION');
-  VIEWS.transferencia = movimientoView('TRANSFERENCIA');
-  VIEWS.consumo = movimientoView('CONSUMO');
-  VIEWS.ajuste = movimientoView('AJUSTE');
-  // ---------- Stock desde texto: pegás una lista y la app propone producto/ingrediente y cantidad ----------
+  for (const v of ['stock', 'movimientos', 'pedidos', 'recepcion', 'transferencia', 'consumo', 'ajuste']) VIEWS[v] = async (main) => (await logistica()).vistas[v](main);
+
   VIEWS['stock-texto'] = async (main) => {
     const OPS = [['AJUSTE', 'Fijar stock', 'lo que conté', 'ajustar'], ['RECEPCION', 'Sumar', 'entró mercadería', 'recibir'], ['CONSUMO', 'Restar', 'se usó o se tiró', 'consumir']].filter((o) => puede(o[3]));
     let op = OPS[0][0], L = [], todos = null;
     const guardado = (() => { try { return JSON.parse(localStorage.getItem('vinilo_st_txt') || '{}'); } catch (_) { return {}; } })();
     if (guardado.op && OPS.some((o) => o[0] === guardado.op)) op = guardado.op;
-    main.innerHTML = `<h1>Stock desde texto</h1><p class="sub">Pegá o escribí una lista con productos y cantidades (y, si querés, la descripción): la app busca el producto o ingrediente más parecido de cada renglón y te propone cómo queda el stock. Nada se guarda hasta que confirmás.</p>
+    main.innerHTML = `<h1>Cargar con una lista</h1><p class="sub">Pegá, escribí o dictá la lista. La app busca cada producto y te muestra cómo queda el stock antes de guardar.</p>
       <div class="card">
         <div class="row">
           <div class="f"><label>Almacén *</label><select id="st-alm">${optAlmacenes(guardado.alm || (S.almacenes.length === 1 ? S.almacenes[0].id : ''), { vacio: 'Seleccionar…' })}</select></div>
@@ -1442,7 +1229,7 @@
     const queda = (l) => { const c = cand(l); if (!c || c.stock == null || c.gestion_stock === false || l.cantidad === '' || l.cantidad == null) return null; const n = Number(l.cantidad); return op === 'AJUSTE' ? n : op === 'RECEPCION' ? c.stock + n : c.stock - n; };
     const conDesc = puede('productos');
     const tieneCant = (l) => l.cantidad !== '' && l.cantidad != null;
-    const okStock = (l) => { const c = cand(l); return l.incluir && (l.producto_id || okCrear(l)) && c && c.gestion_stock !== false && tieneCant(l) && Number.isInteger(Number(l.cantidad)) && (op === 'AJUSTE' ? Number(l.cantidad) >= 0 && !(c.stock != null && Number(l.cantidad) === c.stock) : Number(l.cantidad) > 0); };
+    const okStock = (l) => { const c = cand(l); return l.incluir && (l.producto_id || okCrear(l)) && c && c.gestion_stock !== false && tieneCant(l) && Number.isFinite(Number(l.cantidad)) && (op === 'AJUSTE' ? Number(l.cantidad) >= 0 && !(c.stock != null && Number(l.cantidad) === c.stock) : Number(l.cantidad) > 0); };
     const okDesc = (l) => conDesc && l.incluir && !l.crear && l.producto_id && l.actDesc && (l.descripcion || '').trim() && ((cand(l) || {}).descripcion || '') !== l.descripcion.trim();
     function resumen() {
       const ok = L.filter(okStock), okD = L.filter(okDesc), okN = L.filter(okCrear);
@@ -1623,7 +1410,7 @@
     const agregar = () => {
       const x = buscar($('#rc-prod', m).value); const c = parseFloat($('#rc-cant', m).value);
       if (!x) return toast('Elegí un insumo de la lista', true);
-      if (!Number.isInteger(c) || c < 1) return toast('Ingresá una cantidad válida', true);
+      if (!(c > 0)) return toast('Ingresá una cantidad válida', true);
       const ex = lineas.find((l) => l.insumo_id === x.id);
       if (ex) ex.cantidad += c; else lineas.push({ insumo_id: x.id, cantidad: c, nombre: x.nombre, codigo: x.codigo, unidad: x.unidad });
       $('#rc-prod', m).value = ''; $('#rc-cant', m).value = ''; $('#rc-prod', m).focus(); pintar();
@@ -3748,7 +3535,7 @@
     const d = await api('/api/checklist/hoy' + (sel ? '?sucursal_id=' + sel : ''));
     try { if (d.sucursal) localStorage.setItem('ck_suc', d.sucursal.id); } catch (_) { /* sin storage */ }
     const fechaLarga = (f) => new Date(f + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
-    main.innerHTML = `${tabsCk('hoy')}<h1>Checklist del local</h1><p class="sub">Jornada del <b>${fechaLarga(d.jornada)}</b>${d.jornada !== hoyISO() ? ' (el cierre de la madrugada cuenta para el día en que abrió)' : ''}.</p>
+    main.innerHTML = `${tabsCk('hoy')}<h1>Apertura y cierre</h1><p class="sub">Jornada del <b>${fechaLarga(d.jornada)}</b>${d.jornada !== hoyISO() ? ' (el cierre de la madrugada cuenta para el día en que abrió)' : ''}.</p>
       ${d.sucursales.length > 1 ? `<div class="ct-chips" style="margin-bottom:12px">${d.sucursales.map((s) => `<button class="ct-chip ${s.id === d.sucursal.id ? 'on' : ''}" data-s="${s.id}">${esc(s.nombre)}</button>`).join('')}</div>` : ''}
       ${!d.sucursales.length ? '<div class="card empty">No hay sucursales cargadas.</div>' : d.checklists.length ? `<div class="ck-cards">${d.checklists.map((c) => {
         const r = c.registro, pct = r ? Math.round((r.hechos / Math.max(1, c.items)) * 100) : 0, ok = r && r.estado === 'COMPLETO';
@@ -3961,7 +3748,7 @@
 
   // ---------- Notificaciones push programadas ----------
   const DIAS_C = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
-  const PANTALLAS = [['', 'Inicio (panel)'], ['#/conteo', 'Conteo de inventario'], ['#/checklist', 'Checklist'], ['#/stock', 'Stock por almacén'], ['#/pedidos', 'Notas de pedido'],
+  const PANTALLAS = [['', 'Inicio (panel)'], ['#/conteo', 'Contar el stock'], ['#/checklist', 'Checklist'], ['#/stock', 'Stock por almacén'], ['#/pedidos', 'Notas de pedido'],
     ['#/programacion', 'Programación'], ['#/mis-horas', 'Mis horas'], ['#/mis-solicitudes', 'Mis solicitudes'], ['#/solicitudes', 'Solicitudes del personal']];
   const diasTxt = (ds) => { const s = [...ds].sort().join(','); if (s === '0,1,2,3,4,5,6') return 'Todos los días'; if (s === '1,2,3,4,5') return 'Lunes a viernes'; if (s === '0,3,4,5,6') return 'Miércoles a domingo'; if (s === '0,4,5,6') return 'Jueves a domingo'; if (s === '0,6') return 'Fines de semana';
     return DIAS_C.filter(([n]) => ds.includes(n)).map(([, l]) => l).join(', '); };
@@ -4031,57 +3818,8 @@
   // ---------- Conteo de inventario (celular) ----------
   VIEWS.conteo = async (main) => {
     const id = new URLSearchParams(location.hash.split('?')[1] || '').get('id');
-    if (id) return vistaContar(main, Number(id));
-    const lista = await api('/api/conteos');
-    const enCurso = lista.filter((c) => c.estado === 'EN_CURSO'), hist = lista.filter((c) => c.estado !== 'EN_CURSO');
-    const pct = (c) => (c.total ? Math.min(100, Math.round((c.contados / c.total) * 100)) : 0);
-    main.innerHTML = `<h1>Conteo de inventario</h1><p class="sub">Contá el stock desde el celular. Pueden contar varias personas a la vez, aunque el conteo lo haya abierto otro: cada producto se guarda al instante.${puede('cerrarConteo') || puede('ajustar') ? ' Al terminar, revisás las diferencias y cerrás el conteo (los productos sin contar se pueden omitir).' : ''}</p>
-      ${puede('contar') ? '<div class="toolbar"><div class="spacer"></div><button class="btn" id="ct-new">+ Nuevo conteo</button></div>' : ''}
-      ${enCurso.length ? `<div class="ct-cards">${enCurso.map((c) => `<a class="card ct-card" href="#/conteo?id=${c.id}">
-          <div class="ct-card-top"><b class="ct-rubro">${esc(c.categoria || 'Todos los rubros')}</b><span class="badge b-PENDIENTE">En curso</span></div>
-          <div class="muted" style="font-size:.85rem">📍 ${esc(c.almacen)} · ${c.ciego ? 'ciego' : 'con stock visible'} · por ${esc(c.creado_por)}, ${fmtFecha(c.creado_en)}</div>
-          <div class="ct-bar"><i style="width:${pct(c)}%"></i></div><div class="ct-card-foot"><span><b>${c.contados}</b> de ${c.total} contados${c.personas ? ` · ${c.personas} ${c.personas === 1 ? 'persona' : 'personas'}` : ''}</span><span class="btn sm">Contar →</span></div></a>`).join('')}</div>`
-        : '<div class="card empty">No hay conteos en curso.</div>'}
-      ${hist.length ? `<div class="toolbar" style="margin-top:22px"><h2 style="margin:0">Historial</h2><div class="spacer"></div><select id="ct-filtro" aria-label="Filtrar por rubro"><option value="">Todos los rubros</option>${[...new Set(hist.map((c) => c.categoria || '(todos)'))].sort().map((r) => `<option>${esc(r)}</option>`).join('')}</select></div>
-        <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Rubro</th><th>Almacén</th><th>Estado</th><th class="num">Contados</th><th>Cerrado</th><th></th></tr></thead><tbody id="ct-hist">
-        ${hist.map((c) => `<tr data-rubro="${esc(c.categoria || '(todos)')}"><td>${c.id}</td><td><b>${esc(c.categoria || 'Todos los rubros')}</b></td><td>${esc(c.almacen)}</td><td><span class="badge ${c.estado === 'APLICADO' ? 'b-COMPLETADO' : ''}">${c.estado === 'APLICADO' ? 'Aplicado' : 'Anulado'}</span></td>
-          <td class="num">${c.contados}</td><td class="muted">${c.cerrado_en ? fmtFecha(c.cerrado_en) : ''}${c.cerrado_por ? ' · ' + esc(c.cerrado_por) : ''}</td>
-          <td class="num nowrap"><a class="btn ghost sm" href="#/conteo?id=${c.id}">Ver</a>${S.user.rol === 'ADMIN' ? `<button class="btn ghost sm el-x" data-elct="${c.id}" title="Eliminar conteo">🗑</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
-    $$('[data-elct]').forEach((b) => (b.onclick = () => { const c = lista.find((x) => x.id == b.dataset.elct);
-      modalEliminar({ titulo: `el conteo #${c.id}`, que: 'conteo', aplicado: c.estado === 'APLICADO' && !!c.movimiento_id, url: '/api/conteos/' + c.id, alTerminar: () => router(),
-        detalle: `${esc(c.categoria || 'Todos los rubros')} · ${esc(c.almacen)} · ${c.estado === 'APLICADO' ? 'aplicado' : c.estado === 'ANULADO' ? 'anulado' : 'en curso'} · ${c.contados} contados.` }); }));
-    if ($('#ct-filtro')) $('#ct-filtro').onchange = (e) => $$('#ct-hist tr').forEach((tr) => { tr.hidden = !!e.target.value && tr.dataset.rubro !== e.target.value; });
-    if ($('#ct-new')) $('#ct-new').onclick = async () => {
-      const prods = await api('/api/productos');
-      const cats = [...new Set(prods.filter((p) => p.gestion_stock !== false && p.activo !== false).map((p) => p.categoria).filter(Boolean))].sort();
-      const alms = S.almacenes.filter((a) => a.activo);
-      const m = modal(`<h2>Nuevo conteo</h2><form id="f-ct">
-        <div class="f"><label>Almacén</label><select name="almacen_id">${alms.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('')}</select></div>
-        <div class="f mt"><label>Rubro a contar</label><select name="categoria" id="ct-rub"></select>
-          <p class="stock-hint" id="ct-ocup" style="margin-top:6px"></p></div>
-        ${puede('ajustar') ? '<label class="check mt"><input type="checkbox" name="ciego" checked> Conteo ciego: quien cuenta no ve el stock del sistema (recomendado)</label>' : ''}
-        <div class="f mt"><label>Observación</label><input name="observacion" maxlength="500" placeholder="Ej.: conteo mensual, cierre de noviembre"></div>
-        <p class="stock-hint mt">Conviene contar con el local cerrado o sin movimientos: al aplicar, el stock pasa a ser lo contado.</p>
-        <div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button><button class="btn">Empezar a contar</button></div></form>`);
-      // Rubros ocupados en el almacén elegido: se pueden abrir varios conteos a la vez si son de rubros distintos
-      const opciones = () => {
-        const alm = Number(m.querySelector('[name=almacen_id]').value), abiertos = enCurso.filter((c) => c.almacen_id === alm), ocup = new Set(abiertos.map((c) => c.categoria || ''));
-        const hayTodos = ocup.has(''), hayAlguno = abiertos.length > 0;
-        $('#ct-rub', m).innerHTML = cats.map((c) => `<option value="${esc(c)}" ${ocup.has(c) || hayTodos ? 'disabled' : ''}>${esc(c)}${ocup.has(c) ? ' · ya en curso' : ''}</option>`).join('')
-          + `<option value="" ${hayAlguno ? 'disabled' : ''}>Todos los rubros${hayTodos ? ' · ya en curso' : hayAlguno ? ' · no disponible: hay conteos por rubro en curso' : ''}</option>`;
-        const libre = [...$('#ct-rub', m).options].find((o) => !o.disabled); if (libre) libre.selected = true;
-        $('#ct-ocup', m).textContent = abiertos.length ? `En curso en este almacén: ${abiertos.map((c) => c.categoria || 'todos los rubros').join(', ')}. Podés abrir otro de un rubro distinto.` : 'Podés abrir varios conteos a la vez en este almacén, uno por rubro.';
-        m.querySelector('button.btn:not(.sec)').disabled = !libre;
-      };
-      m.querySelector('[name=almacen_id]').onchange = opciones; opciones();
-      $('#f-ct', m).addEventListener('submit', async (e) => {
-        e.preventDefault(); const f = e.target;
-        try {
-          const r = await api('/api/conteos', { method: 'POST', body: { almacen_id: Number(f.almacen_id.value), categoria: f.categoria.value, ciego: f.ciego ? f.ciego.checked : true, observacion: f.observacion.value } });
-          closeModal(); location.hash = '#/conteo?id=' + r.id;
-        } catch (err) { toast(err.message, true); }
-      });
-    };
+    if (id) { await logistica(); return vistaContar(main, Number(id)); }
+    return (await logistica()).vistas.conteos(main);
   };
 
   async function vistaContar(main, id) {
@@ -4092,8 +3830,8 @@
     const prodPorId = () => new Map(d.productos.map((p) => [p.id, p]));
     const cats = [...new Set(d.productos.map((p) => p.categoria).filter(Boolean))];
     const scan = 'BarcodeDetector' in window;
-    main.innerHTML = `<div class="ct-top">
-        <div class="ct-titulo"><a href="#/conteo" class="ct-back">←</a><div><b>${esc(d.almacen)}</b><small>Conteo #${d.id}${d.categoria ? ' · ' + esc(d.categoria) : ''}${abierto ? (d.ciego && !d.ve_sistema ? ' · ciego' : '') : ` · ${d.estado === 'APLICADO' ? 'Aplicado' : 'Anulado'}`}</small></div>
+    main.innerHTML = `<div class="ct-top cn">
+        <div class="ct-titulo"><a href="#/conteo" class="pv-volver cn-v" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"></path></svg></a><div><b>${esc(d.categoria || 'Todos los rubros')}</b><small>${esc(d.almacen)} · conteo ${d.id}${abierto ? (d.ciego && !d.ve_sistema ? ' · ciego' : '') : ` · ${d.estado === 'APLICADO' ? 'Aplicado' : 'Anulado'}`}</small></div>
           ${abierto ? '<button class="btn ghost sm" id="ct-ref" title="Actualizar">🔄</button>' : ''}</div>
         <div class="ct-bar"><i id="ct-bar"></i></div><div class="ct-prog" id="ct-prog"></div>
         ${abierto ? `<div class="ct-busca"><input id="ct-q" type="search" placeholder="Buscar o escanear código…" autocomplete="off" enterkeyhint="search">${scan ? '<button class="btn" id="ct-scan" title="Escanear con la cámara">📷</button>' : ''}</div>` : ''}
@@ -4113,15 +3851,15 @@
       $$('[data-f]').forEach((b) => b.onclick = () => { st.filtro = b.dataset.f; pintar(); });
       const enAl = d.productos.filter((p) => p.en_alcance), cc = enAl.filter((p) => p.contado !== null).length;
       $('#ct-bar').style.width = (enAl.length ? Math.round((cc / enAl.length) * 100) : 0) + '%';
-      $('#ct-prog').innerHTML = `<b>${cc}</b> de ${enAl.length} productos contados${dif && d.ve_sistema ? ` · <span style="color:var(--accent)">${dif} con diferencia</span>` : ''}`;
+      $('#ct-prog').innerHTML = `<b>${cc}</b> de ${enAl.length} ${enAl.length === 1 ? 'producto contado' : 'productos contados'}${dif && d.ve_sistema ? ` · <span style="color:var(--accent)">${dif} con diferencia</span>` : ''}`;
     };
     const fila = (p) => {
       const dif = conDif(p) ? p.contado - p.sistema : 0;
       return `<div class="ct-row ${p.contado !== null ? 'ok' : ''} ${dif ? 'dif' : ''}" data-p="${p.id}">
-        <div class="ct-info"><b>${esc(p.nombre)}</b><small>${esc(p.codigo)}${p.categoria ? ' · ' + esc(p.categoria) : ''}${p.sistema !== null ? ` · sistema <b>${p.sistema}</b>` : ''}</small>
-          <small class="ct-est">${p.contado !== null ? `✓ ${esc(p.contado_por || '')}${dif ? ` · <b>${dif > 0 ? '+' : ''}${dif}</b>` : ''}` : ''}</small></div>
+        <span class="cn-i">${VIC.svg(VIC.de(p), 42)}</span><div class="ct-info"><b>${esc(p.nombre)}</b><small>${esc(p.categoria || '')}${p.sistema !== null ? ` · el sistema dice <b>${String(p.sistema).replace('.', ',')}</b>` : ''}</small>
+          <small class="cn-est">${p.contado !== null ? `✓ ${esc(p.contado_por || '')}${dif ? ` · <b>${dif > 0 ? '+' : ''}${dif}</b>` : ''}` : ''}</small></div>
         ${abierto ? `<div class="ct-qty"><button class="ct-b" data-a="-1" aria-label="Restar">−</button><input type="number" inputmode="decimal" min="0" step="any" value="${p.contado ?? ''}" placeholder="—" aria-label="Cantidad contada de ${esc(p.nombre)}"><button class="ct-b" data-a="1" aria-label="Sumar">+</button>
-          <button class="ct-mas" data-sum title="Sumar lo encontrado en otro lugar">＋ sumar</button></div>`
+          <button class="cn-mas" data-sum title="Sumar lo encontrado en otro lugar">＋ sumar</button></div>`
           : `<div class="ct-final"><b>${p.contado ?? '—'}</b>${dif ? `<small style="color:var(--accent)">${dif > 0 ? '+' : ''}${dif}</small>` : ''}</div>`}</div>`;
     };
     const visibles = () => {
@@ -4157,7 +3895,7 @@
       $$('.ct-row').forEach((row) => {
         if (row.dataset.ok) return; row.dataset.ok = 1;
         const p = pm.get(Number(row.dataset.p)); const inp = $('input', row);
-        inp.addEventListener('input', () => { const v = inp.value === '' ? null : Math.max(0, Math.floor(Number(inp.value))); if (v === null || Number.isFinite(v)) guardar(p, v); });
+        inp.addEventListener('input', () => { const v = inp.value === '' ? null : Math.max(0, Math.round(Number(inp.value) * 1000) / 1000); if (v === null || Number.isFinite(v)) guardar(p, v); });
         inp.addEventListener('focus', () => inp.select());
         inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const sig = row.nextElementSibling && $('input', row.nextElementSibling); if (sig) sig.focus(); else inp.blur(); } });
         $$('.ct-b', row).forEach((b) => b.addEventListener('click', () => { const v = Math.max(0, (Number(inp.value) || 0) + Number(b.dataset.a)); inp.value = v; guardar(p, v); }));
@@ -4166,10 +3904,10 @@
     };
     const sumarModal = (p) => {
       const m = modal(`<h2>Sumar a ${esc(p.nombre)}</h2><p class="sub" style="margin-top:-6px">Ya contados: <b>${p.contado ?? 0}</b>. ¿Cuántos más encontraste (otra heladera, estante, depósito)?</p>
-        <form id="f-sum"><input name="n" type="number" inputmode="numeric" min="1" step="1" required autofocus style="font-size:1.4rem;text-align:center">
+        <form id="f-sum"><input name="n" type="number" inputmode="decimal" min="0.001" step="any" required autofocus style="font-size:1.4rem;text-align:center">
         <div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button><button class="btn">Sumar</button></div></form>`);
       setTimeout(() => $('input', m).focus(), 50);
-      $('#f-sum', m).addEventListener('submit', (e) => { e.preventDefault(); const n = Math.floor(Number(e.target.n.value)); if (n > 0) { closeModal(); guardar(p, n, true); toast(`+${n} ${p.nombre}`); } });
+      $('#f-sum', m).addEventListener('submit', (e) => { e.preventDefault(); const n = Math.round(Number(e.target.n.value) * 1000) / 1000; if (n > 0) { closeModal(); guardar(p, n, true); toast(`+${n} ${p.nombre}`); } });
     };
     const irA = (p) => {
       st.q = ''; if ($('#ct-q')) $('#ct-q').value = ''; st.cat = ''; if ($('#ct-cat')) $('#ct-cat').value = '';
@@ -4921,35 +4659,6 @@
   };
 
   // ---------- Movimientos ----------
-  VIEWS.movimientos = async (main) => {
-    main.innerHTML = `
-      <h1>Movimientos</h1><p class="sub">Historial de recepciones, transferencias, consumos y ajustes (últimos 500 según filtro).</p>
-      <div class="toolbar">
-        <div class="f"><label>Tipo</label><select id="v-tipo"><option value="">Todos</option>${Object.entries(TIPO_LBL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-        <div class="f"><label>Almacén</label><select id="v-alm">${optAlmacenes('', { soloActivos: false, vacio: 'Todos' })}</select></div>
-        <div class="f"><label>Desde</label><input type="date" id="v-desde"></div>
-        <div class="f"><label>Hasta</label><input type="date" id="v-hasta"></div>
-        <div class="spacer"></div><button class="btn sec" id="v-csv">⬇ Descargar</button>
-      </div><div id="v-tbl"></div>`;
-    let rows = [];
-    const cargar = async () => {
-      const qs = new URLSearchParams();
-      [['tipo', '#v-tipo'], ['almacen_id', '#v-alm'], ['desde', '#v-desde'], ['hasta', '#v-hasta']].forEach(([k, s]) => { if ($(s).value) qs.set(k, $(s).value); });
-      rows = await api('/api/movimientos?' + qs);
-      $('#v-tbl').innerHTML = rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Fecha</th><th>Tipo</th><th>Desde</th><th>Hacia</th><th>Proveedor / referencia</th><th class="num">Ítems</th><th class="num">Unidades</th><th>Usuario</th><th></th></tr></thead><tbody>
-        ${rows.map((m) => `<tr><td>${m.id}</td><td>${fmtFecha(m.fecha)}</td><td><span class="badge b-${m.tipo}">${TIPO_LBL[m.tipo]}</span></td><td>${esc(m.origen || '—')}</td><td>${esc(m.destino || (m.tipo === 'AJUSTE' ? '' : '—'))}</td>
-          <td>${m.proveedor ? `<b>${esc(m.proveedor)}</b>${m.referencia ? '<br>' : ''}` : ''}<span class="${m.proveedor ? 'muted' : ''}">${esc(m.referencia || '')}</span></td><td class="num">${m.items}</td><td class="num">${(m.tipo === 'AJUSTE' || m.tipo === 'PRODUCCION') && m.unidades > 0 ? '+' : ''}${fmtN(m.unidades)}</td><td>${esc(m.usuario)}</td>
-          <td><button class="btn ghost sm" data-ver="${m.id}">Ver</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Sin movimientos para el filtro.</div>';
-      $$('[data-ver]').forEach((b) => b.addEventListener('click', () => verMovimiento(b.dataset.ver)));
-    };
-    ['#v-tipo', '#v-alm', '#v-desde', '#v-hasta'].forEach((s) => $(s).addEventListener('change', () => cargar().catch((e) => toast(e.message, true))));
-    $('#v-csv').onclick = () => descargarExcel(`Movimientos ${hoyISO()}.xlsx`, [{ nombre: 'Movimientos', formatos: { 7: 'entero', 8: 'num' }, filas: [
-      ['Id', 'Fecha', 'Tipo', 'Desde', 'Hacia', 'Proveedor', 'Referencia', 'Items', 'Unidades', 'Usuario', 'Observacion'],
-      ...rows.map((m) => [m.id, fmtFecha(m.fecha), TIPO_LBL[m.tipo], m.origen || '', m.destino || '', m.proveedor || '', m.referencia || '', Number(m.items) || 0, Number(m.unidades) || 0, m.usuario, m.observacion || '']),
-    ] }]);
-    await cargar();
-  };
-
   async function verMovimiento(id) {
     try {
       const m = await api('/api/movimientos/' + id);
@@ -4961,98 +4670,6 @@
         </tbody></table></div>${m.observacion ? `<p class="obs mt">${esc(m.observacion)}</p>` : ''}
         <div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`, { wide: true });
     } catch (err) { toast(err.message, true); }
-  }
-
-  // ---------- Notas de pedido ----------
-  VIEWS.pedidos = async (main) => {
-    const params = new URLSearchParams(location.hash.split('?')[1] || '');
-    main.innerHTML = `
-      <h1>Notas de pedido</h1><p class="sub">${S.user.rol === 'REQUIRENTE' ? 'Solicitá transferencias de mercadería entre almacenes y seguí su estado.' : 'Solicitudes de transferencia entre almacenes.'}</p>
-      <div class="toolbar">
-        <div class="f"><label>Estado</label><select id="p-est"><option value="PENDIENTE">Pendientes</option><option value="">Todos</option><option value="COMPLETADO">Completados</option><option value="RECHAZADO">Rechazados</option><option value="CANCELADO">Cancelados</option></select></div>
-        <div class="spacer"></div>${puede('crearPedido') ? '<button class="btn" id="p-new">+ Nueva nota de pedido</button>' : ''}
-      </div><div id="p-list"></div>`;
-    const cargar = async () => {
-      const est = $('#p-est').value;
-      const list = await api('/api/pedidos' + (est ? '?estado=' + est : ''));
-      $('#p-list').innerHTML = list.length ? list.map((p) => `
-        <div class="pedido"><header>
-          <span class="t">#${p.id}</span><span class="badge b-${p.estado}">${p.estado}</span>
-          <span><b>${esc(p.origen)}</b> → <b>${esc(p.destino)}</b></span><span class="sp"></span>
-          <span class="r">${esc(p.solicitante)} · ${fmtFecha(p.creado_en)}</span>
-        </header><div class="body">
-          <div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Producto</th><th class="num">Pedido</th>${p.estado === 'PENDIENTE' && puede('atenderPedido') ? `<th class="num">Disp. en ${esc(p.origen)}</th>` : ''}${p.estado === 'COMPLETADO' ? '<th class="num">Entregado</th>' : ''}</tr></thead><tbody>
-          ${p.items.map((i) => `<tr><td class="code">${esc(i.codigo)}</td><td>${esc(i.nombre)}</td><td class="num">${fmtN(i.cantidad)}</td>
-            ${p.estado === 'PENDIENTE' && puede('atenderPedido') ? `<td class="num ${i.disponible_origen < i.cantidad ? 'stock-hint bad' : ''}">${fmtN(i.disponible_origen)}</td>` : ''}
-            ${p.estado === 'COMPLETADO' ? `<td class="num">${fmtN(i.cantidad_entregada)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
-          ${p.observacion ? `<p class="obs">📝 ${esc(p.observacion)}</p>` : ''}
-          ${p.motivo_rechazo ? `<p class="obs">Motivo de rechazo: ${esc(p.motivo_rechazo)}</p>` : ''}
-          ${p.atendido_por ? `<p class="obs">Atendido por ${esc(p.atendido_por)} · ${fmtFecha(p.atendido_en)}</p>` : ''}
-          ${p.estado === 'PENDIENTE' ? `<div class="form-actions">
-            ${(p.solicitante_id === S.user.id || S.user.rol === 'ADMIN') ? `<button class="btn sec sm" data-cancel="${p.id}">Cancelar pedido</button>` : ''}
-            ${puede('atenderPedido') ? `<button class="btn danger sm" data-rech="${p.id}">Rechazar</button><button class="btn ok sm" data-aten="${p.id}">Atender y transferir</button>` : ''}
-          </div>` : ''}
-        </div></div>`).join('') : '<div class="card empty">No hay notas de pedido para este filtro.</div>';
-      $$('[data-aten]').forEach((b) => b.addEventListener('click', () => atenderPedido(list.find((x) => x.id == b.dataset.aten), cargar)));
-      $$('[data-rech]').forEach((b) => b.addEventListener('click', () => rechazarPedido(b.dataset.rech, cargar)));
-      $$('[data-cancel]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm('¿Cancelar esta nota de pedido?')) return;
-        try { await api(`/api/pedidos/${b.dataset.cancel}/cancelar`, { method: 'POST' }); toast('Pedido cancelado'); cargar(); actualizarPill(); }
-        catch (err) { toast(err.message, true); }
-      }));
-    };
-    $('#p-est').addEventListener('change', () => cargar().catch((e) => toast(e.message, true)));
-    if ($('#p-new')) $('#p-new').onclick = () => nuevoPedido(cargar);
-    await cargar();
-    if (params.get('nuevo') && puede('crearPedido')) nuevoPedido(cargar);
-  };
-
-  async function nuevoPedido(onDone) {
-    const productos = (await api('/api/productos')).filter((p) => p.activo);
-    const lineas = [];
-    const m = modal(`<h2>Nueva nota de pedido</h2>
-      <div class="row"><div class="f"><label>Pedir desde (origen)</label><select id="n-orig">${optAlmacenes('', { vacio: 'Seleccionar…', todos: true })}</select></div>
-        <div class="f"><label>Para (destino)</label><select id="n-dest">${optAlmacenes('', { vacio: 'Seleccionar…' })}</select></div></div>
-      <div class="row mt"><div class="f w"><label>Producto</label><input id="n-prod" list="n-prod-list" autocomplete="off" placeholder="Código o nombre…">
-        <datalist id="n-prod-list">${productos.map((p) => `<option value="${esc(p.codigo)} — ${esc(p.nombre)}"></option>`).join('')}</datalist></div>
-        <div class="f s"><label>Cantidad</label><input id="n-cant" type="number" min="0.001" step="any" inputmode="decimal"></div>
-        <div><button class="btn sec" id="n-add" type="button">Agregar</button></div></div>
-      <div id="n-lines" class="mt"></div>
-      <div class="f mt"><label>Observaciones</label><textarea id="n-obs" maxlength="1000" placeholder="Ej.: para el evento del sábado"></textarea></div>
-      <div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="n-save">Enviar pedido</button></div>`, { wide: true });
-    const buscar = (txt) => { const c = txt.split(' — ')[0].trim().toUpperCase(); return productos.find((p) => p.codigo.toUpperCase() === c); };
-    const pintar = () => {
-      $('#n-lines', m).innerHTML = lineas.length ? `<div class="tbl-wrap"><table><thead><tr><th>Código</th><th>Producto</th><th class="num">Cantidad</th><th></th></tr></thead><tbody>
-        ${lineas.map((l, i) => `<tr><td class="code">${esc(l.p.codigo)}</td><td>${esc(l.p.nombre)} ${badgesAlerta(l.p)}</td><td class="num">${fmtN(l.cantidad)}</td><td class="num"><button class="btn ghost sm" data-del="${i}">✕</button></td></tr>`).join('')}
-        </tbody></table></div>` : '<p class="muted">Agregá los productos que necesitás.</p>';
-      $$('[data-del]', m).forEach((b) => b.addEventListener('click', () => { lineas.splice(Number(b.dataset.del), 1); pintar(); }));
-    };
-    const agregar = () => {
-      const p = buscar($('#n-prod', m).value);
-      const c = parseFloat($('#n-cant', m).value);
-      if (!p) return toast('Elegí un producto de la lista', true);
-      if (!Number.isInteger(c) || c < 1) return toast('Ingresá una cantidad válida', true);
-      const ex = lineas.find((l) => l.p.id === p.id);
-      if (ex) ex.cantidad += c; else lineas.push({ p, cantidad: c });
-      $('#n-prod', m).value = ''; $('#n-cant', m).value = ''; $('#n-prod', m).focus();
-      pintar();
-    };
-    $('#n-add', m).onclick = agregar;
-    $('#n-prod', m).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#n-cant', m).focus(); } });
-    $('#n-cant', m).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); agregar(); } });
-    $('#n-save', m).onclick = async () => {
-      if (!lineas.length) return toast('Agregá al menos un producto', true);
-      try {
-        const r = await api('/api/pedidos', { method: 'POST', body: {
-          origen_id: $('#n-orig', m).value, destino_id: $('#n-dest', m).value, observacion: $('#n-obs', m).value,
-          items: lineas.map((l) => ({ producto_id: l.p.id, cantidad: l.cantidad })),
-        } });
-        closeModal(); toast(`Nota de pedido #${r.id} enviada`);
-        history.replaceState(null, '', '#/pedidos');
-        onDone(); actualizarPill();
-      } catch (err) { toast(err.message, true); }
-    };
-    pintar();
   }
 
   function atenderPedido(p, onDone) {
@@ -5266,209 +4883,6 @@
   const VS_MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const vsDia = (f) => `${Number(f.slice(8))} ${VS_MES[Number(f.slice(5, 7)) - 1]}`;
   const vsSumar = (f, n) => new Date(Date.parse(f + 'T12:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
-  // ---------- Logística: tablero Kanban (notas de pedido, compras y tareas) ----------
-  const KB_COLS = [['PENDIENTE', 'Pendiente', '#8a8f98'], ['PREPARANDO', 'En preparación', '#f2a600'], ['EN_CAMINO', 'En camino', '#257de0'], ['HECHO', 'Listo', '#1f9d55']];
-  const KB_COL_NOM = Object.fromEntries(KB_COLS.map(([k, n]) => [k, n]));
-  VIEWS.kanban = async (main) => {
-    const verPed = puede('verPedidos'), verOc = puede('compras') || puede('verCompras');
-    const F = (() => { try { return JSON.parse(localStorage.getItem('vinilo_kb') || '{}'); } catch (_) { return {}; } })();
-    F.tipo = F.tipo || 'TODO'; F.alm = F.alm || ''; F.q = '';
-    const guardarF = () => { try { localStorage.setItem('vinilo_kb', JSON.stringify({ tipo: F.tipo, alm: F.alm, mias: F.mias })); } catch (_) { /* nada */ } };
-    const otros = (areasVisibles().find((x) => x.id === 'logistica') || { items: [] }).items.filter((n) => n.id !== 'kanban');
-    main.innerHTML = `<div class="kb-cab"><div><h1>Logística</h1><p class="sub">Arrastrá las tarjetas entre columnas (en el celular, con <b>Pasar a…</b>). Notas de pedido, compras a proveedores y tareas, todo junto.</p></div>
-        <div class="kb-nuevo">${puede('crearPedido') ? '<a class="btn sec sm" href="#/pedidos">+ Nota de pedido</a>' : ''}${puede('compras') ? '<a class="btn sec sm" href="#/compras">+ Compra</a>' : ''}<button class="btn sm" id="kb-nt">+ Tarea</button></div></div>
-      ${otros.length ? `<div class="kb-mods">${otros.map((n) => `<a href="#/${n.id}" class="kb-mod">${icono(n.id)}<span>${esc(n.lbl)}</span>${pillHtml(n)}</a>`).join('')}</div>` : ''}
-      <div class="kb-filtros">
-        <div class="vs-loc kb-tipos">${[['TODO', 'Todo'], verPed && ['PED', '📦 Notas de pedido'], verOc && ['OC', '🚚 Compras'], ['TAR', '📝 Tareas']].filter(Boolean).map(([k, l]) => `<button class="chip ${F.tipo === k ? 'on' : ''}" data-tipo="${k}">${l}</button>`).join('')}</div>
-        <select id="kb-alm" aria-label="Almacén"><option value="">Todos los almacenes</option></select>
-        <label class="check kb-mias"><input type="checkbox" id="kb-mias" ${F.mias ? 'checked' : ''}> Solo lo mío</label>
-        <input id="kb-q" placeholder="Buscar…" aria-label="Buscar">
-      </div>
-      <div class="kb-tablero" id="kb-tab"><div class="card"><p class="muted">Cargando…</p></div></div>`;
-    let D = { pedidos: [], ocs: [], tareas: [] }, aux = null, arrastrando = null;
-    const yo = Number(S.user.id);
-    const hace = (t) => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 60 ? `hace ${Math.max(1, m)} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
-    const hoy = new Date().toISOString().slice(0, 10);
-    const reciente = (t) => t && Date.now() - new Date(t) < 7 * 864e5;
-    const colPed = (p) => (p.estado === 'COMPLETADO' ? 'HECHO' : p.etapa || 'PENDIENTE');
-    const colOc = (o) => (o.estado === 'BORRADOR' ? 'PENDIENTE' : ['CONFIRMADA', 'PARCIAL'].includes(o.estado) ? 'EN_CAMINO' : 'HECHO');
-
-    async function cargarDatos() {
-      const [pe, oc, ta] = await Promise.all([
-        verPed ? api('/api/pedidos').catch(() => []) : [],
-        verOc ? api('/api/oc').catch(() => []) : [],
-        api('/api/kanban/tareas').catch(() => []),
-      ]);
-      D = { pedidos: pe.filter((p) => p.estado === 'PENDIENTE' || (p.estado === 'COMPLETADO' && reciente(p.atendido_en))),
-        ocs: oc.filter((o) => ['BORRADOR', 'CONFIRMADA', 'PARCIAL'].includes(o.estado) || (['RECIBIDA', 'CERRADA'].includes(o.estado) && reciente(o.cerrado_en))), tareas: ta };
-      if (!aux) { try { aux = await api('/api/kanban/datos'); } catch (_) { aux = { usuarios: [], almacenes: [] }; }
-        $('#kb-alm').innerHTML = '<option value="">Todos los almacenes</option>' + aux.almacenes.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('');
-        $('#kb-alm').value = F.alm || ''; }
-    }
-    function tarjetas() {
-      const q = sinAcento(F.q || ''), alm = Number(F.alm) || null, T = [];
-      const ok = (txt) => !q || sinAcento(txt).includes(q);
-      if (F.tipo === 'TODO' || F.tipo === 'PED') D.pedidos.forEach((p) => {
-        if (alm && p.origen_id !== alm && p.destino_id !== alm) return;
-        if (F.mias && p.solicitante_id !== yo) return;
-        if (!ok(`${p.id} ${p.origen} ${p.destino} ${p.solicitante} ${p.observacion || ''} ${p.items.map((i) => i.nombre).join(' ')}`)) return;
-        T.push({ tipo: 'PED', id: p.id, col: colPed(p), fecha: p.creado_en, x: p });
-      });
-      if (F.tipo === 'TODO' || F.tipo === 'OC') D.ocs.forEach((o) => {
-        if (alm && aux && aux.almacenes.find((a) => a.id === alm) && o.almacen !== aux.almacenes.find((a) => a.id === alm).nombre) return;
-        if (F.mias) return;
-        if (!ok(`${o.id} ${o.proveedor} ${o.almacen}`)) return;
-        T.push({ tipo: 'OC', id: o.id, col: colOc(o), fecha: o.fecha_entrega || o.creado_en, x: o });
-      });
-      if (F.tipo === 'TODO' || F.tipo === 'TAR') D.tareas.forEach((t) => {
-        if (alm && t.almacen_id !== alm) return;
-        if (F.mias && t.responsable_id !== yo) return;
-        if (!ok(`${t.titulo} ${t.detalle || ''} ${t.responsable || ''} ${t.almacen || ''}`)) return;
-        T.push({ tipo: 'TAR', id: t.id, col: t.columna, fecha: t.vence || t.creado_en, x: t });
-      });
-      const peso = (c) => (c.tipo === 'TAR' && c.x.urgente ? 0 : 1);
-      return T.sort((a, b) => peso(a) - peso(b) || String(a.fecha).localeCompare(String(b.fecha)));
-    }
-    function htmlTarjeta(c) {
-      const x = c.x, k = `${c.tipo}-${c.id}`;
-      let cab = '', cuerpo = '', pie = '';
-      if (c.tipo === 'PED') {
-        const its = x.items.slice(0, 3).map((i) => `${fmtN(i.cantidad)} ${esc(i.nombre)}`).join(' · ') + (x.items.length > 3 ? ` · +${x.items.length - 3}` : '');
-        const falta = x.estado === 'PENDIENTE' && x.items.some((i) => i.disponible_origen < i.cantidad);
-        cab = `<span class="kb-tag ped">📦 Nota de pedido #${x.id}</span>${falta ? '<span class="kb-tag mal" title="Falta stock en el origen">sin stock</span>' : ''}`;
-        cuerpo = `<b>${esc(x.origen)} → ${esc(x.destino)}</b><span class="kb-its">${its}</span>`;
-        pie = `<span>${esc(x.solicitante)} · ${hace(x.creado_en)}</span>${x.etapa_por && x.estado === 'PENDIENTE' && x.etapa ? `<span title="Movió">${esc(x.etapa_por)}</span>` : x.atendido_por ? `<span>✓ ${esc(x.atendido_por)}</span>` : ''}`;
-      } else if (c.tipo === 'OC') {
-        const tarde = x.fecha_entrega && x.fecha_entrega < hoy && ['CONFIRMADA', 'PARCIAL'].includes(x.estado);
-        cab = `<span class="kb-tag oc">🚚 Compra #${x.id}</span><span class="kb-tag ${x.estado === 'PARCIAL' ? 'av' : ''}">${esc(OC_EST[x.estado] || x.estado)}</span>`;
-        cuerpo = `<b>${esc(x.proveedor)}</b><span class="kb-its">Entregar en ${esc(x.almacen)} · ${x.items} producto${x.items === 1 ? '' : 's'}${x.estado === 'PARCIAL' ? ` · faltan ${fmtN(x.pendiente)} u.` : ''}</span>`;
-        pie = `<span class="${tarde ? 'kb-tarde' : ''}">${x.fecha_entrega ? `${tarde ? '⚠️ ' : '📅 '}Entrega ${fmtDia(x.fecha_entrega)}` : 'Sin fecha de entrega'}</span>${x.archivos ? `<span>📎 ${x.archivos}</span>` : ''}`;
-      } else {
-        const tarde = x.vence && x.vence < hoy && x.columna !== 'HECHO';
-        cab = `<span class="kb-tag tar">📝 Tarea</span>${x.urgente ? '<span class="kb-tag mal">Urgente</span>' : ''}`;
-        cuerpo = `<b>${esc(x.titulo)}</b>${x.detalle ? `<span class="kb-its">${esc(x.detalle)}</span>` : ''}`;
-        pie = `<span>${x.responsable ? `👤 ${esc(x.responsable)}` : '<span class="muted">Sin asignar</span>'}${x.almacen ? ` · ${esc(x.almacen)}` : ''}</span>${x.vence ? `<span class="${tarde ? 'kb-tarde' : ''}">${tarde ? '⚠️ ' : '📅 '}${fmtDia(x.vence)}</span>` : ''}`;
-      }
-      return `<div class="kb-card kb-${c.tipo.toLowerCase()} ${c.col === 'HECHO' ? 'listo' : ''}" draggable="true" data-k="${k}" tabindex="0">
-        <div class="kb-card-cab">${cab}<button class="kb-mover" data-mover="${k}" title="Pasar a…" aria-label="Pasar a otra columna">⇄</button></div>
-        <div class="kb-card-c">${cuerpo}</div><div class="kb-card-pie">${pie}</div></div>`;
-    }
-    function pintar() {
-      const T = tarjetas();
-      $('#kb-tab').innerHTML = KB_COLS.map(([col, nom, color]) => { const cs = T.filter((c) => c.col === col);
-        return `<section class="kb-col" data-col="${col}" style="--kb-c:${color}"><header><b>${nom}${col === 'HECHO' ? ' <small>(últimos 7 días)</small>' : ''}</b><span class="kb-n">${cs.length}</span></header>
-          <div class="kb-lista">${cs.map(htmlTarjeta).join('') || `<div class="kb-vacio">${col === 'PENDIENTE' ? 'Nada pendiente 🎉' : 'Soltá acá una tarjeta'}</div>`}</div>
-          ${col === 'PENDIENTE' ? '<button class="kb-add" data-add="PENDIENTE">+ Tarea</button>' : ''}</section>`; }).join('');
-      const porK = new Map(T.map((c) => [`${c.tipo}-${c.id}`, c]));
-      $$('#kb-tab .kb-card').forEach((el) => {
-        const c = porK.get(el.dataset.k);
-        el.ondragstart = (e) => { arrastrando = c; el.classList.add('arr'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', el.dataset.k); } catch (_) { /* nada */ } };
-        el.ondragend = () => { arrastrando = null; el.classList.remove('arr'); $$('.kb-col').forEach((x) => x.classList.remove('sobre', 'no')); };
-        el.onclick = (e) => { if (e.target.closest('[data-mover]')) return; abrir(c); };
-        el.onkeydown = (e) => { if (e.key === 'Enter') abrir(c); };
-      });
-      $$('#kb-tab [data-mover]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menuMover(porK.get(b.dataset.mover)); }));
-      $$('#kb-tab .kb-col').forEach((colEl) => {
-        const col = colEl.dataset.col;
-        colEl.ondragover = (e) => { if (!arrastrando) return; e.preventDefault(); const v = destinoValido(arrastrando, col); colEl.classList.toggle('sobre', v === true); colEl.classList.toggle('no', v !== true); };
-        colEl.ondragleave = (e) => { if (!colEl.contains(e.relatedTarget)) colEl.classList.remove('sobre', 'no'); };
-        colEl.ondrop = (e) => { e.preventDefault(); colEl.classList.remove('sobre', 'no'); const c = arrastrando; arrastrando = null; if (c) mover(c, col); };
-      });
-      $$('#kb-tab [data-add]').forEach((b) => (b.onclick = () => editarTarea(null, b.dataset.add)));
-    }
-    // true = se puede; texto = por qué no
-    function destinoValido(c, col) {
-      if (c.col === col) return 'Ya está en esa columna';
-      if (c.tipo === 'TAR') return true;
-      if (c.tipo === 'PED') {
-        if (c.col === 'HECHO') return 'Esta nota de pedido ya se entregó';
-        if (!puede('atenderPedido')) return 'No tenés permiso para atender notas de pedido';
-        return true;
-      }
-      if (!puede('compras')) return 'No tenés permiso de compras';
-      if (c.col === 'HECHO') return 'Esta compra ya se recibió';
-      if (col === 'PREPARANDO') return 'Las compras pasan de Pendiente a En camino cuando se confirman';
-      if (col === 'PENDIENTE') return 'Una compra confirmada no vuelve a borrador';
-      if (col === 'EN_CAMINO' && c.x.estado !== 'BORRADOR') return 'Ya está en camino';
-      return true;
-    }
-    async function mover(c, col) {
-      const v = destinoValido(c, col); if (v !== true) { if (c.col !== col) toast(v, true); return; }
-      try {
-        if (c.tipo === 'TAR') {
-          c.x.columna = col; c.col = col; pintar();
-          await api(`/api/kanban/tareas/${c.id}`, { method: 'PUT', body: { columna: col } });
-          if (col === 'HECHO') toast(`✅ ${c.x.titulo}`);
-        } else if (c.tipo === 'PED') {
-          if (col === 'HECHO') { atenderPedido(c.x, recargar); return; }
-          c.x.etapa = col === 'PENDIENTE' ? null : col; c.x.etapa_por = S.user.nombre; pintar();
-          await api(`/api/pedidos/${c.id}/etapa`, { method: 'POST', body: { etapa: c.x.etapa } });
-          toast(`Nota de pedido #${c.id} → ${KB_COL_NOM[col]}`);
-        } else {
-          if (col === 'HECHO') { toast(`Registrá lo que llegó de la compra #${c.id}`); verOC(c.id, recargar); return; }
-          const md = modal(`<h2>Confirmar compra #${c.id}</h2><p>Se confirma el pedido a <b>${esc(c.x.proveedor)}</b> y queda <b>en camino</b>${c.x.fecha_entrega ? ` (entrega ${fmtDia(c.x.fecha_entrega)})` : ''}. El proveedor lo va a ver en su portal.</p><div class="form-actions"><button class="btn sec" data-close>Cancelar</button><button class="btn" id="kb-conf">Confirmar</button></div>`);
-          $('#kb-conf', md).onclick = async () => { try { await api(`/api/oc/${c.id}/confirmar`, { method: 'POST' }); closeModal(); toast(`Compra #${c.id} confirmada`); recargar(); } catch (err) { toast(err.message, true); } };
-          return;
-        }
-      } catch (err) { toast(err.message, true); }
-      recargar();
-    }
-    function menuMover(c) {
-      const md = modal(`<h2>Pasar a…</h2><p class="muted">${c.tipo === 'PED' ? `Nota de pedido #${c.id}` : c.tipo === 'OC' ? `Compra #${c.id}` : esc(c.x.titulo)}</p>
-        <div class="kb-menu">${KB_COLS.map(([col, nom, color]) => { const v = destinoValido(c, col);
-          return `<button class="kb-menu-op" data-col="${col}" style="--kb-c:${color}" ${v === true ? '' : 'disabled'}><b>${nom}</b>${v === true ? (c.tipo === 'PED' && col === 'HECHO' ? '<small>Se registra la transferencia</small>' : c.tipo === 'OC' && col === 'HECHO' ? '<small>Registrar lo recibido</small>' : c.tipo === 'OC' && col === 'EN_CAMINO' ? '<small>Confirmar la compra</small>' : '') : `<small>${esc(v)}</small>`}</button>`; }).join('')}</div>
-        <div class="form-actions"><button class="btn sec" data-close>Cerrar</button></div>`);
-      $$('[data-col]', md).forEach((b) => (b.onclick = () => { closeModal(); mover(c, b.dataset.col); }));
-    }
-    function abrir(c) {
-      if (c.tipo === 'OC') return verOC(c.id, recargar);
-      if (c.tipo === 'TAR') return editarTarea(c.x);
-      const p = c.x;
-      const md = modal(`<h2>📦 Nota de pedido #${p.id}</h2><p><b>${esc(p.origen)} → ${esc(p.destino)}</b> · pidió ${esc(p.solicitante)} ${hace(p.creado_en)} · <span class="kb-tag">${KB_COL_NOM[colPed(p)]}</span></p>
-        ${p.observacion ? `<p class="kb-obs">“${esc(p.observacion)}”</p>` : ''}
-        <div class="tbl-wrap"><table><thead><tr><th>Producto</th><th class="num">Pedido</th><th class="num">${p.estado === 'COMPLETADO' ? 'Entregado' : 'Disponible en origen'}</th></tr></thead><tbody>
-        ${p.items.map((i) => `<tr><td>${esc(i.nombre)}</td><td class="num">${fmtN(i.cantidad)} ${esc(i.unidad || '')}</td><td class="num ${p.estado !== 'COMPLETADO' && i.disponible_origen < i.cantidad ? 'stock-hint bad' : ''}">${fmtN(p.estado === 'COMPLETADO' ? i.cantidad_entregada : i.disponible_origen)}</td></tr>`).join('')}</tbody></table></div>
-        <div class="form-actions">${p.estado === 'PENDIENTE' && puede('atenderPedido') ? '<button class="btn sec" id="kb-rech">Rechazar</button><span style="flex:1"></span><button class="btn sec" id="kb-mv">Pasar a…</button><button class="btn ok" id="kb-at">Entregar (transferencia)</button>' : '<button class="btn sec" data-close>Cerrar</button>'}</div>`, { wide: true });
-      if ($('#kb-at', md)) {
-        $('#kb-at', md).onclick = () => { closeModal(); atenderPedido(p, recargar); };
-        $('#kb-mv', md).onclick = () => { closeModal(); menuMover(c); };
-        $('#kb-rech', md).onclick = () => { closeModal(); rechazarPedido(p.id, recargar); };
-      }
-    }
-    function editarTarea(t, columna) {
-      const nueva = !t; t = t || { titulo: '', detalle: '', columna: columna || 'PENDIENTE', urgente: false, responsable_id: null, almacen_id: Number(F.alm) || null, vence: '' };
-      const md = modal(`<h2>${nueva ? 'Nueva tarea' : 'Tarea'}</h2>
-        <div class="f"><label>Qué hay que hacer</label><input id="kt-t" maxlength="140" value="${esc(t.titulo)}" placeholder="Ej.: Retirar barriles vacíos del Galpón"></div>
-        <div class="f mt"><label>Detalle <span class="muted">(opcional)</span></label><textarea id="kt-d" rows="3">${esc(t.detalle || '')}</textarea></div>
-        <div class="row mt"><div class="f"><label>Responsable</label><select id="kt-r"><option value="">Sin asignar</option>${(aux ? aux.usuarios : []).map((u) => `<option value="${u.id}" ${u.id === t.responsable_id ? 'selected' : ''}>${esc(u.nombre)}</option>`).join('')}</select></div>
-          <div class="f"><label>Para cuándo</label><input type="date" id="kt-v" value="${esc(t.vence || '')}"></div></div>
-        <div class="row mt"><div class="f"><label>Almacén / lugar</label><select id="kt-a"><option value="">—</option>${(aux ? aux.almacenes : []).map((a) => `<option value="${a.id}" ${a.id === t.almacen_id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></div>
-          <div class="f"><label>Columna</label><select id="kt-c">${KB_COLS.map(([k, n]) => `<option value="${k}" ${k === t.columna ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
-        <label class="check mt"><input type="checkbox" id="kt-u" ${t.urgente ? 'checked' : ''}> Urgente (va arriba de todo)</label>
-        ${nueva ? '' : `<p class="muted gf-chico">Creada por ${esc(t.creado_por || '')} · ${fmtFecha(t.creado_en)}</p>`}
-        <div class="form-actions">${nueva ? '' : '<button class="btn sec" id="kt-x">🗑 Eliminar</button><span style="flex:1"></span>'}<button class="btn sec" data-close>Cancelar</button><button class="btn" id="kt-ok">${nueva ? 'Crear tarea' : 'Guardar'}</button></div>`);
-      setTimeout(() => $('#kt-t', md).focus(), 30);
-      $('#kt-ok', md).onclick = async () => {
-        const body = { titulo: $('#kt-t', md).value.trim(), detalle: $('#kt-d', md).value.trim(), responsable_id: $('#kt-r', md).value || null, vence: $('#kt-v', md).value || null,
-          almacen_id: $('#kt-a', md).value || null, columna: $('#kt-c', md).value, urgente: $('#kt-u', md).checked };
-        if (!body.titulo) { toast('Escribí qué hay que hacer', true); return; }
-        try { await api(nueva ? '/api/kanban/tareas' : `/api/kanban/tareas/${t.id}`, { method: nueva ? 'POST' : 'PUT', body }); closeModal(); toast(nueva ? '📝 Tarea creada' : 'Tarea guardada'); recargar(); }
-        catch (err) { toast(err.message, true); }
-      };
-      $('#kt-t', md).onkeydown = (e) => { if (e.key === 'Enter') $('#kt-ok', md).click(); };
-      if ($('#kt-x', md)) $('#kt-x', md).onclick = async () => { if (!confirm('¿Eliminar la tarea?')) return; try { await api(`/api/kanban/tareas/${t.id}`, { method: 'DELETE' }); closeModal(); recargar(); } catch (err) { toast(err.message, true); } };
-    }
-    async function recargar() { try { await cargarDatos(); } catch (err) { toast(err.message, true); } if ($('#kb-tab')) pintar(); }
-
-    $$('[data-tipo]').forEach((b) => (b.onclick = () => { F.tipo = b.dataset.tipo; $$('[data-tipo]').forEach((x) => x.classList.toggle('on', x === b)); guardarF(); pintar(); }));
-    $('#kb-alm').onchange = (e) => { F.alm = e.target.value; guardarF(); pintar(); };
-    $('#kb-mias').onchange = (e) => { F.mias = e.target.checked; guardarF(); pintar(); };
-    let tq; $('#kb-q').oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { F.q = e.target.value.trim(); pintar(); }, 200); };
-    $('#kb-nt').onclick = () => editarTarea(null);
-    await recargar();
-    // se actualiza solo cada minuto mientras está abierto (si no se está arrastrando ni hay un modal abierto)
-    const iv = setInterval(() => { if (!document.getElementById('kb-tab')) return clearInterval(iv); if (!arrastrando && !document.querySelector('.modal-bg, .modal.open') && document.visibilityState === 'visible') recargar(); }, 60000);
-  };
 
   // ---------- Fotos de comprobantes (las usa Gastos) ----------
   async function prepararFoto(file, { ocr = true } = {}) {
@@ -6314,34 +5728,7 @@
   }
 
   // ---------- Almacenes (ADMIN) ----------
-  VIEWS.almacenes = async (main) => {
-    const [alms, dash, sucs] = await Promise.all([api('/api/almacenes'), api('/api/dashboard'), sucursalesLista()]);
-    const info = new Map((dash.almacenes || []).map((a) => [a.id, a]));
-    main.innerHTML = `<h1>Almacenes</h1><p class="sub">Depósitos donde se guarda mercadería.</p>
-      <div class="toolbar"><div class="spacer"></div><button class="btn" id="al-new">+ Nuevo almacén</button></div>
-      <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Nombre</th><th>Sucursal</th><th class="num">Productos con stock</th><th class="num">Unidades</th><th>Estado</th><th></th></tr></thead><tbody>
-      ${alms.map((a) => `<tr class="${a.activo ? '' : 'inactive'}"><td>${a.id}</td><td><b>${esc(a.nombre)}</b></td><td>${a.sucursal_id ? chipsSuc({ sucursales: [a.sucursal_id] }, sucs) : '<span class="muted">Compartido</span>'}</td><td class="num">${fmtN(info.get(a.id)?.productos)}</td><td class="num">${fmtN(info.get(a.id)?.unidades)}</td>
-        <td>${a.activo ? 'Activo' : 'Inactivo'}</td><td class="num"><button class="btn ghost sm" data-ed="${a.id}">Editar</button></td></tr>`).join('')}
-      </tbody></table></div>`;
-    const editar = (a) => {
-      const m = modal(`<h2>${a ? 'Editar' : 'Nuevo'} almacén</h2><form id="f-al">
-        <div class="f"><label>Nombre</label><input name="nombre" value="${esc(a ? a.nombre : '')}" required maxlength="80"></div>
-        ${sucs.length ? `<div class="f mt"><label>Sucursal</label><select name="sucursal_id"><option value="">Compartido (lo ven todas las sucursales)</option>${sucs.map((s) => `<option value="${s.id}" ${a && a.sucursal_id === s.id ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>
-          <p class="stock-hint" style="margin:4px 0 0">Los usuarios con sucursal asignada solo ven los almacenes de su sucursal y los compartidos.</p></div>` : ''}
-        ${a ? `<label class="check mt"><input type="checkbox" name="activo" ${a.activo ? 'checked' : ''}> Activo</label>` : ''}
-        <div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button><button class="btn">Guardar</button></div></form>`);
-      $('#f-al', m).addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-          await api(a ? '/api/almacenes/' + a.id : '/api/almacenes', { method: a ? 'PUT' : 'POST', body: { nombre: e.target.nombre.value, activo: a ? e.target.activo.checked : true, ...(e.target.sucursal_id ? { sucursal_id: e.target.sucursal_id.value || null } : {}) } });
-          await cargarAlmacenes();
-          closeModal(); toast('Almacén guardado'); router();
-        } catch (err) { toast(err.message, true); }
-      });
-    };
-    $('#al-new').onclick = () => editar(null);
-    $$('[data-ed]').forEach((b) => b.addEventListener('click', () => editar(alms.find((a) => a.id == b.dataset.ed))));
-  };
+  VIEWS.almacenes = async (main) => (await logistica()).vistas.almacenes(main);
 
   // ---------- Sucursales ----------
   const SUC_COL = ['#165f96', '#c0221f', '#2f7d4f', '#8e44ad', '#b7791f', '#0f766e'];
@@ -6743,7 +6130,7 @@
       const p = buscar($('#o-prod', m).value);
       const c = parseFloat($('#o-cant', m).value);
       if (!p) return toast('Elegí un producto de la lista', true);
-      if (!Number.isInteger(c) || c < 1) return toast('Ingresá una cantidad válida', true);
+      if (!(c > 0)) return toast('Ingresá una cantidad válida', true);
       const ex = lineas.find((l) => l.producto_id === p.id);
       if (ex) ex.cantidad += c; else lineas.push({ producto_id: p.id, cantidad: c });
       $('#o-prod', m).value = ''; $('#o-cant', m).value = ''; $('#o-prod', m).focus();

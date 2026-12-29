@@ -1125,7 +1125,6 @@ require('./src/canillas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/reservas')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/ventas_semana')({ route, query, tx, fail, permitir, toInt, str });
 require('./src/gastos')({ route, query, tx, fail, permitir, toInt, str, registrarMovimiento, veAlmacen, sqlProdSuc });
-require('./src/kanban')({ route, query, fail, toInt, str });
 require('./src/presupuestos')({ route, query, tx, fail, permitir, toInt, str, isTrue });
 require('./src/reseteo')({ route, query, tx, fail, verifyPassword });
 const parametros = require('./src/parametros');
