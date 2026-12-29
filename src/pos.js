@@ -77,6 +77,9 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     if (!rows[0]) fail(404, 'Venta inexistente');
     return rows[0];
   }
+  // Sin una caja abierta en el local no se vende: ni abrir mesas o pedidos, ni cargar, ni enviar, ni cobrar
+  async function hayCaja(db, suc) { const { rows } = await db.query("SELECT 1 FROM pos_turnos WHERE sucursal_id = $1 AND estado = 'ABIERTO' LIMIT 1", [suc]); return rows.length > 0; }
+  async function exigirCaja(db, suc) { if (!(await hayCaja(db, suc))) fail(409, 'La caja está cerrada: hay que abrirla para poder vender'); }
   async function ventaCompleta(db, id) {
     const v = await leerVenta(db, id);
     const [{ rows: items }, { rows: pagos }, { rows: cbtes }] = await Promise.all([
@@ -88,7 +91,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       subtotal: n(v.subtotal), descuento: n(v.descuento), descuento_pct: n(v.descuento_pct), envio: n(v.envio), propina: n(v.propina), total: n(v.total),
       items: items.map((i) => ({ ...i, id: Number(i.id), producto_id: i.producto_id && Number(i.producto_id), cantidad: n(i.cantidad), precio: n(i.precio), iva: n(i.iva), cortesia: si(i.cortesia) })),
       pagos: pagos.map((p) => ({ ...p, id: Number(p.id), medio_id: Number(p.medio_id), monto: n(p.monto), vuelto: n(p.vuelto), anulado: si(p.anulado) })),
-      comprobantes: cbtes.map(cbteOut),
+      comprobantes: cbtes.map(cbteOut), caja_abierta: await hayCaja(db, Number(v.sucursal_id)),
     };
   }
   async function mediosActivos(db, suc) {
@@ -545,7 +548,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
         GROUP BY v.id, u.nombre ORDER BY v.abierta_en`, [suc])]);
     const { rows: onl } = await query("SELECT COUNT(*) AS c FROM pos_pedidos_online WHERE sucursal_id = $1 AND estado = 'NUEVO'", [suc]);
     return {
-      v: version.get(suc) || 0, online_nuevos: Number(onl[0].c),
+      v: version.get(suc) || 0, online_nuevos: Number(onl[0].c), caja_abierta: await hayCaja({ query }, suc),
       mesas: mesas.map((m) => ({ ...m, id: Number(m.id), x: n(m.x), y: n(m.y), capacidad: Number(m.capacidad), w: m.w == null ? TAM[m.forma][0] : n(m.w), h: m.h == null ? TAM[m.forma][1] : n(m.h) })),
       plano: plano.map((e) => ({ ...e, id: Number(e.id), x: n(e.x), y: n(e.y), w: n(e.w), h: n(e.h) })),
       salones: (() => { const l = salones.map((x) => ({ nombre: x.nombre, orden: Number(x.orden), alto: Number(x.alto) })); for (const m of mesas) if (!l.some((x) => x.nombre === m.sector)) l.push({ nombre: m.sector, orden: 999, alto: 56 }); return l.sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre)); })(),
@@ -567,6 +570,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
         const { rows: oc } = await db.query("SELECT id FROM pos_ventas WHERE mesa_id = $1 AND estado IN ('ABIERTA','CUENTA')", [mesa.id]);
         if (oc[0]) return { id: Number(oc[0].id), ya_abierta: true };
       }
+      await exigirCaja(db, suc);
       let cli = null;
       if (body.cliente_id) { const { rows } = await db.query('SELECT * FROM pos_clientes WHERE id = $1 AND activo', [toInt(body.cliente_id)]); cli = rows[0] || null; }
       if (tipo === 'DELIVERY' && !(str(body.cliente_nombre, 120) || cli)) fail(400, 'Poné el nombre del cliente del delivery');
@@ -596,7 +600,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const id = toInt(params.id);
     const lista = Array.isArray(body.items) ? body.items : []; if (!lista.length) fail(400, 'Agregá al menos un producto');
     return tx(async (db) => {
-      const v = await leerVenta(db, id, { lock: true }); exigirVentaSuc(user, v); exigirAbierta(v);
+      const v = await leerVenta(db, id, { lock: true }); exigirVentaSuc(user, v); exigirAbierta(v); await exigirCaja(db, v.sucursal_id);
       for (const it of lista) {
         const cantidad = r2(n(it.cantidad) || 1); if (!(cantidad > 0 && cantidad <= 999)) fail(400, 'Cantidad inválida');
         if (it.producto_id) {
@@ -638,6 +642,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       if (body.cantidad !== undefined || body.nota !== undefined) {
         if (it.estado !== 'PENDIENTE') fail(409, 'Ese ítem ya se envió a cocina: para cambiarlo anulalo y cargalo de nuevo');
         const c = body.cantidad !== undefined ? r2(n(body.cantidad)) : n(it.cantidad); if (!(c > 0 && c <= 999)) fail(400, 'Cantidad inválida');
+        if (c > n(it.cantidad)) await exigirCaja(db, v.sucursal_id);
         await db.query('UPDATE pos_venta_items SET cantidad = $2, nota = $3 WHERE id = $1', [it.id, c, body.nota !== undefined ? str(body.nota, 200) : it.nota]);
       }
       await recalcular(db, v.id); bump(v.sucursal_id);
@@ -676,7 +681,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   route('POST', '/api/pos/ventas/:id/enviar', async ({ user, params }) => {
     permitir(user, 'posVender');
     return tx(async (db) => {
-      const v = await leerVenta(db, toInt(params.id), { lock: true }); exigirVentaSuc(user, v); exigirAbierta(v);
+      const v = await leerVenta(db, toInt(params.id), { lock: true }); exigirVentaSuc(user, v); exigirAbierta(v); await exigirCaja(db, v.sucursal_id);
       const r = await enviarPendientes(db, v);
       if (!r.enviados) fail(400, 'No hay nada nuevo para enviar');
       bump(v.sucursal_id);
@@ -1065,6 +1070,13 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       WHERE t.sucursal_id = $1 AND t.estado = 'CERRADO' ORDER BY t.cerrado_en DESC LIMIT 30`, [suc]);
     return { cajas: out, historial: hist.map((h) => ({ ...h, id: Number(h.id), fondo: n(h.fondo), diferencia: h.diferencia == null ? null : n(h.diferencia), total: n(h.total) })) };
   });
+  // ¿Se puede vender? Lo consulta cualquiera que venda, aunque no maneje la caja
+  route('GET', '/api/pos/caja-estado', async ({ user, url }) => {
+    algunoPos(user);
+    const suc = exigirSuc(user, url.searchParams.get('suc'));
+    const { rows } = await query('SELECT id, nombre FROM pos_cajas WHERE sucursal_id = $1 AND activa ORDER BY id', [suc]);
+    return { abierta: await hayCaja({ query }, suc), cajas: rows.map((c) => ({ id: Number(c.id), nombre: c.nombre })) };
+  });
   route('POST', '/api/pos/cajas/:id/abrir', async ({ user, params, body }) => {
     permitir(user, 'posCaja');
     const { rows } = await query('SELECT * FROM pos_cajas WHERE id = $1 AND activa', [toInt(params.id)]); if (!rows[0]) fail(404, 'Caja inexistente');
@@ -1433,6 +1445,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       if (!p) fail(404, 'Pedido inexistente'); if (user) exigirSuc(user, p.sucursal_id);
       if (p.estado !== 'NUEVO') fail(409, p.estado === 'CANCELADO' ? 'El cliente canceló el pedido' : 'El pedido ya fue atendido');
       const suc = Number(p.sucursal_id), uid = user ? user.id : null;
+      await exigirCaja(db, suc);
       const items = typeof p.items === 'string' ? JSON.parse(p.items) : p.items;
       const pagoTxt = `Online · paga ${PAGOS[p.pago] || p.pago}${p.paga_con ? ` (con ${pesos(p.paga_con)})` : ''}`;
       let ventaId = null;

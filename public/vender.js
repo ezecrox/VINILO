@@ -82,6 +82,22 @@
     try { const r = await api(`/api/pos/version?suc=${S.suc}`); if (r.v !== S.ver) { S.ver = r.v; if (S.venta) await recargarVenta(); else if (['mesas', 'mostrador', 'delivery', 'caja'].includes(S.vista)) ir(S.vista); } } catch (_) { /* reintenta */ }
   }, 4000);
 
+  // ---------------- Sin caja abierta no se vende ----------------
+  const avisoCaja = (ok) => (ok ? '' : `<div class="sincaja"><span><b>La caja está cerrada</b><br>No se puede vender hasta que se abra.</span>${puede('posCaja') ? '<button class="b oro" data-abrircaja>Abrir caja</button>' : ''}</div>`);
+  const enlazarAviso = (luego) => $$('[data-abrircaja]').forEach((b) => (b.onclick = async () => { if (await conCaja()) luego(); }));
+  async function conCaja() {
+    let d; try { d = await api(`/api/pos/caja-estado?suc=${S.suc}`); } catch (e) { toast(e.message, true); return false; }
+    if (d.abierta) return true;
+    const abre = puede('posCaja') && d.cajas.length;
+    return new Promise((res) => {
+      const md = modal(`<h3>La caja está cerrada</h3>${abre ? `<p class="muted">Para vender, primero abrila con el efectivo que hay para dar cambio.</p>${d.cajas.length > 1 ? `<div class="campo"><label>Caja</label><select id="cc">${d.cajas.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></div>` : ''}
+        <div class="campo"><label>Fondo de cambio</label><input id="cf" type="number" inputmode="decimal" placeholder="0"></div>` : `<p class="muted">${d.cajas.length ? 'Pedile a un encargado que la abra. Hasta entonces no se puede vender.' : 'Este local no tiene ninguna caja creada: avisale a un administrador.'}</p>`}
+        <div class="botones"><button class="b" id="cno">${abre ? 'Cancelar' : 'Entendido'}</button>${abre ? '<button class="b oro" id="csi">Abrir caja y seguir</button>' : ''}</div>`);
+      $('#cno', md).onclick = () => { cerrar(); res(false); }; const m = $('#modal'); m.onclick = (e) => { if (e.target === m) { cerrar(); res(false); } };
+      if (abre) $('#csi', md).onclick = async () => { const b = $('#csi', md); b.disabled = true; try { await api(`/api/pos/cajas/${d.cajas.length > 1 ? $('#cc', md).value : d.cajas[0].id}/abrir`, { method: 'POST', body: { fondo: Number($('#cf', md).value) || 0 } }); cerrar(); toast('Caja abierta'); res(true); } catch (e) { toast(e.message, true); b.disabled = false; } };
+    });
+  }
+
   // ---------------- Mesas ----------------
   async function pantallaMesas() {
     const main = $('#main'); if (!main.innerHTML) main.innerHTML = '<div class="vacio">Cargando…</div>';
@@ -92,15 +108,17 @@
     const reserva = (m) => res && res.reservas.find((r) => r.mesa_id === m.id && ['PENDIENTE', 'CONFIRMADA'].includes(r.estado));
     const sectores = [...new Set(R.mesas.map((m) => m.sector))];
     const ocup = R.mesas.filter(venta).length;
-    main.innerHTML = `<div class="fila" style="justify-content:space-between"><h2>Mesas <span class="muted" style="font-size:15px">${ocup} de ${R.mesas.length} ocupadas</span></h2></div>
+    main.innerHTML = `${avisoCaja(R.caja_abierta)}<div class="fila" style="justify-content:space-between"><h2>Mesas <span class="muted" style="font-size:15px">${ocup} de ${R.mesas.length} ocupadas</span></h2></div>
       <div class="leyenda"><span><i style="background:var(--panel);border:2px solid var(--linea)"></i>Libre</span><span><i style="background:#2a1d10;border:2px solid var(--oro2)"></i>Ocupada</span><span><i style="background:#3a1611;border:2px solid var(--rojo)"></i>Pidió la cuenta</span><span>🔔 Listo en cocina</span><span><i style="border:2px dashed var(--azul)"></i>Reservada</span></div>
       ${sectores.map((sec) => `<div class="sector"><h3>${esc(sec)}</h3><div class="mesas">${R.mesas.filter((m) => m.sector === sec).map((m) => { const v = venta(m), rv = !v && reserva(m);
         return `<button class="mesa ${v ? (v.estado === 'CUENTA' ? 'cuenta' : 'ocupada') : ''} ${v && v.listos ? 'listo' : ''} ${rv ? 'reservada' : ''}" data-m="${m.id}">
           <b>${esc(m.nombre)}</b>${v ? `<small>${esc(v.mozo || '')} · ${v.comensales || '?'} pers · ${minutos(v.abierta_en)}′</small><span class="tot">${pesos(v.total)}</span>` : rv ? `<small>📅 ${esc(rv.nombre)}<br>${String(rv.hora).slice(0, 5)} · ${rv.personas} pers</small>` : `<small>${m.capacidad} lugares</small>`}</button>`; }).join('')}</div></div>`).join('')}`;
+    enlazarAviso(pantallaMesas);
     $$('[data-m]').forEach((b) => (b.onclick = async () => {
       const m = R.mesas.find((x) => x.id === Number(b.dataset.m)), v = venta(m);
       if (v) return abrirVenta(v.id);
       if (!puede('posVender')) return toast('No tenés permiso para abrir mesas', true);
+      if (!(await conCaja())) return;
       const rv = reserva(m);
       const md = modal(`<h3>Abrir ${esc(m.nombre)}</h3>${rv ? `<p class="muted">Reservada: ${esc(rv.nombre)} · ${String(rv.hora).slice(0, 5)} · ${rv.personas} personas</p>` : ''}<p class="muted">¿Cuántas personas?</p>
         <div class="numeros">${[1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map((k) => `<button data-c="${k}" class="${k === (rv ? rv.personas : 2) ? 'on' : ''}">${k}</button>`).join('')}</div>
@@ -116,10 +134,11 @@
   async function pantallaMostrador() {
     const main = $('#main'); const R = await api(`/api/pos/salon?suc=${S.suc}`); S.ver = R.v; marcaOnline(R.online_nuevos);
     const abiertas = R.ventas.filter((v) => v.tipo === 'MOSTRADOR' && ['ABIERTA', 'CUENTA'].includes(v.estado));
-    main.innerHTML = `<div class="fila" style="justify-content:space-between"><h2>Mostrador</h2><button class="b oro" id="nv">+ Nueva venta</button></div>
+    main.innerHTML = `${avisoCaja(R.caja_abierta)}<div class="fila" style="justify-content:space-between"><h2>Mostrador</h2><button class="b oro" id="nv">+ Nueva venta</button></div>
       ${abiertas.length ? `<div class="tarjetas">${abiertas.map((v) => `<button class="tarj" data-v="${v.id}"><div class="cab"><b>Venta #${v.numero}</b><span class="chip ${v.estado === 'CUENTA' ? 'rojo' : 'oro'}">${v.estado === 'CUENTA' ? 'Para cobrar' : 'Abierta'}</span></div>
         <span class="muted">${esc(v.cliente_nombre || v.mozo || '')} · hace ${minutos(v.abierta_en)}′ · ${v.items} ítems</span><b style="font-size:18px">${pesos(v.total)}</b></button>`).join('')}</div>` : '<div class="vacio">No hay ventas de mostrador abiertas.<br>Tocá «Nueva venta» para empezar.</div>'}`;
-    $('#nv').onclick = async () => { try { const r = await api('/api/pos/ventas', { method: 'POST', body: { sucursal_id: S.suc, tipo: 'MOSTRADOR' } }); abrirVenta(r.id); } catch (e) { toast(e.message, true); } };
+    enlazarAviso(pantallaMostrador);
+    $('#nv').onclick = async () => { if (!(await conCaja())) return; try { const r = await api('/api/pos/ventas', { method: 'POST', body: { sucursal_id: S.suc, tipo: 'MOSTRADOR' } }); abrirVenta(r.id); } catch (e) { toast(e.message, true); } };
     $$('[data-v]').forEach((b) => (b.onclick = () => abrirVenta(Number(b.dataset.v))));
   }
 
@@ -131,7 +150,7 @@
     S.ver = R.v; marcaOnline(R.online_nuevos);
     const dels = R.ventas.filter((v) => v.tipo === 'DELIVERY');
     const nuevos = O.pedidos.filter((p) => p.estado === 'NUEVO');
-    main.innerHTML = `<div class="fila" style="justify-content:space-between"><h2>Delivery y pedidos</h2><button class="b oro" id="nd">+ Nuevo delivery</button></div>
+    main.innerHTML = `${avisoCaja(R.caja_abierta)}<div class="fila" style="justify-content:space-between"><h2>Delivery y pedidos</h2><button class="b oro" id="nd">+ Nuevo delivery</button></div>
       ${nuevos.length ? `<h3 style="margin:6px 0 8px">🔔 Pedidos online nuevos</h3><div class="tarjetas" style="margin-bottom:16px">${nuevos.map((p) => `<div class="tarj nuevo"><div class="cab"><b>${esc(p.nombre)}</b><span class="chip rojo">${p.tipo === 'DELIVERY' ? '🛵 Delivery' : p.tipo === 'MESA' ? `Mesa ${esc(p.mesa || '')}` : '🏃 Retira'}</span></div>
           <span class="muted">${hhmm(p.creado_en)} · ${esc(p.telefono || '')}${p.direccion ? ' · ' + esc(p.direccion) : ''}</span>
           <span>${p.items.map((i) => `${i.cantidad} × ${esc(i.nombre)}`).join('<br>')}</span>${p.nota ? `<span class="muted">📝 ${esc(p.nota)}</span>` : ''}
@@ -140,9 +159,11 @@
       ${dels.length ? `<div class="tarjetas">${dels.map((v) => { const e = DEL_EST[v.delivery_estado] || ['', '']; return `<button class="tarj" data-v="${v.id}"><div class="cab"><b>${esc(v.cliente_nombre || 'Sin nombre')}</b><span class="chip ${e[1]}">${e[0]}</span></div>
         <span class="muted">#${v.numero} · ${hhmm(v.abierta_en)}${v.direccion ? ' · ' + esc(v.direccion) : ''}${v.repartidor ? ' · 🛵 ' + esc(v.repartidor) : ''}</span>
         <span><b>${pesos(v.total)}</b> ${v.estado === 'CERRADA' ? '<span class="chip verde">Cobrado</span>' : ''}</span></button>`; }).join('')}</div>` : (nuevos.length ? '' : '<div class="vacio">No hay deliveries en curso.</div>')}`;
-    $('#nd').onclick = () => nuevoDelivery();
+    enlazarAviso(pantallaDelivery);
+    $('#nd').onclick = async () => { if (await conCaja()) nuevoDelivery(); };
     $$('[data-v]').forEach((b) => (b.onclick = () => abrirVenta(Number(b.dataset.v))));
-    $$('[data-acep]').forEach((b) => (b.onclick = () => {
+    $$('[data-acep]').forEach((b) => (b.onclick = async () => {
+      if (!(await conCaja())) return;
       const md = modal(`<h3>Aceptar pedido</h3><p class="muted">¿En cuánto tiempo está? Se le avisa al cliente.</p><div class="numeros">${[15, 20, 30, 40, 45, 60, 90].map((k) => `<button data-d="${k}" class="${k === 30 ? 'on' : ''}">${k}′</button>`).join('')}</div>
         <div class="botones"><button class="b" data-cerrar>Cancelar</button><button class="b verde" id="ok">Aceptar y mandar a cocina</button></div>`);
       let d = 30; $$('[data-d]', md).forEach((x) => (x.onclick = () => { d = Number(x.dataset.d); $$('[data-d]', md).forEach((y) => y.classList.toggle('on', y === x)); }));
@@ -218,8 +239,9 @@
   }
   // Los toques se mandan en fila para no pisarse
   function enFila(fn) { S.ocupado++; S.cola = S.cola.then(fn).catch((e) => toast(e.message, true)).finally(() => { S.ocupado--; }); return S.cola; }
-  function agregar(p) {
+  async function agregar(p) {
     vibrar();
+    if (S.venta.data.caja_abierta === false) { if (!(await conCaja()) || !S.venta) return; S.venta.data.caja_abierta = true; }
     const v = S.venta.data;
     // se muestra al instante y se confirma con el servidor
     const it = v.items.find((i) => i.producto_id === p.id && i.estado === 'PENDIENTE' && !i.nota && !i.cortesia);
@@ -269,7 +291,8 @@
     const c = it.cantidad + d;
     enFila(async () => { S.venta.data = c <= 0 ? await api(`/api/pos/items/${id}`, { method: 'DELETE' }) : await api(`/api/pos/items/${id}`, { method: 'PUT', body: { cantidad: c } }); pintarOrden(); pintarProds(); });
   }
-  function enviarCocina() {
+  async function enviarCocina() {
+    if (S.venta.data.caja_abierta === false && !(await conCaja())) return;
     return enFila(async () => { const r = await api(`/api/pos/ventas/${S.venta.data.id}/enviar`, { method: 'POST' }); S.venta.data = r.venta; pintarOrden(); pintarProds(); toast(`Enviado a cocina${r.impresiones ? ' · comanda impresa' : ''}`);
       if (S.venta.data.tipo === 'SALON' && window.innerWidth < 900) { S.venta = null; ir('mesas'); } });
   }
@@ -316,6 +339,7 @@
   // ---------------- Cobro (medios, propina, Coins, factura) ----------------
   async function cobrar() {
     await S.cola;
+    if (!(await conCaja())) return;
     const v = S.venta.data; const ms = medios();
     if (!ms.length) return toast('No hay medios de pago habilitados en este local', true);
     const c = cfg();
@@ -425,8 +449,8 @@
         <div class="dos"><div class="campo"><label>Monto</label><input id="mm" type="number" inputmode="decimal"></div><div class="campo"><label>Medio</label><select id="mmd">${ms.map((m) => `<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select></div></div>
         <div class="campo"><label>Motivo</label><input id="mmo" placeholder="Ej.: pago al hielero"></div><div class="botones"><button class="b" data-cerrar>Cancelar</button><button class="b oro" id="mok">Guardar</button></div>`);
       $('#mok', md).onclick = async () => { try { await api(`/api/pos/turnos/${b.dataset.mov}/movimiento`, { method: 'POST', body: { tipo: $('#mt', md).value, monto: Number($('#mm', md).value), medio_id: Number($('#mmd', md).value), motivo: $('#mmo', md).value } }); cerrar(); toast('Movimiento guardado'); pantallaCaja(); } catch (e) { toast(e.message, true); } }; }));
-    $$('[data-cer]').forEach((b) => (b.onclick = async () => { const T = await api(`/api/pos/turnos/${b.dataset.cer}`); const fil = T.resumen.medios.filter((m) => m.tipo !== 'CUENTA_CORRIENTE');
-      const md = modal(`<h3>Cerrar caja</h3><p class="muted">Contá lo que hay y cargalo. Lo que dejes vacío se toma como lo esperado.</p>
+    $$('[data-cer]').forEach((b) => (b.onclick = async () => { const T = await api(`/api/pos/turnos/${b.dataset.cer}`), sal = await api(`/api/pos/salon?suc=${S.suc}`); const nab = R.cajas.filter((c) => c.turno).length > 1 ? 0 : sal.ventas.filter((x) => ['ABIERTA', 'CUENTA'].includes(x.estado)).length; const fil = T.resumen.medios.filter((m) => m.tipo !== 'CUENTA_CORRIENTE');
+      const md = modal(`<h3>Cerrar caja</h3><p class="muted">Contá lo que hay y cargalo. Lo que dejes vacío se toma como lo esperado.</p>${nab ? `<div class="sincaja"><span><b>${nab === 1 ? 'Queda 1 venta sin cobrar' : `Quedan ${nab} ventas sin cobrar`}</b><br>Si cerrás, no se van a poder cobrar hasta que se abra la caja de nuevo.</span></div>` : ''}
         ${fil.map((m) => `<div class="dos"><div class="campo"><label>${esc(m.medio)} · esperado ${pesos2(m.esperado)}</label><input type="number" inputmode="decimal" data-dc="${m.medio_id}" placeholder="${m.esperado}"></div></div>`).join('')}
         <div class="campo"><label>Notas</label><input id="cn"></div><div class="botones"><button class="b" data-cerrar>Cancelar</button><button class="b rojo" id="cok">Cerrar caja</button></div>`);
       $('#cok', md).onclick = async () => { const dec = {}; $$('[data-dc]', md).forEach((x) => { if (x.value !== '') dec[x.dataset.dc] = Number(x.value); });

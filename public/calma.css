@@ -1435,3 +1435,4 @@ body:has(.ps-ed) #cinta-nueva { display: none; }
 .sa.editando .pv-cab > .sa-modo { display: none !important; }
 @media (max-width: 900px) { .ps-ed { height: calc(100vh - 104px); height: calc(100dvh - 104px); } }
 @media (max-width: 700px) { .ps-medios .btn { font-size: 15px; } }
+.cj-no { display: flex; align-items: center; gap: 12px; background: #fbe6d3; color: var(--side); border-radius: 18px; padding: 10px 14px; margin-bottom: 10px; } .sa .cj-no { margin: 0; } .cj-no span { flex: 1; min-width: 0; } .cj-no b { display: block; font: 700 20px/1.1 var(--bc); } .cj-no small { font-size: 14px; } .cj-no .btn { flex: none; min-height: 44px; } #sa-caja:empty { display: none; }

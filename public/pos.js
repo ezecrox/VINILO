@@ -45,6 +45,27 @@
   // Sucursales como botones con su logo, igual que en Productos
   function chipsSuc() { return P.ini.sucursales.length < 2 ? '' : `<div class="pv-sucs sa-sucs" role="group" aria-label="Sucursal">${P.ini.sucursales.map((x) => `<button data-suc="${x.id}" class="${x.id === P.suc ? 'on' : ''}">${/galp/i.test(x.nombre) ? '<img class="pv-lg" src="/logo.png" alt="" width="24" height="24">' : '<img class="pv-lg r" src="/gato.png" alt="" width="24" height="24">'}<span>${esc(x.nombre.replace(/^VINILO\s*/i, ''))}</span></button>`).join('')}</div>`; }
   chipsSuc.enlazar = (cont, alCambiar) => $$('[data-suc]', cont).forEach((x) => (x.onclick = () => { P.suc = Number(x.dataset.suc); localStorage.setItem('pos_suc', P.suc); $$('[data-suc]', cont).forEach((y) => y.classList.toggle('on', y === x)); alCambiar(P.suc); }));
+  // ---- Sin caja abierta no se vende ----
+  const avisoCaja = (abierta) => (abierta ? '' : `<div class="cj-no">${VIC.svg('a_pos', 40)}<span><b>La caja está cerrada</b><small>No se puede vender hasta que se abra.</small></span>${puede('posCaja') ? '<button class="btn" data-abrircaja>Abrir caja</button>' : ''}</div>`);
+  const enlazarAviso = (cont, luego) => { const b = cont && cont.querySelector('[data-abrircaja]'); if (b) b.onclick = async () => { if (await conCaja()) luego(); }; };
+  // Devuelve true si hay caja; si no, ofrece abrirla ahí mismo y sigue
+  async function conCaja() {
+    let d; try { d = await C.api(`/api/pos/caja-estado?suc=${P.suc}`); } catch (e) { C.toast(e.message, true); return false; }
+    if (d.abierta) return true;
+    const local = (P.ini.sucursales.find((x) => x.id === P.suc) || {}).nombre || '', abre = puede('posCaja') && d.cajas.length;
+    return new Promise((res) => {
+      const md = C.modal(`<button type="button" class="pv-cerrar" data-close aria-label="Cerrar">✕</button><div class="pv-fc" style="--c:#fbe0a0"><div class="pv-fi">${VIC.svg('a_pos', 66)}</div><div><h2>La caja está cerrada</h2><small>${esc(local)}</small></div></div>
+        ${abre ? `<p>Para vender, primero abrila con el efectivo que hay para dar cambio.</p>${d.cajas.length > 1 ? `<label>Caja</label><select id="cc-c">${d.cajas.map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>` : ''}
+          <label style="margin-top:10px">Fondo de cambio ($)</label><input id="cc-f" type="number" inputmode="decimal" min="0" step="any" placeholder="0"><div class="form-actions"><button class="btn pv-guardar" id="cc-ok">Abrir caja y seguir</button></div>`
+          : `<p>${d.cajas.length ? 'Pedile a un encargado que la abra. Hasta entonces no se puede vender.' : `Este local no tiene ninguna caja creada.${puede('posConfig') ? ' Creala en Configuración del POS → General y cajas.' : ' Avisale a un administrador.'}`}</p>`}`);
+      const bg = md.parentElement; bg.classList.add('pv-hoja'); let listo = false;
+      const fin = (x) => { if (listo) return; listo = true; res(x); };
+      $$('[data-close]', md).forEach((b) => b.addEventListener('click', () => fin(false))); bg.addEventListener('mousedown', (e) => { if (e.target === bg) fin(false); });
+      if (!abre) return;
+      const ok = $('#cc-ok', md), f = $('#cc-f', md); setTimeout(() => f.focus(), 30); f.onkeydown = (e) => { if (e.key === 'Enter') ok.click(); };
+      ok.onclick = () => conCarga(ok, async () => { const id = d.cajas.length > 1 ? $('#cc-c', md).value : d.cajas[0].id; await C.api(`/api/pos/cajas/${id}/abrir`, { method: 'POST', body: { fondo: Number(f.value) || 0 } }); C.closeModal(); C.toast('Caja abierta'); fin(true); });
+    });
+  }
   // Refresco en vivo: consulta la versión de la sucursal cada 2 s y redibuja cuando cambia (y cada 30 s por los relojes)
   function vivo(raiz, fn, { cada = 2000 } = {}) {
     let v = null, ult = Date.now(), ocupado = false;
@@ -87,6 +108,7 @@
         ${puede('posConfig') ? '<details class="pm-mas"><summary class="pv-redondo" aria-label="Más opciones">⋯</summary><div><button id="ps-edit">Editar el plano</button></div></details>' : ''}
         <details class="pm-mas"><summary class="btn pv-new">+ Pedido</summary><div><button id="ps-mos">Mostrador</button><button id="ps-del">Delivery</button></div></details></div>
       ${chipsSuc()}
+      <div id="sa-caja"></div>
       <div class="sa-est" id="sa-est" role="group" aria-label="Filtrar por estado"></div>
       <div class="ps-pal" id="ps-pal" hidden></div>
       <div id="ps-otras"></div>
@@ -161,6 +183,7 @@
       $$('#sa-modo button').forEach((x) => x.classList.toggle('on', x.dataset.modo === modo));
       if (!editar) pintarTablero(); else $('#sa-est').innerHTML = '';
       if (!verPlano) { $('#sa-lado').innerHTML = ''; pintarListas(false); } else { $('#sa-mesas').innerHTML = ''; if (lado) pintarListas(true); else $('#sa-lado').innerHTML = ''; }
+      $('#sa-caja').innerHTML = editar ? '' : avisoCaja(datos.caja_abierta); enlazarAviso($('#sa-caja'), cargar);
       const pal = $('#ps-pal'); pal.hidden = !editar;
       if (editar) {
         pal.innerHTML = `<div class="sa-ed"><b>Editando el plano</b><button class="btn" id="sa-fin">Terminar</button></div><div class="pp-g"><small>Mesas</small><button data-m="CUAD"><i class="ic-cuad"></i>Cuadrada</button><button data-m="RED"><i class="ic-red"></i>Redonda</button><button data-m="RECT"><i class="ic-rect"></i>Rectangular</button><button data-barra="1"><i class="ic-barra"></i>Barra con banquetas</button></div>
@@ -300,6 +323,7 @@
     async function abrirMesa(m, v) {
       if (v) return irA('salon', `v=${v.id}`);
       if (!puede('posVender')) return C.toast('No tenés permiso para abrir mesas', true);
+      if (!(await conCaja())) return;
       if (m.forma === 'BANQ') return conCarga(null, async () => { const r = await C.api('/api/pos/ventas', { method: 'POST', body: { sucursal_id: P.suc, tipo: 'SALON', mesa_id: m.id, comensales: 1 } }); irA('salon', `v=${r.id}`); });
       const md = C.modal(`<button type="button" class="pv-cerrar" data-close aria-label="Cerrar">✕</button><div class="pv-fc" style="--c:#fbe0a0"><div class="pv-fi">${VIC.svg('mesa', 66)}</div><div><h2>Mesa ${esc(m.nombre)}</h2><small>${esc(m.sector)} · ${m.capacidad} lugares</small></div></div>
         <h3 class="pv-h">¿Cuántas personas?</h3><div class="sa-num">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<button data-n="${k}" class="${k === m.capacidad ? 'on' : ''}">${k}</button>`).join('')}</div>
@@ -314,6 +338,7 @@
   }
   async function nuevaMostrador(volver) {
     if (!puede('posVender')) return C.toast('No tenés permiso para vender', true);
+    if (!(await conCaja())) return;
     const r = await C.api('/api/pos/ventas', { method: 'POST', body: { sucursal_id: P.suc, tipo: 'MOSTRADOR' } }).catch((e) => C.toast(e.message, true));
     if (r) irA(volver === 'salon' ? 'mostrador' : volver, `v=${r.id}`);
   }
@@ -329,7 +354,7 @@
     let catSel = localStorage.getItem('pos_cat') || '', busca = '', tab = 'carta';
     let cola = Promise.resolve();
     main.innerHTML = `<div class="ps-ed">
-      <div class="ps-ed-top"><button class="btn ghost" id="ed-volver">← ${volver === 'salon' ? 'Salón' : volver === 'delivery' ? 'Delivery' : volver === 'ventas' ? 'Ventas' : 'Mostrador'}</button><div id="ed-tit" class="ps-ed-tit"></div></div>
+      <div class="ps-ed-top"><button class="btn ghost" id="ed-volver">← ${volver === 'salon' ? 'Salón' : volver === 'delivery' ? 'Delivery' : volver === 'ventas' ? 'Ventas' : 'Mostrador'}</button><div id="ed-tit" class="ps-ed-tit"></div></div><div id="ed-caja"></div>
       <div class="ps-ed-tabs"><button data-t="carta" class="on">Carta</button><button data-t="pedido">Pedido <b id="ed-n"></b></button></div>
       <div class="ps-ed-body">
         <section class="ps-carta"><div class="ps-busca"><input id="ed-q" placeholder="Buscar producto…" autocomplete="off"><select id="ed-carta" class="ps-carta-sel" hidden aria-label="Carta"></select></div><div class="ps-cats" id="ed-cats"></div><div class="ps-cats ps-subcats" id="ed-subs" hidden></div><div class="ps-prods" id="ed-prods"></div></section>
@@ -389,13 +414,16 @@
       const n = new Map(); if (abierta()) v.items.filter((i) => i.estado === 'PENDIENTE').forEach((i) => n.set(i.producto_id, (n.get(i.producto_id) || 0) + Number(i.cantidad)));
       $$('#ed-prods [data-ids]').forEach((x) => { const t = x.dataset.ids.split(',').reduce((a, k) => a + (n.get(Number(k)) || 0), 0); let u = x.querySelector(':scope > u'); if (!t) { if (u) u.remove(); } else { if (!u) { u = document.createElement('u'); x.appendChild(u); } u.textContent = cant(t); } x.classList.toggle('tiene', !!t); });
     }
-    function agregar(pid, nota = null, cantidad = 1) {
+    const trasCaja = async () => { v = await C.api(`/api/pos/ventas/${id}`); pintarPedido(); };
+    async function agregar(pid, nota = null, cantidad = 1) {
       if (!abierta()) return C.toast('La venta ya está cerrada', true);
+      if (!v.caja_abierta) { if (!(await conCaja())) return; v.caja_abierta = true; }
       const el = $(`[data-p="${pid}"]`); if (el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
       cola = cola.then(async () => { try { v = await C.api(`/api/pos/ventas/${id}/items`, { method: 'POST', body: { items: [{ producto_id: pid, cantidad, nota, carta_id: cat.carta ? cat.carta.id : null }] } }); pintarPedido(); } catch (e) { C.toast(e.message, true); } });
     }
     async function agregarConNota(pid) { const nota = await pedir('Nota para cocina', { label: 'Ej.: sin cebolla, bien cocida, para compartir', requerido: false }); if (nota !== null) agregar(pid, nota || null); }
     function pintarPedido() {
+      $('#ed-caja').innerHTML = abierta() ? avisoCaja(v.caja_abierta) : ''; enlazarAviso($('#ed-caja'), trasCaja);
       const lineas = v.items.filter((i) => i.estado !== 'ANULADO' || i.enviado_en);
       const pend = v.items.filter((i) => i.estado === 'PENDIENTE');
       $('#ed-n').textContent = v.items.filter((i) => i.estado !== 'ANULADO').reduce((a, i) => a + i.cantidad, 0) || '';
@@ -432,10 +460,10 @@
       }
       $('#ed-acc').innerHTML = acc.join('');
       const on = (sel, fn) => { const b = $(sel); if (b) b.onclick = () => fn(b); };
-      on('#ed-env', (b) => conCarga(b, async () => { await cola; const r = await C.api(`/api/pos/ventas/${id}/enviar`, { method: 'POST' }); v = r.venta; pintarPedido(); C.toast(`Comanda ${r.comanda} enviada${r.impresiones ? ` · ${r.impresiones} impresión(es)` : ''}`); if (volver === 'salon' && window.innerWidth < 900) irA('salon'); }));
+      on('#ed-env', (b) => conCarga(b, async () => { await cola; if (!v.caja_abierta && !(await conCaja())) { pintarPedido(); return; } const r = await C.api(`/api/pos/ventas/${id}/enviar`, { method: 'POST' }); v = r.venta; pintarPedido(); C.toast(`Comanda ${r.comanda} enviada${r.impresiones ? ` · ${r.impresiones} impresión(es)` : ''}`); if (volver === 'salon' && window.innerWidth < 900) irA('salon'); }));
       on('#ed-ent', (b) => conCarga(b, async () => { await C.api(`/api/pos/ventas/${id}/entregados`, { method: 'POST' }); v = await C.api(`/api/pos/ventas/${id}`); pintarPedido(); }));
       on('#ed-pre', (b) => conCarga(b, async () => { await cola; const r = await C.api(`/api/pos/ventas/${id}/cuenta`, { method: 'POST', body: { imprimir: tieneImpresoraCaja() } }); v = r.venta; pintarPedido(); if (!r.impreso) imprimirTicket(v, { precuenta: true }); else C.toast('Precuenta enviada a la impresora de caja'); }));
-      on('#ed-cob', async () => { await cola; cobrar(v, async (nv) => { v = nv; pintarPedido(); }); });
+      on('#ed-cob', async () => { await cola; if (!(await conCaja())) return; cobrar(v, async (nv) => { v = nv; pintarPedido(); }); });
       on('#ed-mas', () => menuMas());
       on('#ed-tk', () => imprimirTicket(v));
       on('#ed-dnext', (b) => conCarga(b, async () => { v = await C.api(`/api/pos/ventas/${id}`, { method: 'PUT', body: { delivery_estado: 'ENTREGADO' } }); pintarPedido(); }));
@@ -700,11 +728,11 @@
     await inicio();
     const vid = Number(param('v'));
     if (vid) return editorVenta(main, vid, 'mostrador');
-    main.innerHTML = `<div class="ps-head"><h1>Mostrador</h1>${selSuc(() => cargar())}<span class="spacer"></span><button class="btn" id="mo-nueva">+ Nueva venta</button></div><div id="mo-l"></div>`;
+    main.innerHTML = `<div class="ps-head"><h1>Mostrador</h1>${selSuc(() => cargar())}<span class="spacer"></span><button class="btn" id="mo-nueva">+ Nueva venta</button></div><div id="mo-caja"></div><div id="mo-l"></div>`;
     $('#mo-nueva').onclick = () => nuevaMostrador('mostrador');
     async function cargar() {
       const d = await C.api(`/api/pos/salon?suc=${P.suc}`);
-      const l = d.ventas.filter((v) => v.tipo === 'MOSTRADOR');
+      const l = d.ventas.filter((v) => v.tipo === 'MOSTRADOR'); $('#mo-caja').innerHTML = avisoCaja(d.caja_abierta); enlazarAviso($('#mo-caja'), cargar);
       $('#mo-l').innerHTML = l.length ? `<div class="ps-cards">${l.map((v) => `<button class="ps-vcard" data-v="${v.id}"><b>#${v.numero}</b><span>${esc(v.cliente_nombre || '')}</span><strong>${pesos(v.total)}</strong><small>${v.items} ítems · ${durTxt(minutos(v.abierta_en))}${v.listos ? ' · 🔔 listo' : ''}${v.pendientes ? ' · ⏳ sin enviar' : ''}</small></button>`).join('')}</div>`
         : '<div class="card muted">No hay ventas de mostrador abiertas. Tocá <b>+ Nueva venta</b> para empezar.</div>';
       $$('#mo-l [data-v]').forEach((b) => (b.onclick = () => irA('mostrador', `v=${b.dataset.v}`)));
@@ -719,11 +747,11 @@
     await inicio();
     const vid = Number(param('v'));
     if (vid) return editorVenta(main, vid, 'delivery');
-    main.innerHTML = `<div class="ps-head"><h1>Delivery</h1>${selSuc(() => cargar())}<span class="spacer"></span><button class="btn" id="de-nuevo">+ Nuevo pedido</button></div><div class="ps-kanban" id="de-k"></div>`;
+    main.innerHTML = `<div class="ps-head"><h1>Delivery</h1>${selSuc(() => cargar())}<span class="spacer"></span><button class="btn" id="de-nuevo">+ Nuevo pedido</button></div><div id="de-caja"></div><div class="ps-kanban" id="de-k"></div>`;
     $('#de-nuevo').onclick = () => nuevoDelivery('delivery');
     async function cargar() {
       const d = await C.api(`/api/pos/salon?suc=${P.suc}`);
-      const l = d.ventas.filter((v) => v.tipo === 'DELIVERY');
+      const l = d.ventas.filter((v) => v.tipo === 'DELIVERY'); $('#de-caja').innerHTML = avisoCaja(d.caja_abierta); enlazarAviso($('#de-caja'), cargar);
       const col = (k) => l.filter((v) => (v.delivery_estado || 'PENDIENTE') === k);
       const sig = { PENDIENTE: null, PREPARANDO: 'EN_CAMINO', EN_CAMINO: 'ENTREGADO' };
       $('#de-k').innerHTML = ['PENDIENTE', 'PREPARANDO', 'EN_CAMINO'].map((k) => `<div class="ps-col"><h3>${DEL_LBL[k]} <span>${col(k).length}</span></h3>${col(k).map((v) => `
@@ -743,8 +771,9 @@
     }
     await cargar(); vivo(main.firstElementChild, cargar);
   }
-  function nuevoDelivery(volver) {
+  async function nuevoDelivery(volver) {
     if (!puede('posVender')) return C.toast('No tenés permiso para vender', true);
+    if (!(await conCaja())) return;
     const md = C.modal(`<h2>Nuevo delivery</h2>
       <div class="row"><div class="f"><label>Teléfono</label><input id="nd-t" inputmode="tel" placeholder="Buscá clientes por teléfono"></div><div class="f"><label>Nombre</label><input id="nd-n"></div></div>
       <div id="nd-sug" class="ps-cli-l"></div>
@@ -818,7 +847,7 @@
     async function cargar() {
       const d = await C.api(`/api/pos/caja?suc=${P.suc}`);
       $('#cj-c').innerHTML = d.cajas.length ? d.cajas.map((c) => {
-        if (!c.turno) return `<div class="card ps-caja"><div class="pc-top"><h2>${esc(c.nombre)}</h2><span class="badge">Cerrada</span></div><p class="muted">Abrila con el fondo de cambio para empezar a cobrar.</p><button class="btn" data-abrir="${c.id}">Abrir caja</button></div>`;
+        if (!c.turno) return `<div class="card ps-caja"><div class="pc-top"><h2>${esc(c.nombre)}</h2><span class="badge">Cerrada</span></div><p class="muted">Abrila con el fondo de cambio para empezar a vender.</p><button class="btn" data-abrir="${c.id}">Abrir caja</button></div>`;
         const t = c.turno, r = t.resumen;
         return `<div class="card ps-caja abierta"><div class="pc-top"><h2>${esc(c.nombre)}</h2><span class="badge ps-b-ok">Abierta</span><span class="muted">desde ${C.fmtFecha(t.abierto_en)} · ${esc(t.abierto_por_nombre)}</span></div>
           <div class="ps-kpis"><div><small>Ventas</small><b>${r.ventas}</b></div><div><small>Vendido</small><b>${pesos(r.total_ventas)}</b></div><div><small>Propinas</small><b>${pesos(r.propinas)}</b></div><div><small>Comensales</small><b>${r.comensales}</b></div></div>
@@ -842,9 +871,11 @@
       $('#mc-ok', md).onclick = () => conCarga($('#mc-ok', md), async () => { await C.api(`/api/pos/turnos/${tid}/movimiento`, { method: 'POST', body: { tipo, medio_id: $('#mc-m', md).value, monto: $('#mc-v', md).value, motivo: $('#mc-mo', md).value } }); C.closeModal(); cargar(); });
     }
     async function cerrarTurno(tid) {
-      const t = await C.api(`/api/pos/turnos/${tid}`);
+      const [t, sal, cjs] = await Promise.all([C.api(`/api/pos/turnos/${tid}`), C.api(`/api/pos/salon?suc=${P.suc}`), C.api(`/api/pos/caja?suc=${P.suc}`)]);
+      const sinCobrar = cjs.cajas.filter((c) => c.turno).length > 1 ? 0 : sal.ventas.filter((x) => ['ABIERTA', 'CUENTA'].includes(x.estado)).length;
       const filas = t.resumen.medios.filter((m) => m.tipo !== 'CUENTA_CORRIENTE');
       const md = C.modal(`<h2>Cerrar ${esc(t.caja)} · arqueo</h2><p class="muted">Contá lo que hay en la caja y anotalo. Los medios electrónicos vienen completos con lo registrado: corregilos si el cierre del posnet o de Mercado Pago da distinto.</p>
+        ${sinCobrar ? `<div class="cj-no">${VIC.svg('receta', 40)}<span><b>${sinCobrar === 1 ? 'Queda 1 venta sin cobrar' : `Quedan ${sinCobrar} ventas sin cobrar`}</b><small>Si cerrás la caja, no se van a poder cobrar hasta que se abra de nuevo.</small></span></div>` : ''}
         <div class="tbl-wrap"><table><thead><tr><th>Medio</th><th class="num">Según sistema</th><th class="num">Contado</th><th class="num">Diferencia</th></tr></thead><tbody>${filas.map((m) => `<tr><td>${esc(m.medio)}</td><td class="num">${pesos2(m.esperado)}</td><td class="num"><input class="ps-arq" data-m="${m.medio_id}" data-e="${m.esperado}" type="number" inputmode="decimal" value="${m.tipo === 'EFECTIVO' ? '' : m.esperado}" placeholder="${m.esperado}"></td><td class="num" data-d="${m.medio_id}"></td></tr>`).join('')}</tbody>
         <tfoot><tr><td colspan="3"><b>Diferencia total</b></td><td class="num" id="ct-dt"></td></tr></tfoot></table></div>
         <label style="margin-top:10px">Notas del cierre</label><input id="ct-n">
@@ -910,6 +941,7 @@
           <td>${p.venta_id ? `<button class="btn ghost sm" data-venta="${p.venta_id}" data-t="${p.tipo}">Abrir</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no hubo pedidos hoy.</p>'}`;
       $$('[data-acep]').forEach((b) => (b.onclick = () => conCarga(b, async () => {
         const id = b.dataset.acep, dem = $(`[data-dem="${id}"]`), env = $(`[data-env="${id}"]`);
+        if (!(await conCaja())) return;
         const r = await C.api(`/api/pos/online/${id}/aceptar`, { method: 'POST', body: { demora: dem ? dem.value : null, enviar: env ? env.checked : true } });
         C.toast(`Pedido aceptado · venta creada${env && env.checked ? ' y enviada a cocina' : ''}`); await cargar();
         if (r.venta_id && env && !env.checked) irA(d.pedidos.find((p) => String(p.id) === id).tipo === 'DELIVERY' ? 'delivery' : d.pedidos.find((p) => String(p.id) === id).tipo === 'MESA' ? 'salon' : 'mostrador', `v=${r.venta_id}`);

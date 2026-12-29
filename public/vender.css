@@ -69,8 +69,8 @@ h2 { margin: 4px 0 12px; font-size: 20px; }
 .chip.oro { background: var(--oro); color: #1a1310; } .chip.rojo { background: var(--rojo); color: #fff; } .chip.verde { background: var(--verde); color: #fff; } .chip.azul { background: var(--azul); color: #0b1a2c; }
 
 /* Venta (comanda) */
-.venta { display: grid; grid-template-columns: 1fr; gap: 12px; }
-@media (min-width: 900px) { .venta { grid-template-columns: 1fr 380px; align-items: start; } .orden { position: sticky; top: 76px; } }
+.venta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 900px) { .venta { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } .orden { position: sticky; top: 76px; } }
 .venta-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
 .venta-cab h2 { margin: 0; }
 .buscar { position: sticky; top: 61px; z-index: 5; background: var(--fondo); padding: 6px 0 8px; }
@@ -133,3 +133,5 @@ h2 { margin: 4px 0 12px; font-size: 20px; }
 .res .h { font-size: 20px; font-weight: 800; min-width: 58px; } .res .d { flex: 1; min-width: 0; } .res .d small { display: block; color: var(--gris); }
 .res.LLEGO { opacity: .55; } .res.CANCELADA, .res.NO_VINO { opacity: .4; }
 [hidden] { display: none !important; }
+
+.sincaja { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 2px solid #e0a03a; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; line-height: 1.35; }
