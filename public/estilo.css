@@ -128,3 +128,13 @@ body:has(.ps-kds) #cinta-nueva { display: none; } .gs-locales .v-loc { min-heigh
 @media (max-width: 480px) { .cn-r { grid-template-columns: 1fr 1fr; } .ct-list .ct-row { gap: 8px; padding: 10px; } .cn-i .vic { width: 34px; height: 34px; } .ct-qty { grid-template-columns: 40px 62px 40px; } .ct-qty input { width: 62px; } }
 #cn-ok { position: sticky; bottom: 0; z-index: 2; } body:has(.ct-pie) #cinta-nueva { display: none !important; } .cn-g { align-items: start; }
 .pv-sucs:not(.lgt-alms) { flex-wrap: wrap; } .pv-sucs button { min-width: 0; }
+/* ---------- Vender en el celular: pantalla completa ---------- */
+.vd-volver { display: none; }
+@media (max-width: 860px), (max-height: 500px) and (pointer: coarse) {
+  body.vendiendo .hd, body.vendiendo #cinta-nueva, body.vendiendo #vn-fab, body.vendiendo .xmas-nieve, body.vendiendo .xmas-luces { display: none !important; }
+  body.vendiendo #main { padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); min-height: 100vh; min-height: 100dvh; }
+  body.vendiendo .vd-volver { display: grid !important; flex: none; text-decoration: none; }
+  body.vendiendo .vd-volver { order: -1; }
+  body.vendiendo .ps-head > .vic, body.vendiendo .ps-head > h1 .vic, body.vendiendo .ps-head .v-tit > .vic { display: none; } body.vendiendo .ps-head h1 { font-size: 27px; } body.vendiendo .ps-head .btn { padding-left: 16px; padding-right: 16px; }
+  body.vendiendo .ps-ed { height: calc(100vh - 28px); height: calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+}

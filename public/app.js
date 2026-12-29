@@ -879,6 +879,7 @@
         : `<a href="#/inicio">Inicio</a><span>›</span>${multi ? `<a href="#/inicio?a=${ar.id}">${esc(ar.lbl)}</a><span>›</span>` : ''}<b>${icono(view)}${esc(nav ? nav.lbl : '')}</b>`;
     }
     document.body.classList.toggle('en-inicio', view === 'inicio' && !/[?&]a=/.test(location.hash));
+    pantallaVenta(VENDER.has(view));
     window.scrollTo(0, 0);
     const main = $('#main');
     main.innerHTML = '<p class="muted">Cargando…</p>';
@@ -888,6 +889,36 @@
     actualizarPill();
   }
   window.addEventListener('hashchange', router);
+
+  // ---------- Vender en el celular: la pantalla entera es para la venta ----------
+  // Sin encabezado ni adornos (estilo.css, body.vendiendo). Donde el navegador lo permite (Android), también se van sus barras;
+  // en iPhone eso pasa solo cuando la app se abre desde el ícono de la pantalla de inicio.
+  const VENDER = new Set(['salon', 'mostrador', 'online', 'delivery']);
+  const esCelu = () => window.matchMedia('(max-width: 860px), (max-height: 500px) and (pointer: coarse)').matches;
+  const FLECHA = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"></path></svg>';
+  let pcMia = false, pcNo = false, pcObs = null; // pcMia: la abrimos nosotros · pcNo: la persona salió a mano, no insistir
+  function volverVenta() {
+    const cab = $('#main .pv-cab, #main .ps-head');
+    if (!document.body.classList.contains('vendiendo') || !cab || $('.vd-volver', cab)) return;
+    const a = document.createElement('a'); a.className = 'pv-volver vd-volver'; a.href = '#/inicio?a=pos'; a.setAttribute('aria-label', 'Volver al POS'); a.innerHTML = FLECHA; cab.prepend(a);
+  }
+  function pantallaVenta(si) {
+    const antes = document.body.classList.contains('vendiendo');
+    document.body.classList.toggle('vendiendo', si);
+    if (si && !pcObs) { pcObs = new MutationObserver(volverVenta); pcObs.observe($('#main'), { childList: true }); }
+    if (!si && pcObs) { pcObs.disconnect(); pcObs = null; }
+    if (!si && antes) { pcNo = false; if (pcMia && document.fullscreenElement === document.documentElement) document.exitFullscreen().catch(() => {}); pcMia = false; }
+  }
+  function pedirPantalla() {
+    const d = document.documentElement;
+    if (pcNo || document.fullscreenElement || !d.requestFullscreen || !esCelu() || esInstalada()) return;
+    Promise.resolve(d.requestFullscreen({ navigationUI: 'hide' })).then(() => { pcMia = true; if (!document.body.classList.contains('vendiendo') && !VENDER.has((location.hash.replace(/^#\/?/, '')).split('?')[0])) document.exitFullscreen().catch(() => {}); }).catch(() => {});
+  }
+  document.addEventListener('click', (e) => { // el navegador solo la permite como respuesta a un toque
+    const a = e.target.closest && e.target.closest('a[href]'), va = a && (a.getAttribute('href').match(/^#\/([\w-]+)/) || [])[1];
+    if (va ? VENDER.has(va) : !a && document.body.classList.contains('vendiendo')) pedirPantalla();
+  }, true);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && pcMia) { pcMia = false; if (document.body.classList.contains('vendiendo')) pcNo = true; } });
 
   // ---------- Notificaciones push (este dispositivo) ----------
   const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
