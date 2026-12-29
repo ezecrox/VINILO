@@ -29,10 +29,18 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
     if (!nombre) fail(400, 'El nombre del proveedor es obligatorio');
     return [nombre, str(body.cuit, 20), str(body.email, 150), str(body.telefono, 50), str(body.contacto, 120), str(body.direccion, 200), str(body.comentario, 1000)];
   }
+  // RED BOX y REDBOX son el mismo: se compara sin espacios, acentos, signos ni SRL / SA
+  const clave = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\bS\.?\s?(R\.?\s?L|A\.?\s?S|A)\b\.?/g, '').replace(/[^A-Z0-9]/g, '');
+  async function sinRepetir(nombre, id = 0) {
+    const k = clave(nombre); if (!k) return;
+    const ya = (await query('SELECT id, nombre, activo FROM proveedores WHERE id <> $1', [id])).rows.find((x) => clave(x.nombre) === k);
+    if (ya) fail(409, `Ya existe ${ya.nombre}${isTrue(ya.activo) ? '' : ' (está inactivo: activalo desde Ver inactivos)'}`);
+  }
   const dup = (e) => { if (e.code === '23505' || /duplicate|unique/i.test(e.message)) fail(409, 'Ya existe un proveedor con ese nombre'); throw e; };
 
   route('POST', '/api/proveedores', async ({ user, body }) => {
     permitir(user, 'proveedores');
+    await sinRepetir(body.nombre);
     try {
       const { rows } = await query('INSERT INTO proveedores (nombre, cuit, email, telefono, contacto, direccion, comentario) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', datosProveedor(body));
       return { id: Number(rows[0].id) };
@@ -41,6 +49,7 @@ module.exports = function registrarCompras({ route, query, tx, fail, permitir, r
 
   route('PUT', '/api/proveedores/:id', async ({ user, body, params }) => {
     permitir(user, 'proveedores');
+    await sinRepetir(body.nombre, toInt(params.id));
     try {
       await query('UPDATE proveedores SET nombre=$2, cuit=$3, email=$4, telefono=$5, contacto=$6, direccion=$7, comentario=$8, activo=$9 WHERE id=$1',
         [toInt(params.id), ...datosProveedor(body), body.activo === undefined ? true : !!body.activo]);

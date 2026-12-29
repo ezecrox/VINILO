@@ -2104,6 +2104,10 @@ CREATE OR REPLACE FUNCTION productos_mayuscula() RETURNS trigger LANGUAGE plpgsq
   NEW.nombre := upper(NEW.nombre); NEW.categoria := upper(NEW.categoria); NEW.descripcion := upper(NEW.descripcion); NEW.nota_alerta := upper(NEW.nota_alerta);
   NEW.variante_grupo := upper(NEW.variante_grupo); NEW.variante := upper(NEW.variante);
   RETURN NEW; END $$;
+-- Proveedores: nombre siempre en mayúscula y sin espacios de más
+CREATE OR REPLACE FUNCTION proveedores_mayuscula() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.nombre := upper(btrim(regexp_replace(NEW.nombre, '\s+', ' ', 'g'))); RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS trg_proveedores_mayuscula ON proveedores;
+CREATE TRIGGER trg_proveedores_mayuscula BEFORE INSERT OR UPDATE ON proveedores FOR EACH ROW EXECUTE FUNCTION proveedores_mayuscula();
 CREATE OR REPLACE FUNCTION categorias_mayuscula() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.nombre := upper(NEW.nombre); RETURN NEW; END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'tr_productos_mayuscula') THEN
