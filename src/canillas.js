@@ -78,6 +78,10 @@ async function crearTamano(db, c, tamano, ml) {
   const id = Number(rows[0].id);
   await db.query('INSERT INTO producto_sucursales (producto_id, sucursal_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, c.sucursal_id]);
   await db.query('INSERT INTO canilla_productos (producto_id, canilla_id, ml, propio, tamano) VALUES ($1,$2,$3,TRUE,$4)', [id, c.id, ml, tamano]);
+  // Si una carta ya muestra canillas de este local, el tamaño (o la canilla) nueva se suma sola, al lado de sus hermanos
+  await db.query(`INSERT INTO pos_carta_items (carta_id, producto_id, seccion, orden)
+    SELECT DISTINCT ON (i.carta_id) i.carta_id, $1::int, i.seccion, i.orden FROM pos_carta_items i JOIN canilla_productos cp ON cp.producto_id = i.producto_id AND cp.propio JOIN canillas ca ON ca.id = cp.canilla_id AND ca.sucursal_id = $3
+    ORDER BY i.carta_id, (cp.canilla_id = $2) DESC, i.orden DESC ON CONFLICT DO NOTHING`, [id, c.id, c.sucursal_id]);
   return id;
 }
 const SQL_BARRIL = `SELECT b.*, c.numero AS canilla_numero, p.nombre AS proveedor FROM barriles b
