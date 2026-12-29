@@ -744,10 +744,11 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       bump(v.sucursal_id); return ventaCompleta(db, v.id);
     });
   });
-  route('POST', '/api/pos/ventas/:id/entregados', async ({ user, params }) => {
+  route('POST', '/api/pos/ventas/:id/entregados', async ({ user, params, body }) => {
     permitir(user, 'posVender');
     const v = await leerVenta({ query }, toInt(params.id)); exigirVentaSuc(user, v);
-    await query("UPDATE pos_venta_items SET estado = 'ENTREGADO' WHERE venta_id = $1 AND estado = 'LISTO'", [v.id]);
+    const ids = body && Array.isArray(body.ids) ? body.ids.map(toInt).filter(Number.isInteger) : null; // sin ids: todo lo que esté listo
+    await query(`UPDATE pos_venta_items SET estado = 'ENTREGADO' WHERE venta_id = $1 AND estado = 'LISTO' ${ids ? 'AND id = ANY($2::int[])' : ''}`, ids ? [v.id, `{${ids.join(',')}}`] : [v.id]);
     bump(v.sucursal_id); return { ok: true };
   });
 
@@ -1029,9 +1030,36 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const lista = (Array.isArray(ids) ? ids : []).map(toInt).filter(Number.isInteger); if (!lista.length) fail(400, 'Nada para marcar');
     const desde = estado === 'LISTO' ? 'ENVIADO' : 'LISTO';
     const { rows } = await query(`UPDATE pos_venta_items i SET estado = $2, listo_en = ${estado === 'LISTO' ? 'now()' : 'NULL'} FROM pos_ventas v
-      WHERE i.id = ANY($1::int[]) AND i.estado = $3 AND v.id = i.venta_id ${user.sucursales ? `AND v.sucursal_id = ANY('{${user.sucursales.join(',')}}'::int[])` : ''} RETURNING v.sucursal_id, v.id, v.tipo, v.delivery_estado`, [`{${lista.join(',')}}`, estado, desde]);
+      WHERE i.id = ANY($1::int[]) AND i.estado = $3 AND v.id = i.venta_id ${user.sucursales ? `AND v.sucursal_id = ANY('{${user.sucursales.join(',')}}'::int[])` : ''} RETURNING v.sucursal_id, v.id, i.comanda`, [`{${lista.join(',')}}`, estado, desde]);
     for (const s of new Set(rows.map((r) => Number(r.sucursal_id)))) bump(s);
+    if (estado === 'LISTO' && rows.length) avisarListos(rows).catch((e) => console.error('Aviso de pedido listo:', e.message));
     return { ok: true, marcados: rows.length };
+  }
+  // Tandas terminadas: lo que se mandó junto a una estación y ya no tiene nada en preparación. Son de quien cargó los productos
+  // (o del mozo de la mesa si entraron solos, como los pedidos online).
+  async function tandasListas(filtro, vals) {
+    const { rows } = await query(`SELECT i.id, i.nombre, i.cantidad, i.comanda, i.estacion, i.listo_en, COALESCE(i.cargado_por, v.mozo_id) AS usuario, v.id AS venta_id, v.sucursal_id, v.numero, v.tipo, v.cliente_nombre, m.nombre AS mesa
+      FROM pos_venta_items i JOIN pos_ventas v ON v.id = i.venta_id LEFT JOIN pos_mesas m ON m.id = v.mesa_id
+      WHERE i.estado = 'LISTO' AND i.listo_en > now() - interval '30 minutes' AND v.estado <> 'ANULADA' AND ${filtro}
+        AND NOT EXISTS (SELECT 1 FROM pos_venta_items p WHERE p.venta_id = i.venta_id AND p.comanda = i.comanda AND p.estacion = i.estacion AND p.estado = 'ENVIADO')
+      ORDER BY i.listo_en, i.id`, vals);
+    const t = new Map();
+    for (const r of rows) {
+      const k = `${r.venta_id}-${r.comanda}-${r.estacion}-${r.usuario}`;
+      if (!t.has(k)) t.set(k, { k, usuario: Number(r.usuario), venta_id: Number(r.venta_id), sucursal_id: Number(r.sucursal_id), tipo: r.tipo, lugar: r.tipo === 'SALON' ? `Mesa ${r.mesa || '?'}` : `${r.tipo === 'DELIVERY' ? 'Delivery' : 'Mostrador'} ${r.numero}`, cliente: r.cliente_nombre, estacion: r.estacion, items: [], ult: 0 });
+      const x = t.get(k); x.items.push({ id: Number(r.id), nombre: r.nombre, cantidad: n(r.cantidad) }); x.ult = Math.max(x.ult, new Date(r.listo_en).getTime());
+    }
+    return [...t.values()].map(({ k, ult, ...x }) => ({ clave: `${k}-${ult}`, ...x }));
+  }
+  route('GET', '/api/pos/listos', async ({ user }) => {
+    permitir(user, 'posVender');
+    return { listos: (await tandasListas('COALESCE(i.cargado_por, v.mozo_id) = $1', [user.id])).map(({ usuario, ...x }) => x) };
+  });
+  // Además del cartel en la app, notificación al celular de quien las tenga activadas
+  async function avisarListos(filas) {
+    const tandas = new Set(filas.map((f) => `${f.id}-${f.comanda}`));
+    const l = (await tandasListas('i.venta_id = ANY($1::int[])', [`{${[...new Set(filas.map((f) => Number(f.id)))].join(',')}}`])).filter((x) => x.usuario && tandas.has(x.clave.split('-').slice(0, 2).join('-')));
+    for (const x of l) await push.enviarAUsuarios([x.usuario], { title: `${x.lugar}: pedido listo`, body: x.items.map((i) => `${i.cantidad} ${i.nombre}`).join(', ').slice(0, 170), url: `/#/${x.tipo === 'SALON' ? 'salon' : x.tipo === 'DELIVERY' ? 'delivery' : 'mostrador'}?v=${x.venta_id}`, tag: `listo-${x.clave}` });
   }
   route('POST', '/api/pos/kds/listo', async ({ user, body }) => marcar(user, body.ids, 'LISTO'));
   route('POST', '/api/pos/kds/deshacer', async ({ user, body }) => marcar(user, body.ids, 'ENVIADO'));

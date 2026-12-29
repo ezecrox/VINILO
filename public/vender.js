@@ -45,6 +45,7 @@
     if (!S.ini.sucursales.some((s) => s.id === S.suc)) S.suc = (S.ini.sucursales[0] || {}).id;
     if (!S.suc) { $('#app').innerHTML = '<div class="vacio">No tenés ningún local asignado.</div>'; return; }
     armar();
+    if (window.AVISO_LISTO) window.AVISO_LISTO.iniciar({ api, toast, activo: () => !!(S.token && S.me && S.ini && puede('posVender')), abrir: (x) => { cerrar(); if (S.ini.sucursales.some((s) => s.id === x.sucursal_id)) S.suc = x.sucursal_id; abrirVenta(x.venta_id).catch((e) => toast(e.message, true)); } });
   }
 
   const TABS = [

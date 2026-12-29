@@ -379,6 +379,7 @@
     if (!S.user.ver_como) montarVinilito();
     router();
     registrarSW();
+    if (window.AVISO_LISTO) window.AVISO_LISTO.iniciar({ api, toast, activo: () => !!(S.token && S.user && puede('posVender')), abrir: (x) => { location.hash = `#/${{ SALON: 'salon', DELIVERY: 'delivery' }[x.tipo] || 'mostrador'}?v=${x.venta_id}`; } });
   }
 
   // Si el administrador cambia el rol o sus permisos, se toma al volver a la app (sin recargar)
