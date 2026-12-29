@@ -3327,7 +3327,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=24');
+      await cargarScript('/pos.js?v=25');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };
@@ -3703,6 +3703,7 @@
 
   // ---------- Manuales ----------
   const MANUALES = [
+    { id: 'cartas', titulo: 'Cartas, PDF y QR', para: 'Quien arma las cartas', desc: 'Armar la carta de cada local, poner fondo, mover las secciones, descargar el PDF, dar el QR a los clientes y cómo se actualizan los precios.', paginas: 7, video: { src: '/manuales/video-cartas.mp4', poster: '/manuales/video-cartas.jpg', dur: '1:26' }, ok: () => true },
     { id: 'gastos', titulo: 'Gastos y pagos a proveedores', para: 'Quien carga compras y pagos', desc: 'Cargar gastos con una foto, sumar stock y actualizar costos, cuentas corrientes de proveedores, pagos, borradores y cómo anular.', paginas: 10, video: { src: '/manuales/video-gastos.mp4', poster: '/manuales/video-gastos.jpg', dur: '1:23' }, ok: () => true },
     { id: 'fichar', titulo: 'Fichar con QR', para: 'Todo el personal y encargados', desc: 'Fichar la entrada y la salida escaneando el QR del local, ver tus horas, qué hacer si no se registra y cómo poner la pantalla o el QR impreso.', paginas: 8, video: { src: '/manuales/video-fichar.mp4', poster: '/manuales/video-fichar.jpg', dur: '55 s' }, ok: () => true },
     { id: 'empleado', titulo: 'Manual del Empleado', para: 'Todo el personal', desc: 'Ingresar a la app, pedir adelantos, vacaciones y licencias, seguir las solicitudes y ver las horas trabajadas.', paginas: 7, ok: () => true },

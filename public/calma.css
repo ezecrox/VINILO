@@ -1374,3 +1374,4 @@ body.arbol-fijo #vn-fab, body.arbol-fijo #vn-panel { right: calc(300px + 18px) !
 #cd-sel h3 { display: flex; justify-content: space-between; align-items: center; } #cs-listo { min-height: 0; padding: 4px 10px; }
 @media (max-width: 700px) { .ce-it { flex-wrap: wrap; } .ce-it .ce-it-n { flex: 1 1 100%; } #cd-sel.fija .cd-ti { white-space: nowrap; } }
 .cd-mas summary { cursor: pointer; font-size: .86rem; color: var(--brand-blue); padding: 4px 0; } .cd-mas select { width: 100%; margin: 6px 0; } .cd-cols.cd-cs { grid-template-columns: 1fr 1fr auto; align-items: end; } #cf-hoja { margin-bottom: 8px; }
+.ca-ayuda { text-align: center; margin: 22px 0 8px; font-size: .92rem; } .ca-ayuda a { display: inline-block; padding: 8px 4px; }

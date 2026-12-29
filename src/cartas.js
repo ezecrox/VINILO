@@ -154,7 +154,7 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
   });
   // ---------- Diseño de la hoja, fondo, QR y carta pública ----------
   const HEX = /^#[0-9a-f]{6}$/i, lim = (v, a, b, def) => { const x = Number(v); return Number.isFinite(x) ? Math.min(b, Math.max(a, Math.round(x * 100) / 100)) : def; };
-  const LETRAS = ['angosta', 'ancha', 'mixta', 'fina'];
+  const LETRAS = ['angosta', 'ancha', 'mixta', 'fina', 'fuerte'];
   function disenoOk(d) {
     if (!d || typeof d !== 'object') fail(400, 'Diseño inválido');
     const col = (v, def) => (HEX.test(String(v || '')) ? v : def), bloques = {};

@@ -11,6 +11,7 @@
     mixta: { tit: ANCHA, txt: FINA, pc: 700, ps: 700, pn: 900, pp: 400, fp: FINA, tp: 15, cab: 34, cabl: 38, sec: 20, secl: 26, nom: 14, noml: 15, op: 13, des: 14.3, desl: 17, punto: 1.1, abajo: true },
     fina: { tit: ANCHA, tn: FINA, txt: FINA, pc: 700, ps: 700, pn: 700, pp: 400, fp: FINA, tp: 14.5, cab: 34, cabl: 38, sec: 20, secl: 26, nom: 14.5, noml: 15, op: 14, des: 13.5, desl: 15, punto: 1.1 },
   };
+  LETRAS.fuerte = { ...LETRAS.fina, pp: 700, punto: 1.6 }; // fina con el precio también en negrita
   const letra = (d, b) => LETRAS[(b && b.l) || d.letra] || LETRAS.angosta;
   const pesos = (v) => '$ ' + Number(v).toLocaleString('es-AR', { maximumFractionDigits: 2 });
   const BASE = { hoja: 'A4', papel: '#fdf6ec', texto: '#1d2430', acento: '#c0221f', recuadro: '#ffffff', opacidad: 0, columnas: 2, descripciones: true, logo: 'auto', titulo: '', letra: 'angosta', nombres: '', bloques: {} };

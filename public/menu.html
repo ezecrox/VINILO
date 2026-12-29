@@ -29,7 +29,7 @@ body.ancha h1 { font-size: 27px; } body.ancha nav a { font: 700 14px/1 var(--tit
 <body>
 <div id="fondo" hidden></div><div id="velo" hidden></div>
 <main class="hoja" id="hoja"><p class="msj">Cargando la carta…</p></main>
-<script src="/carta-hoja.js?v=3"></script>
+<script src="/carta-hoja.js?v=4"></script>
 <script>
 (async () => {
   const q = new URLSearchParams(location.search), hoja = document.getElementById('hoja'), esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,7 +41,7 @@ body.ancha h1 { font-size: 27px; } body.ancha nav a { font: 700 14px/1 var(--tit
     const logo = CartaHoja.logoDe(d, h);
     hoja.innerHTML = `<header>${logo ? `<img src="${logo}" alt=""${/gato/.test(logo) ? ' style="border-radius:50%"' : ''}>` : ''}<div><h1>${esc(d.titulo || h.nombre)}</h1><p>${esc(h.descripcion || h.local)}</p></div></header>
       ${ss.length > 1 ? `<nav aria-label="Secciones">${ss.map((s, i) => `<a href="#s${i}">${esc(s.nombre)}</a>`).join('')}</nav>` : ''}
-      ${ss.map((s, i) => `<section id="s${i}"${(d.bloques[s.nombre] || {}).cn ? ` style="--nombres:${esc(d.bloques[s.nombre].cn)}"` : ''}><h2${(d.bloques[s.nombre] || {}).ct ? ` style="color:${esc(d.bloques[s.nombre].ct)}"` : ''}>${esc(s.nombre)}</h2><ul>${s.items.map((x) => `<li><div class="r"><span>${esc(x.nombre)}</span>${x.opciones ? '' : `<b>${p(x.precio)}</b>`}</div>${d.descripciones && x.descripcion ? `<p>${esc(x.descripcion)}</p>` : ''}${(x.opciones || []).map((o) => `<div class="r op"><span>${esc(o.nombre)}</span><b>${p(o.precio)}</b></div>`).join('')}</li>`).join('')}</ul></section>`).join('') || '<p class="msj">Todavía no hay productos en esta carta.</p>'}
+      ${ss.map((s, i) => `<section id="s${i}"${(d.bloques[s.nombre] || {}).cn ? ` style="--nombres:${esc(d.bloques[s.nombre].cn)}"` : ''}>${s.nombre.toUpperCase() === (d.titulo || h.nombre).toUpperCase() ? '' : `<h2${(d.bloques[s.nombre] || {}).ct ? ` style="color:${esc(d.bloques[s.nombre].ct)}"` : ''}>${esc(s.nombre)}</h2>`}<ul>${s.items.map((x) => `<li><div class="r"><span>${esc(x.nombre)}</span>${x.opciones ? '' : `<b>${p(x.precio)}</b>`}</div>${d.descripciones && x.descripcion ? `<p>${esc(x.descripcion)}</p>` : ''}${(x.opciones || []).map((o) => `<div class="r op"><span>${esc(o.nombre)}</span><b>${p(o.precio)}</b></div>`).join('')}</li>`).join('')}</ul></section>`).join('') || '<p class="msj">Todavía no hay productos en esta carta.</p>'}
       ${ss.length ? '<div class="pie"><button id="pdf">Descargar en PDF</button></div>' : ''}`;
     const bt = document.getElementById('pdf'); if (bt) bt.onclick = async () => { bt.disabled = true; bt.textContent = 'Armando el PDF…'; try { CartaHoja.bajar(await CartaHoja.pdf(h, null, { suelta: true }), `${CartaHoja.archivo(`${d.titulo || h.nombre} ${h.local}`)}.pdf`); } catch (e) { alert('No se pudo armar el PDF. Probá de nuevo.'); } bt.disabled = false; bt.textContent = 'Descargar en PDF'; };
     const as = [...document.querySelectorAll('nav a')]; if (as.length && 'IntersectionObserver' in window) { const ob = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; as.forEach((a) => { const on = a.hash === '#' + e.target.id; a.classList.toggle('on', on); if (on) a.parentElement.scrollTo({ left: a.offsetLeft - 60, behavior: 'auto' }); }); }), { rootMargin: '-80px 0px -75% 0px' }); document.querySelectorAll('section').forEach((s) => ob.observe(s)); }
