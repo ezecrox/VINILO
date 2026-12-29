@@ -462,6 +462,7 @@
     'ventas-semana': '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 18v-3M11 18v-5M15 18v-2M19 18v-4" stroke-width="2.2"/>',
     'pos-config': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
   };
+  Object.assign(ICON_PATHS, { 'monitor-cocina': ICON_PATHS.cocina, 'monitor-barra': ICON_PATHS.cocina, 'monitor-salon': ICON_PATHS.salon, 'monitor-canillas': ICON_PATHS.canillas });
   const icono = (k) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[k] || ''}</svg>`;
 
   const NAV = [
@@ -475,8 +476,11 @@
     { id: 'mostrador', lbl: 'Mostrador', ok: () => puede('posVender') },
     { id: 'delivery', lbl: 'Delivery', ok: () => puede('posVender') },
     { id: 'online', lbl: 'Pedidos online', ok: () => puede('posVender') },
-    { id: 'cocina', lbl: 'Cocina / Barra', ok: () => puede('posCocina') },
-    { id: 'caja', lbl: 'Caja', ok: () => puede('posCaja') },
+    { id: 'monitor-cocina', lbl: 'Monitor de Cocina', ok: () => puede('posCocina') },
+    { id: 'monitor-barra', lbl: 'Monitor de Barra', ok: () => puede('posCocina') },
+    { id: 'monitor-salon', lbl: 'Monitor de Salón', ok: () => puede('posVender') || puede('posCobrar') || puede('posCocina') },
+    { id: 'monitor-canillas', lbl: 'Monitor de Canillas', ok: () => puede('canillas') || puede('posVender') || puede('posCocina') },
+    { id: 'caja', lbl: 'Apertura y cierre de cajas', ok: () => puede('posCaja') },
     { id: 'cuentas', lbl: 'Cuentas corrientes', ok: () => puede('posCuentas') },
     { id: 'ventas', lbl: 'Ventas y reportes', ok: () => puede('posReportes') },
     { id: 'ventas-semana', lbl: 'Tablero semanal de ventas', ok: () => puede('ventasSemana') },
@@ -546,7 +550,7 @@
   const DESC = {
     tablero: 'Ventas, mesas y comensales del día en vivo', avisos: 'Mensajes para el equipo en el panel', panel: 'Tus tareas y pendientes del día', stock: 'Cuánto hay de cada producto en cada almacén',
     salon: 'Plano de mesas y toma de pedidos', mostrador: 'Ventas rápidas en la barra', delivery: 'Pedidos para enviar y su recorrido', online: 'Pedidos que hacen los clientes desde la web',
-    cocina: 'Comandas para cocina y barra', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', whatsapp: 'El agente contesta a los clientes: carta, reservas y pedidos', informes: 'El agente analiza la semana de los dos locales y propone mejoras', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
+    'monitor-cocina': 'Comandas para la cocina', 'monitor-barra': 'Comandas para la barra', 'monitor-salon': 'Mesas en vivo, solo para mirar', 'monitor-canillas': 'Cervezas y precios, solo para mirar', caja: 'Apertura, movimientos y cierre de caja', cuentas: 'Clientes y saldos en cuenta corriente', ventas: 'Historial, reportes y comprobantes', 'ventas-semana': 'Los dos locales por día y tipo de cobro, semana a semana', 'ventas-producto': 'Unidades vendidas y promedio por día de cada producto y categoría', whatsapp: 'El agente contesta a los clientes: carta, reservas y pedidos', informes: 'El agente analiza la semana de los dos locales y propone mejoras', finanzas: 'Movimientos de bancos y Mercado Pago, saldos y en qué se fue la plata',
     reservas: 'Agenda de reservas y eventos, y la página web', cartas: 'Agrupá productos por local: salón, delivery, mediodía…', canillas: 'Barriles, litros que quedan y rendimiento', presupuestos: 'Menús por persona para eventos', 'pos-config': 'Mesas, precios, impresoras y facturación', pedidos: 'Pedidos internos entre almacenes', compras: 'Órdenes de compra a proveedores',
     gastos: 'Cargar compras con una foto, stock y costos, y pagos a proveedores', kanban: 'Kanban: notas de pedido, compras y tareas por columnas', fichar: 'Entrada y salida con el QR del local', proveedores: 'Datos y contactos de proveedores', recepcion: 'Ingreso de mercadería', transferencia: 'Pasar mercadería entre almacenes', consumo: 'Registrar lo que se usa',
     produccion: 'Elaborar productos con su receta', checklist: 'Controles de apertura y cierre', conteo: 'Contar el inventario', ajuste: 'Corregir el stock', 'stock-texto': 'Actualizar stock pegando una lista',
@@ -683,11 +687,11 @@
   // Áreas del inicio: agrupan los módulos para no mostrar todo junto
   // Áreas → grupos → módulos (el menú en cascada sale de acá)
   const AREAS = [
-    { id: 'pos', lbl: 'POS', ico: 'mostrador', desc: 'Vender, cobrar, caja y carta', grupos: [
-      ['Vender', ['salon', 'mostrador', 'delivery', 'online', 'cocina']],
-      ['Caja', ['caja']],
-      ['Carta y canillas', ['cartas', 'canillas']],
-      ['Ajustes', ['pos-config']]] },
+    { id: 'pos', lbl: 'POS', ico: 'mostrador', desc: 'Vender, cajas, cartas y monitores', grupos: [
+      ['Vender', ['salon', 'mostrador', 'online', 'delivery']],
+      ['Cajas', ['caja']],
+      ['Cartas y canillas', ['cartas', 'canillas']],
+      ['Monitores', ['monitor-cocina', 'monitor-barra', 'monitor-salon', 'monitor-canillas']]] },
     { id: 'clientes', lbl: 'CLIENTES', ico: 'usuarios', desc: 'Reservas, cuentas, WhatsApp y Coins', grupos: [
       ['Reservas y eventos', ['reservas', 'presupuestos']],
       ['Atención y cuentas', ['whatsapp', 'cuentas']],
@@ -708,7 +712,7 @@
     { id: 'sistema', lbl: 'SISTEMA', ico: 'pos-config', desc: 'Personal, usuarios, configuración y ayuda', grupos: [
       ['Lo mío', ['mis-horas', 'fichar', 'mis-solicitudes', 'mis-consumos', 'mis-recibos', 'mi-legajo']],
       ['El equipo', ['programacion', 'horas', 'solicitudes', 'consumos-personal', 'sueldos', 'legajos', 'postulaciones']],
-      ['Configuración', ['usuarios', 'sucursales', 'avisos', 'notificaciones', 'integraciones', 'reseteo']],
+      ['Configuración', ['pos-config', 'usuarios', 'sucursales', 'avisos', 'notificaciones', 'integraciones', 'reseteo']],
       ['Ayuda', ['manuales']]] },
   ].map((x) => ({ ...x, mods: x.grupos.flatMap(([, m]) => m) }));
   const areaDe = (id) => AREAS.find((x) => x.mods.includes(id));
@@ -718,7 +722,7 @@
     return AREAS.map((x) => ({ ...x, items: de(x.mods), grupos: x.grupos.map(([lbl, ids]) => ({ lbl, items: de(ids) })).filter((g) => g.items.length) })).filter((x) => x.items.length);
   }
   const sinAcento = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const tarjetaMod = (n, area) => `<a class="ini-mod" href="#/${n.id}" data-t="${esc(sinAcento(n.lbl + ' ' + (DESC[n.id] || '') + ' ' + (area ? area.lbl : '')))}"><span class="ini-ico">${icono(n.id)}</span><span class="ini-txt"><b>${esc(n.lbl)}</b>${DESC[n.id] ? `<small>${esc(DESC[n.id])}</small>` : ''}</span>${pillHtml(n)}</a>`;
+  const tarjetaMod = (n, area) => `<a class="ini-mod" href="#/${n.id}" data-t="${esc(sinAcento(n.lbl + ' ' + (DESC[n.id] || '') + ' ' + (area ? area.lbl : '')))}"><span class="ini-vic">${VIC.svg(VIC.mod(n.id), 52)}</span><span class="ini-txt"><b>${esc(n.lbl)}</b>${DESC[n.id] ? `<small>${esc(DESC[n.id])}</small>` : ''}</span>${pillHtml(n)}</a>`;
   // Menú en cascada: área → grupo → módulo
   const CAS_K = 'vinilo_cascada';
   const casAbiertas = () => { try { return new Set(JSON.parse(localStorage.getItem(CAS_K) || '[]')); } catch (_) { return new Set(); } };
@@ -861,6 +865,7 @@
  async function router() {
     if (!S.user) return;
     closeModal();
+    if (/^#\/cocina(\?|$)/.test(location.hash)) { location.replace(localStorage.getItem('pos_estacion') === 'BARRA' ? '#/monitor-barra' : '#/monitor-cocina'); return; } // enlaces viejos
     const id = (location.hash.replace(/^#\/?/, '') || 'inicio').split('?')[0];
     const nav = NAV.find((n) => n.id === id && (!n.ok || n.ok()));
     const view = nav ? id : 'inicio';
@@ -3325,9 +3330,9 @@
   // ---------- Juegos: Gran Premio Delivery (carrera F1 de delivery; cada uno maneja en su celu, la TV muestra pista, tiempos y cámara EN VIVO) ----------
   const cargarScript = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.dataset.src = src; sc.onload = ok; sc.onerror = () => mal(new Error('No se pudo cargar ' + src)); document.head.appendChild(sc); });
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
-  for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'cocina', 'caja', 'cuentas', 'ventas', 'pos-config']) {
+  for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'monitor-cocina', 'monitor-barra', 'monitor-salon', 'monitor-canillas', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=29');
+      await cargarScript('/pos.js?v=31');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };
@@ -5094,7 +5099,7 @@
     try { F = { ...F, ...JSON.parse(localStorage.getItem(FKEY) || '{}') }; } catch (_) { /* sin storage */ }
     if (/[?&]tipo=INGREDIENTE/.test(location.hash)) F = { ...F, tipo: 'INGREDIENTE', cat: '', sub: '' };
     let q = '';
-    const corto = (x) => x.replace(/^VINILO\s*/i, '');
+    const corto = (x) => x.replace(/^VINILO\s*/i, '').replace(/GALPON/i, 'Galpón');
     const esAmbos = (p) => !(p.sucursales || []).length || sucs.every((x) => p.sucursales.includes(x.id));
     const enSuc = (p) => !F.suc || (F.suc === 'ambos' ? esAmbos(p) : !esAmbos(p) && p.sucursales.includes(Number(F.suc)));
     const top = (p) => (p.categoria ? p.categoria.split(' / ')[0] : SIN), subDe = (p) => (p.categoria && p.categoria.includes(' / ') ? p.categoria.slice(p.categoria.indexOf(' / ') + 3) : '');
@@ -5510,7 +5515,7 @@
 
   // Módulo Gastos (public/gastos.js se carga al entrar)
   VIEWS.gastos = async (main) => {
-    await cargarScript('/gastos.js?v=3');
+    await cargarScript('/gastos.js?v=4');
     window.GASTOS.init({ api, $, $$, esc, toast, S, puede, prepararFoto, leerTexto, fechaHora, descargarExcel, actualizarPill });
     return window.GASTOS.vista(main);
   };

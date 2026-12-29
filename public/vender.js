@@ -48,7 +48,7 @@
   }
 
   const TABS = [
-    ['mesas', '🍽️', 'Mesas', () => puede('posVender') || puede('posCobrar')],
+    ['mesas', '🪑', 'Mesas', () => puede('posVender') || puede('posCobrar')],
     ['mostrador', '🧾', 'Mostrador', () => puede('posVender') || puede('posCobrar')],
     ['delivery', '🛵', 'Delivery', () => puede('posVender') || puede('posCobrar')],
     ['reservas', '📅', 'Reservas', () => puede('reservas')],
@@ -109,7 +109,7 @@
     const sectores = [...new Set(R.mesas.map((m) => m.sector))];
     const ocup = R.mesas.filter(venta).length;
     main.innerHTML = `${avisoCaja(R.caja_abierta)}<div class="fila" style="justify-content:space-between"><h2>Mesas <span class="muted" style="font-size:15px">${ocup} de ${R.mesas.length} ocupadas</span></h2></div>
-      <div class="leyenda"><span><i style="background:var(--panel);border:2px solid var(--linea)"></i>Libre</span><span><i style="background:#2a1d10;border:2px solid var(--oro2)"></i>Ocupada</span><span><i style="background:#3a1611;border:2px solid var(--rojo)"></i>Pidió la cuenta</span><span>🔔 Listo en cocina</span><span><i style="border:2px dashed var(--azul)"></i>Reservada</span></div>
+      <div class="leyenda"><span><i style="background:var(--panel);border:2px solid var(--linea)"></i>Libre</span><span><i style="background:#fbe0a0;border:2px solid var(--oro2)"></i>Ocupada</span><span><i style="background:#d9cdf0;border:2px solid var(--rojo)"></i>Pidió la cuenta</span><span>🔔 Listo en cocina</span><span><i style="border:2px dashed var(--azul)"></i>Reservada</span></div>
       ${sectores.map((sec) => `<div class="sector"><h3>${esc(sec)}</h3><div class="mesas">${R.mesas.filter((m) => m.sector === sec).map((m) => { const v = venta(m), rv = !v && reserva(m);
         return `<button class="mesa ${v ? (v.estado === 'CUENTA' ? 'cuenta' : 'ocupada') : ''} ${v && v.listos ? 'listo' : ''} ${rv ? 'reservada' : ''}" data-m="${m.id}">
           <b>${esc(m.nombre)}</b>${v ? `<small>${esc(v.mozo || '')} · ${v.comensales || '?'} pers · ${minutos(v.abierta_en)}′</small><span class="tot">${pesos(v.total)}</span>` : rv ? `<small>📅 ${esc(rv.nombre)}<br>${String(rv.hora).slice(0, 5)} · ${rv.personas} pers</small>` : `<small>${m.capacidad} lugares</small>`}</button>`; }).join('')}</div></div>`).join('')}`;
@@ -316,7 +316,7 @@
       <button id="on">📝 Nota de la venta<span>›</span></button>
       ${cfg().tiene_caja ? '<button id="oi">🖨️ Imprimir precuenta<span>›</span></button>' : ''}
       ${v.tipo === 'DELIVERY' ? '<button id="oe">🛵 Estado del delivery<span>›</span></button>' : ''}
-      <button id="oa" style="color:#ff8a80">🗑️ Anular la venta<span>›</span></button></div><div class="botones"><button class="b" data-cerrar>Cerrar</button></div>`);
+      <button id="oa" style="color:#a11a18">🗑️ Anular la venta<span>›</span></button></div><div class="botones"><button class="b" data-cerrar>Cerrar</button></div>`);
     const put = (b) => enFila(async () => { S.venta.data = await api(`/api/pos/ventas/${v.id}`, { method: 'PUT', body: b }); cerrar(); pintarOrden(); });
     if ($('#om', md)) $('#om', md).onclick = async () => { const R = await api(`/api/pos/salon?suc=${S.suc}`); const libres = R.mesas.filter((m) => !R.ventas.some((x) => x.mesa_id === m.id && ['ABIERTA', 'CUENTA'].includes(x.estado)));
       const m2 = modal(`<h3>Mover a…</h3><div class="numeros">${libres.map((m) => `<button data-mm="${m.id}">${esc(m.nombre)}</button>`).join('')}</div><div class="botones"><button class="b" data-cerrar>Cancelar</button></div>`);
@@ -363,7 +363,7 @@
       resumen();
     };
     const resumen = () => { const pag = pagos.reduce((t, p) => t + p.monto, 0), t = total(); $('#ctot', md).textContent = pesos2(t);
-      $('#cfalta', md).innerHTML = pag < t - 0.001 ? `<span style="color:#ff8a80">Faltan ${pesos2(t - pag)}</span>` : '';
+      $('#cfalta', md).innerHTML = pag < t - 0.001 ? `<span style="color:#a11a18">Faltan ${pesos2(t - pag)}</span>` : '';
       $('#cvuelto', md).innerHTML = pag > t + 0.001 ? `<b style="color:var(--oro)">Vuelto ${pesos2(pag - t)}</b>` : ''; };
     $$('[data-md]', md).forEach((b) => (b.onclick = () => {
       const m = ms.find((x) => x.id === Number(b.dataset.md)); const i = pagos.findIndex((p) => p.medio.id === m.id);
@@ -412,7 +412,7 @@
       const r = R.reservas.find((x) => x.id === Number(b.dataset.r));
       const md = modal(`<h3>${esc(r.nombre)} · ${String(r.hora).slice(0, 5)} · ${r.personas} pers</h3><div class="lista-sel">
         ${puede('posVender') && fechaRes === hoyAR() ? '<button id="rs">🪑 Llegó: sentar en una mesa<span>›</span></button>' : ''}<button id="rl">✔ Llegó<span>›</span></button>
-        ${r.estado === 'PENDIENTE' ? '<button id="rc">Confirmar<span>›</span></button>' : ''}<button id="rnv">No vino<span>›</span></button><button id="rx" style="color:#ff8a80">Cancelar reserva<span>›</span></button>
+        ${r.estado === 'PENDIENTE' ? '<button id="rc">Confirmar<span>›</span></button>' : ''}<button id="rnv">No vino<span>›</span></button><button id="rx" style="color:#a11a18">Cancelar reserva<span>›</span></button>
         ${r.celular ? `<a class="b" style="margin-top:6px" href="https://wa.me/${String(r.celular).replace(/\D/g, '').replace(/^(?!54)/, '549')}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}</div><div class="botones"><button class="b" data-cerrar>Cerrar</button></div>`);
       const est = async (e) => { try { await api(`/api/reservas/${r.id}`, { method: 'PUT', body: { estado: e } }); cerrar(); pantallaReservas(); } catch (x) { toast(x.message, true); } };
       if ($('#rs', md)) $('#rs', md).onclick = async () => { const S2 = await api(`/api/pos/salon?suc=${S.suc}`); const libres = S2.mesas.filter((m) => !S2.ventas.some((x) => x.mesa_id === m.id && ['ABIERTA', 'CUENTA'].includes(x.estado)));

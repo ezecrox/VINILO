@@ -38,12 +38,12 @@
   const logoSuc = (nombre) => (/galp/i.test(String(nombre || '')) ? '<img class="ps-suc-logo" src="/logo.png" alt="El Galpón">' : '<img class="ps-suc-logo" src="/gato.png" alt="Vinilo Bar">');
   function selSuc(onCambio) {
     if (P.ini.sucursales.length < 2) return `${logoSuc((P.ini.sucursales[0] || {}).nombre)}<span class="ps-suc1">${esc((P.ini.sucursales[0] || {}).nombre || '')}</span>`;
-    setTimeout(() => { const s = document.getElementById('ps-suc'); if (s) s.onchange = () => { P.suc = Number(s.value); localStorage.setItem('pos_suc', P.suc); onCambio(); }; });
-    const act = P.ini.sucursales.find((s) => s.id === P.suc) || P.ini.sucursales[0];
-    return `${logoSuc(act && act.nombre)}<select id="ps-suc" class="ps-suc">${P.ini.sucursales.map((s) => `<option value="${s.id}" ${s.id === P.suc ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>`;
+    setTimeout(() => chipsSuc.enlazar(document.querySelector('.ps-head,.ps-kds') || document, onCambio));
+    return chipsSuc();
   }
   // Sucursales como botones con su logo, igual que en Productos
-  function chipsSuc() { return P.ini.sucursales.length < 2 ? '' : `<div class="pv-sucs sa-sucs" role="group" aria-label="Sucursal">${P.ini.sucursales.map((x) => `<button data-suc="${x.id}" class="${x.id === P.suc ? 'on' : ''}">${/galp/i.test(x.nombre) ? '<img class="pv-lg" src="/logo.png" alt="" width="24" height="24">' : '<img class="pv-lg r" src="/gato.png" alt="" width="24" height="24">'}<span>${esc(x.nombre.replace(/^VINILO\s*/i, ''))}</span></button>`).join('')}</div>`; }
+  const corto = (n) => String(n || '').replace(/^VINILO\s*/i, '').replace(/GALPON/i, 'Galpón');
+  function chipsSuc() { return P.ini.sucursales.length < 2 ? '' : `<div class="pv-sucs sa-sucs" role="group" aria-label="Sucursal">${P.ini.sucursales.map((x) => `<button data-suc="${x.id}" class="${x.id === P.suc ? 'on' : ''}">${/galp/i.test(x.nombre) ? '<img class="pv-lg" src="/logo.png" alt="" width="24" height="24">' : '<img class="pv-lg r" src="/gato.png" alt="" width="24" height="24">'}<span>${esc(corto(x.nombre))}</span></button>`).join('')}</div>`; }
   chipsSuc.enlazar = (cont, alCambiar) => $$('[data-suc]', cont).forEach((x) => (x.onclick = () => { P.suc = Number(x.dataset.suc); localStorage.setItem('pos_suc', P.suc); $$('[data-suc]', cont).forEach((y) => y.classList.toggle('on', y === x)); alCambiar(P.suc); }));
   // ---- Sin caja abierta no se vende ----
   const avisoCaja = (abierta) => (abierta ? '' : `<div class="cj-no">${VIC.svg('a_pos', 40)}<span><b>La caja está cerrada</b><small>No se puede vender hasta que se abra.</small></span>${puede('posCaja') ? '<button class="btn" data-abrircaja>Abrir caja</button>' : ''}</div>`);
@@ -81,7 +81,7 @@
     }, cada);
     return () => clearInterval(t);
   }
-  const conCarga = async (btn, fn) => { const t = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = '…'; } try { return await fn(); } catch (e) { C.toast(e.message, true); return null; } finally { if (btn) { btn.disabled = false; btn.textContent = t; } } };
+  const conCarga = async (btn, fn) => { const t = btn && btn.innerHTML; if (btn) { btn.disabled = true; btn.textContent = '…'; } try { return await fn(); } catch (e) { C.toast(e.message, true); return null; } finally { if (btn) { btn.disabled = false; btn.innerHTML = t; } } };
   const pedir = (titulo, { label = '', valor = '', tipo = 'text', ok = 'Aceptar', requerido = true } = {}) => new Promise((res) => {
     const m = C.modal(`<h2>${esc(titulo)}</h2><label>${esc(label)}</label><input id="pd-v" type="${tipo}" value="${esc(valor)}" ${tipo === 'number' ? 'inputmode="decimal" step="any"' : ''}>
       <div class="form-actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="pd-ok">${esc(ok)}</button></div>`);
@@ -797,19 +797,47 @@
   // =====================================================================
   // COCINA / BARRA (pantalla de comandas)
   // =====================================================================
-  async function vistaCocina(main) {
+  const titMon = (id, t) => `<h1 class="mo-tit">${VIC.svg(VIC.mod(id), 40)}${t}</h1>`;
+  const btnFull = '<button class="btn ghost sm" id="kds-full">Pantalla completa</button>';
+  const pantallaCompleta = (raiz) => { $('#kds-full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (raiz.requestFullscreen) raiz.requestFullscreen().catch(() => {}); }; document.addEventListener('fullscreenchange', function f() { const b = $('#kds-full'); if (!b || !document.body.contains(raiz)) return document.removeEventListener('fullscreenchange', f); b.textContent = document.fullscreenElement ? 'Salir' : 'Pantalla completa'; }); };
+  // Monitor de Salón: las mesas en vivo para una tele. No se toca nada.
+  async function vistaMonSalon(main) {
     await inicio();
-    let est = localStorage.getItem('pos_estacion') || 'COCINA', datos = null, vistos = null, sonido = localStorage.getItem('pos_kds_son') !== '0';
-    main.innerHTML = `<div class="ps-kds"><div class="ps-kds-top"><div class="ps-tabs big"><button data-e="COCINA">🍳 Cocina</button><button data-e="BARRA">🍸 Barra</button></div>${selSuc(() => { vistos = null; cargar(); })}
-      <span class="spacer"></span><span id="kds-n" class="kds-n"></span><button class="btn ghost sm" id="kds-son"></button><button class="btn ghost sm" id="kds-full">⛶ Pantalla completa</button></div>
+    main.innerHTML = `<div class="ps-kds mo-sal"><div class="ps-kds-top">${titMon('monitor-salon', 'Salón')}${selSuc(() => cargar())}<span class="spacer"></span><span class="mo-hora" id="mo-hora"></span>${btnFull}</div><div class="mo-res" id="mo-res"></div><div id="mo-g"></div></div>`;
+    const raiz = main.firstElementChild; pantallaCompleta(raiz);
+    let d = null;
+    const EST = { listo: ['Listas para llevar', 'campana', '#c3e3cd'], cuenta: ['Piden la cuenta', 'receta', '#d9cdf0'], ocup: ['Ocupadas', 'mesa', '#fbe0a0'], libre: ['Libres', 'mesalibre', '#3a3734'] };
+    const est = (v) => (!v ? 'libre' : v.listos ? 'listo' : v.estado === 'CUENTA' ? 'cuenta' : 'ocup');
+    async function cargar() { d = await C.api(`/api/pos/salon?suc=${P.suc}`); pintar(); }
+    function pintar() {
+      if (!d || !$('#mo-g')) return;
+      $('#mo-hora').textContent = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+      const de = new Map(d.ventas.filter((v) => v.mesa_id).map((v) => [v.mesa_id, v])), n = (k) => d.mesas.filter((m) => est(de.get(m.id)) === k).length, pers = [...de.values()].reduce((a, v) => a + (Number(v.comensales) || 0), 0);
+      $('#mo-res').innerHTML = Object.entries(EST).map(([k, [t, i, c]]) => `<div class="mo-e ${k}" style="--c:${c}">${VIC.svg(i, 40)}<span><b>${n(k)}</b><i>${t}</i></span></div>`).join('') + `<div class="mo-e" style="--c:#bfdcee">${VIC.svg('a_clientes', 40)}<span><b>${pers}</b><i>Personas</i></span></div>`;
+      $('#mo-g').innerHTML = d.mesas.length ? d.salones.map((s) => { const ms = d.mesas.filter((m) => m.sector === s.nombre).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true })); return ms.length ? `<section><h2>${esc(s.nombre)}</h2><div class="mo-mesas">${ms.map((m) => { const v = de.get(m.id), k = est(v); return `<div class="mo-m ${k}" style="--c:${EST[k][2]}"><b>${esc(m.nombre)}</b>${v ? `<small>${durTxt(minutos(v.abierta_en))}${v.comensales ? ` · ${v.comensales}p` : ''}</small>` : ''}</div>`; }).join('')}</div></section>` : ''; }).join('') : '<div class="ps-kds-vacio">Este local no tiene mesas cargadas</div>';
+    }
+    await cargar(); vivo(raiz, cargar, { cada: 2500 });
+    const reloj = setInterval(() => { if (!document.body.contains(raiz)) return clearInterval(reloj); pintar(); }, 20000);
+  }
+  // Monitor de Canillas: la pizarra para la tele. La gestión está en Canillas.
+  async function vistaMonCanillas(main) {
+    await inicio();
+    main.innerHTML = `<div class="ps-kds mo-can"><div class="ps-kds-top">${titMon('monitor-canillas', 'Canillas')}${selSuc(() => pintar())}<span class="spacer"></span><a class="btn ghost sm" id="mo-link" target="_blank" rel="noopener">Abrir en otra pestaña</a>${btnFull}</div><iframe id="mo-if" title="Pizarra de canillas"></iframe></div>`;
+    pantallaCompleta(main.firstElementChild);
+    function pintar() { const u = `/canillas-tv?s=${P.suc}`; $('#mo-if').src = u; $('#mo-link').href = u; }
+    pintar();
+  }
+  async function vistaCocina(main, est) {
+    await inicio();
+    let datos = null, vistos = null, sonido = localStorage.getItem('pos_kds_son') !== '0';
+    main.innerHTML = `<div class="ps-kds"><div class="ps-kds-top">${titMon(est === 'BARRA' ? 'monitor-barra' : 'monitor-cocina', est === 'BARRA' ? 'Barra' : 'Cocina')}${selSuc(() => { vistos = null; cargar(); })}
+      <span class="spacer"></span><span id="kds-n" class="kds-n"></span><button class="btn ghost sm" id="kds-son"></button>${btnFull}</div>
       <div class="ps-kds-grid" id="kds-g"></div><div class="ps-kds-listas" id="kds-l"></div></div>`;
     const raiz = main.firstElementChild;
-    const tabs = () => $$('.ps-kds-top [data-e]').forEach((b) => b.classList.toggle('on', b.dataset.e === est));
-    $$('.ps-kds-top [data-e]').forEach((b) => (b.onclick = () => { est = b.dataset.e; localStorage.setItem('pos_estacion', est); vistos = null; tabs(); cargar(); }));
-    const pSon = () => { $('#kds-son').textContent = sonido ? '🔔 Sonido' : '🔕 Sin sonido'; };
+    const pSon = () => { $('#kds-son').textContent = sonido ? 'Sonido' : 'Sin sonido'; };
     $('#kds-son').onclick = () => { sonido = !sonido; localStorage.setItem('pos_kds_son', sonido ? '1' : '0'); pSon(); if (sonido) beep(); };
-    $('#kds-full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else raiz.requestFullscreen && raiz.requestFullscreen(); };
-    tabs(); pSon();
+    pantallaCompleta(raiz);
+    pSon();
     async function cargar() {
       datos = await C.api(`/api/pos/kds?suc=${P.suc}&estacion=${est}`);
       const claves = new Set(datos.pendientes.map((c) => c.clave));
@@ -1418,14 +1446,14 @@
       const rs = d.reservas, act = rs.filter((r) => ['PENDIENTE', 'CONFIRMADA', 'LLEGO'].includes(r.estado));
       const pers = act.reduce((a, r) => a + r.personas, 0);
       const prox = new Map(d.proximos.map((x) => [x.fecha, x]));
-      main.innerHTML = `<div class="ps-cab"><h1>Reservas</h1>${logoSuc(nomSuc())}${d.sucursales.length > 1 ? `<select id="rv-suc" class="ps-suc">${d.sucursales.map((s) => `<option value="${s.id}" ${s.id === suc ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>` : `<span class="ps-suc1">${esc(nomSuc())}</span>`}
+      main.innerHTML = `<div class="ps-cab"><h1>Reservas</h1>${d.sucursales.length > 1 ? `<div class="pv-sucs sa-sucs" role="group" aria-label="Sucursal">${d.sucursales.map((x) => `<button data-rs="${x.id}" class="${x.id === suc ? 'on' : ''}">${/galp/i.test(x.nombre) ? '<img class="pv-lg" src="/logo.png" alt="" width="24" height="24">' : '<img class="pv-lg r" src="/gato.png" alt="" width="24" height="24">'}<span>${esc(corto(x.nombre))}</span></button>`).join('')}</div>` : ''}
         <span class="spacer"></span><a class="btn ghost sm" href="/web" target="_blank" rel="noopener">🌐 Ver la página</a>${cfgOk ? '<button class="btn ghost sm" id="rv-cfg">⚙ Web y reservas</button>' : ''}<button class="btn sm" id="rv-nueva">+ Reserva</button></div>
         ${!d.config.reservas_activas ? `<div class="card rv-aviso">Las reservas online de este local están <b>apagadas</b>: en la web se ve "reservá por teléfono o WhatsApp". ${cfgOk ? '<button class="btn sm" id="rv-activar">Configurar y activar</button>' : 'Pedile a un encargado que las active.'}</div>` : ''}
         <div class="rv-dias">${Array.from({ length: 14 }, (_, i) => sumD(d.hoy, i)).map((f, i) => { const x = prox.get(f); return `<button data-f="${f}" class="${f === fecha ? 'on' : ''}"><small>${i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DIAS_L[new Date(f + 'T12:00:00Z').getUTCDay()].slice(0, 3)}</small><b>${Number(f.slice(8))}</b>${x ? `<i class="${x.pendientes ? 'pend' : ''}">${x.reservas}</i>` : '<i class="cero">·</i>'}</button>`; }).join('')}
           <label class="rv-otra"><span class="sr">Otra fecha</span><input type="date" id="rv-f" value="${fecha}"></label></div>
         <div class="rv-res"><h2>${fecha === d.hoy ? 'Hoy' : fLarga(fecha)}</h2><span><b>${act.length}</b> ${act.length === 1 ? 'reserva' : 'reservas'} · <b>${pers}</b> personas${d.config.res_cupo ? ` · cupo ${d.config.res_cupo} a la vez` : ''}</span>${d.pendientes ? `<span class="rv-e PENDIENTE">${d.pendientes} por confirmar en total</span>` : ''}</div>
         ${rs.length ? `<div class="rv-lista">${rs.map(tarjeta).join('')}</div>` : '<div class="card empty">No hay reservas para este día.</div>'}`;
-      if ($('#rv-suc')) $('#rv-suc').onchange = () => { suc = Number($('#rv-suc').value); cargar(); };
+      $$('[data-rs]').forEach((b) => (b.onclick = () => { suc = Number(b.dataset.rs); cargar(); }));
       $$('[data-f]').forEach((b) => (b.onclick = () => { fecha = b.dataset.f; cargar(); }));
       $('#rv-f').onchange = (e) => { if (e.target.value) { fecha = e.target.value; cargar(); } };
       $('#rv-nueva').onclick = () => editar(null);
@@ -1747,7 +1775,7 @@
       main.innerHTML = `<div class="pv ct-v"><div class="pv-cab"><h1>Canillas</h1>
           <details class="pm-mas"><summary class="pv-redondo" aria-label="Más opciones">⋯</summary><div><a href="/canillas-tv?s=${suc}" target="_blank" rel="noopener">Pizarra para la TV</a>${cfgOk ? '<button id="cn-cfg">Canillas y productos</button>' : ''}</div></details>
           <button class="btn pv-new" id="cn-nuevo">+ Barril</button></div>
-        ${d.sucursales.length > 1 ? `<div class="pv-sucs sa-sucs" role="group" aria-label="Sucursal">${d.sucursales.map((x) => `<button data-csuc="${x.id}" class="${x.id === suc ? 'on' : ''}">${/galp/i.test(x.nombre) ? '<img class="pv-lg" src="/logo.png" alt="" width="24" height="24">' : '<img class="pv-lg r" src="/gato.png" alt="" width="24" height="24">'}<span>${esc(x.nombre.replace(/^VINILO\s*/i, ''))}</span></button>`).join('')}</div>` : ''}
+        ${d.sucursales.length > 1 ? `<div class="pv-sucs sa-sucs" role="group" aria-label="Sucursal">${d.sucursales.map((x) => `<button data-csuc="${x.id}" class="${x.id === suc ? 'on' : ''}">${/galp/i.test(x.nombre) ? '<img class="pv-lg" src="/logo.png" alt="" width="24" height="24">' : '<img class="pv-lg r" src="/gato.png" alt="" width="24" height="24">'}<span>${esc(corto(x.nombre))}</span></button>`).join('')}</div>` : ''}
         ${sinP.length && cfgOk ? `<button class="pv-falta" id="ct-falta">${VIC.svg('precio', 36)}<span>${sinP.length === 1 ? `Canilla ${sinP[0].numero} no tiene precio: no se puede vender` : `${sinP.length} canillas con barril no tienen precio: no se pueden vender`}</span><b>Poner</b></button>` : ''}
         ${activas.length ? `<div class="ct-grid">${activas.map(tarjeta).join('')}</div>` : `<div class="card empty">Este local todavía no tiene canillas. ${cfgOk ? '<button class="btn sm" id="cn-crear">Crear canillas</button>' : ''}</div>`}
         <section><h3 class="pv-h">En depósito <i>${enStock.length ? `${enStock.length} ${enStock.length === 1 ? 'barril' : 'barriles'} · ${litrosTxt(enStock.reduce((a, b) => a + b.quedan, 0))}` : ''}</i></h3>
@@ -1953,6 +1981,6 @@
   window.POS = {
     qrCarta,
     init(ctx) { C = ctx; },
-    vistas: { reservas: vistaReservas, cartas: vistaCartas, canillas: vistaCanillas, presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
+    vistas: { reservas: vistaReservas, cartas: vistaCartas, canillas: vistaCanillas, presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, 'monitor-cocina': (m) => vistaCocina(m, 'COCINA'), 'monitor-barra': (m) => vistaCocina(m, 'BARRA'), 'monitor-salon': vistaMonSalon, 'monitor-canillas': vistaMonCanillas, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
   };
 })();
