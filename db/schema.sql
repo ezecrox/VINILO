@@ -2121,3 +2121,14 @@ DO $$ BEGIN
     INSERT INTO app_config (clave, valor) VALUES ('mig_cartas_mayuscula', '1');
   END IF;
 END $$;
+
+-- Cartas: diseño de la hoja (posición de las secciones, colores), fondo propio y código para el QR público
+ALTER TABLE pos_cartas ADD COLUMN IF NOT EXISTS diseno TEXT;
+ALTER TABLE pos_cartas ADD COLUMN IF NOT EXISTS codigo VARCHAR(24);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_pos_cartas_codigo ON pos_cartas (codigo) WHERE codigo IS NOT NULL;
+CREATE TABLE IF NOT EXISTS pos_carta_fondos (
+  carta_id INT PRIMARY KEY REFERENCES pos_cartas(id) ON DELETE CASCADE,
+  mime     VARCHAR(20) NOT NULL,
+  b64      TEXT NOT NULL,
+  version  VARCHAR(16) NOT NULL
+);

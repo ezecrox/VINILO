@@ -2,6 +2,8 @@
 // Mediodía, Eventos…). Cada carta elige en qué canales se usa sola (salón, mostrador, delivery, pedido online),
 // en qué días y horario, ordena sus productos en secciones y puede tener precios propios.
 // Si un canal no tiene ninguna carta vigente, se muestra el catálogo completo del local (como siempre).
+const crypto = require('crypto');
+const qr = require('./qr');
 const CANALES = ['SALON', 'MOSTRADOR', 'DELIVERY', 'ONLINE'];
 const TZ = 'America/Argentina/Buenos_Aires';
 const n = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -133,6 +135,8 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
       await db.query(`UPDATE pos_cartas SET nombre=$2, descripcion=$3, canales=$4, dias=$5, desde=$6, hasta=$7, activa=$8, secciones=COALESCE($9, secciones), orden=COALESCE($10, orden), actualizado_en=now() WHERE id=$1`,
         [c.id, d.nombre, d.descripcion, d.canales, d.dias, d.desde, d.hasta, d.activa, body.secciones === undefined ? null : seccionesOk(body.secciones), body.orden === undefined ? null : toInt(body.orden)]);
       await guardarItems(db, c.id, body);
+      // Si se renombró una sección, conserva su lugar en la hoja
+      if (c.diseno && Array.isArray(body.renombres) && body.renombres.length) { const dz = JSON.parse(c.diseno); body.renombres.slice(0, 60).forEach(([a, b]) => { if (dz.bloques && dz.bloques[a] && b) { dz.bloques[String(b).slice(0, 60)] = dz.bloques[a]; delete dz.bloques[a]; } }); await db.query('UPDATE pos_cartas SET diseno = $2 WHERE id = $1', [c.id, JSON.stringify(disenoOk(dz))]); }
       await bumpTodos(c.sucursal_id == null ? null : Number(c.sucursal_id));
       return { ok: true };
     });
@@ -144,6 +148,80 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
     await bumpTodos(c.sucursal_id == null ? null : Number(c.sucursal_id));
     return { ok: true };
   });
+  // ---------- Diseño de la hoja, fondo, QR y carta pública ----------
+  const HEX = /^#[0-9a-f]{6}$/i, lim = (v, a, b, def) => { const x = Number(v); return Number.isFinite(x) ? Math.min(b, Math.max(a, Math.round(x * 100) / 100)) : def; };
+  function disenoOk(d) {
+    if (!d || typeof d !== 'object') fail(400, 'Diseño inválido');
+    const col = (v, def) => (HEX.test(String(v || '')) ? v : def), bloques = {};
+    Object.entries(d.bloques || {}).slice(0, 80).forEach(([k, b]) => { if (!b || typeof b !== 'object' || k === '__proto__') return; bloques[String(k).slice(0, 60)] = { p: Math.round(lim(b.p, 0, 11, 0)), x: lim(b.x, 0, 98, 0), y: lim(b.y, 0, 1600, 0), w: lim(b.w, 10, 100, 45), e: lim(b.e, 0.4, 2, 1), c: Math.round(lim(b.c, 1, 3, 1)), ...(b.no ? { no: true } : {}) }; });
+    return { hoja: ['A4', 'A4H', 'A5', 'A3'].includes(d.hoja) ? d.hoja : 'A4', papel: col(d.papel, '#fdf6ec'), texto: col(d.texto, '#1d2430'), acento: col(d.acento, '#c0221f'), recuadro: col(d.recuadro, '#ffffff'), opacidad: lim(d.opacidad, 0, 100, 0),
+      columnas: Math.round(lim(d.columnas, 1, 3, 2)), descripciones: d.descripciones !== false, logo: ['auto', 'galpon', 'bar', 'no'].includes(d.logo) ? d.logo : 'auto', titulo: str(d.titulo, 60) || '', bloques };
+  }
+  async function codigoDe(c) {
+    if (c.codigo) return c.codigo;
+    const { rows } = await query('UPDATE pos_cartas SET codigo = COALESCE(codigo, $2) WHERE id = $1 RETURNING codigo', [c.id, crypto.randomBytes(9).toString('base64url')]);
+    return rows[0].codigo;
+  }
+  // La carta lista para mostrar en un local: secciones en orden, variantes juntas y solo lo que tiene precio
+  async function hojaDe(c, suc) {
+    const { rows: ls } = await query('SELECT id, nombre FROM sucursales WHERE id = $1', [suc]); if (!ls[0]) fail(404, 'Local inexistente');
+    const { rows } = await query(`SELECT p.id, p.nombre, p.descripcion, p.variante_grupo, p.variante, COALESCE(i.seccion, p.categoria, 'VARIOS') AS seccion, COALESCE(i.precio, pp.precio) AS precio
+      FROM pos_carta_items i JOIN productos p ON p.id = i.producto_id AND p.activo LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $2
+      WHERE i.carta_id = $1 AND (NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id AND ps.sucursal_id = $2)) ORDER BY i.orden, p.nombre`, [c.id, suc]);
+    const S = new Map(json(c.secciones, []).map((x) => [x, []])), G = new Map(); let sin = 0;
+    const min = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : t);
+    rows.forEach((x) => {
+      const precio = n(x.precio); if (!(precio > 0)) { sin++; return; }
+      if (!S.has(x.seccion)) S.set(x.seccion, []);
+      const d = x.descripcion && String(x.descripcion).trim(), k = x.variante_grupo ? `${x.seccion}|${x.variante_grupo}` : null;
+      if (k && x.variante) { let g = G.get(k); if (!g) { g = { nombre: x.variante_grupo, descripcion: d || null, opciones: [] }; G.set(k, g); S.get(x.seccion).push(g); } g.descripcion = g.descripcion || d || null; g.opciones.push({ nombre: min(x.variante), precio }); return; }
+      S.get(x.seccion).push({ nombre: x.nombre, descripcion: d || null, precio });
+    });
+    G.forEach((g) => g.opciones.sort((a, b) => a.precio - b.precio));
+    const { rows: f } = await query('SELECT version FROM pos_carta_fondos WHERE carta_id = $1', [c.id]);
+    let diseno = null; try { diseno = c.diseno ? JSON.parse(c.diseno) : null; } catch (_) { /* se acomoda sola */ }
+    const nombreLocal = /galp/i.test(ls[0].nombre) ? 'Galpón Vinilo' : /bar/i.test(ls[0].nombre) ? 'Vinilo Bar' : ls[0].nombre;
+    return { id: Number(c.id), nombre: c.nombre, descripcion: c.descripcion || null, local: nombreLocal, secciones: [...S].map(([nombre, items]) => ({ nombre, items })), sin_precio: sin, diseno,
+      fondo: f[0] ? `/api/carta/fondo?c=${encodeURIComponent(await codigoDe(c))}&v=${f[0].version}` : null };
+  }
+  const sucDe = (c, v, user) => { const s = c.sucursal_id == null ? toInt(v) : Number(c.sucursal_id); if (!s) fail(400, 'Elegí el local'); if (user && user.sucursales && !user.sucursales.map(Number).includes(s)) fail(403, 'No tenés acceso a esa sucursal'); return s; };
+  const base = (req) => (process.env.PUBLIC_URL || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}`).replace(/\/$/, '');
+
+  route('GET', '/api/pos/cartas/:id/hoja', async ({ user, params, url }) => {
+    permitir(user, 'posConfig');
+    const c = await leer({ query }, toInt(params.id));
+    return { ...(await hojaDe(c, sucDe(c, url.searchParams.get('suc'), user))), ambas: c.sucursal_id == null, activa: si(c.activa) };
+  });
+  route('PUT', '/api/pos/cartas/:id/diseno', async ({ user, params, body }) => {
+    permitir(user, 'posConfig');
+    const c = await leer({ query }, toInt(params.id), user);
+    if (body.diseno !== undefined) await query('UPDATE pos_cartas SET diseno = $2 WHERE id = $1', [c.id, JSON.stringify(disenoOk(body.diseno))]);
+    if (body.fondo === null) await query('DELETE FROM pos_carta_fondos WHERE carta_id = $1', [c.id]);
+    else if (body.fondo) {
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.fondo)); if (!m) fail(400, 'El fondo tiene que ser una imagen JPG, PNG o WEBP');
+      if (m[2].length * 0.75 > 5 * 1024 * 1024) fail(400, 'El fondo es demasiado pesado (máximo 5 MB)');
+      await query('INSERT INTO pos_carta_fondos (carta_id, mime, b64, version) VALUES ($1,$2,$3,$4) ON CONFLICT (carta_id) DO UPDATE SET mime = EXCLUDED.mime, b64 = EXCLUDED.b64, version = EXCLUDED.version', [c.id, m[1], m[2], Date.now().toString(36)]);
+    }
+    const { rows: f } = await query('SELECT version FROM pos_carta_fondos WHERE carta_id = $1', [c.id]);
+    return { ok: true, fondo: f[0] ? `/api/carta/fondo?c=${encodeURIComponent(await codigoDe(c))}&v=${f[0].version}` : null };
+  });
+  route('GET', '/api/pos/cartas/:id/qr', async ({ user, params, url, req }) => {
+    permitir(user, 'posConfig');
+    const c = await leer({ query }, toInt(params.id)), suc = sucDe(c, url.searchParams.get('suc'), user);
+    const link = `${base(req)}/menu?c=${encodeURIComponent(await codigoDe(c))}${c.sucursal_id == null ? `&l=${suc}` : ''}`;
+    return { link, svg: qr.svg(link), activa: si(c.activa) };
+  });
+  // Públicos (los abre el cliente con el QR): solo nombres, descripciones y precios de esa carta
+  const porCodigo = async (v) => { const cod = String(v || ''); if (!/^[\w-]{8,24}$/.test(cod)) fail(404, 'Carta inexistente'); const { rows } = await query('SELECT * FROM pos_cartas WHERE codigo = $1', [cod]); if (!rows[0]) fail(404, 'Carta inexistente'); return rows[0]; };
+  route('GET', '/api/carta/publica', async ({ url }) => {
+    const c = await porCodigo(url.searchParams.get('c')); if (!si(c.activa)) fail(404, 'Esta carta no está disponible en este momento');
+    const { id, sin_precio, ...h } = await hojaDe(c, sucDe(c, url.searchParams.get('l'))); return h;
+  }, { auth: false });
+  route('GET', '/api/carta/fondo', async ({ url }) => {
+    const c = await porCodigo(url.searchParams.get('c')), { rows } = await query('SELECT mime, b64 FROM pos_carta_fondos WHERE carta_id = $1', [c.id]); if (!rows[0]) fail(404, 'Sin fondo');
+    return { __raw: { headers: { 'Content-Type': rows[0].mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }, body: Buffer.from(rows[0].b64, 'base64') } };
+  }, { auth: false });
+
   // Duplicar (en el mismo local o en otro): solo lleva los productos que se venden en el destino
   route('POST', '/api/pos/cartas/:id/duplicar', async ({ user, body, params }) => {
     permitir(user, 'posConfig');
@@ -153,9 +231,10 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
       const destino = body.sucursal_id === undefined ? origen : sucOk(user, sucParam(body.sucursal_id));
       const mismo = destino === origen;
       const nombre = str(body.nombre, 60) || (mismo ? `${c.nombre} (copia)`.slice(0, 60) : c.nombre);
-      const { rows } = await db.query(`INSERT INTO pos_cartas (sucursal_id, nombre, descripcion, canales, dias, desde, hasta, activa, secciones, orden)
-        SELECT $2, $3, descripcion, canales, dias, desde, hasta, ${mismo ? 'FALSE' : 'activa'}, secciones, (SELECT COALESCE(max(orden), 0) + 10 FROM pos_cartas WHERE sucursal_id IS NOT DISTINCT FROM $2::int) FROM pos_cartas WHERE id = $1 RETURNING id`, [c.id, destino, nombre]);
+      const { rows } = await db.query(`INSERT INTO pos_cartas (sucursal_id, nombre, descripcion, canales, dias, desde, hasta, activa, secciones, diseno, orden)
+        SELECT $2, $3, descripcion, canales, dias, desde, hasta, ${mismo ? 'FALSE' : 'activa'}, secciones, diseno, (SELECT COALESCE(max(orden), 0) + 10 FROM pos_cartas WHERE sucursal_id IS NOT DISTINCT FROM $2::int) FROM pos_cartas WHERE id = $1 RETURNING id`, [c.id, destino, nombre]);
       const nueva = Number(rows[0].id);
+      await db.query('INSERT INTO pos_carta_fondos (carta_id, mime, b64, version) SELECT $2, mime, b64, version FROM pos_carta_fondos WHERE carta_id = $1', [c.id, nueva]);
       const { rows: it } = await db.query(`INSERT INTO pos_carta_items (carta_id, producto_id, seccion, orden, precio)
         SELECT $2, i.producto_id, i.seccion, i.orden, i.precio FROM pos_carta_items i
         WHERE i.carta_id = $1 AND ($3::int IS NULL OR NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = i.producto_id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = i.producto_id AND ps.sucursal_id = $3))

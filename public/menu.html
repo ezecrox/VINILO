@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carta · Vinilo</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.png">
+<style>
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url(/fonts/barlow-condensed-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+:root { --papel: #fdf6ec; --texto: #1d2430; --acento: #c0221f; --velo: transparent; --tit: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+* { box-sizing: border-box; } html { scroll-behavior: smooth; scroll-padding-top: 74px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--papel); color: var(--texto); font: 400 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; min-height: 100vh; }
+#fondo { position: fixed; inset: 0; z-index: -2; background: center / cover no-repeat; } #velo { position: fixed; inset: 0; z-index: -1; background: var(--papel); opacity: .86; } #fondo[hidden], #velo[hidden] { display: none; }
+.hoja { max-width: 680px; margin: 0 auto; padding: 22px 18px calc(40px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; gap: 16px; } header img { width: 68px; height: 72px; object-fit: contain; flex: none; } h1 { font: 700 38px/1 var(--tit); color: var(--acento); margin: 0; } header p { margin: 5px 0 0; }
+nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 18px -18px 0; padding: 10px 18px; background: var(--papel); } nav::-webkit-scrollbar { display: none; }
+nav a { flex: none; font: 600 18px/1 var(--tit); color: var(--texto); text-decoration: none; padding: 13px 16px; border-radius: 99px; border: 1.5px solid currentColor; } nav a.on { background: var(--acento); border-color: var(--acento); color: var(--papel); }
+section { padding-top: 26px; } h2 { font: 700 31px/1.05 var(--tit); color: var(--acento); margin: 0 0 6px; }
+ul { list-style: none; margin: 0; padding: 0; } li { padding: 12px 0; border-bottom: 1px solid color-mix(in srgb, var(--texto) 18%, transparent); }
+.r { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; font: 600 21px/1.15 var(--tit); } .r b { font-weight: 700; white-space: nowrap; } .op { font-size: 19px; padding: 5px 0 0 14px; } li p { margin: 4px 0 0; font-size: 15px; opacity: .82; }
+.pie { margin-top: 34px; text-align: center; } button { font: 600 16px/1 inherit; font-family: inherit; min-height: 50px; padding: 0 24px; border-radius: 25px; border: 1.5px solid currentColor; background: none; color: inherit; cursor: pointer; } button:disabled { opacity: .6; }
+.msj { text-align: center; padding: 90px 10px; font-size: 18px; } :focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div id="fondo" hidden></div><div id="velo" hidden></div>
+<main class="hoja" id="hoja"><p class="msj">Cargando la carta…</p></main>
+<script src="/carta-hoja.js?v=1"></script>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search), hoja = document.getElementById('hoja'), esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  try {
+    const r = await fetch(`/api/carta/publica?c=${encodeURIComponent(q.get('c') || '')}&l=${encodeURIComponent(q.get('l') || '')}`), h = await r.json(); if (!r.ok) throw new Error(h.error || 'No encontramos esta carta');
+    const d = CartaHoja.completo(h.diseno), st = document.documentElement.style, p = CartaHoja.pesos, ss = h.secciones.filter((s) => s.items.length && !(d.bloques[s.nombre] && d.bloques[s.nombre].no));
+    st.setProperty('--papel', d.papel); st.setProperty('--texto', d.texto); st.setProperty('--acento', d.acento); document.title = `${d.titulo || h.nombre} · ${h.local}`;
+    if (h.fondo) { const f = document.getElementById('fondo'); f.style.backgroundImage = `url("${h.fondo}")`; f.hidden = document.getElementById('velo').hidden = false; }
+    const logo = CartaHoja.logoDe(d, h);
+    hoja.innerHTML = `<header>${logo ? `<img src="${logo}" alt=""${/gato/.test(logo) ? ' style="border-radius:50%"' : ''}>` : ''}<div><h1>${esc(d.titulo || h.nombre)}</h1><p>${esc(h.descripcion || h.local)}</p></div></header>
+      ${ss.length > 1 ? `<nav aria-label="Secciones">${ss.map((s, i) => `<a href="#s${i}">${esc(s.nombre)}</a>`).join('')}</nav>` : ''}
+      ${ss.map((s, i) => `<section id="s${i}"><h2>${esc(s.nombre)}</h2><ul>${s.items.map((x) => `<li><div class="r"><span>${esc(x.nombre)}</span>${x.opciones ? '' : `<b>${p(x.precio)}</b>`}</div>${d.descripciones && x.descripcion ? `<p>${esc(x.descripcion)}</p>` : ''}${(x.opciones || []).map((o) => `<div class="r op"><span>${esc(o.nombre)}</span><b>${p(o.precio)}</b></div>`).join('')}</li>`).join('')}</ul></section>`).join('') || '<p class="msj">Todavía no hay productos en esta carta.</p>'}
+      ${ss.length ? '<div class="pie"><button id="pdf">Descargar en PDF</button></div>' : ''}`;
+    const bt = document.getElementById('pdf'); if (bt) bt.onclick = async () => { bt.disabled = true; bt.textContent = 'Armando el PDF…'; try { CartaHoja.bajar(await CartaHoja.pdf(h), `${CartaHoja.archivo(`${d.titulo || h.nombre} ${h.local}`)}.pdf`); } catch (e) { alert('No se pudo armar el PDF. Probá de nuevo.'); } bt.disabled = false; bt.textContent = 'Descargar en PDF'; };
+    const as = [...document.querySelectorAll('nav a')]; if (as.length && 'IntersectionObserver' in window) { const ob = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; as.forEach((a) => { const on = a.hash === '#' + e.target.id; a.classList.toggle('on', on); if (on) a.parentElement.scrollTo({ left: a.offsetLeft - 60, behavior: 'auto' }); }); }), { rootMargin: '-80px 0px -75% 0px' }); document.querySelectorAll('section').forEach((s) => ob.observe(s)); }
+  } catch (e) { hoja.innerHTML = `<p class="msj">${esc(e.message)}</p>`; }
+})();
+</script>
+</body>
+</html>

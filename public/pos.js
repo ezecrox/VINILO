@@ -1417,9 +1417,25 @@
   const CANAL_LBL = { SALON: 'Salón', MOSTRADOR: 'Mostrador', DELIVERY: 'Delivery', ONLINE: 'Pedido online' };
   const DIAS_LBL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
   const diasTxt = (d) => (d === '0123456' ? 'Todos los días' : d === '12345' ? 'Lunes a viernes' : d === '06' || d === '60' ? 'Fines de semana' : [...d].map((x) => ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][x]).join(', '));
+  const sumar = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = ok; s.onerror = () => { s.remove(); mal(new Error('No se pudo cargar la pantalla: revisá la conexión')); }; document.head.appendChild(s); });
+  // QR para los clientes: se ve, se copia el link y se baja como imagen o cartel para la mesa
+  async function qrCarta(id) {
+    await sumar('/carta-hoja.js?v=1');
+    const [q, h] = await Promise.all([C.api(`/api/pos/cartas/${id}/qr?suc=${P.suc}`), C.api(`/api/pos/cartas/${id}/hoja?suc=${P.suc}`)]), nom = CartaHoja.archivo(`QR ${h.nombre} ${h.local}`);
+    const m = C.modal(`<h2>QR de la carta</h2><p class="sub">${esc(h.nombre)} · ${esc(h.local)}</p>${q.activa ? '' : '<p class="bad">La carta está pausada: el cliente no la va a ver hasta que la actives.</p>'}
+      <div class="cq-qr">${q.svg}</div><p class="stock-hint" style="text-align:center">El cliente lo escanea y ve la carta en el celular, siempre con los precios de hoy. Si cambiás un precio, el QR sigue sirviendo.</p>
+      <div class="cq-link"><input readonly value="${esc(q.link)}" aria-label="Link de la carta"><button class="btn sec sm" id="cq-cop">Copiar</button></div>
+      <div class="cq-acc"><button class="btn" id="cq-cartel">Cartel para la mesa (PDF)</button><button class="btn sec" id="cq-png">Imagen del QR</button><a class="btn sec" href="${esc(q.link)}" target="_blank" rel="noopener">Ver como cliente</a></div>
+      <div class="form-actions"><button class="btn ghost" data-close>Cerrar</button></div>`);
+    const con = (b, f) => (b.onclick = async () => { b.disabled = true; try { await f(); } catch (e) { C.toast(e.message, true); } b.disabled = false; });
+    con($('#cq-cop', m), async () => { try { await navigator.clipboard.writeText(q.link); } catch (_) { $('.cq-link input', m).select(); document.execCommand('copy'); } C.toast('Link copiado'); });
+    con($('#cq-cartel', m), async () => { const k = await CartaHoja.cartelQR(h, q.svg); CartaHoja.bajar(CartaHoja.pdfDe([{ W: k.W, H: k.H, w: k.cv.width, h: k.cv.height, jpg: await CartaHoja.jpgDe(k.cv, 0.95) }]), `${nom}.pdf`); });
+    con($('#cq-png', m), async () => { const i = await CartaHoja.cargarImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q.svg.replace('<svg ', '<svg width="1200" height="1200" '))), cv = document.createElement('canvas'); cv.width = cv.height = 1200; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(i, 0, 0, 1200, 1200); CartaHoja.bajar(await new Promise((ok) => cv.toBlob(ok, 'image/png')), `${nom}.png`); });
+  }
   async function vistaCartas(main) {
     await inicio();
     const q = new URLSearchParams((location.hash.split('?')[1]) || '');
+    if (q.get('d')) { await sumar('/carta-hoja.js?v=1'); await sumar('/carta-diseno.js?v=1'); return window.CartaDiseno.abrir(main, { C, P, id: Number(q.get('d')), volver: () => irA('cartas'), irA }); }
     if (q.get('c')) return editorCarta(main, q.get('c') === 'nueva' ? null : Number(q.get('c')));
     const d = await C.api(`/api/pos/cartas?suc=${P.suc}`);
     const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
@@ -1431,10 +1447,12 @@
         ${c.descripcion ? `<p class="muted ca-desc">${esc(c.descripcion)}</p>` : ''}
         <div class="ca-chips">${c.canales.length ? c.canales.map((k) => `<span>${CANAL_LBL[k]}</span>`).join('') : '<span class="off">Solo a mano</span>'}</div>
         <p class="ca-hor">🗓 ${diasTxt(c.dias)}${c.desde ? ` · ${c.desde} a ${c.hasta}` : ''}<br>🍕 ${c.productos} ${c.productos === 1 ? 'producto' : 'productos'} · ${c.n_secciones} ${c.n_secciones === 1 ? 'sección' : 'secciones'}</p>
-        <div class="ca-acc"><button class="btn sm" data-ed="${c.id}">Editar</button><button class="btn ghost sm" data-dup="${c.id}">Duplicar</button><button class="btn ghost sm" data-del="${c.id}" title="Borrar">🗑</button></div></div>`).join('')}</div>`
+        <div class="ca-acc"><button class="btn sm" data-dis="${c.id}">Diseño y PDF</button><button class="btn sec sm" data-qr="${c.id}">QR</button><button class="btn sec sm" data-ed="${c.id}">Editar</button><button class="btn ghost sm" data-dup="${c.id}">Duplicar</button><button class="btn ghost sm" data-del="${c.id}" title="Borrar">🗑</button></div></div>`).join('')}</div>`
         : '<div class="card empty">Todavía no hay cartas en este local. Creá la primera (por ejemplo "Salón" o "Delivery").</div>'}`;
     $('#ca-nueva').onclick = () => irA('cartas', 'c=nueva');
     $$('[data-ed]').forEach((b) => (b.onclick = () => irA('cartas', `c=${b.dataset.ed}`)));
+    $$('[data-dis]').forEach((b) => (b.onclick = () => irA('cartas', `d=${b.dataset.dis}`)));
+    $$('[data-qr]').forEach((b) => (b.onclick = () => qrCarta(Number(b.dataset.qr)).catch((e) => C.toast(e.message, true))));
     $$('[data-act]').forEach((x) => (x.onchange = async () => { try { await C.api(`/api/pos/cartas/${x.dataset.act}`, { method: 'PUT', body: { activa: x.checked } }); P.cat = null; vistaCartas(main); } catch (e) { C.toast(e.message, true); x.checked = !x.checked; } }));
     $$('[data-del]').forEach((b) => (b.onclick = async () => { const c = d.cartas.find((x) => x.id === Number(b.dataset.del)); if (!confirm(`¿Borrar la carta "${c.nombre}"? Los productos no se borran.`)) return; try { await C.api(`/api/pos/cartas/${c.id}`, { method: 'DELETE' }); P.cat = null; C.toast('Carta borrada'); vistaCartas(main); } catch (e) { C.toast(e.message, true); } }));
     $$('[data-dup]').forEach((b) => (b.onclick = () => {
@@ -1470,7 +1488,7 @@
     let cats = [...new Set(prods.map((p) => p.categoria || 'Varios'))];
     const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
     main.innerHTML = `<div class="ps-cab"><button class="btn ghost" id="ce-volver">← Cartas</button><h1 style="margin-left:4px">${id ? 'Editar carta' : 'Nueva carta'}</h1>
-        <span class="spacer"></span><span class="muted" id="ce-est"></span><button class="btn" id="ce-guardar">Guardar</button></div>
+        <span class="spacer"></span><span class="muted" id="ce-est"></span>${id ? '<button class="btn sec" id="ce-dis">Diseño y PDF</button>' : ''}<button class="btn" id="ce-guardar">Guardar</button></div>
       <div class="card ce-datos">
         <div class="row">${sucs.length > 1 ? `<div class="f"><label>Local</label><select id="ce-suc"><option value="${P.suc}" ${ambas ? '' : 'selected'}>${esc(nomSuc)}</option><option value="ambas" ${ambas ? 'selected' : ''}>Ambas sucursales</option></select></div>` : ''}
           <div class="f w"><label>Nombre *</label><input id="ce-nom" value="${esc(c.nombre)}" maxlength="60" placeholder="Ej.: Salón, Delivery, Mediodía, Eventos"></div>
@@ -1489,6 +1507,8 @@
           <div class="ce-filtros"><input id="ce-q" placeholder="Buscar…"><select id="ce-cf"><option value="">Todas las categorías</option>${cats.map((x) => `<option>${esc(x)}</option>`).join('')}</select></div>
           <p class="stock-hint" id="ce-dest"></p><div id="ce-lista" class="ce-lista"></div></aside>
       </div>`;
+    const renombres = [];
+    if ($('#ce-dis')) $('#ce-dis').onclick = () => { if (cambios) return C.toast('Guardá los cambios antes de pasar al diseño', true); window.onbeforeunload = null; irA('cartas', `d=${id}`); };
     const marcar = () => { cambios = true; $('#ce-est').textContent = 'Cambios sin guardar'; };
     window.onbeforeunload = () => (cambios ? true : undefined);
     $('#ce-volver').onclick = () => { if (cambios && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return; cambios = false; window.onbeforeunload = null; irA('cartas'); };
@@ -1509,7 +1529,7 @@
             <button class="btn ghost sm" data-iu="${k}" title="Subir">↑</button><button class="btn ghost sm" data-ib="${k}" title="Bajar">↓</button><button class="btn ghost sm" data-iq="${k}" title="Quitar">✕</button></div>`; }).join('') : '<p class="muted ce-vacia">Sección vacía: tocá su nombre y agregá productos desde la derecha.</p>'}</div>`;
       }).join('') : '<div class="card empty">Agregá una sección (por ejemplo "Pizzas") o tocá "+ Toda la categoría" en un producto de la derecha.</div>';
       $$('[data-sel]').forEach((b) => (b.onclick = () => { secAct = secciones[Number(b.dataset.sel)]; pintarCarta(); pintarProds(); }));
-      $$('[data-ren]').forEach((b) => (b.onclick = async () => { const i = Number(b.dataset.ren), viejo = secciones[i]; const nv = await pedir('Nombre de la sección', { valor: viejo }); if (!nv || nv === viejo) return; if (secciones.includes(nv)) return C.toast('Ya hay una sección con ese nombre', true); secciones[i] = nv; items.forEach((x) => { if (x.seccion === viejo) x.seccion = nv; }); if (secAct === viejo) secAct = nv; marcar(); pintarCarta(); }));
+      $$('[data-ren]').forEach((b) => (b.onclick = async () => { const i = Number(b.dataset.ren), viejo = secciones[i]; const nv = await pedir('Nombre de la sección', { valor: viejo }); if (!nv || nv === viejo) return; if (secciones.includes(nv)) return C.toast('Ya hay una sección con ese nombre', true); secciones[i] = nv; renombres.push([viejo, nv]); items.forEach((x) => { if (x.seccion === viejo) x.seccion = nv; }); if (secAct === viejo) secAct = nv; marcar(); pintarCarta(); }));
       const mover = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; marcar(); pintarCarta(); };
       $$('[data-su]').forEach((b) => (b.onclick = () => mover(secciones, Number(b.dataset.su), -1)));
       $$('[data-sb]').forEach((b) => (b.onclick = () => mover(secciones, Number(b.dataset.sb), 1)));
@@ -1554,12 +1574,12 @@
     $('#ce-guardar').onclick = () => conCarga($('#ce-guardar'), async () => {
       const body = { sucursal_id: ambas ? 'ambas' : P.suc, nombre: $('#ce-nom').value, descripcion: $('#ce-desc').value, activa: $('#ce-act').checked,
         canales: $$('.ce-canales input:checked').map((x) => x.value), dias: $$('.ce-dias .on').map((b) => b.dataset.d).join(''),
-        desde: $('#ce-desde').value || null, hasta: $('#ce-hasta').value || null, secciones,
+        desde: $('#ce-desde').value || null, hasta: $('#ce-hasta').value || null, secciones, renombres,
         items: secciones.flatMap((s) => items.filter((i) => i.seccion === s)).map((i) => ({ producto_id: i.producto_id, seccion: i.seccion, precio: i.precio })) };
       if (!body.items.length && !confirm('La carta no tiene productos: no se va a usar en ningún canal. ¿Guardar igual?')) return;
       if (id) await C.api(`/api/pos/cartas/${id}`, { method: 'PUT', body });
       else { const r = await C.api('/api/pos/cartas', { method: 'POST', body }); id = r.id; history.replaceState(null, '', `#/cartas?c=${id}`); }
-      cambios = false; window.onbeforeunload = null; $('#ce-est').textContent = 'Guardado ✓'; P.cat = null; C.toast('Carta guardada');
+      cambios = false; window.onbeforeunload = null; renombres.length = 0; $('#ce-est').textContent = 'Guardado ✓'; P.cat = null; C.toast('Carta guardada');
     });
     pintarCarta(); pintarProds();
   }
@@ -1789,6 +1809,7 @@
   }
 
   window.POS = {
+    qrCarta,
     init(ctx) { C = ctx; },
     vistas: { reservas: vistaReservas, cartas: vistaCartas, canillas: vistaCanillas, presupuestos: vistaPresupuestos, reseteo: vistaReseteo, salon: vistaSalon, mostrador: vistaMostrador, delivery: vistaDelivery, online: vistaOnline, cocina: vistaCocina, caja: vistaCaja, cuentas: vistaCuentas, ventas: vistaVentas, 'pos-config': vistaConfig },
   };

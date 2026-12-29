@@ -71,6 +71,7 @@ function serveStatic(req, res, pathname) {
   if (pathname === '/laberinto' || pathname === '/laberinto/') file = path.join(PUBLIC_DIR, 'laberinto.html'); // juego del Laberinto del Pizzaiolo
   if (pathname === '/karts' || pathname === '/karts/') file = path.join(PUBLIC_DIR, 'karts.html'); // Gran Premio Delivery
   if (pathname === '/presupuesto' || pathname === '/presupuesto/') file = path.join(PUBLIC_DIR, 'presupuesto.html'); // presupuesto de evento para el cliente
+  if (pathname === '/menu' || pathname === '/menu/') file = path.join(PUBLIC_DIR, 'menu.html'); // carta para clientes (QR)
   if (pathname === '/pedir' || pathname === '/pedir/') file = path.join(PUBLIC_DIR, 'pedir.html'); // pedido online de clientes
   if (['/vender', '/vender/', '/ventas', '/ventas/'].includes(pathname)) file = path.join(PUBLIC_DIR, 'vender.html'); // app de ventas (celular y terminal)
   if (['/trabaja', '/trabaja/', '/trabajo', '/empleo', '/postulate', '/rrhh'].includes(pathname)) file = path.join(PUBLIC_DIR, 'trabaja.html'); // Trabajá con nosotros (postulaciones)
