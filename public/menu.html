@@ -29,7 +29,7 @@ body.ancha h1 { font-size: 27px; } body.ancha nav a { font: 700 14px/1 var(--tit
 <body>
 <div id="fondo" hidden></div><div id="velo" hidden></div>
 <main class="hoja" id="hoja"><p class="msj">Cargando la carta…</p></main>
-<script src="/carta-hoja.js?v=4"></script>
+<script src="/carta-hoja.js?v=5"></script>
 <script>
 (async () => {
   const q = new URLSearchParams(location.search), hoja = document.getElementById('hoja'), esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

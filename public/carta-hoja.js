@@ -43,7 +43,7 @@
   function item(ctx, it, cw, esc, d, f, L, aire, color) {
     const ops = [], fam = L.tn || L.tit, fn = f(L.pn, L.nom, fam), fp = f(L.pp, L.tp || L.nom, L.fp || L.tit), by = L.nom * 0.89 * esc; let y = 0;
     const anchoP = (p) => { ctx.font = fp; return ctx.measureText(pesos(p)).width; };
-    const alPie = (x, pw, precio, yb) => { ops.push({ puntos: true, x: x + (L.punto ? 3 : 6) * esc, x2: cw - pw - (L.punto ? 3 : 6) * esc, y: yb - esc, e: esc, s: L.punto, c: color }); ops.push({ t: pesos(precio), x: cw, y: yb, font: fp, c: color, der: true }); };
+    const alPie = (x, pw, precio, yb, tx) => { ops.push({ puntos: true, x: x + (L.punto ? 3 : 6) * esc, x2: cw - pw - (L.punto ? 3 : 6) * esc, y: yb - esc, e: esc, s: L.punto, c: color }); ops.push({ t: tx || pesos(precio), x: cw, y: yb, font: fp, c: color, der: true }); };
     const des = d.descripciones && it.descripcion, abajo = L.abajo && des && !it.opciones;
     const linea = (nombre, precio, sang, fuente) => {
       const pw = precio == null ? 0 : anchoP(precio); ctx.font = fuente;
@@ -54,7 +54,13 @@
         y += L.noml * esc;
       });
     };
-    if (it.opciones) { linea(it.nombre, null, 0, fn); it.opciones.forEach((o) => linea(o.nombre, o.precio, 12 * esc, f(L.pn, L.op, fam))); } else linea(it.nombre, abajo ? null : it.precio, 0, fn);
+    // Dos o tres opciones (simple / doble) entran juntas en un renglón: «Simple $ 16.000 · Doble $ 19.000»
+    const junto = L.fp && it.opciones && it.opciones.length <= 3;
+    if (junto) {
+      const tx = it.opciones.map((o) => `${o.nombre} ${pesos(o.precio)}`).join('  ·  '); ctx.font = fp; const pw = ctx.measureText(tx).width; ctx.font = fn;
+      const cabe = ctx.measureText(it.nombre).width + pw + 8 * esc <= cw; linea(it.nombre, null, 0, fn); if (!cabe) y += (L.tp || L.nom) * 1.12 * esc;
+      const yb = y - L.noml * esc + by; ctx.font = fn; alPie(cabe ? ctx.measureText(it.nombre).width : 0, pw, 0, yb, tx);
+    } else if (it.opciones) { linea(it.nombre, null, 0, fn); it.opciones.forEach((o) => linea(o.nombre, o.precio, 12 * esc, f(L.pn, L.op, fam))); } else linea(it.nombre, abajo ? null : it.precio, 0, fn);
     if (des) {
       const pw = abajo ? anchoP(it.precio) : 0, fd = f(400, L.des, L.txt); ctx.font = fd;
       const rs = String(des).split('\n').flatMap((r) => renglones(ctx, r, cw - (pw ? pw + 7 * esc : 4 * esc)));

@@ -175,20 +175,23 @@ module.exports = function cartas({ route, query, tx, fail, permitir, toInt, str,
   // La carta lista para mostrar en un local: secciones en orden, variantes juntas y solo lo que tiene precio
   async function hojaDe(c, suc) {
     const { rows: ls } = await query('SELECT id, nombre FROM sucursales WHERE id = $1', [suc]); if (!ls[0]) fail(404, 'Local inexistente');
-    const { rows } = await query(`SELECT p.id, COALESCE(i.nombre, p.nombre) AS nombre, COALESCE(i.descripcion, p.descripcion) AS descripcion, i.nombre AS propio, p.variante_grupo, p.variante, COALESCE(i.seccion, p.categoria, 'VARIOS') AS seccion, COALESCE(i.precio, pp.precio) AS precio
+    const { rows } = await query(`SELECT p.id, COALESCE(i.nombre, p.nombre) AS nombre, COALESCE(i.descripcion, p.descripcion) AS descripcion, i.nombre AS propio, EXISTS (SELECT 1 FROM canilla_productos cp WHERE cp.producto_id = p.id AND cp.propio) AS canilla, p.variante_grupo, p.variante, COALESCE(i.seccion, p.categoria, 'VARIOS') AS seccion, COALESCE(i.precio, pp.precio) AS precio
       FROM pos_carta_items i JOIN productos p ON p.id = i.producto_id AND p.activo LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $2
       WHERE i.carta_id = $1 AND (NOT EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id) OR EXISTS (SELECT 1 FROM producto_sucursales ps WHERE ps.producto_id = p.id AND ps.sucursal_id = $2)) ORDER BY i.orden, p.nombre`, [c.id, suc]);
     const S = new Map(json(c.secciones, []).map((x) => [x, []])), G = new Map(); let sin = 0;
+    // La cerveza de una canilla se muestra sin «CANILLA 3 -»
+    const sinNumero = (es, t) => (si(es) ? String(t).replace(/^CANILLA \d+ - /, '') : t);
     const min = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : t);
     rows.forEach((x) => {
       const precio = n(x.precio); if (!(precio > 0)) { sin++; return; }
       if (!S.has(x.seccion)) S.set(x.seccion, []);
-      const d = x.descripcion && String(x.descripcion).trim(), k = x.variante_grupo && !x.propio ? `${x.seccion}|${x.variante_grupo}` : null;
-      if (k && x.variante) { let g = G.get(k); if (!g) { g = { nombre: x.variante_grupo, descripcion: d || null, opciones: [] }; G.set(k, g); S.get(x.seccion).push(g); } g.descripcion = g.descripcion || d || null; g.opciones.push({ nombre: min(x.variante), precio }); return; }
+      const d = x.descripcion && String(x.descripcion).trim(), k = x.variante_grupo ? `${x.seccion}|${x.variante_grupo}|${x.propio || ''}` : null;
+      if (k && x.variante) { let g = G.get(k); if (!g) { g = { nombre: x.propio || sinNumero(x.canilla, x.variante_grupo), propio: x.propio, descripcion: d || null, opciones: [] }; G.set(k, g); S.get(x.seccion).push(g); } g.descripcion = g.descripcion || d || null; g.opciones.push({ nombre: min(x.variante), precio }); return; }
       // Nombre propio de varios renglones: cada uno es un producto con el mismo precio (ej.: empanada sin TACC de carne / de verdura)
-      (x.propio ? String(x.propio).split('\n').map((t) => t.trim()).filter(Boolean) : [x.nombre]).forEach((nombre) => S.get(x.seccion).push({ nombre, descripcion: d || null, precio }));
+      (x.propio ? String(x.propio).split('\n').map((t) => t.trim()).filter(Boolean) : [sinNumero(x.canilla, x.nombre)]).forEach((nombre) => S.get(x.seccion).push({ nombre, descripcion: d || null, precio }));
     });
-    G.forEach((g) => g.opciones.sort((a, b) => a.precio - b.precio));
+    // Un producto con nombre propio y una sola opción en la carta va como producto simple
+    G.forEach((g) => { g.opciones.sort((a, b) => a.precio - b.precio); if (g.propio && g.opciones.length === 1) { g.precio = g.opciones[0].precio; delete g.opciones; } delete g.propio; });
     let diseno = null; try { diseno = c.diseno ? JSON.parse(c.diseno) : null; } catch (_) { /* se acomoda sola */ }
     const nombreLocal = /galp/i.test(ls[0].nombre) ? 'Galpón Vinilo' : /bar/i.test(ls[0].nombre) ? 'Vinilo Bar' : ls[0].nombre;
     return { id: Number(c.id), nombre: c.nombre, descripcion: c.descripcion || null, local: nombreLocal, secciones: [...S].map(([nombre, items]) => ({ nombre, items })), sin_precio: sin, diseno,

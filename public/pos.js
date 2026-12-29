@@ -1420,7 +1420,7 @@
   const sumar = (src) => new Promise((ok, mal) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = ok; s.onerror = () => { s.remove(); mal(new Error('No se pudo cargar la pantalla: revisá la conexión')); }; document.head.appendChild(s); });
   // QR para los clientes: se ve, se copia el link y se baja como imagen o cartel para la mesa
   async function qrCarta(id) {
-    await sumar('/carta-hoja.js?v=4');
+    await sumar('/carta-hoja.js?v=5');
     const [q, h] = await Promise.all([C.api(`/api/pos/cartas/${id}/qr?suc=${P.suc}`), C.api(`/api/pos/cartas/${id}/hoja?suc=${P.suc}`)]), nom = CartaHoja.archivo(`QR ${h.nombre} ${h.local}`);
     const m = C.modal(`<h2>QR de la carta</h2><p class="sub">${esc(h.nombre)} · ${esc(h.local)}</p>${q.activa ? '' : '<p class="bad">La carta está pausada: el cliente no la va a ver hasta que la actives.</p>'}
       <div class="cq-qr">${q.svg}</div><p class="stock-hint" style="text-align:center">El cliente lo escanea y ve la carta en el celular, siempre con los precios de hoy. Si cambiás un precio, el QR sigue sirviendo.</p>
@@ -1435,7 +1435,7 @@
   async function vistaCartas(main) {
     await inicio();
     const q = new URLSearchParams((location.hash.split('?')[1]) || '');
-    if (q.get('d')) { await sumar('/carta-hoja.js?v=4'); await sumar('/carta-diseno.js?v=4'); return window.CartaDiseno.abrir(main, { C, P, id: Number(q.get('d')), volver: () => irA('cartas'), irA }); }
+    if (q.get('d')) { await sumar('/carta-hoja.js?v=5'); await sumar('/carta-diseno.js?v=5'); return window.CartaDiseno.abrir(main, { C, P, id: Number(q.get('d')), volver: () => irA('cartas'), irA }); }
     if (q.get('c')) return editorCarta(main, q.get('c') === 'nueva' ? null : Number(q.get('c')));
     const d = await C.api(`/api/pos/cartas?suc=${P.suc}`);
     const nomSuc = (P.ini.sucursales.find((s) => s.id === P.suc) || {}).nombre || '';
