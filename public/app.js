@@ -2523,7 +2523,7 @@
     const t = q.get('tab');
     if (t === 'clientes') return vcClientes(main);
     if (t === 'premios') return vcPremios(main);
-    if (t === 'ofertas') { await cargarScript('/ofertas.js?v=2'); return window.OFERTAS.vista(main, { api, $, $$, esc, toast, modal, closeModal, puede, S, menuHoja, chipsLoc }, tabsVc('ofertas')); }
+    if (t === 'ofertas') { await cargarScript('/ofertas.js?v=3'); return window.OFERTAS.vista(main, { api, $, $$, esc, toast, modal, closeModal, puede, S, menuHoja, chipsLoc }, tabsVc('ofertas')); }
     if (t === 'reglas' && puede('coinsConfig')) return vcReglas(main);
     if (t === 'resumen') return vcResumen(main);
     return vcCaja(main, q.get('cli'));
