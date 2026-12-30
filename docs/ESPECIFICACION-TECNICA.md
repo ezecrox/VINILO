@@ -1,6 +1,6 @@
 # VINILO APP · Especificación técnica
 
-Versión del 29 de diciembre de 2026 · rama `sin-fudo` · código `0a229a2`
+Versión del 29 de diciembre de 2026 · rama `sin-fudo` · código `7542e19`
 
 Este documento describe cómo está construida la app: componentes, datos, seguridad, integraciones, despliegue y mantenimiento. Las listas de rutas, tablas, permisos y variables salen del propio código y de la base, no de memoria. No contiene claves ni contraseñas.
 
@@ -15,7 +15,7 @@ VINILO APP maneja los dos locales, **Vinilo Bar** y **El Galpón**: ventas, stoc
 | Base de datos | PostgreSQL |
 | Pantallas | HTML, CSS y JavaScript sin framework ni compilación |
 | Alojamiento | Render, región Oregon: un servicio web y una base |
-| Código | 13.150 líneas de servidor. 12.507 de pantallas |
+| Código | 13.161 líneas de servidor. 12.507 de pantallas |
 | API | 446 rutas, 41 públicas |
 | Datos | 124 tablas y 4 vistas |
 
@@ -71,7 +71,7 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 | `src/carta_online.js` | 119 | Carta de venta online: arma, una sola vez, la carta corta de cada local para la página /pedir (canal ONLINE). |
 | `src/cartas.js` | 264 | Cartas por local: secciones, precios propios, diseño y versión pública. |
 | `src/categorias.js` | 161 | Categorías y subcategorías de productos e ingredientes (dos niveles, separadas por tipo). |
-| `src/caza.js` | 119 | Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca. |
+| `src/caza.js` | 130 | Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca. |
 | `src/checklist.js` | 290 | Checklists de apertura y cierre: plantillas por sucursal, un registro por jornada que varios completan desde el celular. |
 | `src/clima.js` | 141 | Pronóstico de la noche (18 a 3 h) para el panel, desde Open-Meteo (sin clave). |
 | `src/coins.js` | 443 | VINILOS (antes Vinilo Coins; por dentro sigue como "coins"): programa de fidelidad común a todas las sucursales. |
@@ -452,7 +452,7 @@ En cada tabla, **PK** es la clave y la flecha indica a qué tabla apunta. El ast
 | `avisos` | **PK** id <em>integer</em>, titulo\* <em>varchar(120)</em>, mensaje\* <em>text</em>, tipo\* <em>varchar(12)</em>, roles\* <em>text</em>, sucursales\* <em>text</em>, desde\* <em>timestamptz</em>, hasta <em>timestamptz</em>, activo\* <em>boolean</em>, push\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em> |
 | `avisos_leidos` | **PK** aviso_id <em>integer</em> → avisos, **PK** usuario_id <em>integer</em> → usuarios, leido_en\* <em>timestamptz</em> |
 | `caza_capturas` | **PK** id <em>integer</em>, oferta_id\* <em>integer</em> → caza_ofertas, cliente_id\* <em>integer</em> → coins_clientes, codigo\* <em>varchar(10)</em>, vence\* <em>timestamptz</em>, creado_en\* <em>timestamptz</em>, usado_en <em>timestamptz</em>, usado_por <em>integer</em> → usuarios, sucursal_id <em>integer</em> → sucursales |
-| `caza_ofertas` | **PK** id <em>integer</em>, sucursal_id <em>integer</em> → sucursales, titulo\* <em>varchar(80)</em>, descuento <em>varchar(20)</em>, descripcion <em>varchar(250)</em>, lat\* <em>numeric(10,7)</em>, lng\* <em>numeric(10,7)</em>, radio_m\* <em>integer</em>, desde\* <em>timestamptz</em>, hasta\* <em>timestamptz</em>, cupo <em>integer</em>, rareza\* <em>varchar(10)</em>, coins\* <em>integer</em>, dias_uso\* <em>integer</em>, activa\* <em>boolean</em>, borrada\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em> |
+| `caza_ofertas` | **PK** id <em>integer</em>, sucursal_id <em>integer</em> → sucursales, titulo\* <em>varchar(80)</em>, descuento <em>varchar(20)</em>, descripcion <em>varchar(250)</em>, lat\* <em>numeric(10,7)</em>, lng\* <em>numeric(10,7)</em>, radio_m\* <em>integer</em>, desde\* <em>timestamptz</em>, hasta\* <em>timestamptz</em>, cupo <em>integer</em>, rareza\* <em>varchar(10)</em>, coins\* <em>integer</em>, dias_uso\* <em>integer</em>, activa\* <em>boolean</em>, borrada\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em>, ver_m <em>integer</em> |
 | `checklist_items` | **PK** id <em>integer</em>, plantilla_id\* <em>integer</em> → checklist_plantillas, seccion <em>varchar(60)</em>, texto\* <em>varchar(200)</em>, orden\* <em>integer</em>, tipo_valor <em>varchar(10)</em>, unidad <em>varchar(20)</em>, obligatorio\* <em>boolean</em>, activo\* <em>boolean</em> |
 | `checklist_plantillas` | **PK** id <em>integer</em>, nombre\* <em>varchar(80)</em>, tipo\* <em>varchar(20)</em>, sucursal_id <em>integer</em> → sucursales, hora_limite <em>varchar(5)</em>, activo\* <em>boolean</em>, orden\* <em>integer</em>, creado_en\* <em>timestamptz</em> |
 | `checklist_registros` | **PK** id <em>integer</em>, plantilla_id\* <em>integer</em> → checklist_plantillas, sucursal_id\* <em>integer</em> → sucursales, jornada\* <em>date</em>, estado\* <em>varchar(20)</em>, iniciado_por <em>integer</em> → usuarios, iniciado_en\* <em>timestamptz</em>, completado_por <em>integer</em> → usuarios, completado_en <em>timestamptz</em>, observacion <em>text</em> |
@@ -588,7 +588,7 @@ Todas las rutas empiezan con `/api/`, salvo `/healthz`. La columna Acceso es el 
 
 | Método | Ruta | Acceso |
 |---|---|---|
-| GET | `/api/caza/publico/cerca` | pública |
+| POST | `/api/caza/publico/cerca` | pública |
 | POST | `/api/caza/publico/:id/cazar` | pública |
 | GET | `/api/caza/publico/mochila` | pública |
 | GET | `/api/caza/ofertas` | coins |
