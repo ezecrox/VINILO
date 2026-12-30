@@ -22,7 +22,7 @@ const GRUPOS = [
   { clave: 'presupuestos', tipo: 'Transacciones', nombre: 'Presupuestos de eventos', desc: 'Todos los presupuestos (los links que ya se mandaron dejan de funcionar).', tablas: ['presupuestos'] },
   { clave: 'personal', tipo: 'Transacciones', nombre: 'Registros del personal', desc: 'Fichadas, solicitudes (adelantos, vacaciones, licencias) y checklists completados.',
     tablas: ['fichadas', 'solicitud_archivos', 'solicitudes', 'checklist_respuestas', 'checklist_registros'] },
-  { clave: 'coins', tipo: 'Transacciones', nombre: 'Movimientos de Vinilo Coins', desc: 'Puntos ganados y canjeados y cupones de los clientes (los clientes quedan con saldo cero).', tablas: ['coins_cupones', 'coins_movimientos'] },
+  { clave: 'coins', tipo: 'Transacciones', nombre: 'Movimientos de Vinilo Coins', desc: 'Puntos ganados y canjeados y cupones de los clientes (los clientes quedan con saldo cero), y las ofertas que cazaron (las ofertas se conservan).', tablas: ['caza_capturas', 'coins_cupones', 'coins_movimientos'] },
   { clave: 'registros', tipo: 'Transacciones', nombre: 'Historial y registros', desc: 'Registro de accesos, sincronizaciones del reloj, notificaciones, envíos de push, avisos leídos y partidas de los juegos.',
     tablas: ['login_log', 'sync_log', 'notificaciones', 'push_envios', 'avisos_leidos', 'juego_partidas'] },
   { clave: 'productos', tipo: 'Maestros', nombre: 'Productos e ingredientes', requiere: ['stock', 'compras'], desc: 'Productos, ingredientes, categorías, precios, costos y fichas de costo, ajustes del POS por sucursal, recetas y stock mínimo.',

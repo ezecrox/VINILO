@@ -144,6 +144,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
   }
   const infoPublica = async (cfg) => ({ nombre: cfg.nombre, activo: cfg.activo, monto_base: cfg.monto_base, coins_base: cfg.coins_base, niveles: cfg.niveles, dias_nivel: cfg.dias_nivel, bonos: cfg.bonos, cupon_dias: cfg.cupon_dias,
     promos: cfg.multiplicadores.filter((m) => m.activo && (!m.vigencia_hasta || m.vigencia_hasta >= local().fecha)).map((m) => ({ nombre: m.nombre, mult: m.mult, dias: m.dias, desde: m.desde, hasta: m.hasta, sucursal_id: m.sucursal_id })),
+    ofertas: Number((await query('SELECT count(*) AS c FROM caza_ofertas o WHERE activa AND NOT borrada AND desde <= now() AND hasta > now() AND (cupo IS NULL OR cupo > (SELECT count(*) FROM caza_capturas k WHERE k.oferta_id = o.id))')).rows[0].c),
     premios: await premiosActivos(), sucursales: (await query('SELECT id, nombre FROM sucursales WHERE activo ORDER BY nombre')).rows.map((s) => ({ id: Number(s.id), nombre: s.nombre })) });
 
   route('GET', '/api/coins/publico/info', async () => infoPublica(await config()), { auth: false });
@@ -211,13 +212,16 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
       if (s < costo) fail(409, `Te faltan ${costo - s} coins para este premio`);
       const niv = nivelDe(cfg, await gastoReciente(c, cli.id, cfg));
       if (niv.indice < Number(p.nivel_min)) fail(409, `Este premio es para clientes ${cfg.niveles[Number(p.nivel_min)] ? cfg.niveles[Number(p.nivel_min)].nombre : 'de nivel superior'}`);
-      let codigo; do { codigo = cod(6); } while ((await c.query('SELECT 1 FROM coins_cupones WHERE codigo = $1', [codigo])).rows.length);
+      let codigo; do { codigo = cod(6); } while ((await c.query('SELECT 1 FROM coins_cupones WHERE codigo = $1 UNION ALL SELECT 1 FROM caza_capturas WHERE codigo = $1', [codigo])).rows.length);
       const vence = new Date(Date.now() + cfg.cupon_dias * 86400e3);
       await c.query(`INSERT INTO coins_cupones (codigo, cliente_id, premio_id, premio, costo, vence, sucursal_id) VALUES ($1,$2,$3,$4,$5,$6,NULL)`, [codigo, cli.id, p.id, p.nombre, costo, vence.toISOString()]);
       await c.query("INSERT INTO coins_movimientos (cliente_id, tipo, coins, detalle) VALUES ($1, 'CANJE', $2, $3)", [cli.id, -costo, `Canje: ${p.nombre} (cupón ${codigo})`.slice(0, 200)]);
       return { codigo, premio: p.nombre, vence, saldo: s - costo };
     });
   }, { auth: false });
+
+  // ---------- cazador de ofertas (misma cuenta de clientes) ----------
+  const CAZA = require('./caza')({ route, query, tx, fail, permitir, toInt, str, clienteDeToken, limitar, cod, config, ipDe, qr, baseUrl });
 
   // ---------- caja (personal) ----------
   async function clientePorId(id) { const { rows } = await query('SELECT * FROM coins_clientes WHERE id = $1', [toInt(id)]); if (!rows[0]) fail(404, 'Cliente inexistente'); return rows[0]; }
@@ -322,17 +326,17 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
     const { rows } = await query(`SELECT c.*, cl.nombre AS cliente, cl.codigo AS cliente_codigo, p.tipo, p.valor, p.descripcion, p.emoji, p.sucursal_id AS premio_sucursal, s.nombre AS sucursal_uso, u.nombre AS usado_por_nombre
       FROM coins_cupones c JOIN coins_clientes cl ON cl.id = c.cliente_id LEFT JOIN coins_premios p ON p.id = c.premio_id LEFT JOIN sucursales s ON s.id = c.sucursal_id LEFT JOIN usuarios u ON u.id = c.usado_por
       WHERE upper(c.codigo) = upper($1)`, [String(params.codigo || '').trim()]);
-    if (!rows[0]) fail(404, 'No existe un cupón con ese código');
+    if (!rows[0]) { const o = await CAZA.cupon(params.codigo); if (o) return o; fail(404, 'No existe un cupón ni una oferta con ese código'); }
     const r = rows[0];
     return { ...r, id: Number(r.id), costo: Number(r.costo), valor: r.valor === null ? null : Number(r.valor), premio_sucursal: r.premio_sucursal ? Number(r.premio_sucursal) : null };
   });
 
   route('POST', '/api/coins/cupones/:codigo/usar', async ({ user, params, body }) => {
     permitir(user, 'coins');
-    const sucId = toInt(body.sucursal_id) || null; if (!sucId) fail(400, 'Elegí la sucursal');
+    const sucId = toInt(body.sucursal_id) || null; if (!sucId) fail(400, 'Elegí la sucursal'); if (user.sucursales && !user.sucursales.includes(sucId)) fail(403, 'No podés validar en ese local');
     return tx(async (c) => {
       const { rows } = await c.query(`SELECT c.*, p.sucursal_id AS premio_sucursal FROM coins_cupones c LEFT JOIN coins_premios p ON p.id = c.premio_id WHERE upper(c.codigo) = upper($1) FOR UPDATE OF c`, [String(params.codigo || '').trim()]);
-      const r = rows[0]; if (!r) fail(404, 'No existe un cupón con ese código');
+      const r = rows[0]; if (!r) { const o = await CAZA.usar(c, params.codigo, sucId, user); if (o) return o; fail(404, 'No existe un cupón ni una oferta con ese código'); }
       if (r.estado !== 'VIGENTE') fail(409, `Este cupón está ${r.estado.toLowerCase()}`);
       if (new Date(r.vence) < new Date()) fail(409, 'Este cupón venció');
       if (r.premio_sucursal && Number(r.premio_sucursal) !== sucId) fail(409, 'Este premio es para otra sucursal');

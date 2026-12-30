@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3557">
+<title>Cazador de ofertas · Vinilo</title>
+<meta name="description" content="Caminá por Junín, atrapá ofertas de Vinilo Bar y El Galpón y usalas en el local.">
+<link rel="icon" href="/gato.png">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<style>
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+:root { --rojo: #c0221f; --azul: #0f3557; --tinta: #1d2430; --gris: #4b5563; --fondo: #fdf6ec; --linea: #efe4d2; --bc: 'Barlow Condensed', 'Arial Narrow', sans-serif; --COMUN: #2f8f5b; --RARA: #1f6fb2; --LEGENDARIA: #d99a00; }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; font: 16px/1.45 Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--tinta); background: var(--fondo); }
+button, input { font: inherit; color: inherit; } button { cursor: pointer; } p { margin: 0; }
+h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05; color: var(--azul); }
+:focus-visible { outline: 3px solid #4a90c4; outline-offset: 2px; }
+#mapa { position: fixed; inset: 0; background: #e8e0d2; } .leaflet-control-attribution { font-size: 11px; }
+.top { position: fixed; z-index: 1000; top: 0; left: 0; right: 0; padding: calc(10px + env(safe-area-inset-top)) 12px 0; display: flex; gap: 8px; align-items: center; pointer-events: none; } .top > * { pointer-events: auto; }
+.marca { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 99px; padding: 6px 16px 6px 8px; font: 700 21px/1 var(--bc); color: var(--azul); text-decoration: none; box-shadow: 0 2px 10px rgba(0,0,0,.14); } .marca img { width: 32px; height: 32px; object-fit: contain; }
+.top .der { margin-left: auto; min-height: 44px; border: 0; border-radius: 99px; background: #fff; padding: 0 16px; font-weight: 600; font-size: 15px; color: var(--azul); box-shadow: 0 2px 10px rgba(0,0,0,.14); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.est { position: fixed; z-index: 1000; top: calc(66px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: center; pointer-events: none; } .est span { background: var(--azul); color: #fff; border-radius: 99px; padding: 6px 14px; font-size: 14px; text-align: center; } .est.pr span { background: #fbe0a0; color: var(--tinta); }
+.dock { position: fixed; z-index: 1000; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; padding: 0 12px; }
+.dock button { min-height: 52px; border: 0; border-radius: 26px; padding: 0 15px; background: #fff; color: var(--azul); font-weight: 600; box-shadow: 0 3px 14px rgba(0,0,0,.2); white-space: nowrap; } .dock .pri { background: var(--rojo); color: #fff; } .dock .cam { background: #fbe0a0; } .dock b { background: #fff; color: var(--rojo); border-radius: 99px; padding: 1px 8px; margin-left: 6px; font-size: 14px; }
+.orb { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #fff; background: var(--c); color: #fff; display: grid; place-items: center; font: 700 21px/1 var(--bc); box-shadow: 0 3px 12px rgba(0,0,0,.35); } .orb.cerca { animation: salta .8s ease-in-out infinite; } .orb.mia { background: #9aa0a6; } .orb.LEGENDARIA { width: 54px; height: 54px; font-size: 25px; color: var(--tinta); }
+@keyframes salta { 50% { transform: translateY(-9px) scale(1.08); } }
+.yo { pointer-events: none; width: 22px; height: 22px; border-radius: 50%; background: var(--rojo); border: 4px solid #fff; box-shadow: 0 0 0 3px rgba(192,34,31,.35), 0 2px 8px rgba(0,0,0,.3); }
+.hoja { position: fixed; z-index: 1001; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; background: var(--fondo); border-radius: 26px 26px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 40px rgba(0,0,0,.25); display: grid; gap: 10px; max-height: 80vh; overflow: auto; }
+.hoja .gr { font: 700 46px/1 var(--bc); color: var(--rojo); } .hoja h2 { font-size: 28px; padding-right: 50px; } .mut { color: var(--gris); font-size: 15px; }
+.tag { justify-self: start; display: inline-block; background: var(--c); color: #fff; border-radius: 99px; padding: 3px 12px; font-size: 13px; font-weight: 600; } .tag.LEGENDARIA { color: var(--tinta); }
+.COMUN { --c: var(--COMUN); } .RARA { --c: var(--RARA); } .LEGENDARIA { --c: #f2b51d; }
+.btn { width: 100%; min-height: 56px; border: 0; border-radius: 18px; background: var(--rojo); color: #fff; font-size: 17px; font-weight: 600; } .btn.sec { background: #fff; color: var(--azul); } .btn:disabled { background: #d9cbb3; color: #4a4238; cursor: default; }
+.x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #f4e8d5; color: var(--azul); font-size: 18px; }
+.panel { position: fixed; z-index: 1100; inset: 0; background: var(--fondo); overflow: auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); } .panel .in { max-width: 520px; margin: 0 auto; position: relative; display: grid; gap: 14px; } .panel h1 { font-size: 40px; padding-right: 56px; } .panel .x { top: 0; right: 0; }
+.ti { background: #fff; border-radius: 20px; padding: 16px; display: grid; gap: 5px; } .ti h2 { font-size: 24px; } .ti .co { font: 700 34px/1.1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; color: var(--rojo); margin: 6px 0; } .ti.no { opacity: .65; } .ti.no .co { color: var(--gris); font-size: 22px; text-decoration: line-through; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; background: #f4e8d5; border-radius: 16px; padding: 4px; } .tabs button { min-height: 44px; border: 0; background: none; border-radius: 12px; font-weight: 600; } .tabs .on { background: #fff; }
+.cam2 { display: block; font-weight: 600; font-size: 15px; } .cam2 input { display: block; width: 100%; min-height: 50px; margin-top: 6px; border: 1px solid #b9ab94; border-radius: 14px; padding: 0 14px; background: #fff; font-size: 16px; font-weight: 400; }
+.err { color: var(--rojo); font-weight: 600; } .err:empty { display: none; } .pasos { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: p; } .pasos li { display: flex; gap: 12px; align-items: center; background: #fff; border-radius: 18px; padding: 14px 16px; counter-increment: p; } .pasos li::before { content: counter(p); flex: none; width: 34px; height: 34px; border-radius: 50%; background: #fbe0a0; display: grid; place-items: center; font: 700 20px/1 var(--bc); color: var(--azul); }
+.gano { position: fixed; z-index: 1200; inset: 0; background: var(--azul); color: #fff; display: grid; place-content: center; justify-items: center; text-align: center; gap: 12px; padding: 24px; } .gano h1 { color: #fff; font-size: 46px; } .gano img { width: 130px; height: 130px; border-radius: 50%; background: #fff; padding: 8px; animation: pop .5s cubic-bezier(.2,1.5,.4,1); } @keyframes pop { from { transform: scale(.3); } } .gano .cod { background: #fff; color: var(--rojo); border-radius: 18px; padding: 12px 22px; font: 700 42px/1.1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; } .gano .btn { max-width: 300px; margin-top: 10px; }
+.toast { position: fixed; z-index: 1300; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--tinta); color: #fff; padding: 11px 18px; border-radius: 16px; font-size: 15px; max-width: 90vw; text-align: center; }
+.ar { position: fixed; z-index: 1050; inset: 0; background: #14202e; overflow: hidden; touch-action: none; } .ar video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .ar .x { top: calc(14px + env(safe-area-inset-top)); z-index: 5000; background: #fff; } .ar-st { position: absolute; z-index: 5000; left: 14px; right: 70px; top: calc(14px + env(safe-area-inset-top)); display: flex; } .ar-st span, .ar-h { background: rgba(15,53,87,.9); color: #fff; border-radius: 16px; padding: 10px 14px; font-size: 15px; } .ar-h { position: absolute; z-index: 5000; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 90vw; text-align: center; } .ar-h:empty { display: none; }
+.tk { position: absolute; left: 0; top: 0; width: 200px; margin: -70px 0 0 -100px; border: 4px solid var(--c); border-radius: 20px; background: #fff; padding: 14px 12px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.4); } .tk b { display: block; font: 700 34px/1 var(--bc); color: var(--rojo); } .tk span { display: block; font-weight: 600; font-size: 15px; margin-top: 4px; } .tk small { display: block; margin-top: 8px; padding-top: 8px; border-top: 2px dashed #ddd; font-size: 14px; font-weight: 600; color: var(--azul); } .tk.lejos { opacity: .75; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="mapa" aria-label="Mapa de ofertas"></div>
+<div class="top"><a class="marca" href="/coins"><img src="/gato.png" alt="">Cazador de ofertas</a><button type="button" class="der" id="b-yo" hidden></button></div>
+<div class="est" id="est"><span role="status">Buscando ofertas…</span></div>
+<div class="dock"><button type="button" class="cam" id="b-ar" hidden>Cámara</button><button type="button" id="b-cen" aria-label="Ver dónde estoy">Dónde estoy</button><button type="button" class="pri" id="b-mo">Mi mochila<b id="n-mo" hidden></b></button></div>
+<div id="hoja"></div><div id="panel"></div><div id="ar"></div>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script>
+(() => {
+  const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } }, guardar = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (_) { /* nada */ } };
+  const RAR = { COMUN: 'Común', RARA: 'Rara', LEGENDARIA: 'Legendaria' }, PRUEBA = new URLSearchParams(location.search).has('prueba');
+  let token = leer('vc_token'), cliente = null, centro = { lat: -34.5869, lng: -60.9466 }, pos = null, ofertas = [], sel = null, prueba = false, watch = null, despues = null;
+  const marcas = new Map();
+  async function api(p, o = {}) {
+    const r = await fetch(p, { method: o.method || 'GET', headers: { 'Content-Type': 'application/json', ...(token ? { 'x-coins-token': token } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401 && token && !/ingresar/.test(p)) { token = ''; guardar('vc_token', ''); cliente = null; pintarYo(); }
+    if (!r.ok) { const e = new Error(d.error || 'Error de conexión'); e.status = r.status; throw e; } return d;
+  }
+  let tt; const toast = (m) => { $$('.toast').forEach((x) => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = m; document.body.appendChild(d); clearTimeout(tt); tt = setTimeout(() => d.remove(), 3500); };
+  const dist = (a, b) => { const r = (g) => (g * Math.PI) / 180, x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 2 * 6371000 * Math.asin(Math.sqrt(x)); };
+  const metros = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toLocaleString('es-AR', { maximumFractionDigits: 1 })} km`);
+  const fecha = (f) => new Date(f).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const estado = (t, pr) => { $('#est span').textContent = t; $('#est').classList.toggle('pr', !!pr); $('#est').hidden = !t; };
+
+  // ---------- Mapa ----------
+  const mapa = L.map('mapa', { zoomControl: false }).setView([centro.lat, centro.lng], 15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(mapa);
+  const yo = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [22, 22] }), zIndexOffset: -1000, keyboard: false, interactive: false });
+  mapa.on('click', (e) => { if (prueba) mover({ lat: e.latlng.lat, lng: e.latlng.lng, precision: 5 }); else cerrarHoja(); });
+  const alcance = (o) => pos && dist(pos, o) <= o.radio_m;
+  function pintarMapa() {
+    const ids = new Set(ofertas.map((o) => o.id)); for (const [id, m] of marcas) if (!ids.has(id)) { m.remove(); marcas.delete(id); }
+    for (const o of ofertas) {
+      const t = o.rareza === 'LEGENDARIA' ? 54 : 44, ic = L.divIcon({ className: '', html: `<div class="orb ${o.rareza} ${o.mia ? 'mia' : alcance(o) ? 'cerca' : ''}">${o.mia ? '✓' : '%'}</div>`, iconSize: [t, t] });
+      let m = marcas.get(o.id); if (!m) { m = L.marker([o.lat, o.lng], { title: `${o.descuento || ''} ${o.titulo}`.trim(), alt: `Oferta: ${o.titulo}` }).addTo(mapa).on('click', (e) => { L.DomEvent.stopPropagation(e); abrir(o.id); }); marcas.set(o.id, m); }
+      m.setLatLng([o.lat, o.lng]).setIcon(ic);
+    }
+    $('#b-ar').hidden = !candidatas().length; if (sel) abrir(sel); textoEstado();
+  }
+  function textoEstado() {
+    if (prueba) return estado('Prueba: tocá el mapa para moverte', true);
+    const libres = ofertas.filter((o) => !o.mia); if (!libres.length) return estado(ofertas.length ? '¡Las cazaste todas! Volvé pronto.' : 'Por ahora no hay ofertas escondidas. Volvé pronto.');
+    if (!pos) return estado(sinGps || `${libres.length === 1 ? 'Hay 1 oferta escondida' : `Hay ${libres.length} ofertas escondidas`}`);
+    const c = libres.map((o) => dist(pos, o)).sort((a, b) => a - b)[0]; estado(libres.some(alcance) ? '¡Tenés una oferta al lado! Tocala.' : `La más cercana está a ${metros(c)}`);
+  }
+  let encuadrado = false;
+  async function cargar() {
+    try {
+      const d = await api('/api/caza/publico/cerca'); ofertas = d.ofertas; cliente = d.cliente; centro = d.centro; pintarYo(); pintarMapa(); mochilaN();
+      if (!encuadrado) { encuadrado = true; const ps = ofertas.map((o) => [o.lat, o.lng]); if (pos) ps.push([pos.lat, pos.lng]); if (ps.length) mapa.fitBounds(ps, { padding: [70, 110], maxZoom: 16 }); }
+    } catch (e) { estado(e.message); }
+  }
+  setInterval(() => { if (!document.hidden) cargar(); }, 45000);
+
+  // ---------- Ubicación ----------
+  let sinGps = '';
+  function mover(p) { const ant = pos; pos = p; yo.setLatLng([p.lat, p.lng]).addTo(mapa); if (!ant && !prueba) mapa.setView([p.lat, p.lng], 16); pintarMapa(); }
+  function gps() {
+    if (!navigator.geolocation) { sinGps = 'Tu navegador no permite ver tu ubicación'; return textoEstado(); }
+    if (watch != null) return;
+    watch = navigator.geolocation.watchPosition((p) => { if (!prueba) mover({ lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy }); }, (e) => { if (!pos) { sinGps = e.code === 1 ? 'Activá el permiso de ubicación para cazar' : 'No encontramos tu ubicación. Probá al aire libre.'; navigator.geolocation.clearWatch(watch); watch = null; textoEstado(); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  }
+
+  // ---------- Oferta ----------
+  const cerrarHoja = () => { sel = null; $('#hoja').innerHTML = ''; };
+  function abrir(id) {
+    const o = ofertas.find((x) => x.id === id); if (!o) return cerrarHoja(); sel = id; const d = pos ? dist(pos, o) : null, cerca = d != null && d <= o.radio_m;
+    $('#hoja').innerHTML = `<section class="hoja"><button type="button" class="x" aria-label="Cerrar">✕</button><span class="tag ${o.rareza}">${RAR[o.rareza]}</span>${o.descuento ? `<div class="gr">${esc(o.descuento)}</div>` : ''}<h2>${esc(o.titulo)}</h2>${o.descripcion ? `<p>${esc(o.descripcion)}</p>` : ''}
+      <p class="mut">Se usa en ${esc(o.local)}.${o.coins ? ` Te suma ${o.coins} coins.` : ''}${o.quedan != null && !o.mia ? ` ${o.quedan === 1 ? 'Queda 1' : `Quedan ${o.quedan}`}.` : ''} Está hasta el ${fecha(o.hasta)}.</p>
+      ${o.mia ? '<button type="button" class="btn" disabled>Ya la cazaste</button>' : cerca ? '<button type="button" class="btn" id="h-ok">¡Cazar!</button>' : d == null ? '<button type="button" class="btn" id="h-gps">Activar mi ubicación</button>' : `<button type="button" class="btn" disabled>Acercate ${metros(d - o.radio_m)} más</button>`}
+      ${o.mia ? '' : `<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}&travelmode=walking">Cómo llegar</a>`}</section>`;
+    $('#hoja .x').onclick = cerrarHoja; if ($('#h-ok')) $('#h-ok').onclick = () => cazar(o); if ($('#h-gps')) $('#h-gps').onclick = () => { sinGps = ''; gps(); toast('Buscando tu ubicación…'); };
+  }
+  async function cazar(o) {
+    if (prueba) { cerrarHoja(); cerrarAR(); return gano({ ...o, codigo: 'PRUEBA', prueba: true }); }
+    if (!token) return cuenta(() => cazar(o));
+    const b = $('#h-ok'); if (b) { b.disabled = true; b.textContent = 'Cazando…'; }
+    try { const r = await api(`/api/caza/publico/${o.id}/cazar`, { method: 'POST', body: { lat: pos.lat, lng: pos.lng, precision: pos.precision } }); if (navigator.vibrate) navigator.vibrate([80, 40, 160]); cerrarHoja(); cerrarAR(); gano({ ...o, ...r }); cargar(); }
+    catch (e) { if (e.status === 401) return cuenta(() => cazar(o)); toast(e.message); if (sel) abrir(o.id); if ([404, 409, 410].includes(e.status)) cargar(); }
+  }
+  function gano(r) {
+    $('#panel').innerHTML = `<section class="gano" role="dialog" aria-modal="true"><img src="${/galp/i.test(r.local) ? '/logo.png' : '/gato.png'}" alt="" style="object-fit:contain"><h1>¡LA ATRAPASTE!</h1><p style="font-size:19px"><b>${esc([r.descuento, r.titulo].filter(Boolean).join(' · '))}</b></p><div class="cod">${esc(r.codigo)}</div><p>${r.prueba ? 'Es una prueba: este código no sirve en el local.' : `Mostrá este código en ${esc(r.local)}.<br>Vale hasta el ${fecha(r.vence)}.`}</p><button type="button" class="btn">Seguir cazando</button></section>`;
+    $('#panel .btn').onclick = () => { $('#panel').innerHTML = ''; }; $('#panel .btn').focus();
+  }
+
+  // ---------- Mochila y cuenta (la misma de Vinilo Coins) ----------
+  const cerrarPanel = () => { $('#panel').innerHTML = ''; };
+  const panel = (t, h) => { $('#panel').innerHTML = `<section class="panel" role="dialog" aria-modal="true" aria-label="${esc(t)}"><div class="in"><button type="button" class="x" aria-label="Cerrar">✕</button><h1>${esc(t)}</h1>${h}</div></section>`; $('#panel .x').onclick = cerrarPanel; $('#panel .x').focus(); };
+  function pintarYo() { $('#b-yo').hidden = !cliente; if (cliente) $('#b-yo').textContent = String(cliente.nombre).split(' ')[0]; }
+  async function mochilaN() { if (!token) { $('#n-mo').hidden = true; return []; } try { const l = await api('/api/caza/publico/mochila'), n = l.filter((x) => x.estado === 'VIGENTE').length; $('#n-mo').hidden = !n; $('#n-mo').textContent = n; return l; } catch (_) { return []; } }
+  async function mochila() {
+    if (!token) return cuenta(mochila); const l = await mochilaN(); if (!token) return cuenta(mochila);
+    panel('MI MOCHILA', (l.map((x) => `<div class="ti ${x.estado === 'VIGENTE' ? '' : 'no'}"><h2>${esc([x.descuento, x.titulo].filter(Boolean).join(' · '))}</h2>${x.descripcion && x.estado === 'VIGENTE' ? `<p>${esc(x.descripcion)}</p>` : ''}<div class="co">${esc(x.codigo)}</div><p class="mut">${x.estado === 'USADA' ? `La usaste el ${fecha(x.usado_en)}` : x.estado === 'VENCIDA' ? 'Venció' : `Mostralo en ${esc(x.local)}. Vale hasta el ${fecha(x.vence)}.`}</p></div>`).join('') || '<p>Todavía no cazaste nada. ¡Salí a caminar!</p>') + '<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" href="/coins">Ver mis coins y premios</a>');
+  }
+  function cuenta(sigue, modo = 'registro', msg = '') {
+    despues = sigue; const reg = modo === 'registro';
+    panel(reg ? 'SUMATE PARA CAZAR' : 'ENTRÁ PARA CAZAR', `<p>Es la misma cuenta de Vinilo Coins: con ella también sumás puntos.</p><div class="tabs"><button type="button" data-m="registro" class="${reg ? 'on' : ''}">Soy nuevo</button><button type="button" data-m="ingresar" class="${reg ? '' : 'on'}">Ya tengo cuenta</button></div>
+      <form style="display:grid;gap:14px">${reg ? '<label class="cam2">Nombre<input name="nombre" maxlength="80" autocomplete="name"></label>' : ''}<label class="cam2">Celular, con característica<input name="celular" inputmode="tel" autocomplete="tel" placeholder="Ej.: 2364 555555"></label><label class="cam2">${reg ? 'Elegí un PIN de 4 a 6 números' : 'PIN'}<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="${reg ? 'new' : 'current'}-password"></label><p class="err" role="alert">${esc(msg)}</p><button class="btn">${reg ? 'Crear mi cuenta' : 'Entrar'}</button></form>`);
+    $$('#panel [data-m]').forEach((b) => (b.onclick = () => cuenta(despues, b.dataset.m)));
+    $('#panel form').onsubmit = async (e) => { e.preventDefault(); const f = e.target, b = $('.btn', f); b.disabled = true; $('.err', f).textContent = '';
+      try { const r = await api(`/api/coins/publico/${reg ? 'registro' : 'ingresar'}`, { method: 'POST', body: { ...(reg ? { nombre: f.nombre.value } : {}), celular: f.celular.value, pin: f.pin.value } }); token = r.token; guardar('vc_token', token); cerrarPanel(); if (r.bienvenida) toast(`¡Bienvenido! Te regalamos ${r.bienvenida} coins.`); await cargar(); const s = despues; despues = null; if (s) s(); }
+      catch (x) { $('.err', f).textContent = x.message; b.disabled = false; } };
+  }
+  const ayuda = () => { panel('¿CÓMO SE JUEGA?', '<ol class="pasos"><li>Caminá por Junín mirando el mapa: cada círculo es una oferta escondida.</li><li>Cuando estés cerca, el círculo salta. Tocalo y apretá ¡Cazar!</li><li>Te queda un código en la mochila. Mostralo en el local antes de que venza.</li></ol><p class="mut">Usamos tu ubicación solo para saber si estás cerca. No la guardamos. Mirá por dónde caminás.</p><button type="button" class="btn">Empezar a cazar</button>'); $('#panel .btn').onclick = () => { cerrarPanel(); guardar('caza_vista', '1'); if (!prueba) gps(); }; $('#panel .x').onclick = $('#panel .btn').onclick; };
+
+  // ---------- Cámara (GPS + brújula) ----------
+  const HF = 50, rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI, n180 = (a) => ((((a + 180) % 360) + 360) % 360) - 180, rango = (o) => Math.max(50, o.radio_m);
+  const candidatas = () => (pos ? ofertas.filter((o) => !o.mia && dist(pos, o) <= rango(o)) : []);
+  const rumbo = (a, b) => (deg(Math.atan2(Math.sin(rad(b.lng - a.lng)) * Math.cos(rad(b.lat)), Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lng - a.lng)))) + 360) % 360;
+  const camara = (al, be, ga) => { const a = rad(al), b = rad(be), g = rad(ga); return (deg(Math.atan2(-Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g), -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g))) + 360) % 360; };
+  const ar = { on: false, st: null, h: null, brujula: false, raf: 0, els: new Map(), drag: null }, EV = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+  const gira = (e) => { const h = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : e.absolute && e.alpha != null ? camara(e.alpha, e.beta, e.gamma) : null; if (h == null) return; ar.brujula = true; ar.h = ar.h == null ? h : (ar.h + n180(h - ar.h) * 0.25 + 360) % 360; };
+  async function abrirAR() {
+    if (ar.on) return; const D = window.DeviceOrientationEvent, perm = D && D.requestPermission ? D.requestPermission().catch(() => 'denied') : Promise.resolve('granted');
+    const cam = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).catch(() => null) : Promise.resolve(null);
+    const [, st] = await Promise.all([perm, cam]); if (!st && !prueba) return toast('No pudimos abrir la cámara. Seguí con el mapa.');
+    cerrarHoja(); Object.assign(ar, { on: true, st, h: null, brujula: false }); $('#ar').innerHTML = '<div class="ar"><video playsinline muted></video><div id="ar-l"></div><div class="ar-st"><span>Girá despacio y buscá la oferta</span></div><button type="button" class="x" aria-label="Cerrar la cámara">✕</button><div class="ar-h" id="ar-h"></div></div>';
+    const v = $('#ar video'); if (st) { v.srcObject = st; v.play().catch(() => {}); } $('#ar .x').onclick = cerrarAR; window.addEventListener(EV, gira);
+    setTimeout(() => { if (ar.on && !ar.brujula) { ar.h = 0; $('.ar-st span').textContent = 'Sin brújula: deslizá el dedo para girar'; } }, 2500);
+    $('.ar').onpointerdown = (e) => { if (!ar.brujula && !e.target.closest('button')) ar.drag = { x: e.clientX, h: ar.h || 0 }; }; ar.raf = requestAnimationFrame(cuadro);
+  }
+  window.addEventListener('pointermove', (e) => { if (ar.drag) ar.h = (ar.drag.h - ((e.clientX - ar.drag.x) * HF) / innerWidth + 360) % 360; }); window.addEventListener('pointerup', () => { ar.drag = null; });
+  function cerrarAR() { if (!ar.on) return; ar.on = false; cancelAnimationFrame(ar.raf); window.removeEventListener(EV, gira); if (ar.st) ar.st.getTracks().forEach((t) => t.stop()); ar.els.clear(); $('#ar').innerHTML = ''; }
+  function cuadro() {
+    if (!ar.on) return; ar.raf = requestAnimationFrame(cuadro); const l = candidatas(), ids = new Set(l.map((o) => o.id)); for (const [id, e] of ar.els) if (!ids.has(id)) { e.remove(); ar.els.delete(id); }
+    if (!l.length) { $('#ar-h').textContent = 'No hay ofertas a menos de 50 m'; return; } if (ar.h == null) { $('#ar-h').textContent = 'Buscando el norte: mové el celular en forma de 8'; return; }
+    let mejor = null, ve = 0;
+    l.forEach((o, i) => {
+      const d = dist(pos, o), r = n180(rumbo(pos, o) - ar.h), si = Math.abs(r) < HF / 2 + 15; let e = ar.els.get(o.id);
+      if (!e) { e = document.createElement('button'); e.type = 'button'; e.className = `tk ${o.rareza}`; e.innerHTML = `<b>${esc(o.descuento || '%')}</b><span>${esc(o.titulo)}</span><small></small>`; e.onclick = () => { const x = dist(pos, o); if (x > o.radio_m) return toast(`Acercate ${metros(x - o.radio_m)} más`); cazar(o); }; $('#ar-l').appendChild(e); ar.els.set(o.id, e); }
+      e.style.display = si ? '' : 'none'; if (!mejor || Math.abs(r) < Math.abs(mejor)) mejor = r; if (!si) return; ve++;
+      e.style.transform = `translate(${innerWidth / 2 + (r * innerWidth) / HF}px, ${innerHeight * 0.45 + i * 16}px) scale(${Math.max(0.65, Math.min(1.1, 1.2 - d / 100))})`; e.classList.toggle('lejos', d > o.radio_m); $('small', e).textContent = d <= o.radio_m ? '¡Tocá para cazar!' : `Acercate, estás a ${metros(d)}`;
+    });
+    $('#ar-h').textContent = ve ? '' : mejor < 0 ? '← Girá a la izquierda' : 'Girá a la derecha →';
+  }
+
+  $('#b-ar').onclick = abrirAR; $('#b-mo').onclick = mochila; $('#b-yo').onclick = mochila;
+  $('#b-cen').onclick = () => { if (pos) mapa.setView([pos.lat, pos.lng], 17); else { sinGps = ''; gps(); toast('Buscando tu ubicación…'); } };
+  if (PRUEBA) { prueba = true; mover({ ...centro, precision: 5 }); }
+  cargar(); if (!leer('caza_vista') && !PRUEBA) ayuda(); else if (!prueba) gps();
+  if (location.hash === '#mochila') mochila();
+})();
+</script>
+</body>
+</html>

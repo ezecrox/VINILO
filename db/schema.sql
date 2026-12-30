@@ -2160,3 +2160,38 @@ ALTER TABLE canillas ADD COLUMN IF NOT EXISTS en_venta BOOLEAN NOT NULL DEFAULT 
 ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS propio BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS tamano VARCHAR(30);
 ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS quitado BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- ===== Cazador de ofertas (parte de Vinilo Coins): ofertas escondidas en el mapa que el cliente atrapa al acercarse =====
+CREATE TABLE IF NOT EXISTS caza_ofertas (
+  id          SERIAL PRIMARY KEY,
+  sucursal_id INT REFERENCES sucursales(id) ON DELETE CASCADE,   -- vacío = se puede usar en los dos locales
+  titulo      VARCHAR(80) NOT NULL,
+  descuento   VARCHAR(20),                                      -- lo que se lee grande: 2x1, 30% OFF, REGALO
+  descripcion VARCHAR(250),
+  lat         NUMERIC(10,7) NOT NULL,
+  lng         NUMERIC(10,7) NOT NULL,
+  radio_m     INT NOT NULL DEFAULT 60 CHECK (radio_m BETWEEN 15 AND 500),
+  desde       TIMESTAMPTZ NOT NULL,
+  hasta       TIMESTAMPTZ NOT NULL,
+  cupo        INT CHECK (cupo > 0),                             -- vacío = sin límite
+  rareza      VARCHAR(10) NOT NULL DEFAULT 'COMUN' CHECK (rareza IN ('COMUN','RARA','LEGENDARIA')),
+  coins       INT NOT NULL DEFAULT 0 CHECK (coins >= 0),        -- coins de regalo al usarla en caja
+  dias_uso    INT NOT NULL DEFAULT 7 CHECK (dias_uso BETWEEN 1 AND 90),
+  activa      BOOLEAN NOT NULL DEFAULT TRUE,
+  borrada     BOOLEAN NOT NULL DEFAULT FALSE,
+  creado_por  INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS caza_capturas (
+  id          SERIAL PRIMARY KEY,
+  oferta_id   INT NOT NULL REFERENCES caza_ofertas(id) ON DELETE CASCADE,
+  cliente_id  INT NOT NULL REFERENCES coins_clientes(id) ON DELETE CASCADE,
+  codigo      VARCHAR(10) NOT NULL UNIQUE,
+  vence       TIMESTAMPTZ NOT NULL,
+  creado_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  usado_en    TIMESTAMPTZ,
+  usado_por   INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  sucursal_id INT REFERENCES sucursales(id) ON DELETE SET NULL, -- dónde la usó
+  UNIQUE (oferta_id, cliente_id)
+);
+CREATE INDEX IF NOT EXISTS idx_caza_capt_cli ON caza_capturas (cliente_id, creado_en);

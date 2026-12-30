@@ -533,7 +533,7 @@
     { id: 'integraciones', lbl: 'Integraciones y claves', ok: () => S.user.rol === 'ADMIN' },
     { id: 'reseteo', lbl: 'Reseteo de datos', ok: () => S.user.rol === 'ADMIN' },
     { sec: 'Clientes' },
-    { id: 'coins', lbl: 'Vinilo Coins', ok: () => puede('coins') },
+    { id: 'coins', lbl: 'Vinilo Coins y ofertas', ok: () => puede('coins') },
     { sec: 'Juegos' },
     { id: 'bolsa', lbl: 'Bolsa de tragos', ok: () => puede('juegos') },
     { id: 'pizzaiolo', lbl: 'Pizzaiolo (juego QR)', ok: () => puede('juegos') },
@@ -556,7 +556,7 @@
     movimientos: 'Todo lo que entró y salió', 'mis-solicitudes': 'Adelantos, vacaciones y licencias', 'mis-horas': 'Tus fichadas y horas', 'mis-consumos': 'Lo que consumiste en el local', 'mis-recibos': 'Tus liquidaciones de sueldo', 'mi-legajo': 'Tus datos, contacto de emergencia y documentos', legajos: 'Datos y documentos de todo el personal', postulaciones: 'CV que llegan desde «Trabajá con nosotros»', sueldos: 'Horas, sueldos, adelantos y consumos: liquidar y pagar',
     'consumos-personal': 'Consumos del equipo', solicitudes: 'Pedidos del personal para aprobar', programacion: 'Turnos y calendario del equipo', horas: 'Fichadas y horas del equipo',
     productos: 'Maestro, categorías y subcategorías', costos: 'Costo de ingredientes, fichas y costo %', almacenes: 'Depósitos y barras', sucursales: 'Los locales', notificaciones: 'Avisos programados al celular', usuarios: 'Accesos y permisos',
-    integraciones: 'Claves del reloj, Mercado Pago, WhatsApp, ARCA e IA', reseteo: 'Borrar datos con respaldo', coins: 'Programa de puntos de clientes', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
+    integraciones: 'Claves del reloj, Mercado Pago, WhatsApp, ARCA e IA', reseteo: 'Borrar datos con respaldo', coins: 'Puntos, premios y cazador de ofertas', bolsa: 'Precios de tragos que suben y bajan', pizzaiolo: 'Juego con QR en las mesas', pong: 'Juego para la pantalla',
     hornos: 'Juego para la pantalla', laberinto: 'Juego para la pantalla', karts: 'Carreras con el celular', manuales: 'Cómo se usa cada parte',
   };
   const pillHtml = (n) => `${n.pill ? '<span class="pill pill-ped" hidden></span>' : ''}${n.pillOc ? '<span class="pill pill-oc" hidden></span>' : ''}${n.pillCf ? '<span class="pill pill-cf" hidden></span>' : ''}${n.pillSolG ? '<span class="pill pill-solg" hidden></span>' : ''}${n.pillGs ? '<span class="pill pill-gs" hidden></span>' : ''}`;
@@ -694,7 +694,7 @@
     { id: 'clientes', lbl: 'CLIENTES', ico: 'usuarios', desc: 'Reservas, cuentas, WhatsApp y Coins', grupos: [
       ['Reservas y eventos', ['reservas', 'presupuestos']],
       ['Atención y cuentas', ['whatsapp', 'cuentas']],
-      ['Vinilo Coins y juegos', ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts']]] },
+      ['Coins, ofertas y juegos', ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts']]] },
     { id: 'proveedores', lbl: 'PROVEEDORES', ico: 'proveedores', desc: 'Pedidos, gastos y pagos', grupos: [
       ['Compras', ['compras', 'proveedores']],
       ['Gastos y pagos', ['gastos']]] },
@@ -2517,12 +2517,13 @@
   const vcPesos = (n) => '$ ' + Math.round(n || 0).toLocaleString('es-AR');
   const VC_DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const tabsVc = (act) => `<div class="tabs"><a href="#/coins" class="${act === 'caja' ? 'on' : ''}">Caja</a><a href="#/coins?tab=clientes" class="${act === 'clientes' ? 'on' : ''}">Clientes</a>
-    <a href="#/coins?tab=premios" class="${act === 'premios' ? 'on' : ''}">Premios</a>${puede('coinsConfig') ? `<a href="#/coins?tab=reglas" class="${act === 'reglas' ? 'on' : ''}">Reglas</a>` : ''}<a href="#/coins?tab=resumen" class="${act === 'resumen' ? 'on' : ''}">Resumen</a></div>`;
+    <a href="#/coins?tab=ofertas" class="${act === 'ofertas' ? 'on' : ''}">Ofertas</a><a href="#/coins?tab=premios" class="${act === 'premios' ? 'on' : ''}">Premios</a>${puede('coinsConfig') ? `<a href="#/coins?tab=reglas" class="${act === 'reglas' ? 'on' : ''}">Reglas</a>` : ''}<a href="#/coins?tab=resumen" class="${act === 'resumen' ? 'on' : ''}">Resumen</a></div>`;
   VIEWS.coins = async (main) => {
     const q = new URLSearchParams(location.hash.split('?')[1] || '');
     const t = q.get('tab');
     if (t === 'clientes') return vcClientes(main);
     if (t === 'premios') return vcPremios(main);
+    if (t === 'ofertas') { await cargarScript('/ofertas.js?v=1'); return window.OFERTAS.vista(main, { api, $, $$, esc, toast, modal, closeModal, puede, S, menuHoja, chipsLoc }, tabsVc('ofertas')); }
     if (t === 'reglas' && puede('coinsConfig')) return vcReglas(main);
     if (t === 'resumen') return vcResumen(main);
     return vcCaja(main, q.get('cli'));
@@ -2549,12 +2550,12 @@
     const misSucs = S.user.sucursales ? sucs.filter((s) => S.user.sucursales.includes(s.id)) : sucs;
     let sucSel = (() => { try { return Number(localStorage.getItem('vc_suc')) || null; } catch (_) { return null; } })();
     if (!misSucs.some((s) => s.id === sucSel)) sucSel = misSucs[0] ? misSucs[0].id : null;
-    main.innerHTML = `${tabsVc('caja')}<h1>🪙 Vinilo Coins · Caja</h1><p class="sub">Escaneá el QR del cliente para sumarle coins o validá un cupón.</p>
+    main.innerHTML = `${tabsVc('caja')}<h1>🪙 Vinilo Coins · Caja</h1><p class="sub">Escaneá el QR del cliente para sumarle coins, o validá un cupón o una oferta cazada.</p>
       <div class="vc-grid"><div>
         <div class="card"><h3 style="margin-top:0">Cliente</h3><div class="row"><button class="btn" id="vc-scan">📷 Escanear QR</button>
           <div class="f w"><input id="vc-q" placeholder="…o buscá por código, celular o nombre"></div></div><div id="vc-res"></div></div>
         <div id="vc-cli" class="mt"></div></div>
-        <div><div class="card"><h3 style="margin-top:0">🎟️ Validar cupón</h3><div class="row"><div class="f w"><input id="vc-cup" placeholder="Código del cupón" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800"></div><button class="btn sec" id="vc-cupb">Buscar</button></div><div id="vc-cupr"></div></div>
+        <div><div class="card"><h3 style="margin-top:0">🎟️ Validar cupón u oferta</h3><div class="row"><div class="f w"><input id="vc-cup" placeholder="Código del cupón" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800"></div><button class="btn sec" id="vc-cupb">Buscar</button></div><div id="vc-cupr"></div></div>
           ${misSucs.length > 1 ? `<div class="card mt"><label>Sucursal de esta caja</label><select id="vc-suc">${misSucs.map((s) => `<option value="${s.id}" ${s.id === sucSel ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>` : ''}</div></div>`;
     if ($('#vc-suc')) $('#vc-suc').onchange = (e) => { sucSel = Number(e.target.value); try { localStorage.setItem('vc_suc', sucSel); } catch (_) { /* nada */ } if (cliId) abrir(cliId); };
     let tBus = 0;
@@ -2609,7 +2610,7 @@
       let c; try { c = await api('/api/coins/cupones/' + encodeURIComponent(cod)); } catch (e) { $('#vc-cupr').innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
       const ok = c.estado === 'VIGENTE';
       $('#vc-cupr').innerHTML = `<div class="vc-cupon ${ok ? '' : 'no'}"><div style="font-size:2rem">${esc(c.emoji || '🎁')}</div><div><b>${esc(c.premio)}</b>
-          <div class="muted">${c.tipo === 'PORCENTAJE' ? `${c.valor}% de descuento` : c.tipo === 'MONTO' ? `${vcPesos(c.valor)} de descuento` : 'Producto de regalo'} · ${esc(c.cliente)}</div>
+          <div class="muted">${c.tipo === 'PORCENTAJE' ? `${c.valor}% de descuento` : c.tipo === 'MONTO' ? `${vcPesos(c.valor)} de descuento` : c.oferta ? `Oferta cazada · ${esc(c.local)}` : 'Producto de regalo'} · ${esc(c.cliente)}</div>${c.oferta && c.descripcion ? `<div>${esc(c.descripcion)}</div>` : ''}${c.oferta && c.coins && c.estado === 'VIGENTE' ? `<div>Le suma ${c.coins} coins al usarla</div>` : ''}
           <div>${ok ? `Vence ${fmtFecha(c.vence)}` : c.estado === 'USADO' ? `<b class="bad">Ya usado</b> el ${fmtFecha(c.usado_en)}${c.sucursal_uso ? ` en ${esc(c.sucursal_uso)}` : ''}${c.usado_por_nombre ? ` por ${esc(c.usado_por_nombre)}` : ''}` : `<b class="bad">${esc(c.estado.toLowerCase())}</b>`}</div></div>
         ${ok ? '<button class="btn" id="vc-usar">Usar cupón</button>' : ''}</div>${ok ? '<p class="stock-hint">Al usarlo, aplicá el descuento o el producto en la venta.</p>' : ''}`;
       if ($('#vc-usar')) $('#vc-usar').onclick = async () => { try { await api(`/api/coins/cupones/${encodeURIComponent(cod)}/usar`, { method: 'POST', body: { sucursal_id: sucSel } }); toast('Cupón usado ✓'); $('#vc-cupb').click(); if (cliId) abrir(cliId); } catch (e) { toast(e.message, true); } };

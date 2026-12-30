@@ -75,6 +75,7 @@ async function api(url, opt = {}) {
 const hero = (extra = '') => `<div class="hero"><div class="monedas">🪙</div><div class="logos"><img src="/logo.png" alt="Galpón"><img src="/gato.png" alt="Vinilo Bar"></div>
   <h1>${esc(info ? info.nombre : 'Vinilo Coins')}</h1><p>Sumá coins en Vinilo Bar y en el Galpón y canjealos por premios.</p>${extra}</div>`;
 const promosTxt = () => (info.promos || []).map((p) => `<div class="promo">⚡ ${esc(p.nombre)}: <b>x${p.mult}</b> coins${p.dias && p.dias.length ? ` los ${p.dias.map((d) => DIAS[d]).join(', ')}` : ''}${p.desde && p.hasta ? ` de ${p.desde} a ${p.hasta}` : ''}${p.sucursal_id ? ` en ${esc((info.sucursales.find((s) => s.id === p.sucursal_id) || {}).nombre || '')}` : ''}</div>`).join('');
+const cazaTxt = () => (info.activo ? `<a class="card" href="/cazar" style="display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;background:#0f3557;color:#fff"><span style="font-size:38px">🎯</span><span><b style="font:22px 'Lilita One';display:block">Cazador de ofertas</b>${info.ofertas ? `${info.ofertas === 1 ? 'Hay 1 oferta escondida' : `Hay ${info.ofertas} ofertas escondidas`} en Junín. ¡Salí a atraparlas!` : 'Buscá ofertas escondidas en el mapa y usalas en el local.'}</span></a>` : '');
 const reglas = () => `<div class="card"><h3>¿Cómo funciona?</h3><ul class="reglas">
   <li>Ganás <b>${info.coins_base} ${C}</b> cada <b>${pesos(info.monto_base)}</b> de consumo. Mostrá tu QR al pagar.</li>
   ${info.bonos.bienvenida ? `<li>🎁 <b>${info.bonos.bienvenida} coins</b> de regalo al registrarte.</li>` : ''}
@@ -87,7 +88,7 @@ const reglas = () => `<div class="card"><h3>¿Cómo funciona?</h3><ul class="reg
 function pantallaAcceso(modo = 'registro', msg = '') {
   const c = new URLSearchParams(location.search).get('c');
   app.innerHTML = `${hero()}<div class="wrap">${c ? '<div class="promo">📲 Escaneaste el QR de un cliente de Vinilo Coins. ¿Querés tener el tuyo? Registrate abajo.</div>' : ''}
-    ${!info.activo ? '<div class="card"><b>El programa está pausado por el momento.</b></div>' : ''}${promosTxt()}
+    ${!info.activo ? '<div class="card"><b>El programa está pausado por el momento.</b></div>' : ''}${cazaTxt()}${promosTxt()}
     <div class="tabs"><button data-m="registro" class="${modo === 'registro' ? 'on' : ''}">Quiero sumarme</button><button data-m="ingresar" class="${modo === 'ingresar' ? 'on' : ''}">Ya tengo cuenta</button></div>
     <div class="card">${modo === 'registro' ? `<h3>Creá tu cuenta</h3>
       <label for="r-n">Nombre</label><input id="r-n" maxlength="80" autocomplete="name">
@@ -138,6 +139,7 @@ function pintar() {
       <div style="margin-top:12px"><span class="nivel">${n.emoji} Nivel ${esc(n.nombre)}${n.descuento ? ` · ${n.descuento}% off` : ''}${n.mult !== 1 ? ` · x${n.mult} coins` : ''}</span>
       ${sig ? `<div class="prog"><i style="width:${pct}%"></i></div><p class="muted small" style="margin:4px 0 0">Te faltan <b>${pesos(sig.falta)}</b> de consumo para ${sig.emoji} ${esc(sig.nombre)} (últimos ${info.dias_nivel} días).</p>` : '<p class="muted small" style="margin:6px 0 0">¡Estás en el nivel más alto! 🏆</p>'}</div></div>
     ${promosTxt()}
+    ${cazaTxt()}
     ${vig.length ? `<div class="card"><h3>🎟️ Cupones para usar</h3>${vig.map((c) => `<div class="cupon" style="margin-top:8px"><b>${esc(c.premio)}</b><div class="cod">${esc(c.codigo)}</div><span class="muted small">Mostralo en caja · vence el ${fecha(c.vence)}</span></div>`).join('')}</div>` : ''}
     <div class="tabs"><button data-t="premios" class="${tab === 'premios' ? 'on' : ''}">Premios</button><button data-t="movs" class="${tab === 'movs' ? 'on' : ''}">Historial</button><button data-t="cupones" class="${tab === 'cupones' ? 'on' : ''}">Cupones</button><button data-t="perfil" class="${tab === 'perfil' ? 'on' : ''}">Perfil</button></div>
     ${tab === 'premios' ? premiosLista(true) + reglas()
