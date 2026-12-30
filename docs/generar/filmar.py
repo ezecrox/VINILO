@@ -20,6 +20,7 @@ with sync_playwright() as pw:
         if sel and G['id'] not in sel: continue
         D=f"film/{G['id']}"; shutil.rmtree(D,ignore_errors=True); os.makedirs(D); shots=[]
         c=b.new_context(viewport={'width':390,'height':760},device_scale_factor=2,has_touch=True,is_mobile=True,locale='es-AR',timezone_id='America/Argentina/Buenos_Aires',geolocation={'latitude':-34.5880,'longitude':-60.9487,'accuracy':8},permissions=['geolocation'])
+        if G['id']=='vinilos': c.add_init_script(path='cam.js')
         c.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent="+json.dumps(CSS)+";document.head.appendChild(s)});delete Element.prototype.requestFullscreen;try{Object.defineProperty(Notification,'permission',{get:()=>'default'})}catch(e){}")
         c.set_default_timeout(4000); c.route('**/tile.openstreetmap.org/**',calle); p=c.new_page(); p.on('pageerror',lambda e:print('ERR',G['id'],str(e)[:150])); p.goto(U+'/manifest.webmanifest'); p.evaluate("t=>{localStorage.setItem('vinilo_token',t);localStorage.setItem('pos_suc','1');localStorage.setItem('push_no','1')}",T); p.goto(U); p.wait_for_timeout(900)
         for ti,t in enumerate(G['temas']):

@@ -58,6 +58,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
 @keyframes gira { 0% { transform: rotateX(8deg) rotateY(-28deg); } 42% { transform: rotateX(-6deg) rotateY(28deg); } 66% { transform: rotateX(4deg) rotateY(388deg); } 100% { transform: rotateX(8deg) rotateY(332deg); } }
 @keyframes gira2 { 0% { transform: rotateX(8deg) rotateY(-28deg); } 32% { transform: rotateX(-6deg) rotateY(28deg); } 50% { transform: rotateX(8deg) rotateY(208deg); } 82% { transform: rotateX(-6deg) rotateY(152deg); } 100% { transform: rotateX(8deg) rotateY(332deg); } }
 @keyframes loco { to { transform: rotateY(360deg); } } @keyframes brillo { 0%, 55% { transform: translateX(-70%); } 100% { transform: translateX(70%); } } @keyframes pum { 40% { transform: scale(.8); opacity: 1; } 100% { transform: scale(3); opacity: 0; } } @keyframes fla { 0% { opacity: 0; } 30% { opacity: .95; } 100% { opacity: 0; } }
+#b-ar:not([hidden]) ~ .pri { background: #fff; color: var(--azul); } #b-ar { flex: 1 0 100%; background: var(--rojo); color: #fff; min-height: 60px; font-size: 20px; } #b-ar[hidden] { display: none; } #b-ar ~ button { flex: 0 0 auto; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
@@ -65,7 +66,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
 <div id="mapa" aria-label="Mapa de ofertas"></div>
 <div class="top"><a class="marca" href="/vinilos"><img src="/gato.png" alt="">Cazador de ofertas</a><button type="button" class="der" id="b-yo" hidden></button></div>
 <div class="est" id="est"><span role="status">Buscando ofertas…</span></div>
-<div class="dock"><button type="button" class="cam" id="b-ar" hidden>Abrir la cámara</button><button type="button" id="b-cen" aria-label="Ver dónde estoy">Dónde estoy</button><button type="button" class="pri" id="b-mo">Mi mochila<b id="n-mo" hidden></b></button></div>
+<div class="dock" style="flex-wrap:wrap"><button type="button" class="cam" id="b-ar" hidden>Abrir la cámara</button><button type="button" id="b-cen" aria-label="Ver dónde estoy">Dónde estoy</button><button type="button" class="pri" id="b-mo">Mi mochila<b id="n-mo" hidden></b></button></div>
 <div id="hoja"></div><div id="panel"></div><div id="ar"></div>
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script>
