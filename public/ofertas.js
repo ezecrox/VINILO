@@ -22,7 +22,7 @@
     const pintar = () => {
       const l = d.ofertas.filter((o) => !suc || o.sucursal_id == null || String(o.sucursal_id) === String(suc)), vivas = l.filter(enMapa), otras = l.filter((o) => !enMapa(o)), lista = ver === 'activas' ? vivas : otras;
       const caz = l.reduce((a, o) => a + o.cazadas, 0), usa = l.reduce((a, o) => a + o.usadas, 0), sinLugar = d.locales.filter((x) => x.lat == null);
-      $('#of-c').innerHTML = `<p class="muted">Escondé ofertas en el mapa. El cliente se acerca, la atrapa y la usa en el local. Cada uno puede cazarla una sola vez, y espera 2 horas para cazar otra.</p>
+      $('#of-c').innerHTML = `<p class="muted">Escondé ofertas en el mapa. El cliente se acerca, la atrapa con la cámara y la usa en el local. Cada uno puede cazarla una sola vez, y espera 2 horas para cazar otra.</p>
         ${d.locales.length > 1 ? chipsLoc(d.locales, suc, 'data-suc', true) : ''}
         ${edita ? '<button class="btn lgt-ok" id="of-n">+ Nueva oferta</button>' : ''}
         <div class="of-res"><div style="--c:#c3e3cd"><b>${vivas.length}</b><small>en el mapa</small></div><div style="--c:#bfdcee"><b>${caz}</b><small>cazadas</small></div><div style="--c:#fbe0a0"><b>${usa}</b><small>usadas en el local</small></div></div>
