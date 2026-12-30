@@ -1,4 +1,4 @@
-/* VINILO APP — Cazador de ofertas: gestión de las ofertas de Vinilo Bar y El Galpón. Se carga al entrar en Vinilo Coins → Ofertas. */
+/* VINILO APP — Cazador de ofertas: gestión de las ofertas de Vinilo Bar y El Galpón. Se carga al entrar en VINILOS → Ofertas. */
 (function () {
   const RAR = { COMUN: ['Común', '#c3e3cd', 'Para todos los días'], RARA: ['Rara', '#bfdcee', 'Más tentadora, menos cantidad'], LEGENDARIA: ['Legendaria', '#fbe0a0', 'La que todos quieren'] };
   let C, d = null, suc = '', ver = 'activas';
@@ -71,7 +71,7 @@
       <label>¿Qué tan especial es?</label><div class="of-op tres" id="of-ra">${Object.entries(RAR).map(([k, [t, c]]) => `<button type="button" data-r="${k}" style="--c:${c}" aria-pressed="${k === rar}" class="${k === rar ? 'on' : ''}">${t}</button>`).join('')}</div>
       <div class="of-2"><div><label for="of-de1">Desde</label><input id="of-de1" type="datetime-local" required value="${aLocal(o.desde)}"></div><div><label for="of-ha">Hasta</label><input id="of-ha" type="datetime-local" required value="${aLocal(o.hasta)}"></div></div>
       <div class="of-2"><div><label for="of-cu">¿Cuántas hay?</label><input id="of-cu" type="number" min="1" inputmode="numeric" value="${o.cupo ?? ''}" placeholder="Sin límite"></div><div><label for="of-di">Días para usarla</label><input id="of-di" type="number" min="1" max="90" inputmode="numeric" value="${o.dias_uso}"></div></div>
-      <label for="of-co">Coins de regalo al usarla</label><input id="of-co" type="number" min="0" inputmode="numeric" value="${o.coins}">
+      <label for="of-co">Vinilos de regalo al usarla</label><input id="of-co" type="number" min="0" inputmode="numeric" value="${o.coins}">
       <p class="bad" id="of-er" role="alert"></p><button class="btn lgt-ok">${nueva ? 'Esconder la oferta' : 'Guardar'}</button></form>`);
     m.parentElement.classList.add('pv-hoja');
     p = p || { lat: base().lat, lng: base().lng }; const mp = nuevoMapa($('#of-m', m), p), mk = L.marker([p.lat, p.lng], { draggable: true, icon: pin(RAR[rar][1]) }).addTo(mp), ci = L.circle([p.lat, p.lng], { radius: o.radio_m, color: '#c0221f', weight: 2, fillOpacity: .12 }).addTo(mp);

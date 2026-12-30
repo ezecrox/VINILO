@@ -756,7 +756,7 @@ DO $$ BEGIN
   END IF;
 END $$;
 
--- ===== Vinilo Coins (fidelidad, común a todas las sucursales) =====
+-- ===== VINILOS (fidelidad, común a todas las sucursales) =====
 CREATE TABLE IF NOT EXISTS coins_clientes (
   id          SERIAL PRIMARY KEY,
   codigo      VARCHAR(12) NOT NULL UNIQUE,          -- va en el QR personal
@@ -2161,7 +2161,7 @@ ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS propio BOOLEAN NOT NULL D
 ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS tamano VARCHAR(30);
 ALTER TABLE canilla_productos ADD COLUMN IF NOT EXISTS quitado BOOLEAN NOT NULL DEFAULT FALSE;
 
--- ===== Cazador de ofertas (parte de Vinilo Coins): ofertas escondidas en el mapa que el cliente atrapa al acercarse =====
+-- ===== Cazador de ofertas (parte de VINILOS): ofertas escondidas en el mapa que el cliente atrapa al acercarse =====
 CREATE TABLE IF NOT EXISTS caza_ofertas (
   id          SERIAL PRIMARY KEY,
   sucursal_id INT REFERENCES sucursales(id) ON DELETE CASCADE,   -- vacío = se puede usar en los dos locales

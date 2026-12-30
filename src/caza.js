@@ -1,5 +1,5 @@
 // Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca.
-// Usa la cuenta de Vinilo Coins. El servidor valida distancia, vigencia, cupo y una captura por cliente.
+// Usa la cuenta de VINILOS. El servidor valida distancia, vigencia, cupo y una captura por cliente.
 // No se guarda la ubicación del cliente: solo se usa para medir la distancia en el momento.
 const JUNIN = { lat: -34.5869, lng: -60.9466 }, RAREZAS = ['COMUN', 'RARA', 'LEGENDARIA'], PRECISION_MAX = 100;
 const n = (v) => (v == null || v === '' ? null : Number(v)), si = (v) => v === true || v === 't';
@@ -95,7 +95,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
 
   route('GET', '/api/caza/qr', async ({ user, req }) => { permitir(user, 'coins'); return { qr: qr.svg(`${baseUrl(req)}/cazar`, { color: '#141414' }) }; });
 
-  // ---------- validación en caja (la usa la pantalla de cupones de Coins) ----------
+  // ---------- validación en caja (la usa la pantalla de cupones de VINILOS) ----------
   const buscar = async (c, codigo, bloquear = false) => (await c.query(`SELECT c.*, o.titulo, o.descuento, o.descripcion, o.coins, o.sucursal_id AS premio_sucursal, k.nombre AS cliente, k.codigo AS cliente_codigo, s.nombre AS sucursal_uso, u.nombre AS usado_por_nombre
     FROM caza_capturas c JOIN caza_ofertas o ON o.id = c.oferta_id JOIN coins_clientes k ON k.id = c.cliente_id LEFT JOIN sucursales s ON s.id = c.sucursal_id LEFT JOIN usuarios u ON u.id = c.usado_por WHERE upper(c.codigo) = upper($1)${bloquear ? ' FOR UPDATE OF c' : ''}`, [String(codigo || '').trim()])).rows[0];
   const estado = (r) => (r.usado_en ? 'USADO' : new Date(r.vence) < new Date() ? 'VENCIDO' : 'VIGENTE');

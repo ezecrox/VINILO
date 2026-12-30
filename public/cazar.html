@@ -46,7 +46,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
 </head>
 <body>
 <div id="mapa" aria-label="Mapa de ofertas"></div>
-<div class="top"><a class="marca" href="/coins"><img src="/gato.png" alt="">Cazador de ofertas</a><button type="button" class="der" id="b-yo" hidden></button></div>
+<div class="top"><a class="marca" href="/vinilos"><img src="/gato.png" alt="">Cazador de ofertas</a><button type="button" class="der" id="b-yo" hidden></button></div>
 <div class="est" id="est"><span role="status">Buscando ofertas…</span></div>
 <div class="dock"><button type="button" class="cam" id="b-ar" hidden>Cámara</button><button type="button" id="b-cen" aria-label="Ver dónde estoy">Dónde estoy</button><button type="button" class="pri" id="b-mo">Mi mochila<b id="n-mo" hidden></b></button></div>
 <div id="hoja"></div><div id="panel"></div><div id="ar"></div>
@@ -114,7 +114,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   function abrir(id) {
     const o = ofertas.find((x) => x.id === id); if (!o) return cerrarHoja(); sel = id; const d = pos ? dist(pos, o) : null, cerca = d != null && d <= o.radio_m;
     $('#hoja').innerHTML = `<section class="hoja"><button type="button" class="x" aria-label="Cerrar">✕</button><span class="tag ${o.rareza}">${RAR[o.rareza]}</span>${o.descuento ? `<div class="gr">${esc(o.descuento)}</div>` : ''}<h2>${esc(o.titulo)}</h2>${o.descripcion ? `<p>${esc(o.descripcion)}</p>` : ''}
-      <p class="mut">Se usa en ${esc(o.local)}.${o.coins ? ` Te suma ${o.coins} coins.` : ''}${o.quedan != null && !o.mia ? ` ${o.quedan === 1 ? 'Queda 1' : `Quedan ${o.quedan}`}.` : ''} Está hasta el ${fecha(o.hasta)}.</p>
+      <p class="mut">Se usa en ${esc(o.local)}.${o.coins ? ` Te suma ${o.coins} vinilos.` : ''}${o.quedan != null && !o.mia ? ` ${o.quedan === 1 ? 'Queda 1' : `Quedan ${o.quedan}`}.` : ''} Está hasta el ${fecha(o.hasta)}.</p>
       ${o.mia ? '<button type="button" class="btn" disabled>Ya la cazaste</button>' : cerca ? '<button type="button" class="btn" id="h-ok">¡Cazar!</button>' : d == null ? '<button type="button" class="btn" id="h-gps">Activar mi ubicación</button>' : `<button type="button" class="btn" disabled>Acercate ${metros(d - o.radio_m)} más</button>`}
       ${o.mia ? '' : `<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}&travelmode=walking">Cómo llegar</a>`}</section>`;
     $('#hoja .x').onclick = cerrarHoja; if ($('#h-ok')) $('#h-ok').onclick = () => cazar(o); if ($('#h-gps')) $('#h-gps').onclick = () => { sinGps = ''; gps(); toast('Buscando tu ubicación…'); };
@@ -131,22 +131,22 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
     $('#panel .btn').onclick = () => { $('#panel').innerHTML = ''; }; $('#panel .btn').focus();
   }
 
-  // ---------- Mochila y cuenta (la misma de Vinilo Coins) ----------
+  // ---------- Mochila y cuenta (la misma de VINILOS) ----------
   const cerrarPanel = () => { $('#panel').innerHTML = ''; };
   const panel = (t, h) => { $('#panel').innerHTML = `<section class="panel" role="dialog" aria-modal="true" aria-label="${esc(t)}"><div class="in"><button type="button" class="x" aria-label="Cerrar">✕</button><h1>${esc(t)}</h1>${h}</div></section>`; $('#panel .x').onclick = cerrarPanel; $('#panel .x').focus(); };
   function pintarYo() { $('#b-yo').hidden = !cliente; if (cliente) $('#b-yo').textContent = String(cliente.nombre).split(' ')[0]; }
   async function mochilaN() { if (!token) { $('#n-mo').hidden = true; return []; } try { const l = await api('/api/caza/publico/mochila'), n = l.filter((x) => x.estado === 'VIGENTE').length; $('#n-mo').hidden = !n; $('#n-mo').textContent = n; return l; } catch (_) { return []; } }
   async function mochila() {
     if (!token) return cuenta(mochila); const l = await mochilaN(); if (!token) return cuenta(mochila);
-    panel('MI MOCHILA', (l.map((x) => `<div class="ti ${x.estado === 'VIGENTE' ? '' : 'no'}"><h2>${esc([x.descuento, x.titulo].filter(Boolean).join(' · '))}</h2>${x.descripcion && x.estado === 'VIGENTE' ? `<p>${esc(x.descripcion)}</p>` : ''}<div class="co">${esc(x.codigo)}</div><p class="mut">${x.estado === 'USADA' ? `La usaste el ${fecha(x.usado_en)}` : x.estado === 'VENCIDA' ? 'Venció' : `Mostralo en ${esc(x.local)}. Vale hasta el ${fecha(x.vence)}.`}</p></div>`).join('') || '<p>Todavía no cazaste nada. ¡Salí a caminar!</p>') + '<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" href="/coins">Ver mis coins y premios</a>');
+    panel('MI MOCHILA', (l.map((x) => `<div class="ti ${x.estado === 'VIGENTE' ? '' : 'no'}"><h2>${esc([x.descuento, x.titulo].filter(Boolean).join(' · '))}</h2>${x.descripcion && x.estado === 'VIGENTE' ? `<p>${esc(x.descripcion)}</p>` : ''}<div class="co">${esc(x.codigo)}</div><p class="mut">${x.estado === 'USADA' ? `La usaste el ${fecha(x.usado_en)}` : x.estado === 'VENCIDA' ? 'Venció' : `Mostralo en ${esc(x.local)}. Vale hasta el ${fecha(x.vence)}.`}</p></div>`).join('') || '<p>Todavía no cazaste nada. ¡Salí a caminar!</p>') + '<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" href="/vinilos">Ver mis vinilos y premios</a>');
   }
   function cuenta(sigue, modo = 'registro', msg = '') {
     despues = sigue; const reg = modo === 'registro';
-    panel(reg ? 'SUMATE PARA CAZAR' : 'ENTRÁ PARA CAZAR', `<p>Es la misma cuenta de Vinilo Coins: con ella también sumás puntos.</p><div class="tabs"><button type="button" data-m="registro" class="${reg ? 'on' : ''}">Soy nuevo</button><button type="button" data-m="ingresar" class="${reg ? '' : 'on'}">Ya tengo cuenta</button></div>
+    panel(reg ? 'SUMATE PARA CAZAR' : 'ENTRÁ PARA CAZAR', `<p>Es la misma cuenta de VINILOS: con ella también sumás puntos.</p><div class="tabs"><button type="button" data-m="registro" class="${reg ? 'on' : ''}">Soy nuevo</button><button type="button" data-m="ingresar" class="${reg ? '' : 'on'}">Ya tengo cuenta</button></div>
       <form style="display:grid;gap:14px">${reg ? '<label class="cam2">Nombre<input name="nombre" maxlength="80" autocomplete="name"></label>' : ''}<label class="cam2">Celular, con característica<input name="celular" inputmode="tel" autocomplete="tel" placeholder="Ej.: 2364 555555"></label><label class="cam2">${reg ? 'Elegí un PIN de 4 a 6 números' : 'PIN'}<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="${reg ? 'new' : 'current'}-password"></label><p class="err" role="alert">${esc(msg)}</p><button class="btn">${reg ? 'Crear mi cuenta' : 'Entrar'}</button></form>`);
     $$('#panel [data-m]').forEach((b) => (b.onclick = () => cuenta(despues, b.dataset.m)));
     $('#panel form').onsubmit = async (e) => { e.preventDefault(); const f = e.target, b = $('.btn', f); b.disabled = true; $('.err', f).textContent = '';
-      try { const r = await api(`/api/coins/publico/${reg ? 'registro' : 'ingresar'}`, { method: 'POST', body: { ...(reg ? { nombre: f.nombre.value } : {}), celular: f.celular.value, pin: f.pin.value } }); token = r.token; guardar('vc_token', token); cerrarPanel(); if (r.bienvenida) toast(`¡Bienvenido! Te regalamos ${r.bienvenida} coins.`); await cargar(); const s = despues; despues = null; if (s) s(); }
+      try { const r = await api(`/api/coins/publico/${reg ? 'registro' : 'ingresar'}`, { method: 'POST', body: { ...(reg ? { nombre: f.nombre.value } : {}), celular: f.celular.value, pin: f.pin.value } }); token = r.token; guardar('vc_token', token); cerrarPanel(); if (r.bienvenida) toast(`¡Bienvenido! Te regalamos ${r.bienvenida} vinilos.`); await cargar(); const s = despues; despues = null; if (s) s(); }
       catch (x) { $('.err', f).textContent = x.message; b.disabled = false; } };
   }
   const ayuda = () => { panel('¿CÓMO SE JUEGA?', '<ol class="pasos"><li>Caminá por Junín mirando el mapa: cada círculo es una oferta escondida.</li><li>Cuando estés cerca, el círculo salta. Tocalo y apretá ¡Cazar!</li><li>Te queda un código en la mochila. Mostralo en el local antes de que venza.</li></ol><p class="mut">Usamos tu ubicación solo para saber si estás cerca. No la guardamos. Mirá por dónde caminás.</p><button type="button" class="btn">Empezar a cazar</button>'); $('#panel .btn').onclick = () => { cerrarPanel(); guardar('caza_vista', '1'); if (!prueba) gps(); }; $('#panel .x').onclick = $('#panel .btn').onclick; };

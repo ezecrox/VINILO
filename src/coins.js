@@ -1,4 +1,4 @@
-// Vinilo Coins: programa de fidelidad común a todas las sucursales.
+// VINILOS (antes Vinilo Coins; por dentro sigue como "coins"): programa de fidelidad común a todas las sucursales.
 // El cliente se registra desde su celular (/coins) y tiene un QR personal; en caja se escanea el QR para sumar coins
 // por consumo (monto o número de venta). Los coins se canjean por premios del catálogo: el cliente obtiene un cupón
 // con código que se valida en caja. Reglas configurables: coins por monto, multiplicadores por día/horario/sucursal,
@@ -15,7 +15,7 @@ const baseUrl = (req) => (process.env.PUBLIC_URL || `${req.headers['x-forwarded-
 
 const DEF = {
   activo: true,
-  nombre: 'Vinilo Coins',
+  nombre: 'VINILOS',
   monto_base: 1000, coins_base: 1, // 1 coin cada $1.000
   minimo_compra: 0,
   dias_nivel: 90,
@@ -47,6 +47,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
     if (cacheCfg && Date.now() - cacheT < 30e3) return cacheCfg;
     const { rows } = await query("SELECT valor FROM app_config WHERE clave = 'coins_config'");
     let c = {}; try { c = rows[0] ? JSON.parse(rows[0].valor) : {}; } catch (_) { c = {}; }
+    if (c.nombre === 'Vinilo Coins') c.nombre = DEF.nombre;
     cacheCfg = { ...DEF, ...c, bonos: { ...DEF.bonos, ...(c.bonos || {}) }, niveles: Array.isArray(c.niveles) && c.niveles.length ? c.niveles : DEF.niveles,
       multiplicadores: Array.isArray(c.multiplicadores) ? c.multiplicadores : DEF.multiplicadores };
     cacheT = Date.now();
@@ -163,7 +164,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
       const token = crypto.randomBytes(30).toString('base64url');
       const { rows } = await c.query(`INSERT INTO coins_clientes (codigo, token, nombre, celular, dni, email, nacimiento, pin_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
         [codigo, token, nombre, celular, str(body.dni, 15), email, nac, hashPassword(pin)]);
-      if (cfg.bonos.bienvenida > 0) await c.query("INSERT INTO coins_movimientos (cliente_id, tipo, coins, detalle) VALUES ($1, 'BONO', $2, '¡Bienvenida a Vinilo Coins!')", [rows[0].id, cfg.bonos.bienvenida]);
+      if (cfg.bonos.bienvenida > 0) await c.query("INSERT INTO coins_movimientos (cliente_id, tipo, coins, detalle) VALUES ($1, 'BONO', $2, '¡Bienvenida a VINILOS!')", [rows[0].id, cfg.bonos.bienvenida]);
       return { token, codigo, bienvenida: cfg.bonos.bienvenida };
     });
   }, { auth: false });
@@ -181,12 +182,12 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
     await vencerCupones();
     const cli = await clienteDeToken(req), cfg = await config();
     const f = await ficha({ query }, cli, cfg);
-    return { ...f, programa: await infoPublica(cfg), qr_link: `${baseUrl(req)}/coins?c=${cli.codigo}` };
+    return { ...f, programa: await infoPublica(cfg), qr_link: `${baseUrl(req)}/vinilos?c=${cli.codigo}` };
   }, { auth: false });
 
   route('GET', '/api/coins/publico/qr', async ({ req }) => {
     const cli = await clienteDeToken(req);
-    return { codigo: cli.codigo, qr: qr.svg(`${baseUrl(req)}/coins?c=${cli.codigo}`, { color: '#141414' }) };
+    return { codigo: cli.codigo, qr: qr.svg(`${baseUrl(req)}/vinilos?c=${cli.codigo}`, { color: '#141414' }) };
   }, { auth: false });
 
   route('PUT', '/api/coins/publico/yo', async ({ req, body }) => {
@@ -209,7 +210,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
       const { rows: pr } = await c.query('SELECT * FROM coins_premios WHERE id = $1 AND activo', [pid]);
       const p = pr[0]; if (!p) fail(404, 'Ese premio ya no está disponible');
       const s = await saldo(c, cli.id); const costo = Number(p.costo);
-      if (s < costo) fail(409, `Te faltan ${costo - s} coins para este premio`);
+      if (s < costo) fail(409, `Te faltan ${costo - s} vinilos para este premio`);
       const niv = nivelDe(cfg, await gastoReciente(c, cli.id, cfg));
       if (niv.indice < Number(p.nivel_min)) fail(409, `Este premio es para clientes ${cfg.niveles[Number(p.nivel_min)] ? cfg.niveles[Number(p.nivel_min)].nombre : 'de nivel superior'}`);
       let codigo; do { codigo = cod(6); } while ((await c.query('SELECT 1 FROM coins_cupones WHERE codigo = $1 UNION ALL SELECT 1 FROM caza_capturas WHERE codigo = $1', [codigo])).rows.length);
@@ -349,9 +350,9 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
   route('POST', '/api/coins/clientes/:id/ajuste', async ({ user, params, body }) => {
     permitir(user, 'coinsConfig');
     const cli = await clientePorId(params.id);
-    const coins = Math.round(Number(body.coins) || 0); if (!coins || Math.abs(coins) > 1e6) fail(400, 'Indicá cuántos coins sumar o restar');
+    const coins = Math.round(Number(body.coins) || 0); if (!coins || Math.abs(coins) > 1e6) fail(400, 'Indicá cuántos vinilos sumar o restar');
     const detalle = str(body.detalle, 180); if (!detalle) fail(400, 'Indicá el motivo');
-    if (coins < 0 && (await saldo({ query }, cli.id)) + coins < 0) fail(409, 'El cliente no tiene tantos coins');
+    if (coins < 0 && (await saldo({ query }, cli.id)) + coins < 0) fail(409, 'El cliente no tiene tantos vinilos');
     await query("INSERT INTO coins_movimientos (cliente_id, tipo, coins, detalle, usuario_id, sucursal_id) VALUES ($1,'AJUSTE',$2,$3,$4,$5)", [cli.id, coins, detalle, user.id, toInt(body.sucursal_id) || null]);
     return { ok: true };
   });
@@ -405,7 +406,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
   async function guardarPremio(user, body, id) {
     permitir(user, 'coinsConfig');
     const nombre = str(body.nombre, 80); if (!nombre) fail(400, 'Poné el nombre del premio');
-    const costo = Math.round(Number(body.costo)); if (!(costo > 0)) fail(400, 'El costo en coins tiene que ser mayor a 0');
+    const costo = Math.round(Number(body.costo)); if (!(costo > 0)) fail(400, 'El costo en vinilos tiene que ser mayor a 0');
     const tipo = ['PORCENTAJE', 'MONTO', 'PRODUCTO'].includes(body.tipo) ? body.tipo : 'PRODUCTO';
     const valor = tipo === 'PRODUCTO' ? null : Number(body.valor);
     if (tipo !== 'PRODUCTO' && !(valor > 0)) fail(400, tipo === 'PORCENTAJE' ? 'Indicá el porcentaje de descuento' : 'Indicá el monto del descuento');
@@ -436,6 +437,6 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
     const x = r[0];
     return { ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Number(v)])), por_sucursal: suc.map((s) => ({ ...s, consumos: Number(s.consumos), monto: Number(s.monto), coins: Number(s.coins) })),
       promo_ahora: (await query('SELECT id FROM sucursales WHERE activo')).rows.map((s) => ({ sucursal_id: Number(s.id), promo: promoVigente(cfg, Number(s.id)) })),
-      link: `${baseUrl(req)}/coins`, qr: qr.svg(`${baseUrl(req)}/coins`, { color: '#141414' }) };
+      link: `${baseUrl(req)}/vinilos`, qr: qr.svg(`${baseUrl(req)}/vinilos`, { color: '#141414' }) };
   });
 };

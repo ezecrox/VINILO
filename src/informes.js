@@ -184,7 +184,7 @@ module.exports = function registrarInformes({ route, query, fail, permitir, toIn
 - LOGÍSTICA: compras, stock, faltantes, mermas, proveedores, organización del personal y de los turnos.
 - ECONÓMICA: resultado, márgenes, costo de mercadería, gastos fijos, punto de equilibrio, rentabilidad por producto y por día.
 - COMERCIAL: ventas, ticket promedio, mix de productos, precios, días y franjas flojas, reservas, medios de cobro.
-- MARKETING: cómo traer más gente y que vuelva: redes, promos, eventos, fidelización (Vinilo Coins), calendario (fiestas, feriados, verano), diferenciación entre los dos locales.
+- MARKETING: cómo traer más gente y que vuelva: redes, promos, eventos, fidelización (VINILOS), calendario (fiestas, feriados, verano), diferenciación entre los dos locales.
 
 Reglas:
 - Usá SOLO los números que te paso. No inventes cifras. Si falta un dato, decilo y proponé cómo conseguirlo (eso va en "datos_faltantes").

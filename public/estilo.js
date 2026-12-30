@@ -1,7 +1,7 @@
 /* El estilo de Productos en toda la app: títulos con dibujo, locales con logo, íconos propios en lugar de emojis
    y tablas que en el celular se leen como fichas. Mira lo que cada pantalla dibuja y lo viste; no cambia ninguna función. */
 (function () {
-  const E = { '🗑': 'tacho', '✏': 'lapiz', '✎': 'lapiz', '📝': 'lapiz', '⬇': 'bajar', '📥': 'bajar', '⬆': 'subir', '⇪': 'subir', '⚙': 'a_sistema', '🔧': 'a_sistema', '📺': 'tele', '📱': 'celular', '📲': 'celular', '💵': 'dinero', '💸': 'dinero', '💲': 'costo', '🪙': 'moneda', '⭐': 'moneda',
+  const E = { '🗑': 'tacho', '✏': 'lapiz', '✎': 'lapiz', '📝': 'lapiz', '⬇': 'bajar', '📥': 'bajar', '⬆': 'subir', '⇪': 'subir', '⚙': 'a_sistema', '🔧': 'a_sistema', '📺': 'tele', '📱': 'celular', '📲': 'celular', '💵': 'dinero', '💸': 'dinero', '💲': 'costo', '🪙': 'vinilo', '⭐': 'moneda',
     '📷': 'camara', '🎥': 'camara', '🎬': 'camara', '🖼': 'foto', '🏞': 'foto', '🧾': 'receta', '📄': 'receta', '📋': 'lista', '🗂': 'lista', '📎': 'clip', '🔔': 'campanita', '🛎': 'campana', '📢': 'megafono', '📅': 'calendario', '🗓': 'calendario', '📖': 'libro', '📚': 'libro', '📒': 'libro',
     '👥': 'a_clientes', '👤': 'persona', '🚚': 'a_proveedores', '🛵': 'ENVIOS', '📦': 'OTROS', '🛒': 'carrito', '🏖': 'playa', '🤒': 'enfermo', '⏱': 'reloj', '⏳': 'reloj', '🌙': 'luna', '🌅': 'sol', '☀': 'sol', '🖨': 'impresora', '📍': 'pin', '📞': 'telefono', '💬': 'chat', '🎤': 'micro',
     '🪑': 'mesa', '🏆': 'premio', '🥇': 'premio', '⚠': 'aviso', '✅': 'ok', '🎁': 'regalo', '🎟': 'EVENTOS', '🏷': 'etiqueta', '🏠': 'casa', '🏪': 'local', '📊': 'a_reportes', '📉': 'grafico', '🔎': 'buscar', '🔐': 'candado', '🔓': 'candado', '💡': 'idea', '🍕': 'pizza', '🍺': 'pinta', '🍸': 'BEBIDAS', '🥫': 'frasco', '🍳': 'olla', '🎯': 'grafico' };

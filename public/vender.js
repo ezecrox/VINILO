@@ -337,7 +337,7 @@
     $$('[data-de]', md).forEach((b) => (b.onclick = () => enFila(async () => { S.venta.data = await api(`/api/pos/ventas/${v.id}`, { method: 'PUT', body: { delivery_estado: b.dataset.de, repartidor: $('#rp', md).value } }); cerrar(); pintarOrden(); toast('Estado actualizado'); })));
   }
 
-  // ---------------- Cobro (medios, propina, Coins, factura) ----------------
+  // ---------------- Cobro (medios, propina, Vinilos, factura) ----------------
   async function cobrar() {
     await S.cola;
     if (!(await conCaja())) return;
@@ -351,7 +351,7 @@
       <label class="muted" style="font-weight:700;font-size:13.5px">Forma de pago (tocá una o más)</label>
       <div class="medios">${ms.map((m) => `<button data-md="${m.id}">${esc(m.nombre)}</button>`).join('')}</div>
       <div class="pagos" id="cpg"></div><div class="total"><span id="cfalta"></span><span id="cvuelto"></span></div>
-      ${puede('coins') ? `<div class="coins"><b>⭐ Vinilo Coins</b><div class="fila" style="margin-top:6px"><input id="ccq" placeholder="Código, celular o nombre del cliente" style="flex:1"><button class="b chico" id="ccb">Buscar</button></div><div id="ccr" class="lista-sel" style="margin-top:6px"></div></div>` : ''}
+      ${puede('coins') ? `<div class="coins"><b>🪙 VINILOS</b><div class="fila" style="margin-top:6px"><input id="ccq" placeholder="Código, celular o nombre del cliente" style="flex:1"><button class="b chico" id="ccb">Buscar</button></div><div id="ccr" class="lista-sel" style="margin-top:6px"></div></div>` : ''}
       ${c.arca_certificado ? `<label class="fila" style="margin:8px 0"><input type="checkbox" id="cfac" style="width:22px;height:22px" ${c.facturar === 'SIEMPRE' ? 'checked' : ''}> Hacer factura (ARCA)</label><div id="cfacd" hidden class="dos"><div class="campo"><label>DNI o CUIT (opcional)</label><input id="cdoc" inputmode="numeric"></div><div class="campo"><label>Nombre</label><input id="cdn"></div></div>` : ''}
       ${c.tiene_caja ? '<label class="fila" style="margin:8px 0"><input type="checkbox" id="cimp" checked style="width:22px;height:22px"> Imprimir ticket</label>' : ''}
       <div class="botones"><button class="b" data-cerrar>Cancelar</button><button class="b verde" id="cok">Cobrar</button></div>`);
@@ -374,8 +374,8 @@
     if ($('#cfac', md)) { const t = () => { $('#cfacd', md).hidden = !$('#cfac', md).checked; }; $('#cfac', md).onchange = t; t(); }
     if ($('#ccb', md)) {
       const buscar = async () => { const q = $('#ccq', md).value.trim(); if (q.length < 2) return; const L = await api(`/api/coins/buscar?q=${encodeURIComponent(q)}`).catch((e) => { toast(e.message, true); return []; });
-        $('#ccr', md).innerHTML = L.map((x) => `<button data-co="${x.id}"><span>${esc(x.nombre)} <small class="muted">${esc(x.codigo)}</small></span><b>${x.saldo} coins</b></button>`).join('') || '<p class="muted">No encontré a nadie.</p>';
-        $$('[data-co]', md).forEach((b) => (b.onclick = () => { coinsCli = L.find((x) => x.id === Number(b.dataset.co)); $('#ccr', md).innerHTML = `<p>✔ Suma coins a <b>${esc(coinsCli.nombre)}</b> (tiene ${coinsCli.saldo}) <button class="b chico" id="ccx">Quitar</button></p>`; $('#ccx', md).onclick = () => { coinsCli = null; $('#ccr', md).innerHTML = ''; }; })); };
+        $('#ccr', md).innerHTML = L.map((x) => `<button data-co="${x.id}"><span>${esc(x.nombre)} <small class="muted">${esc(x.codigo)}</small></span><b>${x.saldo} vinilos</b></button>`).join('') || '<p class="muted">No encontré a nadie.</p>';
+        $$('[data-co]', md).forEach((b) => (b.onclick = () => { coinsCli = L.find((x) => x.id === Number(b.dataset.co)); $('#ccr', md).innerHTML = `<p>✔ Suma vinilos a <b>${esc(coinsCli.nombre)}</b> (tiene ${coinsCli.saldo}) <button class="b chico" id="ccx">Quitar</button></p>`; $('#ccx', md).onclick = () => { coinsCli = null; $('#ccr', md).innerHTML = ''; }; })); };
       $('#ccb', md).onclick = buscar; $('#ccq', md).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } };
     }
     if (ms.length === 1) { pagos.push({ medio: ms[0], monto: v.total }); }
@@ -388,7 +388,7 @@
         const r = await api(`/api/pos/ventas/${v.id}/cobrar`, { method: 'POST', body });
         let msg = `Cobrado ${pesos(r.venta.total)}`;
         if (r.factura) msg += r.factura.ok ? ` · ${r.factura.comprobante.tipo_nombre} emitida` : ` · factura con error: ${r.factura.error}`;
-        if (coinsCli) { try { const k = await api(`/api/coins/clientes/${coinsCli.id}/consumo`, { method: 'POST', body: { monto: r.venta.total, sucursal_id: S.suc } }); msg += ` · ⭐ +${k.coins} coins a ${coinsCli.nombre}`; } catch (e) { msg += ` · Coins: ${e.message}`; } }
+        if (coinsCli) { try { const k = await api(`/api/coins/clientes/${coinsCli.id}/consumo`, { method: 'POST', body: { monto: r.venta.total, sucursal_id: S.suc } }); msg += ` · ⭐ +${k.coins} vinilos a ${coinsCli.nombre}`; } catch (e) { msg += ` · Vinilos: ${e.message}`; } }
         cerrar(); toast(msg, r.factura && !r.factura.ok);
         if (r.venta.tipo === 'DELIVERY') { S.venta.data = r.venta; pintarOrden(); } else { S.venta = null; ir(S.vista); }
       } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Cobrar'; }

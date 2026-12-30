@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vinilo · Vinilo Bar y El Galpón</title>
-<meta name="description" content="Vinilo Bar y El Galpón: reservá tu mesa, mirá la carta, pedí online y sumá Vinilo Coins en cada visita.">
+<meta name="description" content="Vinilo Bar y El Galpón: reservá tu mesa, mirá la carta, pedí online y sumá VINILOS en cada visita.">
 <meta name="theme-color" content="#141010">
 <meta property="og:title" content="Vinilo · Vinilo Bar y El Galpón">
-<meta property="og:description" content="Reservá tu mesa, mirá la carta, pedí online y sumá Vinilo Coins.">
+<meta property="og:description" content="Reservá tu mesa, mirá la carta, pedí online y sumá VINILOS.">
 <meta property="og:image" content="/fotos/pizzas.jpg">
 <link rel="icon" href="/gato.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@ button { font: inherit; cursor: pointer; }
 .btn[disabled] { opacity: .5; cursor: not-allowed; transform: none; }
 .disco { border-radius: 50%; background: repeating-radial-gradient(circle at 50% 50%, #d9a520 0 2px, #f5c232 2px 5px); box-shadow: 0 0 0 6px #8a5a00 inset, 0 18px 50px rgba(245,194,50,.25); display: grid; place-items: center; flex: none; }
 .disco .centro { border-radius: 50%; background: var(--rojo); display: grid; place-items: center; font-family: 'Lilita One', sans-serif; color: var(--oro); }
-.coin { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; border-radius: 50%; background: var(--oro); color: var(--rojo); font-family: 'Lilita One', sans-serif; font-size: .8em; vertical-align: -.15em; box-shadow: 0 0 0 2px #8a5a00 inset; }
+.coin { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle,#fff 0 9%,#c0221f 10% 38%,#2b2724 39% 52%,#57504a 53% 57%,#2b2724 58% 72%,#57504a 73% 76%,#2b2724 77%); color: transparent; font-family: 'Lilita One', sans-serif; font-size: .8em; vertical-align: -.15em;  }
 
 /* Barra */
 .nav { position: sticky; top: 0; z-index: 50; background: rgba(20,16,16,.96); backdrop-filter: blur(8px); color: var(--crema); }
@@ -238,7 +238,7 @@ section.sec { padding: 76px 0; }
 .mis a { display: inline-flex; align-items: center; gap: 10px; background: rgba(255,255,255,.14); color: #fff; text-decoration: none; border-radius: 16px; padding: 10px 14px; font-weight: 800; }
 .mis a:hover { background: rgba(255,255,255,.22); }
 
-/* Coins */
+/* Vinilos */
 .coins-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 36px; align-items: center; }
 .coins-art { display: flex; justify-content: center; position: relative; }
 .coins-art .disco { width: min(340px, 72vw); height: min(340px, 72vw); }
@@ -324,7 +324,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
   <div class="wrap">
     <a class="marca" href="#inicio" aria-label="Vinilo, inicio"><img src="/gato.png" alt="Vinilo Bar"><img src="/logo.png" alt="El Galpón"><b>VINILO</b></a>
     <nav id="menu" aria-label="Secciones">
-      <a href="#locales">Locales</a><a href="#carta">Carta</a><a href="#reservar">Reservas</a><a href="#coins">Vinilo Coins</a><a href="#eventos">Eventos</a><a href="/pedir" id="nav-pedir">Pedir online</a>
+      <a href="#locales">Locales</a><a href="#carta">Carta</a><a href="#reservar">Reservas</a><a href="#coins">VINILOS</a><a href="#eventos">Eventos</a><a href="/pedir" id="nav-pedir">Pedir online</a>
     </nav>
     <a class="btn rojo sm reservar-top" href="#eventos">Eventos y grupos</a>
     <button class="menu-btn" id="menu-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -341,7 +341,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
       <div>
         <p class="eyebrow">Vinilo Bar · El Galpón</p>
         <h1 class="disp">Pizza, birra y <em>buena música</em></h1>
-        <p class="lead">Dos locales, la misma onda. Reservá tu mesa, mirá la carta, pedí online y sumá Vinilo Coins en cada visita.</p>
+        <p class="lead">Dos locales, la misma onda. Reservá tu mesa, mirá la carta, pedí online y sumá VINILOS en cada visita.</p>
         <div class="acc">
           <a class="btn rojo" href="#eventos">Eventos y grupos</a>
           <a class="btn oro" href="/pedir" id="hero-pedir">Pedir online</a>
@@ -400,12 +400,12 @@ footer a:hover { color: #fff; text-decoration: underline; }
       <div class="coins-grid">
         <div class="coins-art" aria-hidden="true"><div class="disco"><div class="centro">V</div></div><div class="cinta">Cada vuelta suma</div></div>
         <div>
-          <p class="eyebrow" id="coins-nombre">Vinilo Coins</p>
+          <p class="eyebrow" id="coins-nombre">VINILOS</p>
           <h2 class="disp" style="font-size:clamp(38px,5vw,58px);line-height:1;margin:8px 0 6px">Cada visita es una vuelta más del disco</h2>
-          <p style="color:#cdbcb0">Un solo saldo para Vinilo Bar y el Galpón. Sumá coins al pagar y canjealos por premios de la casa.</p>
+          <p style="color:#cdbcb0">Un solo saldo para Vinilo Bar y el Galpón. Sumá vinilos al pagar y canjealos por premios de la casa.</p>
           <div id="coins-yo"></div>
           <div class="pasos-coins" id="coins-pasos"></div>
-          <div class="acc" style="display:flex;flex-wrap:wrap;gap:10px" id="coins-acc"><a class="btn oro" href="/coins">Sumate gratis</a><a class="btn linea" href="/coins" style="color:var(--crema)">Ya tengo cuenta</a></div>
+          <div class="acc" style="display:flex;flex-wrap:wrap;gap:10px" id="coins-acc"><a class="btn oro" href="/vinilos">Sumate gratis</a><a class="btn linea" href="/vinilos" style="color:var(--crema)">Ya tengo cuenta</a></div>
           <div id="coins-premios"></div>
         </div>
       </div>
@@ -443,7 +443,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
       <p style="margin-top:12px">Pizza, birra y buena música en dos locales.</p>
     </div>
     <div id="pie-locales" style="display:flex;gap:40px;flex-wrap:wrap"></div>
-    <div><h4>Más</h4><a href="#reservar">Reservar</a><a href="/pedir">Pedir online</a><a href="/coins">Vinilo Coins</a><a href="#eventos">Eventos</a></div>
+    <div><h4>Más</h4><a href="#reservar">Reservar</a><a href="/pedir">Pedir online</a><a href="/vinilos">VINILOS</a><a href="#eventos">Eventos</a></div>
   </div>
 </footer>
 <div class="barra-movil" id="barra-movil"><a class="btn rojo" href="#eventos">Eventos y grupos</a><a class="btn oro" href="/pedir" id="movil-pedir">Pedir online</a></div>
@@ -560,7 +560,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
     $('#pie-locales').innerHTML = ls.map((l) => `<div><h4>${esc(lindo(l.nombre))}</h4>${l.direccion ? `<a href="${esc(l.mapa_url || '#locales')}" ${l.mapa_url ? 'target="_blank" rel="noopener"' : ''}>${esc(l.direccion)}</a>` : ''}${l.telefono ? `<a href="tel:${esc(l.telefono.replace(/[^\d+]/g, ''))}">${esc(l.telefono)}</a>` : ''}${l.instagram ? `<a href="https://instagram.com/${esc(l.instagram)}" target="_blank" rel="noopener">@${esc(l.instagram)}</a>` : ''}</div>`).join('');
     const pedir = ls.filter((l) => l.pedir);
     ['#nav-pedir', '#hero-pedir', '#carta-pedir', '#movil-pedir'].forEach((s) => { const a = $(s); if (!a) return; if (!pedir.length) a.classList.add('oculto'); });
-    $('#franja').innerHTML = Array(2).fill(['Pizza al horno', 'Cerveza tirada', 'Vinilos sonando', 'Juegos en la mesa', 'Vinilo Coins', 'Reservá online'].map((t) => `<span><i>✦</i>${t}</span>`).join('')).join('');
+    $('#franja').innerHTML = Array(2).fill(['Pizza al horno', 'Cerveza tirada', 'Vinilos sonando', 'Juegos en la mesa', 'VINILOS', 'Reservá online'].map((t) => `<span><i>✦</i>${t}</span>`).join('')).join('');
   }
 
   // ======================= Carta =======================
@@ -643,7 +643,7 @@ footer a:hover { color: #fff; text-decoration: underline; }
         <div class="fila"><span>Personas</span><b>${R.personas}</b></div>
         <div class="fila"><span>Día</span><b>${R.fecha ? esc(fechaLarga(R.fecha)) : '—'}</b></div>
         <div class="fila"><span>Hora</span><b>${R.hora ? esc(R.hora) : '—'}</b></div>
-        ${yoCoins ? `<div class="coins-ok"><span class="coin">V</span> Hola ${esc(String(yoCoins.nombre).split(' ')[0])}: tu reserva queda en tu cuenta de Vinilo Coins.</div>` : ''}
+        ${yoCoins ? `<div class="coins-ok"><span class="coin">V</span> Hola ${esc(String(yoCoins.nombre).split(' ')[0])}: tu reserva queda en tu cuenta de VINILOS.</div>` : ''}
         ${R.tipo === 'MESA' && l.reservas.nota ? `<p class="nota">${esc(l.reservas.nota)}</p>` : ''}
         ${R.error ? `<div class="error" role="alert">${esc(R.error)}</div>` : ''}
         <button class="btn oro" type="submit" ${R.enviando ? 'disabled' : ''}>${R.enviando ? 'Enviando…' : R.tipo === 'EVENTO' ? 'Enviar consulta' : 'Confirmar reserva'}</button>
@@ -686,27 +686,27 @@ footer a:hover { color: #fff; text-decoration: underline; }
     pintarReserva(); if (foco && $('#' + foco)) $('#' + foco).focus();
   }
 
-  // ======================= Vinilo Coins =======================
+  // ======================= VINILOS =======================
   async function pintarCoins() {
     let c = null;
-    try { c = await api('/api/coins/publico/info'); } catch (_) { /* sin coins */ }
+    try { c = await api('/api/coins/publico/info'); } catch (_) { /* sin vinilos */ }
     if (!c || c.activo === false) { $('#coins').classList.add('oculto'); $$('a[href="#coins"]').forEach((a) => a.classList.add('oculto')); return; }
-    $('#coins-nombre').textContent = c.nombre || 'Vinilo Coins';
+    $('#coins-nombre').textContent = c.nombre || 'VINILOS';
     const pasos = [
-      ['Sumate gratis', `Registrate con tu celular en un minuto${c.bonos && c.bonos.bienvenida ? ` y llevate <b>${c.bonos.bienvenida} coins</b> de regalo` : ''}.`],
+      ['Sumate gratis', `Registrate con tu celular en un minuto${c.bonos && c.bonos.bienvenida ? ` y llevate <b>${c.bonos.bienvenida} vinilos</b> de regalo` : ''}.`],
       ['Mostrá tu QR al pagar', `Ganás <b>${c.coins_base} <span class="coin">V</span></b> cada <b>${pesos(c.monto_base)}</b> de consumo, en Vinilo Bar y en el Galpón.`],
-      ['Canjeá premios', 'Cambiá tus coins por premios de la casa y subí de nivel para tener más beneficios.'],
+      ['Canjeá premios', 'Cambiá tus vinilos por premios de la casa y subí de nivel para tener más beneficios.'],
     ];
     $('#coins-pasos').innerHTML = pasos.map((p, i) => `<div class="pc"><span class="n">${i + 1}</span><div><b>${p[0]}</b><p>${p[1]}</p></div></div>`).join('')
       + ((c.promos || []).length ? `<div class="pc" style="background:rgba(200,40,30,.25)"><span class="n">⚡</span><div><b>Promos activas</b><p>${c.promos.map((p) => `${esc(p.nombre)}: x${p.mult}`).join(' · ')}</p></div></div>` : '');
     const prem = (c.premios || []).slice(0, 8);
-    $('#coins-premios').innerHTML = (prem.length ? `<p class="eyebrow" style="margin-top:28px">Algunos premios</p><div class="premios">${prem.map((p) => `<div class="premio"><span class="em" aria-hidden="true">${esc(p.emoji || '🎁')}</span><b>${esc(p.nombre)}</b><span>${p.costo} coins</span></div>`).join('')}</div>` : '')
+    $('#coins-premios').innerHTML = (prem.length ? `<p class="eyebrow" style="margin-top:28px">Algunos premios</p><div class="premios">${prem.map((p) => `<div class="premio"><span class="em" aria-hidden="true">${esc(p.emoji || '🎁')}</span><b>${esc(p.nombre)}</b><span>${p.costo} vinilos</span></div>`).join('')}</div>` : '')
       + ((c.niveles || []).length > 1 ? `<div class="niveles">${c.niveles.map((n) => `<span>${esc(n.nombre)}</span>`).join('')}</div>` : '');
     if (coinsToken) {
       try {
         yoCoins = await api('/api/coins/publico/yo');
-        $('#coins-yo').innerHTML = `<div class="saldo" style="margin-top:18px"><span class="coin" style="font-size:30px">V</span><div>Hola ${esc(String(yoCoins.nombre).split(' ')[0])}, tenés<br><b>${Number(yoCoins.saldo || 0).toLocaleString('es-AR')} coins</b>${yoCoins.nivel && yoCoins.nivel.nombre ? ` · nivel ${esc(yoCoins.nivel.nombre)}` : ''}</div></div>`;
-        $('#coins-acc').innerHTML = '<a class="btn oro" href="/coins">Ver mi QR y premios</a>';
+        $('#coins-yo').innerHTML = `<div class="saldo" style="margin-top:18px"><span class="coin" style="font-size:30px">V</span><div>Hola ${esc(String(yoCoins.nombre).split(' ')[0])}, tenés<br><b>${Number(yoCoins.saldo || 0).toLocaleString('es-AR')} vinilos</b>${yoCoins.nivel && yoCoins.nivel.nombre ? ` · nivel ${esc(yoCoins.nivel.nombre)}` : ''}</div></div>`;
+        $('#coins-acc').innerHTML = '<a class="btn oro" href="/vinilos">Ver mi QR y premios</a>';
         if (info) pintarReserva();
       } catch (_) { /* sesión vencida */ }
     }

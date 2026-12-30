@@ -110,7 +110,7 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
     const { rows: on } = await query('SELECT sucursal_id FROM pos_config WHERE online_activo').catch(() => ({ rows: [] }));
     const online = new Set(on.map((r) => Number(r.sucursal_id)));
     const { rows: cc } = await query("SELECT valor FROM app_config WHERE clave = 'coins_config'").catch(() => ({ rows: [] }));
-    let coins = { activo: false, nombre: 'Vinilo Coins' }; try { const c = JSON.parse(cc[0].valor); coins = { activo: c.activo !== false, nombre: c.nombre || 'Vinilo Coins' }; } catch (_) { coins.activo = true; }
+    let coins = { activo: false, nombre: 'VINILOS' }; try { const c = JSON.parse(cc[0].valor); coins = { activo: c.activo !== false, nombre: !c.nombre || c.nombre === 'Vinilo Coins' ? 'VINILOS' : c.nombre }; } catch (_) { coins.activo = true; }
     return {
       coins,
       locales: ls.map((l) => ({ id: l.sucursal_id, nombre: l.nombre, titulo: l.titulo, descripcion: l.descripcion, direccion: l.direccion, barrio: l.barrio, telefono: l.telefono, whatsapp: l.whatsapp,
@@ -147,7 +147,7 @@ module.exports = function reservas({ route, query, tx, fail, permitir, toInt, st
       if (!turno) fail(400, 'Ese horario no está disponible');
       if (!turno.libre) fail(409, 'Ese horario se completó. Elegí otro.');
     } else if (dd > 365) fail(400, 'Elegí una fecha dentro del próximo año');
-    // Si está logueado en Vinilo Coins, la reserva queda asociada
+    // Si está logueado en VINILOS, la reserva queda asociada
     let coinsId = null;
     const ct = String(req.headers['x-coins-token'] || '').slice(0, 64);
     if (ct) { const { rows } = await query('SELECT id FROM coins_clientes WHERE token = $1 AND activo', [ct]).catch(() => ({ rows: [] })); if (rows[0]) coinsId = Number(rows[0].id); }

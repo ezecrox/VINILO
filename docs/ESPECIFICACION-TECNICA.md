@@ -1,6 +1,6 @@
 # VINILO APP · Especificación técnica
 
-Versión del 29 de diciembre de 2026 · rama `sin-fudo` · código `5673680`
+Versión del 29 de diciembre de 2026 · rama `sin-fudo` · código `0a229a2`
 
 Este documento describe cómo está construida la app: componentes, datos, seguridad, integraciones, despliegue y mantenimiento. Las listas de rutas, tablas, permisos y variables salen del propio código y de la base, no de memoria. No contiene claves ni contraseñas.
 
@@ -15,9 +15,9 @@ VINILO APP maneja los dos locales, **Vinilo Bar** y **El Galpón**: ventas, stoc
 | Base de datos | PostgreSQL |
 | Pantallas | HTML, CSS y JavaScript sin framework ni compilación |
 | Alojamiento | Render, región Oregon: un servicio web y una base |
-| Código | 12.885 líneas de servidor. 12.502 de pantallas |
-| API | 436 rutas, 38 públicas |
-| Datos | 122 tablas y 4 vistas |
+| Código | 13.150 líneas de servidor. 12.507 de pantallas |
+| API | 446 rutas, 41 públicas |
+| Datos | 124 tablas y 4 vistas |
 
 ### Direcciones
 
@@ -61,18 +61,20 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 
 | Archivo | Líneas | Qué hace |
 |---|---|---|
-| `server.js` | 1155 | Servidor HTTP, ruteo, archivos estáticos, usuarios, productos, stock, movimientos y notas de pedido. |
+| `server.js` | 1156 | Servidor HTTP, ruteo, archivos estáticos, usuarios, productos, stock, movimientos y notas de pedido. |
 | `src/arca.js` | 189 | Factura electrónica de ARCA (ex AFIP): WSAA (login con certificado) + WSFEv1 (CAE). |
 | `src/auth.js` | 49 | Contraseñas (scrypt) y tokens de sesión (HMAC-SHA256). |
 | `src/avisos.js` | 103 | Avisos del administrador en el Panel: aparecen arriba de todo para los usuarios elegidos hasta que los marcan como leídos. |
 | `src/bolsa.js` | 175 | Juegos → Bolsa de tragos: una "bolsa de valores" simulada con los tragos que se venden en el local. |
 | `src/canillas.js` | 396 | Canillas y barriles de cerveza, con el consumo calculado desde las ventas. |
 | `src/cantidad.js` | 9 | Cantidades de stock: hasta 3 decimales (0,05 LT, 1,250 KG). |
+| `src/carta_online.js` | 119 | Carta de venta online: arma, una sola vez, la carta corta de cada local para la página /pedir (canal ONLINE). |
 | `src/cartas.js` | 264 | Cartas por local: secciones, precios propios, diseño y versión pública. |
 | `src/categorias.js` | 161 | Categorías y subcategorías de productos e ingredientes (dos niveles, separadas por tipo). |
+| `src/caza.js` | 119 | Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca. |
 | `src/checklist.js` | 290 | Checklists de apertura y cierre: plantillas por sucursal, un registro por jornada que varios completan desde el celular. |
 | `src/clima.js` | 141 | Pronóstico de la noche (18 a 3 h) para el panel, desde Open-Meteo (sin clave). |
-| `src/coins.js` | 438 | Vinilo Coins: programa de fidelidad común a todas las sucursales. |
+| `src/coins.js` | 443 | VINILOS (antes Vinilo Coins; por dentro sigue como "coins"): programa de fidelidad común a todas las sucursales. |
 | `src/compras.js` | 372 | Notas de pedido a proveedores (órdenes de compra), archivos de remito/factura y recepción validada. |
 | `src/consumo_personal.js` | 45 | Consumo del personal: cada empleado tiene su cliente con cuenta corriente en el punto de venta (pos_clientes.usuario_id). |
 | `src/conteos.js` | 173 | Conteo de inventario desde el celular: varios usuarios cuentan a la vez, se guarda cada producto al instante y quien tiene "Ajuste de inventario" revisa diferencias y aplica (genera un movimiento de AJUSTE). |
@@ -80,7 +82,7 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 | `src/costos.js` | 220 | Costos de ingredientes, fichas de costo y objetivos. |
 | `src/crosschex.js` | 287 | Integración con CrossChex Cloud (Anviz): trae fichadas del reloj y calcula horas trabajadas. |
 | `src/csv.js` | 53 | Parser CSV (separador ; o , autodetectado, comillas y saltos de línea dentro de campos). |
-| `src/db.js` | 78 | Conexión a Postgres, transacciones y arranque de la base. |
+| `src/db.js` | 79 | Conexión a Postgres, transacciones y arranque de la base. |
 | `src/eliminar.js` | 46 | Eliminación por el ADMIN de conteos. |
 | `src/empleo.js` | 177 | Trabajá con nosotros: página pública /trabaja donde la gente se postula y sube su CV; los que tienen el permiso "postulaciones" las ven, califican y manejan las búsquedas desde la app. |
 | `src/fichar_qr.js` | 128 | Fichar entrada y salida con un QR del local. |
@@ -98,7 +100,7 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 | `src/permisos.js` | 77 | Catálogo de permisos configurables por rol (puntos de menú y acciones). |
 | `src/personal.js` | 208 | Personal: solicitudes de empleados (adelantos de sueldo, vacaciones y licencias) y su aprobación. |
 | `src/pong.js` | 75 | Juegos → Pong Pizza: la cancha se ve en la pantalla del bar (VINILO APP) y dos personas juegan con el celular como control. |
-| `src/pos.js` | 1545 | POS propio de los dos locales: salón con mesas y mozos, mostrador, delivery, comandas a cocina y barra (pantalla + comanderas), caja con turnos y arqueo, cuentas corrientes y factura electrónica de ARCA. |
+| `src/pos.js` | 1565 | POS propio de los dos locales: salón con mesas y mozos, mostrador, delivery, comandas a cocina y barra (pantalla + comanderas), caja con turnos y arqueo, cuentas corrientes y factura electrónica de ARCA. |
 | `src/presupuestos.js` | 156 | Presupuestos de eventos: menú por persona armado con productos del maestro. |
 | `src/produccion.js` | 132 | Producción: recetas (insumos por tanda) y órdenes de producción que descuentan insumos y suman lo producido. |
 | `src/programacion.js` | 306 | Sucursales (ABM), asignación de empleados y programación de días de trabajo. |
@@ -123,14 +125,14 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 
 | Archivo | Líneas | Qué hace |
 |---|---|---|
-| `app.js` | 7201 | Aplicación principal: ingreso, menú, ruteo por hash y la mayoría de las pantallas |
-| `pos.js` | 1987 | Pantallas del punto de venta (se carga al entrar) |
+| `app.js` | 7202 | Aplicación principal: ingreso, menú, ruteo por hash y la mayoría de las pantallas |
+| `pos.js` | 1990 | Pantallas del punto de venta (se carga al entrar) |
 | `logistica.js` | 282 | Pantallas de Logística (se carga al entrar) |
 | `rrhh.js` | 244 | Pantallas de Recursos Humanos (se carga al entrar) |
 | `gastos.js` | 472 | Pantallas de gastos y pagos (se carga al entrar) |
 | `listo.js` | 59 | Cartel «pedido listo» para el camarero |
 | `vender.js` | 463 | App de ventas para camareros y terminales (/vender) |
-| `iconos.js` | 142 | Dibujos propios en SVG y su relación con módulos y categorías |
+| `iconos.js` | 143 | Dibujos propios en SVG y su relación con módulos y categorías |
 | `estilo.js` | 85 | Capa que viste cada pantalla: títulos con ícono, logos y tablas como fichas en el celular |
 | `carta-diseno.js` | 131 | Editor del diseño de cartas |
 | `carta-hoja.js` | 194 | Dibujo de la hoja de la carta y su PDF |
@@ -153,7 +155,7 @@ Los estilos están en `styles.css` (base), `calma.css` (diseño actual), `estilo
 | /web, /reserva, /carta | Clientes | Página de los locales, reservas y carta |
 | /menu | Clientes | Carta del QR |
 | /pedir | Clientes | Pedido online |
-| /coins | Clientes | Vinilo Coins |
+| /coins | Clientes | VINILOS |
 | /presupuesto | Clientes | Presupuesto de un evento, con link secreto |
 | /trabaja | Público | Postulaciones |
 | /jugar, /pong, /hornos, /laberinto, /karts | Clientes | Juegos |
@@ -171,7 +173,7 @@ Los estilos están en `styles.css` (base), `calma.css` (diseño actual), `estilo
 - **Claves de servicios:** cifradas en la base con AES-256-GCM. La app muestra solo los últimos 4 caracteres.
 - **SQL:** consultas con parámetros.
 - **Webhook de WhatsApp:** se verifica la firma de Meta.
-- **Páginas públicas:** usan identificadores al azar para reservas, pedidos y presupuestos, y límite de intentos en los pedidos online y en Vinilo Coins.
+- **Páginas públicas:** usan identificadores al azar para reservas, pedidos y presupuestos, y límite de intentos en los pedidos online y en VINILOS.
 - **Archivos públicos:** todo lo que está en `public/`, incluidos los manuales, se puede abrir sin usuario. No hay que poner ahí nada reservado.
 
 ### Roles
@@ -213,8 +215,8 @@ Se cambian en Sistema → Usuarios y roles. La tabla muestra cómo estaban en la
 | `canillasConfig` | Ventas (POS) | Crear canillas y elegir qué productos del POS salen de cada una (con sus ml) | `canillas` |
 | `presupuestos` | Ventas (POS) | Armar presupuestos de eventos con los precios del maestro de productos y compartirlos con el cliente |  |
 | `posConfig` | Ventas (POS) | Mesas, cajas, medios de pago, precios, impresoras, categorías y datos de facturación ARCA |  |
-| `coins` | Clientes | Caja de Vinilo Coins: escanear el QR del cliente, sumar coins por consumo y validar cupones |  |
-| `coinsConfig` | Clientes | Definir reglas, niveles, bonos y premios; ajustar o anular coins y cupones | `coins` |
+| `coins` | Clientes | Caja de VINILOS: escanear el QR del cliente, sumar vinilos por consumo y validar cupones y ofertas cazadas |  |
+| `coinsConfig` | Clientes | Definir reglas, niveles, bonos y premios; crear las ofertas del cazador de cada local; ajustar o anular vinilos y cupones | `coins` |
 | `verStock` | General | Ver el stock de los almacenes habilitados |  |
 | `minimos` | General | Definir stock mínimo por almacén | `verStock` |
 | `verPedidos` | General | Ver notas de pedido entre almacenes |  |
@@ -361,14 +363,14 @@ En cada tabla, **PK** es la clave y la flecha indica a qué tabla apunta. El ast
 | `pos_cc_movs` | **PK** id <em>integer</em>, cliente_id\* <em>integer</em> → pos_clientes, sucursal_id <em>integer</em> → sucursales, tipo\* <em>varchar(7)</em>, monto\* <em>numeric(14,2)</em>, venta_id <em>integer</em> → pos_ventas, pago_id <em>integer</em> → pos_pagos, nota <em>varchar(200)</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em>, liquidacion_id <em>integer</em> → liquidaciones |
 | `pos_clientes` | **PK** id <em>integer</em>, nombre\* <em>varchar(120)</em>, doc_tipo\* <em>integer</em>, doc_nro <em>varchar(11)</em>, condicion_iva\* <em>varchar(6)</em>, telefono <em>varchar(40)</em>, email <em>varchar(120)</em>, direccion <em>varchar(200)</em>, cc_habilitada\* <em>boolean</em>, limite <em>numeric(14,2)</em>, notas <em>text</em>, activo\* <em>boolean</em>, creado_en\* <em>timestamptz</em>, usuario_id <em>integer</em> → usuarios |
 | `pos_comprobantes` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, venta_id <em>integer</em> → pos_ventas, tipo_cbte\* <em>integer</em>, pto_vta\* <em>integer</em>, numero <em>bigint</em>, fecha\* <em>date</em>, cuit_emisor\* <em>varchar(11)</em>, doc_tipo\* <em>integer</em>, doc_nro\* <em>varchar(11)</em>, receptor <em>varchar(120)</em>, cond_iva_receptor <em>integer</em>, neto\* <em>numeric(14,2)</em>, iva\* <em>numeric(14,2)</em>, total\* <em>numeric(14,2)</em>, detalle_iva <em>jsonb</em>, cae <em>varchar(20)</em>, cae_vto <em>date</em>, estado\* <em>varchar(10)</em>, mensaje <em>text</em>, asociado_id <em>integer</em> → pos_comprobantes, produccion\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em> |
-| `pos_config` | **PK** sucursal_id <em>integer</em> → sucursales, almacen_id <em>integer</em> → almacenes, descuenta_stock\* <em>boolean</em>, arca_cuit <em>varchar(11)</em>, arca_pv <em>integer</em>, arca_condicion\* <em>varchar(10)</em>, arca_razon_social <em>varchar(120)</em>, arca_domicilio <em>varchar(200)</em>, arca_iibb <em>varchar(40)</em>, arca_inicio_act <em>date</em>, arca_produccion\* <em>boolean</em>, facturar\* <em>varchar(10)</em>, propina_sugerida\* <em>integer</em>, ticket_pie <em>text</em>, impresion_token <em>varchar(64)</em>, actualizado_en\* <em>timestamptz</em>, online_activo\* <em>boolean</em>, online_abierto\* <em>boolean</em>, online_delivery\* <em>boolean</em>, online_retiro\* <em>boolean</em>, online_mesa\* <em>boolean</em>, online_envio\* <em>numeric(14,2)</em>, online_minimo\* <em>numeric(14,2)</em>, online_demora\* <em>integer</em>, online_alias <em>varchar(80)</em>, online_mensaje <em>varchar(300)</em>, online_auto\* <em>boolean</em> |
+| `pos_config` | **PK** sucursal_id <em>integer</em> → sucursales, almacen_id <em>integer</em> → almacenes, descuenta_stock\* <em>boolean</em>, arca_cuit <em>varchar(11)</em>, arca_pv <em>integer</em>, arca_condicion\* <em>varchar(10)</em>, arca_razon_social <em>varchar(120)</em>, arca_domicilio <em>varchar(200)</em>, arca_iibb <em>varchar(40)</em>, arca_inicio_act <em>date</em>, arca_produccion\* <em>boolean</em>, facturar\* <em>varchar(10)</em>, propina_sugerida\* <em>integer</em>, ticket_pie <em>text</em>, impresion_token <em>varchar(64)</em>, actualizado_en\* <em>timestamptz</em>, online_activo\* <em>boolean</em>, online_abierto\* <em>boolean</em>, online_delivery\* <em>boolean</em>, online_retiro\* <em>boolean</em>, online_mesa\* <em>boolean</em>, online_envio\* <em>numeric(14,2)</em>, online_minimo\* <em>numeric(14,2)</em>, online_demora\* <em>integer</em>, online_alias <em>varchar(80)</em>, online_mensaje <em>varchar(300)</em>, online_auto\* <em>boolean</em>, online_desde <em>time without time zone</em>, online_hasta <em>time without time zone</em> |
 | `pos_impresiones` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, impresora_id\* <em>integer</em> → pos_impresoras, titulo <em>varchar(120)</em>, datos\* <em>text</em>, estado\* <em>varchar(9)</em>, intentos\* <em>integer</em>, error <em>text</em>, creado_en\* <em>timestamptz</em>, impreso_en <em>timestamptz</em> |
 | `pos_impresoras` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, nombre\* <em>varchar(40)</em>, estacion\* <em>varchar(10)</em>, ip\* <em>varchar(60)</em>, puerto\* <em>integer</em>, ancho\* <em>integer</em>, activa\* <em>boolean</em> |
 | `pos_medios` | **PK** id <em>integer</em>, nombre\* <em>varchar(40)</em>, tipo\* <em>varchar(16)</em>, activo\* <em>boolean</em>, orden\* <em>integer</em> |
 | `pos_medios_suc` | **PK** medio_id <em>integer</em> → pos_medios, **PK** sucursal_id <em>integer</em> → sucursales, activo\* <em>boolean</em> |
 | `pos_mesas` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, sector\* <em>varchar(40)</em>, nombre\* <em>varchar(20)</em>, x\* <em>numeric(6,2)</em>, y\* <em>numeric(6,2)</em>, forma\* <em>varchar(6)</em>, capacidad\* <em>integer</em>, activa\* <em>boolean</em>, w <em>numeric(6,2)</em>, h <em>numeric(6,2)</em>, fudo_id <em>varchar(20)</em> |
 | `pos_pagos` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, tipo\* <em>varchar(8)</em>, venta_id <em>integer</em> → pos_ventas, cliente_id <em>integer</em> → pos_clientes, turno_id <em>integer</em> → pos_turnos, medio_id\* <em>integer</em> → pos_medios, monto\* <em>numeric(14,2)</em>, vuelto\* <em>numeric(14,2)</em>, referencia <em>varchar(80)</em>, anulado\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em> |
-| `pos_pedidos_online` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, token\* <em>varchar(40)</em>, tipo\* <em>varchar(8)</em>, mesa_id <em>integer</em> → pos_mesas, nombre\* <em>varchar(80)</em>, telefono <em>varchar(40)</em>, direccion <em>varchar(200)</em>, nota <em>varchar(300)</em>, pago\* <em>varchar(14)</em>, paga_con <em>numeric(14,2)</em>, items\* <em>jsonb</em>, subtotal\* <em>numeric(14,2)</em>, envio\* <em>numeric(14,2)</em>, total\* <em>numeric(14,2)</em>, estado\* <em>varchar(10)</em>, motivo <em>varchar(200)</em>, demora <em>integer</em>, venta_id <em>integer</em> → pos_ventas, ip <em>varchar(60)</em>, creado_en\* <em>timestamptz</em>, atendido_en <em>timestamptz</em>, atendido_por <em>integer</em> → usuarios, grupo <em>varchar(40)</em> |
+| `pos_pedidos_online` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, token\* <em>varchar(40)</em>, tipo\* <em>varchar(8)</em>, mesa_id <em>integer</em> → pos_mesas, nombre\* <em>varchar(80)</em>, telefono <em>varchar(40)</em>, direccion <em>varchar(200)</em>, nota <em>varchar(300)</em>, pago\* <em>varchar(14)</em>, paga_con <em>numeric(14,2)</em>, items\* <em>jsonb</em>, subtotal\* <em>numeric(14,2)</em>, envio\* <em>numeric(14,2)</em>, total\* <em>numeric(14,2)</em>, estado\* <em>varchar(10)</em>, motivo <em>varchar(200)</em>, demora <em>integer</em>, venta_id <em>integer</em> → pos_ventas, ip <em>varchar(60)</em>, creado_en\* <em>timestamptz</em>, atendido_en <em>timestamptz</em>, atendido_por <em>integer</em> → usuarios, grupo <em>varchar(40)</em>, para <em>varchar(5)</em> |
 | `pos_plano` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, sector\* <em>varchar(40)</em>, tipo\* <em>varchar(8)</em>, x\* <em>numeric(6,2)</em>, y\* <em>numeric(6,2)</em>, w\* <em>numeric(6,2)</em>, h\* <em>numeric(6,2)</em>, texto <em>varchar(60)</em> |
 | `pos_salones` | **PK** id <em>integer</em>, sucursal_id\* <em>integer</em> → sucursales, nombre\* <em>varchar(40)</em>, orden\* <em>integer</em>, alto\* <em>integer</em> |
 | `pos_turnos` | **PK** id <em>integer</em>, caja_id\* <em>integer</em> → pos_cajas, sucursal_id\* <em>integer</em> → sucursales, estado\* <em>varchar(8)</em>, fondo\* <em>numeric(14,2)</em>, abierto_por\* <em>integer</em> → usuarios, abierto_en\* <em>timestamptz</em>, cerrado_por <em>integer</em> → usuarios, cerrado_en <em>timestamptz</em>, esperado <em>jsonb</em>, declarado <em>jsonb</em>, diferencia <em>numeric(14,2)</em>, notas <em>text</em> |
@@ -449,6 +451,8 @@ En cada tabla, **PK** es la clave y la flecha indica a qué tabla apunta. El ast
 | `app_parametros_log` | **PK** id <em>integer</em>, clave\* <em>varchar(60)</em>, accion\* <em>varchar(20)</em>, usuario_id <em>integer</em> → usuarios, detalle <em>varchar(200)</em>, en\* <em>timestamptz</em> |
 | `avisos` | **PK** id <em>integer</em>, titulo\* <em>varchar(120)</em>, mensaje\* <em>text</em>, tipo\* <em>varchar(12)</em>, roles\* <em>text</em>, sucursales\* <em>text</em>, desde\* <em>timestamptz</em>, hasta <em>timestamptz</em>, activo\* <em>boolean</em>, push\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em> |
 | `avisos_leidos` | **PK** aviso_id <em>integer</em> → avisos, **PK** usuario_id <em>integer</em> → usuarios, leido_en\* <em>timestamptz</em> |
+| `caza_capturas` | **PK** id <em>integer</em>, oferta_id\* <em>integer</em> → caza_ofertas, cliente_id\* <em>integer</em> → coins_clientes, codigo\* <em>varchar(10)</em>, vence\* <em>timestamptz</em>, creado_en\* <em>timestamptz</em>, usado_en <em>timestamptz</em>, usado_por <em>integer</em> → usuarios, sucursal_id <em>integer</em> → sucursales |
+| `caza_ofertas` | **PK** id <em>integer</em>, sucursal_id <em>integer</em> → sucursales, titulo\* <em>varchar(80)</em>, descuento <em>varchar(20)</em>, descripcion <em>varchar(250)</em>, lat\* <em>numeric(10,7)</em>, lng\* <em>numeric(10,7)</em>, radio_m\* <em>integer</em>, desde\* <em>timestamptz</em>, hasta\* <em>timestamptz</em>, cupo <em>integer</em>, rareza\* <em>varchar(10)</em>, coins\* <em>integer</em>, dias_uso\* <em>integer</em>, activa\* <em>boolean</em>, borrada\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em> |
 | `checklist_items` | **PK** id <em>integer</em>, plantilla_id\* <em>integer</em> → checklist_plantillas, seccion <em>varchar(60)</em>, texto\* <em>varchar(200)</em>, orden\* <em>integer</em>, tipo_valor <em>varchar(10)</em>, unidad <em>varchar(20)</em>, obligatorio\* <em>boolean</em>, activo\* <em>boolean</em> |
 | `checklist_plantillas` | **PK** id <em>integer</em>, nombre\* <em>varchar(80)</em>, tipo\* <em>varchar(20)</em>, sucursal_id <em>integer</em> → sucursales, hora_limite <em>varchar(5)</em>, activo\* <em>boolean</em>, orden\* <em>integer</em>, creado_en\* <em>timestamptz</em> |
 | `checklist_registros` | **PK** id <em>integer</em>, plantilla_id\* <em>integer</em> → checklist_plantillas, sucursal_id\* <em>integer</em> → sucursales, jornada\* <em>date</em>, estado\* <em>varchar(20)</em>, iniciado_por <em>integer</em> → usuarios, iniciado_en\* <em>timestamptz</em>, completado_por <em>integer</em> → usuarios, completado_en <em>timestamptz</em>, observacion <em>text</em> |
@@ -579,6 +583,21 @@ Todas las rutas empiezan con `/api/`, salvo `/healthz`. La columna Acceso es el 
 | POST | `/api/categorias` | productos |
 | PUT | `/api/categorias/:id` | productos |
 | DELETE | `/api/categorias/:id` | productos |
+
+#### `src/caza.js`
+
+| Método | Ruta | Acceso |
+|---|---|---|
+| GET | `/api/caza/publico/cerca` | pública |
+| POST | `/api/caza/publico/:id/cazar` | pública |
+| GET | `/api/caza/publico/mochila` | pública |
+| GET | `/api/caza/ofertas` | coins |
+| POST | `/api/caza/ofertas` | sesión iniciada |
+| PUT | `/api/caza/ofertas/:id` | sesión iniciada |
+| DELETE | `/api/caza/ofertas/:id` | coinsConfig |
+| GET | `/api/caza/ofertas/:id/capturas` | coins |
+| PUT | `/api/caza/locales/:id` | coinsConfig |
+| GET | `/api/caza/qr` | coins |
 
 #### `src/checklist.js`
 

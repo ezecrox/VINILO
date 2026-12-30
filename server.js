@@ -79,7 +79,7 @@ function serveStatic(req, res, pathname) {
   if (pathname === '/canillas-tv' || pathname === '/canillas-tv/') file = path.join(PUBLIC_DIR, 'canillas-tv.html'); // pizarra de canillas para la TV
   if (pathname === '/fichar-qr' || pathname === '/fichar-qr/') file = path.join(PUBLIC_DIR, 'fichar-qr.html'); // pantalla de fichaje con QR (tablet del local)
   if (['/cazar', '/cazar/', '/ofertas'].includes(pathname)) file = path.join(PUBLIC_DIR, 'cazar.html'); // cazador de ofertas (mapa para clientes)
-  if (pathname === '/coins' || pathname === '/coins/') file = path.join(PUBLIC_DIR, 'coins.html'); // portal de clientes de Vinilo Coins
+  if (['/vinilos', '/vinilos/', '/coins', '/coins/'].includes(pathname)) file = path.join(PUBLIC_DIR, 'coins.html'); // portal de clientes de VINILOS
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC_DIR, 'index.html');
   // Siempre revalidar: así cada publicación nueva llega al navegador sin tener que forzar la recarga
   const st = fs.statSync(file);

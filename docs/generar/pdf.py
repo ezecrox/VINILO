@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     for G in defs.G:
         if sys.argv[1:] and G['id'] not in sys.argv[1:]: continue
         S=json.load(open(f"film/{G['id']}/shots.json")); pag=[]; T=G['titulo']
-        def hoja(cuerpo): n=len(pag)+2; pag.append(f'<section><header><span><img src="{logo}">VINILO APP</span><span>{T}</span></header><main>{cuerpo}</main><footer><span>Manual · {T}</span><span>{n}</span></footer></section>')
+        def hoja(cuerpo): n=len(pag)+2; pag.append(f'<section><header><span><img src="{logo}">{"VINILOS" if G.get("cliente") else "VINILO APP"}</span><span>{T}</span></header><main>{cuerpo}</main><footer><span>Manual · {T}</span><span>{n}</span></footer></section>')
         hoja(f"<h1>Qué vas a encontrar</h1><p class=sub>{G['desc']}</p><div class=ind style='--p:{2.6 if len(G['temas'])>10 else 3.1}mm'>"+''.join(f"<div><b>{i+1}</b><span><strong>{t['tit']}</strong><small>{t['cap']}</small></span><span style='flex:0 0 auto'>{i+3}</span></div>" for i,t in enumerate(G['temas']))+'</div>')
         for i,t in enumerate(G['temas']):
             fs=[(s['img'],s['fig']) for s in S if s['t']==i and s['fig']]; vis=[]; [vis.append(x) for x in fs if x[1] not in [v[1] for v in vis]]; vis=vis[:2]
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
             fg=''.join(tel(*v) for v in vis)
             cab=f"<h1><i>{i+1}</i>{t['tit']}</h1><p class=sub>{t['sub']}</p>"
             hoja(cab+(f"<div>{izq}</div><div class=abajo>{fg}</div>" if len(vis)==2 and not t['extra'] else f"<div class={'tres' if len(vis)==2 else 'dos' if t['extra'] else 'uno'}><div>{izq}</div>{fg}</div>{t['extra']}"))
-        html=f'<meta charset=utf-8><style>{CSS}</style><section class=tapa><img src="{logo}"><img src="{gato}"><h3>{G["tapa"]}</h3><p>{G["baj"]}</p><div class=pie><div>{G["donde"]}</div><div>Versión diciembre 2026<br>Video en Sistema → Manuales</div></div></section>'+''.join(pag)
+        html=f'<meta charset=utf-8><style>{CSS}</style><section class=tapa><img src="{logo}"><img src="{gato}"><h3>{G["tapa"]}</h3><p>{G["baj"]}</p><div class=pie><div>{G["donde"]}</div><div>Versión diciembre 2026{'' if G.get('cliente') else '<br>Video en Sistema → Manuales'}</div></div></section>'+''.join(pag)
         g=br.new_page(); g.set_content(html); g.wait_for_timeout(500)
         al=g.evaluate("[...document.querySelectorAll('section')].map((s,i)=>{const m=s.querySelector('main');return m&&m.scrollHeight>s.clientHeight-65-18*3.78?[i+1,m.scrollHeight,s.clientHeight]:0}).filter(Boolean)")
         os.makedirs('sal',exist_ok=True); o=f"sal/manual-{G['id']}.pdf"; g.pdf(path=o,prefer_css_page_size=True,print_background=True); g.set_viewport_size({'width':794,'height':1123}); g.locator('.tapa').screenshot(path='/tmp/t.png'); Image.open('/tmp/t.png').convert('RGB').resize((360,509),Image.LANCZOS).quantize(64).save(f"sal/tapa-{G['id']}.png")

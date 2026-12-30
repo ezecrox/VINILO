@@ -14,7 +14,7 @@ for G in defs.G:
     D=f"film/{G['id']}"; S=json.load(open(D+'/shots.json')); n=len(G['temas']); F={}
     with sync_playwright() as pw:
         br=pw.chromium.launch(); g=br.new_page(viewport={'width':W,'height':H})
-        for k,h in [(i,paso(i+1,n,t['tit'],t['cap'])) for i,t in enumerate(G['temas'])]+[('a',tapa(G['tapa'],G['baj'])),('z',tapa('¡Listo!','El manual completo está en la app: <b>Sistema → Manuales</b>'))]:
+        for k,h in [(i,paso(i+1,n,t['tit'],t['cap'])) for i,t in enumerate(G['temas'])]+[('a',tapa(G['tapa'],G['baj'])),('z',tapa('¡Listo!','Te esperamos en Vinilo Bar y El Galpón' if G.get('cliente') else 'El manual completo está en la app: <b>Sistema → Manuales</b>'))]:
             g.set_content(h); g.wait_for_timeout(120); g.screenshot(path=f'{D}/f{k}.png'); F[k]=cv2.imread(f'{D}/f{k}.png')
             if k not in('a','z'):
                 al=g.evaluate("document.querySelector('p').getBoundingClientRect().bottom");

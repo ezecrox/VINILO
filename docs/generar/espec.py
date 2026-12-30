@@ -105,7 +105,7 @@ Los estilos están en `styles.css` (base), `calma.css` (diseño actual), `estilo
 
 ### Páginas
 
-{tb(['Dirección','Para quién','Qué es'],[['/','Equipo','App principal'],['/vender','Equipo','App de ventas'],['/web, /reserva, /carta','Clientes','Página de los locales, reservas y carta'],['/menu','Clientes','Carta del QR'],['/pedir','Clientes','Pedido online'],['/coins','Clientes','Vinilo Coins'],['/presupuesto','Clientes','Presupuesto de un evento, con link secreto'],['/trabaja','Público','Postulaciones'],['/jugar, /pong, /hornos, /laberinto, /karts','Clientes','Juegos'],['/fichar-qr','Tablet del local','QR para fichar'],['/canillas-tv','Tele del local','Pizarra de canillas'],['/healthz','Render','Control de que la app responde']])}
+{tb(['Dirección','Para quién','Qué es'],[['/','Equipo','App principal'],['/vender','Equipo','App de ventas'],['/web, /reserva, /carta','Clientes','Página de los locales, reservas y carta'],['/menu','Clientes','Carta del QR'],['/pedir','Clientes','Pedido online'],['/coins','Clientes','VINILOS'],['/presupuesto','Clientes','Presupuesto de un evento, con link secreto'],['/trabaja','Público','Postulaciones'],['/jugar, /pong, /hornos, /laberinto, /karts','Clientes','Juegos'],['/fichar-qr','Tablet del local','QR para fichar'],['/canillas-tv','Tele del local','Pizarra de canillas'],['/healthz','Render','Control de que la app responde']])}
 ## 4. Seguridad
 
 - **Contraseñas:** scrypt con sal propia de 16 bytes. Nunca se guardan en texto.
@@ -116,7 +116,7 @@ Los estilos están en `styles.css` (base), `calma.css` (diseño actual), `estilo
 - **Claves de servicios:** cifradas en la base con AES-256-GCM. La app muestra solo los últimos 4 caracteres.
 - **SQL:** consultas con parámetros.
 - **Webhook de WhatsApp:** se verifica la firma de Meta.
-- **Páginas públicas:** usan identificadores al azar para reservas, pedidos y presupuestos, y límite de intentos en los pedidos online y en Vinilo Coins.
+- **Páginas públicas:** usan identificadores al azar para reservas, pedidos y presupuestos, y límite de intentos en los pedidos online y en VINILOS.
 - **Archivos públicos:** todo lo que está en `public/`, incluidos los manuales, se puede abrir sin usuario. No hay que poner ahí nada reservado.
 
 ### Roles

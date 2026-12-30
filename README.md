@@ -5,7 +5,7 @@
 > - Las ventas salen del punto de venta: `src/local.js` alimenta el tablero en vivo, ventas por producto, la bolsa y el informe semanal; las vistas `ventas_dias` y `ventas_cobros` suman lo cargado por CSV en días sin ventas propias.
 > - El stock lo descuenta cada venta cobrada (`pos_config.descuenta_stock`), del almacén del local.
 > - Consumo del personal: cliente del POS vinculado al empleado (`pos_clientes.usuario_id`), vista `consumos_equipo`; al cerrar la liquidación se salda su cuenta corriente.
-> - Vinilo Coins suma con el número de venta del ticket.
+> - VINILOS suma con el número de venta del ticket.
 > - `src/copia_inicial.js` copia los maestros de la app anterior una sola vez (`ORIGEN_DATABASE_URL`, solo lectura).
 
 > - **La documentación al día está en [`docs/ESPECIFICACION-TECNICA.md`](docs/ESPECIFICACION-TECNICA.md).** Lo que sigue es histórico.
@@ -97,15 +97,15 @@ Módulo **Costos** (Logística, permiso «Costos»):
 
 ## Página web para clientes y reservas
 
-**`/web`** es la página pública, con el estilo de Vinilo Coins (disco dorado, Lilita One y Nunito, crema, negro, rojo y dorado). También responde en `/reserva` y `/carta`. Cuando haya dominio propio puede ir en la raíz. Tiene:
+**`/web`** es la página pública, con el estilo de VINILOS (disco dorado, Lilita One y Nunito, crema, negro, rojo y dorado). También responde en `/reserva` y `/carta`. Cuando haya dominio propio puede ir en la raíz. Tiene:
 
 - **Locales:** bajada, descripción, «abierto/cerrado ahora», dirección, teléfono, horarios de la semana (hoy resaltado) y botones de reservar, pedir online, cómo llegar, WhatsApp e Instagram.
 - **Carta:** la carta del salón de cada local (la carta vigente para el canal Salón; si no hay, todo el catálogo con precio), por secciones, sin pedir.
 - **Reservas:** local, personas, día (próximos días o calendario), horarios libres según el cupo (marca «últimos»), datos, ocasión y comentario. Más personas que el máximo se consulta como **evento**.
   - Al reservar se abre un **ticket** (`/reserva?t=…`) con el estado, el mensaje del local, «Agendar» (.ics), cómo llegar, WhatsApp y cancelar.
   - El navegador recuerda las reservas próximas («Mis reservas»).
-  - Si el cliente tiene sesión de Vinilo Coins, se completan sus datos y la reserva queda asociada a su cuenta.
-- **Vinilo Coins:** cómo funciona (coins por monto, regalo de bienvenida, promos activas), premios, niveles y, con sesión, el saldo.
+  - Si el cliente tiene sesión de VINILOS, se completan sus datos y la reserva queda asociada a su cuenta.
+- **VINILOS:** cómo funciona (coins por monto, regalo de bienvenida, promos activas), premios, niveles y, con sesión, el saldo.
 - **Eventos:** formulario de consulta (fecha, personas, qué festejan).
 - **Carta y horarios desplegables:** cada categoría de la carta arranca cerrada y se abre al tocarla (hay un «Abrir todo»). En las tarjetas de los locales se ve el horario de hoy y la semana completa se despliega con «Ver horarios».
 - **Fotos:** en `public/fotos/`, en dos tamaños (1080 px y 640 px). Del Galpón, las del brochure de eventos (horno, pizzas, tragos, vereda, fachada, platos); del Bar, neón, burger, latas Veo Doble, lámparas y sangría. La galería «Así se vive» mezcla las dos (en el celular es un carrusel para deslizar); el neón es la portada de la tarjeta del Bar y la vereda la del Galpón. Para cambiarlas se reemplazan los archivos con el mismo nombre.
@@ -371,7 +371,7 @@ El administrador ve cuántos lo leyeron y quiénes sí/no, puede editarlo (y vol
 **Ventas (POS) → Presupuestos de eventos** (permiso `presupuestos`). Menú por persona en secciones (Recepción, Entrada, Principal, Bebidas, Postre…). Cada línea es un **producto** del maestro, una **elección** entre varios productos ("Trago a elección: Aperol / Garibaldi / …", precio promedio o el más alto) o un **texto** (con precio por persona o costo fijo del evento, opcional). La cantidad es por persona ("1 cada dos comensales" se escribe solo). El precio sale de los precios de venta de la sucursal elegida (si un producto no tiene, se usa el de la otra), con ajuste % (margen o descuento), redondeo y opción de fijarlo a mano. Se guarda solo y tiene vista previa en vivo. El cliente recibe un link (`/presupuesto?t=…`) con el logo, el menú, el **precio final por persona** (y el total si se quiere) y la nota al pie; lo puede imprimir o guardar en PDF. Estados: borrador, enviado, aceptado, rechazado. Duplicar para reutilizar. La cantidad de un producto o elección puede ser **por persona** (1, 1 cada dos, 2…) o **fija para todo el evento** (ej.: 1 torta, 10 pizzas): en ese caso el costo se reparte entre las personas y el cliente ve "Pizza muzzarella (10 en total)".
 
 ## Reseteo de datos
-**Parametrización → Reseteo de datos** (solo el administrador). Transacciones (ventas del POS y caja, movimientos y stock, compras, presupuestos, registros del personal, Vinilo Coins, historial) y maestros (productos, proveedores, clientes del POS, clientes de Coins, mesas y plano). Las dependencias se marcan solas. Muestra cuántos registros se borran, obliga a descargar una copia de respaldo (JSON), pide la contraseña y escribir BORRAR, y hace todo en una sola transacción. Nunca toca usuarios, roles, sucursales, almacenes, configuración ni los comprobantes fiscales de ARCA (`src/reseteo.js`).
+**Parametrización → Reseteo de datos** (solo el administrador). Transacciones (ventas del POS y caja, movimientos y stock, compras, presupuestos, registros del personal, VINILOS, historial) y maestros (productos, proveedores, clientes del POS, clientes de Coins, mesas y plano). Las dependencias se marcan solas. Muestra cuántos registros se borran, obliga a descargar una copia de respaldo (JSON), pide la contraseña y escribir BORRAR, y hace todo en una sola transacción. Nunca toca usuarios, roles, sucursales, almacenes, configuración ni los comprobantes fiscales de ARCA (`src/reseteo.js`).
 
 ## Estilo
 `public/calma.css` es una capa que se carga después de `styles.css` y le da a toda la app un estilo minimalista y tranquilo (más aire, bordes y sombras suaves, tipografía más liviana, movimientos lentos y `prefers-reduced-motion`) sin cambiar la paleta del logo. Para volver al estilo anterior alcanza con sacar ese `<link>` de `index.html`.
@@ -401,7 +401,7 @@ El sistema reemplaza a Fudo como punto de venta. **Transición**: se usan los do
 - **Juegos → Gran Premio Delivery** (permiso `juegos`; largar/terminar con `juegosControl`). La pantalla grande es como una transmisión de F1: la cámara **● EN VIVO** ocupa casi todo, sigue a un piloto al azar (cambia sola ante pasadas, bolas de muzza, choques o cada 8 s) y muestra cada jugada en un cartel grande. Encima, a la izquierda, va la **torre de tiempos** (puesto, diferencia, vuelta, poderes y cervezas). Al costado quedan el **plano de la pista** con los autos, el tiempo, los premios especiales y el feed de jugadas.
 - Cada uno juega en su celular escaneando el QR (`/karts?sala=CODIGO`, `public/karts.html`): vista 3D de su autito de delivery, acelera solo; ◀ ▶ (o inclinando el celular), FRENO y PODER. Semáforo de largada F1, minimapa, km/h, puesto y vuelta.
 - **4 pistas** (`public/kart-pistas.js`): Circuito del Galpón (fácil), Autódromo Vinilo (media), Gran Premio de Junín (difícil) y **Autódromo de Junín** (Eusebio Marcilla, trazado 2011 aproximado: recta principal, chicana, curvón, horquilla y chicana final, sentido horario).
-- **Escenarios:** carteles con estructura de reticulado, reflectores y diseños de la casa (Vinilo Bar con el gato y neón, El Galpón con la G, Vinilo Coins, Pizza al toque, Birra tirada, Muzza Racing), vallas de publicidad en las rectas, puentes de publicidad sobre la pista, canteros de grava afuera de las curvas cerradas, torres de luz, puestos de banderilleros, público con banderas, carpa y food truck de pizza, y la pampa a lo lejos (silos, molinos, tanque de agua de Junín y vacas).
+- **Escenarios:** carteles con estructura de reticulado, reflectores y diseños de la casa (Vinilo Bar con el gato y neón, El Galpón con la G, VINILOS, Pizza al toque, Birra tirada, Muzza Racing), vallas de publicidad en las rectas, puentes de publicidad sobre la pista, canteros de grava afuera de las curvas cerradas, torres de luz, puestos de banderilleros, público con banderas, carpa y food truck de pizza, y la pampa a lo lejos (silos, molinos, tanque de agua de Junín y vacas).
 - **Parada en boxes obligatoria** (se puede apagar con 🔧 Boxes obligatorio): una vez por carrera cada auto entra a la calle de boxes, a la izquierda antes de la meta (cartel azul ⬅ BOXES). Ahí hay límite de 96 km/h, el auto para solo en la línea amarilla y le cambian las gomas en 3 s. El servidor valida la parada; quien cruza la meta final sin haber parado tiene que dar otra vuelta. En el celular se ve 🔧 pendiente / ✓ y en la torre de la TV un 🔧 al lado de los que ya pararon.
 - **Autos para elegir** en el celular antes de entrar (`KP.MODELOS`, dibujos en `public/kart-motor.js`): F1 Delivery, F1 Flecha, F1 Clásico 75, Colapinto 43 (azul y rosa con franja celeste y blanca), Horno Rodante, Torino 380 y Fiat 600. Se recuerda la última elección; los demás jugadores y la cámara EN VIVO de la TV ven el auto de cada uno. Configurable: vueltas (1–6), cantidad de 🍺 en pista (0–10), texto del premio y premio también al ganador.
 - **Poderes** de las cajas "?" (sorteados según el puesto, los de atrás reciben mejores): 🔥 turbo, 🫒 mancha de aceite, 🧀 bola de muzza teledirigida al de adelante, 🛡️ escudo.
@@ -459,7 +459,7 @@ Carrera multijugador en primera persona (hasta 40 jugadores). Cada uno, desde el
 - Quien tenga *Controlar juegos* inicia, larga la carrera, termina, pide revancha con otro laberinto o libera la sala.
 - El servidor valida la velocidad y las paredes, así que no se puede hacer trampa atravesando muros.
 
-## Vinilo Coins (fidelidad, común a VINILO BAR y VINILO GALPON)
+## VINILOS (fidelidad, común a VINILO BAR y VINILO GALPON)
 
 - **Clientes:** se registran en `/coins` (QR del cartel de la pestaña *Resumen*) con nombre, celular, PIN y fecha de nacimiento. Obtienen su **QR personal**, ven saldo, nivel, movimientos, premios y cupones.
 - **Caja** (permiso *coins*): escanear el QR del cliente (cámara o código/celular/nombre) → sumar coins por **N° de venta de Fudo** (toma el total de la venta y no deja usarla dos veces) o por monto. Se informa el **descuento fijo del nivel** para aplicarlo en Fudo. **Validar cupón** por código y marcarlo usado.
@@ -636,7 +636,7 @@ App aparte para vender desde el celular del mozo o una terminal de caja, con la 
 
 - **Mesas**: plano por sector (libre, ocupada, pidió la cuenta, listo en cocina, reservada). Abrir mesa con cantidad de personas, cargar productos, notas, mandar a cocina, pedir cuenta, cambiar de mesa, descuento, cortesía, anular.
 - **Mostrador** y **Delivery**: ventas rápidas, delivery con cliente, dirección, envío, repartidor y estado; pedidos online nuevos para aceptar (demora) o rechazar.
-- **Cobro**: varios medios, propina, vuelto, factura ARCA si el local tiene certificado, ticket, y suma de **Vinilo Coins** al cliente.
+- **Cobro**: varios medios, propina, vuelto, factura ARCA si el local tiene certificado, ticket, y suma de **VINILOS** al cliente.
 - **Reservas del día**: confirmar, "llegó: sentar en una mesa" (abre la venta), no vino, nueva reserva.
 - **Caja**: abrir con fondo, ingresos/retiros, cierre con arqueo por medio.
 

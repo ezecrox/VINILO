@@ -1433,7 +1433,7 @@
       return `<div class="rv ${r.estado}" data-r="${r.id}">
         <div class="rv-h"><b>${r.hora}</b>${r.tipo === 'EVENTO' ? '<span class="rv-ev">Evento</span>' : ''}</div>
         <div class="rv-c">
-          <div class="rv-t"><b>${esc(r.nombre)}</b><span class="rv-p">${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}</span><span class="rv-e ${r.estado}">${RES_EST[r.estado]}</span>${r.coins ? '<span class="rv-coins" title="Cliente de Vinilo Coins">🪙 Coins</span>' : ''}</div>
+          <div class="rv-t"><b>${esc(r.nombre)}</b><span class="rv-p">${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}</span><span class="rv-e ${r.estado}">${RES_EST[r.estado]}</span>${r.coins ? '<span class="rv-coins" title="Cliente de VINILOS">🪙 Vinilos</span>' : ''}</div>
           <div class="rv-d">${[r.ocasion ? `🎉 ${esc(r.ocasion)}` : '', r.celular ? `📱 ${esc(r.celular)}` : '', r.origen !== 'WEB' ? `vía ${esc(r.origen.toLowerCase())}${r.usuario ? ` (${esc(r.usuario)})` : ''}` : 'vía web', r.mesa ? `🪑 ${esc(r.mesa)}` : ''].filter(Boolean).join(' · ')}</div>
           ${r.comentario ? `<p class="rv-com">“${esc(r.comentario)}”</p>` : ''}${r.nota_interna ? `<p class="rv-nota">📝 ${esc(r.nota_interna)}</p>` : ''}${r.respuesta ? `<p class="rv-nota">💬 Al cliente: ${esc(r.respuesta)}</p>` : ''}
           <div class="rv-acc">

@@ -404,7 +404,7 @@
     recepcion: '<path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M3 14v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
     transferencia: '<path d="M4 8h14"/><path d="m14 4 4 4-4 4"/><path d="M20 16H6"/><path d="m10 12-4 4 4 4"/>',
     consumo: '<path d="M6 3h12l-1.2 7.2A4.9 4.9 0 0 1 12 14.5a4.9 4.9 0 0 1-4.8-4.3L6 3Z"/><path d="M12 14.5V20"/><path d="M8 21h8"/><path d="M6.6 7h10.8"/>',
-    coins: '<circle cx="12" cy="12" r="9"/><path d="M9 8l3 8 3-8"/>',
+    coins: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M6.500 12A5.500 5.500 0 0 1 12 6.500"/>',
     karts: '<path d="M5 15h14l-1.5-5h-11z"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9 10l1-3h4l1 3"/>',
     laberinto: '<path d="M3 3h18v18H3z"/><path d="M7 3v10h4M15 7v14M7 17h4M11 7h4M19 11h-4"/>',
     hornos: '<path d="M3 20V12a9 8 0 0 1 18 0v8z"/><path d="M8 20v-4a4 4 0 0 1 8 0v4"/><path d="M12 4V2"/>',
@@ -533,7 +533,7 @@
     { id: 'integraciones', lbl: 'Integraciones y claves', ok: () => S.user.rol === 'ADMIN' },
     { id: 'reseteo', lbl: 'Reseteo de datos', ok: () => S.user.rol === 'ADMIN' },
     { sec: 'Clientes' },
-    { id: 'coins', lbl: 'Vinilo Coins y ofertas', ok: () => puede('coins') },
+    { id: 'coins', lbl: 'VINILOS y ofertas', ok: () => puede('coins') },
     { sec: 'Juegos' },
     { id: 'bolsa', lbl: 'Bolsa de tragos', ok: () => puede('juegos') },
     { id: 'pizzaiolo', lbl: 'Pizzaiolo (juego QR)', ok: () => puede('juegos') },
@@ -691,10 +691,10 @@
       ['Cajas', ['caja']],
       ['Cartas y canillas', ['cartas', 'canillas']],
       ['Monitores', ['monitor-cocina', 'monitor-barra', 'monitor-salon', 'monitor-canillas']]] },
-    { id: 'clientes', lbl: 'CLIENTES', ico: 'usuarios', desc: 'Reservas, cuentas, WhatsApp y Coins', grupos: [
+    { id: 'clientes', lbl: 'CLIENTES', ico: 'usuarios', desc: 'Reservas, cuentas, WhatsApp y Vinilos', grupos: [
       ['Reservas y eventos', ['reservas', 'presupuestos']],
       ['Atención y cuentas', ['whatsapp', 'cuentas']],
-      ['Coins, ofertas y juegos', ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts']]] },
+      ['Vinilos, ofertas y juegos', ['coins', 'bolsa', 'pizzaiolo', 'pong', 'hornos', 'laberinto', 'karts']]] },
     { id: 'proveedores', lbl: 'PROVEEDORES', ico: 'proveedores', desc: 'Pedidos, gastos y pagos', grupos: [
       ['Compras', ['compras', 'proveedores']],
       ['Gastos y pagos', ['gastos']]] },
@@ -2512,7 +2512,7 @@
   };
 
   // ---------- Juegos: Pong Pizza (cancha en la pantalla, control en el celular) ----------
-  // ---------- Vinilo Coins (fidelidad) ----------
+  // ---------- VINILOS (fidelidad) ----------
   const VC = '<span class="vc-coin">V</span>';
   const vcPesos = (n) => '$ ' + Math.round(n || 0).toLocaleString('es-AR');
   const VC_DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -2523,7 +2523,7 @@
     const t = q.get('tab');
     if (t === 'clientes') return vcClientes(main);
     if (t === 'premios') return vcPremios(main);
-    if (t === 'ofertas') { await cargarScript('/ofertas.js?v=1'); return window.OFERTAS.vista(main, { api, $, $$, esc, toast, modal, closeModal, puede, S, menuHoja, chipsLoc }, tabsVc('ofertas')); }
+    if (t === 'ofertas') { await cargarScript('/ofertas.js?v=2'); return window.OFERTAS.vista(main, { api, $, $$, esc, toast, modal, closeModal, puede, S, menuHoja, chipsLoc }, tabsVc('ofertas')); }
     if (t === 'reglas' && puede('coinsConfig')) return vcReglas(main);
     if (t === 'resumen') return vcResumen(main);
     return vcCaja(main, q.get('cli'));
@@ -2550,7 +2550,7 @@
     const misSucs = S.user.sucursales ? sucs.filter((s) => S.user.sucursales.includes(s.id)) : sucs;
     let sucSel = (() => { try { return Number(localStorage.getItem('vc_suc')) || null; } catch (_) { return null; } })();
     if (!misSucs.some((s) => s.id === sucSel)) sucSel = misSucs[0] ? misSucs[0].id : null;
-    main.innerHTML = `${tabsVc('caja')}<h1>🪙 Vinilo Coins · Caja</h1><p class="sub">Escaneá el QR del cliente para sumarle coins, o validá un cupón o una oferta cazada.</p>
+    main.innerHTML = `${tabsVc('caja')}<h1>🪙 VINILOS · Caja</h1><p class="sub">Escaneá el QR del cliente para sumarle vinilos, o validá un cupón o una oferta cazada.</p>
       <div class="vc-grid"><div>
         <div class="card"><h3 style="margin-top:0">Cliente</h3><div class="row"><button class="btn" id="vc-scan">📷 Escanear QR</button>
           <div class="f w"><input id="vc-q" placeholder="…o buscá por código, celular o nombre"></div></div><div id="vc-res"></div></div>
@@ -2577,7 +2577,7 @@
         <div class="vc-nivel">${c.nivel.emoji} Nivel <b>${esc(c.nivel.nombre)}</b>${c.nivel.descuento ? ` · <b class="vc-desc">aplicale ${c.nivel.descuento}% de descuento</b>` : ''}${c.nivel.mult !== 1 ? ` · suma x${c.nivel.mult}` : ''}
           <span class="muted"> · consumió ${vcPesos(c.nivel.gasto)} en los últimos días${c.nivel.siguiente ? ` (le faltan ${vcPesos(c.nivel.siguiente.falta)} para ${esc(c.nivel.siguiente.nombre)})` : ''}</span></div>
         ${vig.length ? `<div class="vc-cups">${vig.map((x) => `<span>🎟️ <b>${esc(x.codigo)}</b> ${esc(x.premio)} <button class="btn ghost sm" data-usar="${esc(x.codigo)}">Usar</button></span>`).join('')}</div>` : ''}
-        <h3>Sumar coins por consumo</h3>
+        <h3>Sumar vinilos por consumo</h3>
         <div class="ct-chips"><button class="ct-chip on" data-modo="venta">N.º de venta</button><button class="ct-chip" data-modo="monto">Monto a mano</button></div>
         <div class="row mt"><div class="f" id="vc-fcta"><label>Local</label><select id="vc-cta">${sucs.map((x) => `<option value="${x.id}" ${Number(x.id) === Number(sucSel) ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>
           <div class="f w" id="vc-fven"><label>N.º de venta (figura en el ticket)</label><input id="vc-ven" inputmode="numeric" placeholder="Ej.: 125"></div>
@@ -2593,12 +2593,12 @@
         let p; try { p = await api(`/api/coins/clientes/${id}/previa`, { method: 'POST', body: b }); } catch (e) { return toast(e.message, true); }
         $('#vc-prev').innerHTML = `<div class="vc-prev"><div>${p.venta ? `Venta ${esc(b.venta)} · ${esc(p.venta.cuenta_nombre)} · ${p.venta.fecha ? fmtFecha(p.venta.fecha) : ''}<br>` : ''}Consumo <b>${vcPesos(p.monto)}</b> → <b class="vc-gana">+${p.coins} ${VC}</b>
             <div class="muted" style="font-size:.85rem">${p.base} base${p.promo ? ` · ⚡ ${esc(p.promo.nombre)} x${p.promo.mult}` : ''}${p.nivel.mult !== 1 ? ` · ${p.nivel.emoji} ${esc(p.nivel.nombre)} x${p.nivel.mult}` : ''}</div>
-            ${p.venta && p.venta.usada_por ? `<div class="bad"><b>Esta venta ya sumó coins a ${esc(p.venta.usada_por)}</b></div>` : ''}</div>
-          <button class="btn" id="vc-ok" ${p.venta && p.venta.usada_por ? 'disabled' : ''}>Sumar ${p.coins} coins</button></div>`;
+            ${p.venta && p.venta.usada_por ? `<div class="bad"><b>Esta venta ya sumó vinilos a ${esc(p.venta.usada_por)}</b></div>` : ''}</div>
+          <button class="btn" id="vc-ok" ${p.venta && p.venta.usada_por ? 'disabled' : ''}>Sumar ${p.coins} vinilos</button></div>`;
         $('#vc-ok').onclick = async () => {
           $('#vc-ok').disabled = true;
           try { const r = await api(`/api/coins/clientes/${id}/consumo`, { method: 'POST', body: b });
-            toast(`+${r.coins} coins${r.bonos.length ? ' · ' + r.bonos.map((x) => `🎁 ${x.detalle} +${x.coins}`).join(' · ') : ''} · saldo ${r.saldo}`); abrir(id);
+            toast(`+${r.coins} vinilos${r.bonos.length ? ' · ' + r.bonos.map((x) => `🎁 ${x.detalle} +${x.coins}`).join(' · ') : ''} · saldo ${r.saldo}`); abrir(id);
           } catch (e) { toast(e.message, true); $('#vc-ok').disabled = false; }
         };
       };
@@ -2610,7 +2610,7 @@
       let c; try { c = await api('/api/coins/cupones/' + encodeURIComponent(cod)); } catch (e) { $('#vc-cupr').innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
       const ok = c.estado === 'VIGENTE';
       $('#vc-cupr').innerHTML = `<div class="vc-cupon ${ok ? '' : 'no'}"><div style="font-size:2rem">${esc(c.emoji || '🎁')}</div><div><b>${esc(c.premio)}</b>
-          <div class="muted">${c.tipo === 'PORCENTAJE' ? `${c.valor}% de descuento` : c.tipo === 'MONTO' ? `${vcPesos(c.valor)} de descuento` : c.oferta ? `Oferta cazada · ${esc(c.local)}` : 'Producto de regalo'} · ${esc(c.cliente)}</div>${c.oferta && c.descripcion ? `<div>${esc(c.descripcion)}</div>` : ''}${c.oferta && c.coins && c.estado === 'VIGENTE' ? `<div>Le suma ${c.coins} coins al usarla</div>` : ''}
+          <div class="muted">${c.tipo === 'PORCENTAJE' ? `${c.valor}% de descuento` : c.tipo === 'MONTO' ? `${vcPesos(c.valor)} de descuento` : c.oferta ? `Oferta cazada · ${esc(c.local)}` : 'Producto de regalo'} · ${esc(c.cliente)}</div>${c.oferta && c.descripcion ? `<div>${esc(c.descripcion)}</div>` : ''}${c.oferta && c.coins && c.estado === 'VIGENTE' ? `<div>Le suma ${c.coins} vinilos al usarla</div>` : ''}
           <div>${ok ? `Vence ${fmtFecha(c.vence)}` : c.estado === 'USADO' ? `<b class="bad">Ya usado</b> el ${fmtFecha(c.usado_en)}${c.sucursal_uso ? ` en ${esc(c.sucursal_uso)}` : ''}${c.usado_por_nombre ? ` por ${esc(c.usado_por_nombre)}` : ''}` : `<b class="bad">${esc(c.estado.toLowerCase())}</b>`}</div></div>
         ${ok ? '<button class="btn" id="vc-usar">Usar cupón</button>' : ''}</div>${ok ? '<p class="stock-hint">Al usarlo, aplicá el descuento o el producto en la venta.</p>' : ''}`;
       if ($('#vc-usar')) $('#vc-usar').onclick = async () => { try { await api(`/api/coins/cupones/${encodeURIComponent(cod)}/usar`, { method: 'POST', body: { sucursal_id: sucSel } }); toast('Cupón usado ✓'); $('#vc-cupb').click(); if (cliId) abrir(cliId); } catch (e) { toast(e.message, true); } };
@@ -2619,18 +2619,18 @@
     if (cliId) abrir(cliId); else $('#vc-q').focus();
   }
 
-  const vcMovs = (c) => `<div class="tbl-wrap mt"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Sucursal</th><th class="num">Monto</th><th class="num">Coins</th><th></th></tr></thead><tbody>
+  const vcMovs = (c) => `<div class="tbl-wrap mt"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Sucursal</th><th class="num">Monto</th><th class="num">Vinilos</th><th></th></tr></thead><tbody>
     ${c.movimientos.map((m) => `<tr class="${m.anulado ? 'vc-anul' : ''}"><td style="white-space:nowrap">${fmtFecha(m.creado_en)}</td><td>${esc(m.detalle || m.tipo)}${m.usuario ? `<div class="muted" style="font-size:.78rem">${esc(m.usuario)}</div>` : ''}</td><td>${esc(m.sucursal || '')}</td>
       <td class="num">${m.monto ? vcPesos(m.monto) : ''}</td><td class="num"><b style="color:${m.coins >= 0 ? '#127a2e' : '#c8281e'}">${m.coins >= 0 ? '+' : ''}${m.coins}</b></td>
       <td>${puede('coinsConfig') && !m.anulado && ['CONSUMO', 'BONO', 'AJUSTE'].includes(m.tipo) ? `<button class="btn ghost sm" data-anmov="${m.id}">Anular</button>` : m.anulado ? '<span class="muted">anulado</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Sin movimientos</td></tr>'}</tbody></table></div>
     ${c.cupones.length ? `<h4>Cupones</h4><div class="tbl-wrap"><table><tbody>${c.cupones.map((x) => `<tr><td><b>${esc(x.codigo)}</b></td><td>${esc(x.premio)}</td><td class="num">${x.costo}</td><td>${esc(x.estado)}</td><td class="muted">${x.estado === 'VIGENTE' ? `vence ${fmtFecha(x.vence)}` : x.usado_en ? fmtFecha(x.usado_en) : ''}</td>
       <td>${puede('coinsConfig') && x.estado === 'VIGENTE' ? `<button class="btn ghost sm" data-ancup="${x.id}">Anular</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${puede('coinsConfig') ? '<div class="row mt"><button class="btn sec sm" id="vc-aj">± Ajustar coins</button><button class="btn sec sm" id="vc-ed">✏️ Datos / PIN</button></div>' : ''}`;
+    ${puede('coinsConfig') ? '<div class="row mt"><button class="btn sec sm" id="vc-aj">± Ajustar vinilos</button><button class="btn sec sm" id="vc-ed">✏️ Datos / PIN</button></div>' : ''}`;
   function vcAccionesMovs(c, recargar) {
-    $$('[data-anmov]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Anular este movimiento? Los coins se descuentan del saldo.')) return; try { await api(`/api/coins/movimientos/${b.dataset.anmov}/anular`, { method: 'POST' }); toast('Anulado'); recargar(); } catch (e) { toast(e.message, true); } }));
-    $$('[data-ancup]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Anular el cupón y devolverle los coins al cliente?')) return; try { await api(`/api/coins/cupones/${b.dataset.ancup}/anular`, { method: 'POST' }); toast('Cupón anulado'); recargar(); } catch (e) { toast(e.message, true); } }));
+    $$('[data-anmov]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Anular este movimiento? Los vinilos se descuentan del saldo.')) return; try { await api(`/api/coins/movimientos/${b.dataset.anmov}/anular`, { method: 'POST' }); toast('Anulado'); recargar(); } catch (e) { toast(e.message, true); } }));
+    $$('[data-ancup]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Anular el cupón y devolverle los vinilos al cliente?')) return; try { await api(`/api/coins/cupones/${b.dataset.ancup}/anular`, { method: 'POST' }); toast('Cupón anulado'); recargar(); } catch (e) { toast(e.message, true); } }));
     if ($('#vc-aj')) $('#vc-aj').onclick = () => {
-      modal(`<h2>Ajustar coins · ${esc(c.nombre)}</h2><form id="f-aj"><div class="row"><div class="f"><label>Coins (+ suma, − resta)</label><input name="coins" type="number" step="1" required></div><div class="f w"><label>Motivo</label><input name="detalle" maxlength="180" required placeholder="Ej.: regalo por cumpleaños del bar"></div></div>
+      modal(`<h2>Ajustar vinilos · ${esc(c.nombre)}</h2><form id="f-aj"><div class="row"><div class="f"><label>Vinilos (+ suma, − resta)</label><input name="coins" type="number" step="1" required></div><div class="f w"><label>Motivo</label><input name="detalle" maxlength="180" required placeholder="Ej.: regalo por cumpleaños del bar"></div></div>
         <div class="form-actions"><button type="button" class="btn sec" data-close>Cancelar</button><button class="btn">Guardar</button></div></form>`);
       $('#f-aj').onsubmit = async (e) => { e.preventDefault(); try { await api(`/api/coins/clientes/${c.id}/ajuste`, { method: 'POST', body: { coins: Number(e.target.coins.value), detalle: e.target.detalle.value } }); closeModal(); toast('Ajuste guardado'); recargar(); } catch (err) { toast(err.message, true); } };
     };
@@ -2646,9 +2646,9 @@
   async function vcClientes(main) {
     const q = new URLSearchParams(location.hash.split('?')[1] || '');
     const lista = await api('/api/coins/clientes?q=' + encodeURIComponent(q.get('q') || ''));
-    main.innerHTML = `${tabsVc('clientes')}<h1>Clientes de Vinilo Coins</h1><p class="sub">${lista.length} clientes${lista.length >= 300 ? ' (se muestran los 300 más recientes)' : ''}.</p>
+    main.innerHTML = `${tabsVc('clientes')}<h1>Clientes de VINILOS</h1><p class="sub">${lista.length} clientes${lista.length >= 300 ? ' (se muestran los 300 más recientes)' : ''}.</p>
       <div class="toolbar"><div class="f w"><input id="vcl-q" placeholder="Buscar por nombre, celular o código" value="${esc(q.get('q') || '')}"></div><button class="btn sec" id="vcl-b">Buscar</button></div>
-      <div class="tbl-wrap"><table><thead><tr><th>Cliente</th><th>Nivel</th><th class="num">Coins</th><th class="num">Consumo reciente</th><th>Última visita</th><th></th></tr></thead><tbody>
+      <div class="tbl-wrap"><table><thead><tr><th>Cliente</th><th>Nivel</th><th class="num">Vinilos</th><th class="num">Consumo reciente</th><th>Última visita</th><th></th></tr></thead><tbody>
       ${lista.map((c) => `<tr class="${c.activo ? '' : 'inactive'}"><td><b>${esc(c.nombre)}</b><div class="muted" style="font-size:.8rem">${esc(c.codigo)} · ${esc(c.celular)}</div></td><td>${c.nivel.emoji} ${esc(c.nivel.nombre)}</td>
         <td class="num"><b>${c.saldo.toLocaleString('es-AR')}</b></td><td class="num">${vcPesos(c.gasto)}</td><td>${c.ultima ? fmtFecha(c.ultima) : '<span class="muted">—</span>'}</td><td><a class="btn ghost sm" href="#/coins?cli=${c.id}">Abrir</a></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Todavía no hay clientes. Compartí el QR de la pestaña Resumen.</td></tr>'}</tbody></table></div>`;
     const ir = () => { location.hash = '#/coins?tab=clientes&q=' + encodeURIComponent($('#vcl-q').value.trim()); };
@@ -2658,7 +2658,7 @@
   async function vcPremios(main) {
     const [ps, cfg, sucs] = await Promise.all([api('/api/coins/premios'), api('/api/coins/config'), api('/api/sucursales').catch(() => [])]);
     const edit = puede('coinsConfig');
-    main.innerHTML = `${tabsVc('premios')}<h1>Premios</h1><p class="sub">Lo que los clientes pueden canjear con sus coins. Cada canje genera un cupón que se valida en caja.</p>
+    main.innerHTML = `${tabsVc('premios')}<h1>Premios</h1><p class="sub">Lo que los clientes pueden canjear con sus vinilos. Cada canje genera un cupón que se valida en caja.</p>
       ${edit ? '<div class="toolbar"><div class="spacer"></div><button class="btn" id="vp-new">+ Nuevo premio</button></div>' : ''}
       <div class="vc-premios">${ps.map((p) => `<div class="card vc-premio ${p.activo ? '' : 'inactive'}"><div class="vc-pe">${esc(p.emoji || '🎁')}</div><div class="w"><b>${esc(p.nombre)}</b>
           <div class="muted" style="font-size:.85rem">${esc(p.descripcion || '')}</div><div style="font-size:.85rem">${p.tipo === 'PORCENTAJE' ? `${p.valor}% off` : p.tipo === 'MONTO' ? `${vcPesos(p.valor)} off` : 'Producto'}${p.nivel_min && cfg.niveles[p.nivel_min] ? ` · ${cfg.niveles[p.nivel_min].emoji} desde ${esc(cfg.niveles[p.nivel_min].nombre)}` : ''}${p.sucursal ? ` · solo ${esc(p.sucursal)}` : ''}${p.activo ? '' : ' · <b>inactivo</b>'}</div>
@@ -2667,7 +2667,7 @@
       p = p || { nombre: '', descripcion: '', emoji: '🎁', costo: 100, tipo: 'PRODUCTO', valor: null, nivel_min: 0, sucursal_id: null, activo: true, orden: 0 };
       modal(`<h2>${p.id ? 'Editar premio' : 'Nuevo premio'}</h2><form id="f-vp"><div class="row"><div class="f" style="max-width:90px"><label>Emoji</label><input name="emoji" maxlength="8" value="${esc(p.emoji || '')}"></div><div class="f w"><label>Nombre *</label><input name="nombre" maxlength="80" required value="${esc(p.nombre)}"></div></div>
         <div class="f"><label>Descripción</label><input name="descripcion" maxlength="250" value="${esc(p.descripcion || '')}"></div>
-        <div class="row"><div class="f"><label>Costo en coins *</label><input name="costo" type="number" min="1" required value="${p.costo}"></div>
+        <div class="row"><div class="f"><label>Costo en vinilos *</label><input name="costo" type="number" min="1" required value="${p.costo}"></div>
           <div class="f"><label>Tipo</label><select name="tipo"><option value="PRODUCTO">Producto de regalo</option><option value="PORCENTAJE">% de descuento</option><option value="MONTO">$ de descuento</option></select></div>
           <div class="f"><label>Valor (% o $)</label><input name="valor" type="number" min="0" step="any" value="${p.valor ?? ''}"></div></div>
         <div class="row"><div class="f"><label>Nivel mínimo</label><select name="nivel_min">${cfg.niveles.map((n, i) => `<option value="${i}" ${p.nivel_min === i ? 'selected' : ''}>${n.emoji} ${esc(n.nombre)}</option>`).join('')}</select></div>
@@ -2702,15 +2702,15 @@
       $$('[data-m]').forEach((x) => (x.oninput = x.onchange = () => { const m = mults[x.dataset.m]; m[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.type === 'number' ? Number(x.value) : x.dataset.k === 'sucursal_id' ? (Number(x.value) || null) : x.value; }));
       $$('[data-md]').forEach((x) => (x.onchange = () => { const m = mults[x.dataset.md]; m.dias = $$(`[data-md="${x.dataset.md}"]`).filter((c) => c.checked).map((c) => Number(c.value)); }));
       $$('[data-delm]').forEach((b) => (b.onclick = () => { mults.splice(Number(b.dataset.delm), 1); pintarMul(); })); };
-    main.innerHTML = `${tabsVc('reglas')}<h1>Reglas de Vinilo Coins</h1><p class="sub">Valen para las dos sucursales. Los cambios aplican desde el próximo consumo.</p>
+    main.innerHTML = `${tabsVc('reglas')}<h1>Reglas de VINILOS</h1><p class="sub">Valen para las dos sucursales. Los cambios aplican desde el próximo consumo.</p>
       <form id="f-vr">
       <div class="card"><h3 style="margin-top:0">General</h3><label class="check"><input type="checkbox" name="activo" ${cfg.activo ? 'checked' : ''}> Programa activo</label>
         <div class="row mt"><div class="f"><label>Nombre del programa</label><input name="nombre" value="${esc(cfg.nombre)}"></div>
-          <div class="f"><label>Coins que se ganan…</label><input name="coins_base" type="number" min="0" step="any" value="${cfg.coins_base}"></div>
+          <div class="f"><label>Vinilos que se ganan…</label><input name="coins_base" type="number" min="0" step="any" value="${cfg.coins_base}"></div>
           <div class="f"><label>…cada $ de consumo</label><input name="monto_base" type="number" min="1" value="${cfg.monto_base}"></div>
           <div class="f"><label>Compra mínima ($)</label><input name="minimo_compra" type="number" min="0" value="${cfg.minimo_compra}"></div>
           <div class="f"><label>Validez del cupón (días)</label><input name="cupon_dias" type="number" min="1" value="${cfg.cupon_dias}"></div></div></div>
-      <div class="card mt"><h3 style="margin-top:0">Niveles</h3><p class="stock-hint" style="margin-top:-4px">Según lo que consumió el cliente en los últimos <input name="dias_nivel" type="number" min="7" value="${cfg.dias_nivel}" style="width:80px"> días. El multiplicador suma más coins y el descuento es fijo en cada visita (se le avisa al cajero).</p>
+      <div class="card mt"><h3 style="margin-top:0">Niveles</h3><p class="stock-hint" style="margin-top:-4px">Según lo que consumió el cliente en los últimos <input name="dias_nivel" type="number" min="7" value="${cfg.dias_nivel}" style="width:80px"> días. El multiplicador suma más vinilos y el descuento es fijo en cada visita (se le avisa al cajero).</p>
         <div class="tbl-wrap"><table><thead><tr><th>Emoji</th><th>Nombre</th><th>Desde ($ consumidos)</th><th>Multiplicador</th><th>% descuento</th><th></th></tr></thead><tbody id="vr-niv"></tbody></table></div>
         <button type="button" class="btn sec sm mt" id="vr-addn">+ Nivel</button></div>
       <div class="card mt"><h3 style="margin-top:0">Bonos</h3><div class="row">
@@ -2718,7 +2718,7 @@
         <div class="f"><label>🎂 Cumpleaños (±3 días)</label><input name="b_cumple" type="number" min="0" value="${cfg.bonos.cumple}"></div>
         <div class="f"><label>📍 1ª visita a la otra sucursal</label><input name="b_otra" type="number" min="0" value="${cfg.bonos.otra_sucursal}"></div>
         <div class="f"><label>🔁 Cada N visitas</label><input name="b_vcada" type="number" min="0" value="${cfg.bonos.visitas_cada}"></div>
-        <div class="f"><label>…regalar coins</label><input name="b_vcoins" type="number" min="0" value="${cfg.bonos.visitas_coins}"></div></div>
+        <div class="f"><label>…regalar vinilos</label><input name="b_vcoins" type="number" min="0" value="${cfg.bonos.visitas_coins}"></div></div>
         <p class="stock-hint">Una visita es un día con consumo. Poné 0 para desactivar un bono.</p></div>
       <div class="card mt"><h3 style="margin-top:0">Promociones (multiplicadores)</h3><p class="stock-hint" style="margin-top:-4px">Ej.: martes doble, happy hour x3 de 19 a 21, x2 en el Galpón. Si aplican varias, se usa la mayor; se combina con el multiplicador del nivel.</p>
         <div id="vr-mul"></div><button type="button" class="btn sec sm mt" id="vr-addm">+ Promoción</button></div>
@@ -2735,14 +2735,14 @@
   async function vcResumen(main) {
     const [r, sucs] = await Promise.all([api('/api/coins/resumen'), api('/api/sucursales').catch(() => [])]);
     const k = (lbl, v, sub = '') => `<div class="card cke-kpi"><small>${lbl}</small><b>${v}</b><span>${sub}</span></div>`;
-    main.innerHTML = `${tabsVc('resumen')}<h1>Resumen de Vinilo Coins</h1><p class="sub">Últimos 30 días, las dos sucursales juntas.</p>
+    main.innerHTML = `${tabsVc('resumen')}<h1>Resumen de VINILOS</h1><p class="sub">Últimos 30 días, las dos sucursales juntas.</p>
       <div class="cke-kpis vc-kpis">${k('Clientes', r.clientes.toLocaleString('es-AR'), `${r.nuevos30} nuevos · ${r.activos30} con consumo`)}${k('Consumo con QR', vcPesos(r.gasto30), 'de clientes del programa')}
-        ${k('Coins emitidos', r.emitidos30.toLocaleString('es-AR'), 'consumos, bonos y ajustes')}${k('Coins canjeados', r.canjeados30.toLocaleString('es-AR'), `${r.cupones_usados30} cupones usados`)}${k('En circulación', r.circulacion.toLocaleString('es-AR'), `${r.cupones_vigentes} cupones vigentes`)}</div>
-      <div class="vc-grid mt"><div class="card"><h3 style="margin-top:0">Por sucursal</h3>${r.por_sucursal.length ? `<table><thead><tr><th>Sucursal</th><th class="num">Consumos</th><th class="num">Monto</th><th class="num">Coins</th></tr></thead><tbody>${r.por_sucursal.map((s) => `<tr><td>${esc(s.nombre)}</td><td class="num">${s.consumos}</td><td class="num">${vcPesos(s.monto)}</td><td class="num">${s.coins}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Sin consumos todavía.</p>'}
+        ${k('Vinilos emitidos', r.emitidos30.toLocaleString('es-AR'), 'consumos, bonos y ajustes')}${k('Vinilos canjeados', r.canjeados30.toLocaleString('es-AR'), `${r.cupones_usados30} cupones usados`)}${k('En circulación', r.circulacion.toLocaleString('es-AR'), `${r.cupones_vigentes} cupones vigentes`)}</div>
+      <div class="vc-grid mt"><div class="card"><h3 style="margin-top:0">Por sucursal</h3>${r.por_sucursal.length ? `<table><thead><tr><th>Sucursal</th><th class="num">Consumos</th><th class="num">Monto</th><th class="num">Vinilos</th></tr></thead><tbody>${r.por_sucursal.map((s) => `<tr><td>${esc(s.nombre)}</td><td class="num">${s.consumos}</td><td class="num">${vcPesos(s.monto)}</td><td class="num">${s.coins}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Sin consumos todavía.</p>'}
           <h3>Promos activas ahora</h3>${r.promo_ahora.map((p) => `<div>${esc((sucs.find((s) => s.id === p.sucursal_id) || {}).nombre || '')}: ${p.promo ? `⚡ <b>${esc(p.promo.nombre)}</b> x${p.promo.mult}` : '<span class="muted">ninguna</span>'}</div>`).join('')}</div>
         <div class="card vc-qr"><h3 style="margin-top:0">QR para que los clientes se sumen</h3><div class="vc-qrimg">${r.qr}</div><p><a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></p><p class="stock-hint">Imprimilo para las mesas, la barra o la caja. Al escanearlo se registran y obtienen su QR personal.</p>
           <button class="btn sec sm" id="vc-print">🖨️ Imprimir cartel</button></div></div>`;
-    $('#vc-print').onclick = () => { const w = window.open('', '_blank'); if (!w) return; w.document.write(`<html><head><title>Vinilo Coins</title><style>body{font-family:sans-serif;text-align:center;padding:40px}h1{font-size:54px;margin:0}p{font-size:22px}svg{width:360px;height:360px}</style></head><body><h1>🪙 Vinilo Coins</h1><p>Escaneá, registrate y sumá coins en Vinilo Bar y el Galpón</p>${r.qr}<p>${esc(r.link)}</p><script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close(); };
+    $('#vc-print').onclick = () => { const w = window.open('', '_blank'); if (!w) return; w.document.write(`<html><head><title>VINILOS</title><style>body{font-family:sans-serif;text-align:center;padding:40px}h1{font-size:54px;margin:0}p{font-size:22px}svg{width:360px;height:360px}</style></head><body><h1>🪙 VINILOS</h1><p>Escaneá, registrate y sumá vinilos en Vinilo Bar y el Galpón</p>${r.qr}<p>${esc(r.link)}</p><script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close(); };
   }
 
   // ---------- Juegos: Guerra de Hornos (equipos Tomate vs Albahaca; los celulares son el control) ----------
@@ -3144,7 +3144,7 @@
   // ---------- POS propio (public/pos.js se carga al entrar) ----------
   for (const v of ['reservas', 'cartas', 'canillas', 'presupuestos', 'reseteo', 'salon', 'mostrador', 'delivery', 'online', 'monitor-cocina', 'monitor-barra', 'monitor-salon', 'monitor-canillas', 'caja', 'cuentas', 'ventas', 'pos-config']) {
     VIEWS[v] = async (main) => {
-      await cargarScript('/pos.js?v=33');
+      await cargarScript('/pos.js?v=34');
       window.POS.init({ api, $, $$, esc, toast, modal, closeModal, puede, S, fmtFecha, descargarCSV, hoyISO });
       return window.POS.vistas[v](main);
     };
@@ -3525,7 +3525,7 @@
     { id: 'empleado', g: 'Para empezar', ico: 'persona', col: '#bfdcee', titulo: 'Guía del empleado', para: 'Todo el personal', desc: 'Fichar, tus turnos y horas, pedir adelantos o licencias, tus recibos y tu legajo.' },
     { id: 'fichar', g: 'Para empezar', ico: 'qr', col: '#fbe0a0', titulo: 'Fichar con QR', para: 'Todo el personal y encargados', desc: 'Registrar la entrada y la salida, qué hacer si falla y cómo poner el QR en el local.' },
     { id: 'pos', g: 'Por área', ico: 'a_pos', col: '#f8cfd6', titulo: 'Vender', para: 'Mozos, cajeros, cocina y encargados', desc: 'Abrir la caja, salón, mostrador, delivery, pedidos listos, cobrar, monitores, canillas y cierre.' },
-    { id: 'clientes', g: 'Por área', ico: 'a_clientes', col: '#f8c9a0', titulo: 'Clientes', para: 'Encargados y caja', desc: 'Reservas, presupuestos de eventos, WhatsApp, cuentas corrientes, Coins y juegos.' },
+    { id: 'clientes', g: 'Por área', ico: 'a_clientes', col: '#f8c9a0', titulo: 'Clientes', para: 'Encargados y caja', desc: 'Reservas, presupuestos de eventos, WhatsApp, cuentas corrientes, Vinilos y juegos.' },
     { id: 'proveedores', g: 'Por área', ico: 'a_proveedores', col: '#fbe0a0', titulo: 'Proveedores', para: 'Quien compra y quien recibe', desc: 'Cargar y catalogar proveedores, hacer pedidos y recibir la mercadería.' },
     { id: 'logistica', g: 'Por área', ico: 'a_logistica', col: '#c3e3cd', titulo: 'Logística', para: 'Depósito, cocina, barra y encargados', desc: 'Stock, mover mercadería, conteos, productos, precios, costos, producción y controles del local.' },
     { id: 'reportes', g: 'Por área', ico: 'a_reportes', col: '#bfdcee', titulo: 'Reportes', para: 'Dueños y encargados', desc: 'Tablero en vivo, ventas, la semana, el informe semanal y los bancos.' },
@@ -3533,7 +3533,7 @@
     { id: 'sistema', g: 'Por área', ico: 'a_sistema', col: '#e6ddcd', titulo: 'Sistema', para: 'Administradores', desc: 'Usuarios, roles, configuración del POS, impresoras, facturación, avisos y claves.' },
     { id: 'gastos', g: 'En detalle', ico: 'receta', col: '#fbe0a0', titulo: 'Gastos y pagos a proveedores', para: 'Quien carga compras y pagos', desc: 'Cargar la factura con una foto, sumar stock, cuentas corrientes y pagos.' },
     { id: 'cartas', g: 'En detalle', ico: 'receta', col: '#f8cfd6', titulo: 'Cartas, PDF y QR', para: 'Quien arma las cartas', desc: 'Armar la carta, diseñarla, descargar el PDF y dar el QR a los clientes.' },
-    { id: 'coins-clientes', g: 'En detalle', ico: 'moneda', col: '#f8c9a0', titulo: 'Vinilo Coins: guía para clientes', para: 'Para compartir con los clientes', desc: 'Registrarse, sumar coins, canjear premios y usar los cupones.', sinVideo: true },
+    { id: 'vinilos', g: 'En detalle', ico: 'vinilo', col: '#f8c9a0', titulo: 'VINILOS: guía para clientes', para: 'Para compartir con los clientes', desc: 'Registrarse, sumar vinilos, canjear premios y cazar ofertas.' },
   ].map((m) => ({ ...m, video: m.sinVideo ? null : { src: `/manuales/video-${m.id}.mp4`, poster: `/manuales/video-${m.id}.jpg` } }));
   VIEWS.manuales = async (main) => {
     main.innerHTML = `<div class="pv lgt"><div class="pv-cab"><h1>Manuales</h1><input id="mn-q" class="pv-q" type="search" placeholder="¿Qué querés aprender?" aria-label="Buscar en los manuales" autocomplete="off"></div><div id="mn-l"></div></div>`;
