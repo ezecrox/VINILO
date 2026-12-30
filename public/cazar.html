@@ -59,6 +59,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
 @keyframes gira2 { 0% { transform: rotateX(8deg) rotateY(-28deg); } 32% { transform: rotateX(-6deg) rotateY(28deg); } 50% { transform: rotateX(8deg) rotateY(208deg); } 82% { transform: rotateX(-6deg) rotateY(152deg); } 100% { transform: rotateX(8deg) rotateY(332deg); } }
 @keyframes loco { to { transform: rotateY(360deg); } } @keyframes brillo { 0%, 55% { transform: translateX(-70%); } 100% { transform: translateX(70%); } } @keyframes pum { 40% { transform: scale(.8); opacity: 1; } 100% { transform: scale(3); opacity: 0; } } @keyframes fla { 0% { opacity: 0; } 30% { opacity: .95; } 100% { opacity: 0; } }
 #b-ar:not([hidden]) ~ .pri { background: #fff; color: var(--azul); } #b-ar { flex: 1 0 100%; background: var(--rojo); color: #fff; min-height: 60px; font-size: 20px; } #b-ar[hidden] { display: none; } #b-ar ~ button { flex: 0 0 auto; }
+@keyframes nace { 0% { transform: scale(0); } 60% { transform: scale(1.5); } 100% { transform: scale(1); } } .orb.nace { animation: nace .7s ease-out; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
@@ -105,7 +106,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   function pintarMapa() {
     const ids = new Set(ofertas.map((o) => o.id)); for (const [id, m] of marcas) if (!ids.has(id)) { m.remove(); marcas.delete(id); }
     for (const o of ofertas) {
-      const t = o.rareza === 'LEGENDARIA' ? 54 : 44, ic = L.divIcon({ className: '', html: `<div class="orb ${o.rareza} ${o.mia ? 'mia' : lista(o) ? 'cerca' : ''}">${o.mia ? '✓' : '%'}</div>`, iconSize: [t, t] });
+      const t = o.rareza === 'LEGENDARIA' ? 54 : 44, ic = L.divIcon({ className: '', html: `<div class="orb ${o.rareza} ${o.mia ? 'mia' : lista(o) ? 'cerca' : recien && recien.has(o.id) ? 'nace' : ''}">${o.mia ? '✓' : '%'}</div>`, iconSize: [t, t] });
       let m = marcas.get(o.id); if (!m) { m = L.marker([o.lat, o.lng], { title: `${o.descuento || ''} ${o.titulo}`.trim(), alt: `Oferta: ${o.titulo}` }).addTo(mapa).on('click', (e) => { L.DomEvent.stopPropagation(e); abrir(o.id); }); marcas.set(o.id, m); }
       m.setLatLng([o.lat, o.lng]).setIcon(ic);
     }
@@ -113,16 +114,18 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   }
   function textoEstado() {
     $('#est').classList.toggle('es', falta() > 0);
-    if (prueba) return estado('Prueba: tocá el mapa para moverte', true);
+    if (prueba) return estado(`Prueba: tocá el mapa para moverte${escondidas ? `. ${escondidas === 1 ? 'Falta descubrir 1' : `Faltan descubrir ${escondidas}`}.` : ''}`, true);
     if (falta()) return estado(`Podés cazar otra en ${reloj(falta())}`);
-    const libres = ofertas.filter((o) => !o.mia); if (!libres.length) return estado(ofertas.length ? '¡Las cazaste todas! Volvé pronto.' : 'Por ahora no hay ofertas escondidas. Volvé pronto.');
-    if (!pos) return estado(sinGps || `${libres.length === 1 ? 'Hay 1 oferta escondida' : `Hay ${libres.length} ofertas escondidas`}`);
-    const c = libres.map((o) => dist(pos, o)).sort((a, b) => a - b)[0]; estado(libres.some(alcance) ? '¡Tenés una oferta al lado! Abrí la cámara.' : `La más cercana está a ${metros(c)}`);
+    const libres = ofertas.filter((o) => !o.mia), hay = escondidas === 1 ? 'Hay 1 oferta escondida' : `Hay ${escondidas} ofertas escondidas`; if (!libres.length && escondidas) return estado(pos ? `${hay}. Caminá para descubrirla${escondidas > 1 ? 's' : ''}.` : sinGps || `${hay}. Activá tu ubicación.`); if (!libres.length) return estado(ofertas.length ? '¡Las cazaste todas! Volvé pronto.' : 'Por ahora no hay ofertas escondidas. Volvé pronto.');
+    if (!pos) return estado(sinGps || `${libres.length + escondidas === 1 ? 'Hay 1 oferta escondida' : `Hay ${libres.length + escondidas} ofertas escondidas`}`);
+    const c = libres.map((o) => dist(pos, o)).sort((a, b) => a - b)[0]; estado(libres.some(alcance) ? '¡Tenés una oferta al lado! Abrí la cámara.' : `La más cercana está a ${metros(c)}${escondidas ? `. Hay ${escondidas} más escondida${escondidas > 1 ? 's' : ''}` : ''}`);
   }
-  let encuadrado = false;
+  let encuadrado = false, escondidas = 0, ultima = null, turno = 0, recien = null;
   async function cargar() {
     try {
-      const d = await api('/api/caza/publico/cerca'); ofertas = d.ofertas; cliente = d.cliente; centro = d.centro; horas = d.espera_horas; esperar(d.espera); pintarYo(); pintarMapa(); mochilaN();
+      const yoEn = pos, mi = ++turno; ultima = { p: yoEn, t: Date.now() }; const d = await api('/api/caza/publico/cerca', { method: 'POST', body: { ...(yoEn ? { lat: yoEn.lat, lng: yoEn.lng } : {}), vistas: ofertas.map((o) => o.id) } }); if (mi !== turno) return;
+      const antes = new Set(ofertas.map((o) => o.id)), nuevas = yoEn && encuadrado ? d.ofertas.filter((o) => !o.mia && o.ver_m != null && !antes.has(o.id)) : []; ofertas = d.ofertas; escondidas = d.escondidas; recien = new Set(nuevas.map((o) => o.id)); setTimeout(() => { recien = null; }, 900); cliente = d.cliente; centro = d.centro; horas = d.espera_horas; esperar(d.espera); pintarYo(); pintarMapa(); mochilaN();
+      if (nuevas.length && !ar.on) { if (navigator.vibrate) navigator.vibrate([50, 50, 120]); toast(nuevas.length > 1 ? `¡Aparecieron ${nuevas.length} ofertas!` : `¡Apareció una oferta a ${metros(dist(pos, nuevas[0]))}!`); }
       if (!encuadrado) { encuadrado = true; const ps = ofertas.map((o) => [o.lat, o.lng]); if (pos) ps.push([pos.lat, pos.lng]); if (ps.length) mapa.fitBounds(ps, { padding: [70, 110], maxZoom: 16 }); }
     } catch (e) { estado(e.message); }
   }
@@ -130,7 +133,9 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
 
   // ---------- Ubicación ----------
   let sinGps = '';
-  function mover(p) { const ant = pos; pos = p; yo.setLatLng([p.lat, p.lng]).addTo(mapa); if (!ant && !prueba) mapa.setView([p.lat, p.lng], 16); pintarMapa(); }
+  function mover(p) { const ant = pos; pos = p; yo.setLatLng([p.lat, p.lng]).addTo(mapa); if (!ant && !prueba) mapa.setView([p.lat, p.lng], 16); pintarMapa(); buscarCerca(); }
+  // Al caminar 15 m vuelve a preguntar qué ofertas aparecen, como mucho cada 5 segundos
+  let pend = null; function buscarCerca() { if (!pos || pend || (ultima && ultima.p && dist(ultima.p, pos) < 15)) return; pend = setTimeout(() => { pend = null; cargar(); }, prueba || !ultima || !ultima.p ? 0 : Math.max(0, 5000 - (Date.now() - ultima.t))); }
   function gps() {
     if (!navigator.geolocation) { sinGps = 'Tu navegador no permite ver tu ubicación'; return textoEstado(); }
     if (watch != null) return;
@@ -190,7 +195,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
       try { const r = await api(`/api/coins/publico/${reg ? 'registro' : 'ingresar'}`, { method: 'POST', body: { ...(reg ? { nombre: f.nombre.value } : {}), celular: f.celular.value, pin: f.pin.value } }); token = r.token; guardar('vc_token', token); cerrarPanel(); if (r.bienvenida) toast(`¡Bienvenido! Te regalamos ${r.bienvenida} vinilos.`); await cargar(); const s = despues; despues = null; if (s) s(); }
       catch (x) { $('.err', f).textContent = x.message; b.disabled = false; } };
   }
-  const ayuda = () => { panel('¿CÓMO SE JUEGA?', '<ol class="pasos"><li>Caminá por Junín mirando el mapa: cada círculo es una oferta escondida.</li><li>Cuando estés cerca, el círculo salta. Abrí la cámara y girá hasta ver el logo flotando.</li><li>Tocá el logo para cazar la oferta.</li><li>Te queda un código en la mochila. Mostralo en el local antes de que venza.</li><li>Cada oferta se caza una sola vez. Para cazar otra tenés que esperar 2 horas.</li></ol><p class="mut">Usamos tu ubicación y la cámara solo para jugar: no guardamos dónde estás ni sacamos fotos. Mirá por dónde caminás.</p><button type="button" class="btn">Empezar a cazar</button>'); $('#panel .btn').onclick = () => { cerrarPanel(); guardar('caza_vista', '1'); if (!prueba) gps(); }; $('#panel .x').onclick = $('#panel .btn').onclick; };
+  const ayuda = () => { panel('¿CÓMO SE JUEGA?', '<ol class="pasos"><li>Caminá por Junín mirando el mapa: cada círculo es una oferta. Algunas aparecen recién cuando te acercás.</li><li>Cuando estés cerca, el círculo salta. Abrí la cámara y girá hasta ver el logo flotando.</li><li>Tocá el logo para cazar la oferta.</li><li>Te queda un código en la mochila. Mostralo en el local antes de que venza.</li><li>Cada oferta se caza una sola vez. Para cazar otra tenés que esperar 2 horas.</li></ol><p class="mut">Usamos tu ubicación y la cámara solo para jugar: no guardamos dónde estás ni sacamos fotos. Mirá por dónde caminás.</p><button type="button" class="btn">Empezar a cazar</button>'); $('#panel .btn').onclick = () => { cerrarPanel(); guardar('caza_vista', '1'); if (!prueba) gps(); }; $('#panel .x').onclick = $('#panel .btn').onclick; };
 
   // ---------- Cámara (GPS + brújula) ----------
   const HF = 50, rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI, n180 = (a) => ((((a + 180) % 360) + 360) % 360) - 180, rango = (o) => Math.max(50, o.radio_m);

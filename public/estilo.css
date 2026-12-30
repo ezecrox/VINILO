@@ -174,3 +174,5 @@ body:has(.ps-kds) #cinta-nueva { display: none; } .gs-locales .v-loc { min-heigh
 .of-op { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; } .of-op button { min-height: 50px; border-radius: 16px; border: 2px solid transparent; background: var(--c, #fff); color: var(--side); font: 600 15px Inter, sans-serif; cursor: pointer; } .of-op button.on { border-color: var(--side); } .of-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 12px; } .of-2 label { display: block; margin: 16px 0 6px; font-weight: 600; font-size: 15px; } .of-2 input { width: 100%; }
 .of-qr { background: #fff; border-radius: 20px; padding: 16px; text-align: center; } .of-qr svg { width: 100%; max-width: 260px; height: auto; } .of-lk { text-align: center; overflow-wrap: anywhere; }
 #of-n { margin-top: 12px; } .of a.pv-f, .of a.pv-f * { text-decoration: none; }
+
+.of-ver { grid-template-columns: repeat(3, 1fr); --c: #f3e9d8; } .of-ver input { width: 100%; min-height: 50px; text-align: center; font-weight: 700; }

@@ -2182,6 +2182,7 @@ CREATE TABLE IF NOT EXISTS caza_ofertas (
   creado_por  INT REFERENCES usuarios(id) ON DELETE SET NULL,
   creado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE caza_ofertas ADD COLUMN IF NOT EXISTS ver_m INT CHECK (ver_m BETWEEN 15 AND 5000); -- a cuántos metros aparece en el mapa (vacío = se ve siempre)
 CREATE TABLE IF NOT EXISTS caza_capturas (
   id          SERIAL PRIMARY KEY,
   oferta_id   INT NOT NULL REFERENCES caza_ofertas(id) ON DELETE CASCADE,

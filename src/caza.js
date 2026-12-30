@@ -12,7 +12,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
   const nomLocal = (x) => (x ? (/galp/i.test(x) ? 'El Galpón' : /bar/i.test(x) ? 'Vinilo Bar' : x) : 'Vinilo Bar y El Galpón');
   const SQL = `SELECT o.*, s.nombre AS sucursal, (SELECT count(*) FROM caza_capturas c WHERE c.oferta_id = o.id)::int AS cazadas,
       (SELECT count(*) FROM caza_capturas c WHERE c.oferta_id = o.id AND c.usado_en IS NOT NULL)::int AS usadas FROM caza_ofertas o LEFT JOIN sucursales s ON s.id = o.sucursal_id`;
-  const salida = (o) => ({ id: Number(o.id), sucursal_id: n(o.sucursal_id), local: nomLocal(o.sucursal), titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, lat: n(o.lat), lng: n(o.lng), radio_m: Number(o.radio_m),
+  const salida = (o) => ({ id: Number(o.id), sucursal_id: n(o.sucursal_id), local: nomLocal(o.sucursal), titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, lat: n(o.lat), lng: n(o.lng), radio_m: Number(o.radio_m), ver_m: n(o.ver_m),
     desde: o.desde, hasta: o.hasta, cupo: n(o.cupo), rareza: o.rareza, coins: Number(o.coins), dias_uso: Number(o.dias_uso), activa: si(o.activa), cazadas: Number(o.cazadas), usadas: Number(o.usadas) });
 
   // Segundos que le faltan al cliente para poder cazar otra (0 = ya puede)
@@ -20,14 +20,18 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
   const falta = (s) => { const m = Math.ceil(s / 60), h = Math.floor(m / 60), r = m % 60; return [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, r && `${r} ${r === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y '); };
 
   // ---------- cliente ----------
-  route('GET', '/api/caza/publico/cerca', async ({ req, url }) => {
-    limitar('caza:' + ipDe(req), 1500, 3600e3);
+  // Las ofertas con distancia de visualización no se mandan al celular hasta que el cliente está cerca: solo se dice cuántas hay.
+  // La ubicación va en el cuerpo (no en la dirección) para que no quede en los registros.
+  route('POST', '/api/caza/publico/cerca', async ({ req, body }) => {
+    limitar('caza:' + ipDe(req), 6000, 3600e3);
     const cfg = await config(); let cli = null; if (req.headers['x-coins-token']) { try { cli = await clienteDeToken(req); } catch (_) { /* sin sesión: igual ve el mapa */ } }
-    const yo = coord(url.searchParams.get('lat'), url.searchParams.get('lng'));
+    const yo = coord(body.lat, body.lng), vistas = new Set((Array.isArray(body.vistas) ? body.vistas : []).slice(0, 300).map(Number)); // las que ya veía tienen 25 m de margen, para que no titilen con el GPS
     const { rows } = cfg.activo ? await query(`${SQL} WHERE o.activa AND NOT o.borrada AND o.desde <= now() AND o.hasta > now() ORDER BY o.id LIMIT 300`) : { rows: [] };
     const mias = new Set(cli ? (await query('SELECT oferta_id FROM caza_capturas WHERE cliente_id = $1', [cli.id])).rows.map((r) => Number(r.oferta_id)) : []);
+    const todas = rows.map(salida).map(({ usadas, cazadas, activa, sucursal_id, desde, cupo, ...o }) => ({ ...o, mia: mias.has(o.id), quedan: cupo == null ? null : Math.max(0, cupo - cazadas) })).filter((o) => o.quedan !== 0 || o.mia);
+    const seVe = (o) => o.mia || o.ver_m == null || (!!yo && distancia(yo, o) <= o.ver_m + (vistas.has(o.id) ? 25 : 0)), ofertas = todas.filter(seVe);
     return { activo: cfg.activo, cliente: cli ? { nombre: cli.nombre } : null, espera: cli ? await espera({ query }, cli.id) : 0, espera_horas: ESPERA_MIN / 60, centro: JUNIN,
-      ofertas: rows.map(salida).map(({ usadas, cazadas, activa, sucursal_id, desde, cupo, ...o }) => ({ ...o, mia: mias.has(o.id), quedan: cupo == null ? null : Math.max(0, cupo - cazadas), ...(yo ? { a: Math.round(distancia(yo, o)) } : {}) })).filter((o) => o.quedan !== 0 || o.mia) };
+      ofertas, escondidas: todas.length - ofertas.length };
   }, { auth: false });
   route('POST', '/api/caza/publico/:id/cazar', async ({ req, params, body }) => {
     const cli = await clienteDeToken(req), cfg = await config(); if (!cfg.activo) fail(403, 'El programa no está disponible en este momento');
@@ -76,9 +80,10 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
     const p = coord(body.lat, body.lng); if (!p) fail(400, 'Marcá en el mapa dónde se esconde la oferta');
     const f = (v, que) => { const d = new Date(v || NaN); if (Number.isNaN(d.getTime())) fail(400, `Revisá la fecha ${que}`); return d; }, desde = f(body.desde, 'de inicio'), hasta = f(body.hasta, 'de fin'); if (hasta <= desde) fail(400, 'La oferta tiene que terminar después de empezar');
     const ent = (v, min, max, def) => { const x = Math.round(Number(v)); return v === '' || v == null || !Number.isFinite(x) ? def : Math.min(max, Math.max(min, x)); };
-    const vals = [suc, titulo, str(body.descuento, 20), str(body.descripcion, 250), p.lat, p.lng, ent(body.radio_m, 15, 500, 60), desde.toISOString(), hasta.toISOString(), ent(body.cupo, 1, 100000, null), RAREZAS.includes(body.rareza) ? body.rareza : 'COMUN', ent(body.coins, 0, 100000, 0), ent(body.dias_uso, 1, 90, 7), body.activa !== false];
-    if (previa) { await query('UPDATE caza_ofertas SET sucursal_id=$2, titulo=$3, descuento=$4, descripcion=$5, lat=$6, lng=$7, radio_m=$8, desde=$9, hasta=$10, cupo=$11, rareza=$12, coins=$13, dias_uso=$14, activa=$15 WHERE id=$1', [id, ...vals]); return { ok: true, id }; }
-    const { rows } = await query('INSERT INTO caza_ofertas (sucursal_id, titulo, descuento, descripcion, lat, lng, radio_m, desde, hasta, cupo, rareza, coins, dias_uso, activa, creado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id', [...vals, user.id]);
+    const radio = ent(body.radio_m, 15, 500, 60), verM = ent(body.ver_m, 15, 5000, null); if (verM != null && verM < radio) fail(400, `Tiene que verse antes de poder cazarla: poné ${radio} metros o más para que aparezca en el mapa`);
+    const vals = [suc, titulo, str(body.descuento, 20), str(body.descripcion, 250), p.lat, p.lng, radio, desde.toISOString(), hasta.toISOString(), ent(body.cupo, 1, 100000, null), RAREZAS.includes(body.rareza) ? body.rareza : 'COMUN', ent(body.coins, 0, 100000, 0), ent(body.dias_uso, 1, 90, 7), body.activa !== false, verM];
+    if (previa) { await query('UPDATE caza_ofertas SET sucursal_id=$2, titulo=$3, descuento=$4, descripcion=$5, lat=$6, lng=$7, radio_m=$8, desde=$9, hasta=$10, cupo=$11, rareza=$12, coins=$13, dias_uso=$14, activa=$15, ver_m=$16 WHERE id=$1', [id, ...vals]); return { ok: true, id }; }
+    const { rows } = await query('INSERT INTO caza_ofertas (sucursal_id, titulo, descuento, descripcion, lat, lng, radio_m, desde, hasta, cupo, rareza, coins, dias_uso, activa, ver_m, creado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id', [...vals, user.id]);
     return { ok: true, id: Number(rows[0].id) };
   }
   route('POST', '/api/caza/ofertas', ({ user, body }) => guardar(user, body, null));
