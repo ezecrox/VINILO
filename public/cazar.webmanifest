@@ -1,0 +1,43 @@
+{
+  "id": "/cazar",
+  "name": "Cazador de ofertas · Vinilo",
+  "short_name": "Cazador",
+  "description": "Caminá por Junín, atrapá ofertas de Vinilo Bar y El Galpón y usalas en el local.",
+  "start_url": "/cazar",
+  "scope": "/cazar",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f3557",
+  "theme_color": "#0f3557",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "/cazar-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/cazar-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/cazar-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mi mochila",
+      "url": "/cazar#mochila",
+      "icons": [
+        {
+          "src": "/cazar-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

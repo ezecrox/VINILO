@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#0f3557">
 <title>Cazador de ofertas · Vinilo</title>
 <meta name="description" content="Caminá por Junín, atrapá ofertas de Vinilo Bar y El Galpón y usalas en el local.">
-<link rel="icon" href="/gato.png">
+<link rel="icon" href="/cazar-192.png">
+<link rel="manifest" href="/cazar.webmanifest">
+<link rel="apple-touch-icon" href="/cazar-apple.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cazador">
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <style>
 @font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
@@ -60,12 +65,13 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
 @keyframes loco { to { transform: rotateY(360deg); } } @keyframes brillo { 0%, 55% { transform: translateX(-70%); } 100% { transform: translateX(70%); } } @keyframes pum { 40% { transform: scale(.8); opacity: 1; } 100% { transform: scale(3); opacity: 0; } } @keyframes fla { 0% { opacity: 0; } 30% { opacity: .95; } 100% { opacity: 0; } }
 #b-ar:not([hidden]) ~ .pri { background: #fff; color: var(--azul); } #b-ar { flex: 1 0 100%; background: var(--rojo); color: #fff; min-height: 60px; font-size: 20px; } #b-ar[hidden] { display: none; } #b-ar ~ button { flex: 0 0 auto; }
 @keyframes nace { 0% { transform: scale(0); } 60% { transform: scale(1.5); } 100% { transform: scale(1); } } .orb.nace { animation: nace .7s ease-out; }
+.toast { pointer-events: none; bottom: auto; top: calc(126px + env(safe-area-inset-top)); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
 <body>
 <div id="mapa" aria-label="Mapa de ofertas"></div>
-<div class="top"><a class="marca" href="/vinilos"><img src="/gato.png" alt="">Cazador de ofertas</a><button type="button" class="der" id="b-yo" hidden></button></div>
+<div class="top"><a class="marca" href="/vinilos"><img src="/gato.png" alt="">Cazador de ofertas</a><button type="button" class="der" id="b-ins" hidden>Instalar</button><button type="button" class="der" id="b-yo" hidden></button></div>
 <div class="est" id="est"><span role="status">Buscando ofertas…</span></div>
 <div class="dock" style="flex-wrap:wrap"><button type="button" class="cam" id="b-ar" hidden>Abrir la cámara</button><button type="button" id="b-cen" aria-label="Ver dónde estoy">Dónde estoy</button><button type="button" class="pri" id="b-mo">Mi mochila<b id="n-mo" hidden></b></button></div>
 <div id="hoja"></div><div id="panel"></div><div id="ar"></div>
@@ -96,6 +102,21 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   const cartel = () => `<div class="reloj" role="timer">Podés cazar una oferta cada ${horas} horas.<br>Te falta<b data-reloj>${reloj(falta())}</b></div>`;
   const esperar = (seg) => { const nuevo = seg > 0 ? Date.now() + seg * 1000 : 0; if (!nuevo || Math.abs(nuevo - libre) > 3000) libre = nuevo; };
   setInterval(() => { if (!libre || prueba) return; const s = falta(); if (s > 0) { $$('[data-reloj]').forEach((x) => { x.textContent = reloj(s); }); textoEstado(); return; } libre = 0; if (navigator.vibrate) navigator.vibrate([80, 60, 80]); toast('¡Ya podés cazar otra oferta!'); $$('.gano .rl').forEach((x) => { x.textContent = '¡Ya podés cazar otra!'; }); pintarMapa(); }, 1000);
+
+  // ---------- Instalar en el celular ----------
+  // Android ofrece el cartel propio (beforeinstallprompt); iPhone no lo permite y hay que mostrar los pasos.
+  const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Mac/.test(UA) && navigator.maxTouchPoints > 1), ANDROID = /Android/.test(UA), DENTRO = /Instagram|FBAN|FBAV|FB_IAB|WhatsApp|TikTok|; wv\)/i.test(UA);
+  let cartelIns = null, instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; if (location.pathname !== '/cazar') history.replaceState(null, '', '/cazar' + location.search + location.hash);
+  const puedeIns = () => !instalada && !PRUEBA && !!(cartelIns || IOS || ANDROID), verIns = () => { const v = puedeIns(); $('#b-ins').hidden = !v; pintarYo(); $$('[data-ins]').forEach((b) => { b.hidden = !v; }); };
+  const botonIns = () => `<button type="button" class="btn sec" data-ins ${puedeIns() ? '' : 'hidden'}>Instalar en el celular</button>`;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); cartelIns = e; verIns(); });
+  window.addEventListener('appinstalled', () => { instalada = true; cartelIns = null; verIns(); toast('¡Instalado! Buscá el ícono Cazador en tu celular.'); });
+  async function instalar() {
+    if (cartelIns) { const e = cartelIns; cartelIns = null; e.prompt(); const r = await e.userChoice.catch(() => ({})); if (r.outcome !== 'accepted') verIns(); return; }
+    const pasos = DENTRO ? [`Tocá los tres puntitos y elegí <b>Abrir en ${IOS ? 'Safari' : 'Chrome'}</b> o <b>Abrir en el navegador</b>.`, 'Desde ahí, tocá <b>Instalar</b> otra vez.'] : IOS ? ['Tocá el botón <b>Compartir</b> del navegador: el cuadrado con una flecha hacia arriba.', 'Elegí <b>Agregar a inicio</b>. Si no está a la vista, bajá en la lista.', 'Si aparece <b>Abrir como app web</b>, dejalo activado. Tocá <b>Agregar</b>.'] : ['Abrí el menú del navegador: los tres puntitos.', 'Tocá <b>Agregar a la pantalla principal</b> o <b>Instalar app</b>.', 'Confirmá con <b>Instalar</b>.'];
+    panel('INSTALAR EL CAZADOR', `<p style="text-align:center"><img src="/cazar-192.png" alt="" width="96" height="96" style="border-radius:22px"></p><ol class="pasos">${pasos.map((x) => `<li><span>${x}</span></li>`).join('')}</ol>${IOS && !DENTRO ? '<p class="mut">La primera vez que la abras, entrá con tu celular y tu PIN. Tu mochila está guardada en tu cuenta.</p>' : ''}<button type="button" class="btn">Listo</button>`); $('#panel .btn').onclick = cerrarPanel;
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('#b-ins, [data-ins]')) instalar(); }); verIns();
 
   // ---------- Mapa ----------
   const mapa = L.map('mapa', { zoomControl: false }).setView([centro.lat, centro.lng], 15);
@@ -178,13 +199,14 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   }
 
   // ---------- Mochila y cuenta (la misma de VINILOS) ----------
+  window.addEventListener('hashchange', () => { if (location.hash === '#mochila') mochila(); });
   const cerrarPanel = () => { $('#panel').innerHTML = ''; };
   const panel = (t, h) => { $('#panel').innerHTML = `<section class="panel" role="dialog" aria-modal="true" aria-label="${esc(t)}"><div class="in"><button type="button" class="x" aria-label="Cerrar">✕</button><h1>${esc(t)}</h1>${h}</div></section>`; $('#panel .x').onclick = cerrarPanel; $('#panel .x').focus(); };
-  function pintarYo() { $('#b-yo').hidden = !cliente; if (cliente) $('#b-yo').textContent = String(cliente.nombre).split(' ')[0]; }
+  function pintarYo() { $('#b-yo').hidden = !cliente || !$('#b-ins').hidden; if (cliente) $('#b-yo').textContent = String(cliente.nombre).split(' ')[0]; }
   async function mochilaN() { if (!token) { $('#n-mo').hidden = true; return []; } try { const l = await api('/api/caza/publico/mochila'), n = l.filter((x) => x.estado === 'VIGENTE').length; $('#n-mo').hidden = !n; $('#n-mo').textContent = n; return l; } catch (_) { return []; } }
   async function mochila() {
     if (!token) return cuenta(mochila); const l = await mochilaN(); if (!token) return cuenta(mochila);
-    panel('MI MOCHILA', (l.map((x) => `<div class="ti ${x.estado === 'VIGENTE' ? '' : 'no'}"><h2>${esc([x.descuento, x.titulo].filter(Boolean).join(' · '))}</h2>${x.descripcion && x.estado === 'VIGENTE' ? `<p>${esc(x.descripcion)}</p>` : ''}<div class="co">${esc(x.codigo)}</div><p class="mut">${x.estado === 'USADA' ? `La usaste el ${fecha(x.usado_en)}` : x.estado === 'VENCIDA' ? 'Venció' : `Mostralo en ${esc(x.local)}. Vale hasta el ${fecha(x.vence)}.`}</p></div>`).join('') || '<p>Todavía no cazaste nada. ¡Salí a caminar!</p>') + '<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" href="/vinilos">Ver mis vinilos y premios</a>');
+    panel('MI MOCHILA', (l.map((x) => `<div class="ti ${x.estado === 'VIGENTE' ? '' : 'no'}"><h2>${esc([x.descuento, x.titulo].filter(Boolean).join(' · '))}</h2>${x.descripcion && x.estado === 'VIGENTE' ? `<p>${esc(x.descripcion)}</p>` : ''}<div class="co">${esc(x.codigo)}</div><p class="mut">${x.estado === 'USADA' ? `La usaste el ${fecha(x.usado_en)}` : x.estado === 'VENCIDA' ? 'Venció' : `Mostralo en ${esc(x.local)}. Vale hasta el ${fecha(x.vence)}.`}</p></div>`).join('') || '<p>Todavía no cazaste nada. ¡Salí a caminar!</p>') + '<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" href="/vinilos">Ver mis vinilos y premios</a>' + botonIns());
   }
   function cuenta(sigue, modo = 'registro', msg = '') {
     despues = sigue; const reg = modo === 'registro';
@@ -195,7 +217,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
       try { const r = await api(`/api/coins/publico/${reg ? 'registro' : 'ingresar'}`, { method: 'POST', body: { ...(reg ? { nombre: f.nombre.value } : {}), celular: f.celular.value, pin: f.pin.value } }); token = r.token; guardar('vc_token', token); cerrarPanel(); if (r.bienvenida) toast(`¡Bienvenido! Te regalamos ${r.bienvenida} vinilos.`); await cargar(); const s = despues; despues = null; if (s) s(); }
       catch (x) { $('.err', f).textContent = x.message; b.disabled = false; } };
   }
-  const ayuda = () => { panel('¿CÓMO SE JUEGA?', '<ol class="pasos"><li>Caminá por Junín mirando el mapa: cada círculo es una oferta. Algunas aparecen recién cuando te acercás.</li><li>Cuando estés cerca, el círculo salta. Abrí la cámara y girá hasta ver el logo flotando.</li><li>Tocá el logo para cazar la oferta.</li><li>Te queda un código en la mochila. Mostralo en el local antes de que venza.</li><li>Cada oferta se caza una sola vez. Para cazar otra tenés que esperar 2 horas.</li></ol><p class="mut">Usamos tu ubicación y la cámara solo para jugar: no guardamos dónde estás ni sacamos fotos. Mirá por dónde caminás.</p><button type="button" class="btn">Empezar a cazar</button>'); $('#panel .btn').onclick = () => { cerrarPanel(); guardar('caza_vista', '1'); if (!prueba) gps(); }; $('#panel .x').onclick = $('#panel .btn').onclick; };
+  const ayuda = () => { panel('¿CÓMO SE JUEGA?', '<ol class="pasos"><li>Caminá por Junín mirando el mapa: cada círculo es una oferta. Algunas aparecen recién cuando te acercás.</li><li>Cuando estés cerca, el círculo salta. Abrí la cámara y girá hasta ver el logo flotando.</li><li>Tocá el logo para cazar la oferta.</li><li>Te queda un código en la mochila. Mostralo en el local antes de que venza.</li><li>Cada oferta se caza una sola vez. Para cazar otra tenés que esperar 2 horas.</li></ol><p class="mut">Usamos tu ubicación y la cámara solo para jugar: no guardamos dónde estás ni sacamos fotos. Mirá por dónde caminás.</p><button type="button" class="btn">Empezar a cazar</button>' + botonIns()); $('#panel .btn').onclick = () => { cerrarPanel(); guardar('caza_vista', '1'); if (!prueba) gps(); }; $('#panel .x').onclick = $('#panel .btn').onclick; };
 
   // ---------- Cámara (GPS + brújula) ----------
   const HF = 50, rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI, n180 = (a) => ((((a + 180) % 360) + 360) % 360) - 180, rango = (o) => Math.max(50, o.radio_m);
