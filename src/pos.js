@@ -504,7 +504,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     if (carta) {
       const { rows: cc } = await query('SELECT secciones FROM pos_cartas WHERE id = $1', [carta.id]);
       let orden = []; try { orden = JSON.parse(cc[0].secciones) || []; } catch (_) { /* sin orden */ }
-      const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, p.variante_grupo, p.variante, ${IVA_SQL} AS iva, COALESCE(ci.precio, pp.precio) AS precio, ${EST_SQL} AS estacion,
+      const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, ci.nombre AS cnombre, ci.descripcion AS cdesc, p.codigo_barras, p.variante_grupo, p.variante, ${IVA_SQL} AS iva, COALESCE(ci.precio, pp.precio) AS precio, ${EST_SQL} AS estacion,
           ci.seccion, ci.orden AS iorden, pcs.orden AS corden, pcs.color
         FROM pos_carta_items ci JOIN productos p ON p.id = ci.producto_id LEFT JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1 ${JOIN_SUC(1)}
         WHERE ci.carta_id = $2 AND p.activo AND COALESCE(ci.precio, pp.precio) IS NOT NULL`, [suc, carta.id]);
@@ -513,7 +513,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
       rows.sort((a, b) => pos(a) - pos(b) || sec(a).localeCompare(sec(b), 'es') || Number(a.iorden) - Number(b.iorden) || a.nombre.localeCompare(b.nombre, 'es'));
       const cats = []; const vistos = new Set();
       for (const r of rows) { const c = sec(r); if (!vistos.has(c)) { vistos.add(c); cats.push({ nombre: c, color: r.seccion ? null : r.color || null }); } }
-      return { carta, cartas, categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, categoria: sec(r), descripcion: r.descripcion, codigo_barras: r.codigo_barras, grupo: r.variante_grupo || null, variante: r.variante || null, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
+      return { carta, cartas, categorias: cats, productos: rows.map((r) => ({ id: Number(r.id), nombre: r.nombre, titulo: r.cnombre && !/\n/.test(r.cnombre) ? r.cnombre : null, categoria: sec(r), categoria_real: r.categoria, descripcion: r.cdesc == null ? r.descripcion : r.cdesc, codigo_barras: r.codigo_barras, grupo: r.variante_grupo || null, variante: r.variante || null, precio: n(r.precio), iva: n(r.iva), estacion: r.estacion })) };
     }
     const { rows } = await query(`SELECT p.id, p.nombre, p.categoria, p.descripcion, p.codigo_barras, p.variante_grupo, p.variante, ${IVA_SQL} AS iva, pp.precio, ${EST_SQL} AS estacion, pcs.orden, pcs.color
       FROM productos p JOIN producto_precios pp ON pp.producto_id = p.id AND pp.sucursal_id = $1 ${JOIN_SUC(1)}
@@ -1298,8 +1298,12 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   // PEDIDO ONLINE DE CLIENTES (página pública /pedir)
   // =====================================================================
   const push = require('./push');
+  const HOR = require('./carta_online');
   const onlineCfg = (c) => ({ activo: si(c.online_activo), abierto: si(c.online_abierto), delivery: si(c.online_delivery), retiro: si(c.online_retiro), mesa: si(c.online_mesa),
-    envio: n(c.online_envio), minimo: n(c.online_minimo), demora: Number(c.online_demora) || 40, alias: c.online_alias || null, mensaje: c.online_mensaje || null, auto: si(c.online_auto) });
+    envio: n(c.online_envio), minimo: n(c.online_minimo), demora: Number(c.online_demora) || 40, alias: c.online_alias || null, mensaje: c.online_mensaje || null, auto: si(c.online_auto),
+    desde: c.online_desde ? String(c.online_desde).slice(0, 5) : null, hasta: c.online_hasta ? String(c.online_hasta).slice(0, 5) : null });
+  // Toma pedidos ahora: la llave prendida y dentro del horario cargado
+  const tomando = (o) => o.abierto && HOR.enFranja(HOR.ahora().min, o.desde, o.hasta);
   const PAGOS = { EFECTIVO: 'Efectivo', TARJETA: 'Tarjeta (débito o crédito)', TRANSFERENCIA: 'Transferencia', QR: 'QR / Mercado Pago' };
   const intentosIp = new Map();
   const ipDe = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 60);
@@ -1327,10 +1331,22 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const { suc, local, cfg } = await localPublico(url.searchParams.get('l'));
     let mesa = null;
     if (url.searchParams.get('m')) { const { rows } = await query('SELECT id, nombre, sector, forma FROM pos_mesas WHERE id = $1 AND sucursal_id = $2 AND activa', [toInt(url.searchParams.get('m')), suc]); if (rows[0]) mesa = { id: Number(rows[0].id), nombre: rows[0].nombre, sector: rows[0].sector, banqueta: rows[0].forma === 'BANQ' }; }
-    const o = onlineCfg(cfg); delete o.auto;
-    const cat = await leerCatalogo(suc, { canal: 'ONLINE' });
-    return { local, opciones: o, pagos: PAGOS, mesa, categorias: cat.categorias.map((c) => ({ ...c, nombre: hojaCat(c.nombre) })).filter((c, i, l) => l.findIndex((x) => x.nombre === c.nombre) === i), productos: cat.productos.map(({ codigo_barras, iva, estacion, ...p }) => ({ ...p, categoria: hojaCat(p.categoria) })) };
+    const o = onlineCfg(cfg); delete o.auto; o.abierto = tomando(o);
+    const cat = await leerCatalogo(suc, { canal: mesa ? 'SALON' : 'ONLINE' }), a = HOR.ahora(); // en la mesa va la carta completa del salón
+    o.turnos = mesa || !o.abierto ? [] : HOR.turnos(o, a);
+    o.alcohol = { hasta: HOR.hhmm(HOR.alcoholHasta(a.mes)), ahora: !!mesa || HOR.alcoholOk((a.min + o.demora) % 1440, a.mes) };
+    const destacados = mesa ? [] : await destacadosDe(suc, new Set(cat.productos.map((p) => p.id)));
+    return { local, opciones: o, pagos: PAGOS, mesa, destacados, categorias: cat.categorias.map((c) => ({ ...c, nombre: hojaCat(c.nombre) })).filter((c, i, l) => l.findIndex((x) => x.nombre === c.nombre) === i), productos: cat.productos.map(({ codigo_barras, iva, estacion, categoria_real, ...p }) => ({ ...p, categoria: hojaCat(p.categoria), ...(!mesa && HOR.esAlcohol({ ...p, categoria_real }) ? { alcohol: true } : {}) })) };
   }, { auth: false });
+  // Lo que más se vendió en los últimos 60 días (si todavía hay pocas ventas, lo elegido al armar la carta)
+  async function destacadosDe(suc, enCarta) {
+    const { rows } = await query(`SELECT i.producto_id AS id, SUM(i.cantidad) AS c FROM pos_venta_items i JOIN pos_ventas v ON v.id = i.venta_id
+      WHERE v.sucursal_id = $1 AND v.estado = 'CERRADA' AND i.estado <> 'ANULADO' AND i.creado_en > now() - interval '60 days' AND i.estacion = 'COCINA' GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, [suc]);
+    const l = rows.filter((r) => enCarta.has(Number(r.id)));
+    if (l.reduce((a, r) => a + n(r.c), 0) >= 50) return l.slice(0, 2).map((r) => Number(r.id));
+    const { rows: g } = await query("SELECT valor FROM app_config WHERE clave = 'online_destacados'");
+    try { return ((JSON.parse(g[0].valor) || {})[suc] || []).filter((x) => enCarta.has(x)); } catch (_) { return []; }
+  }
 
   async function avisarPersonal(suc, titulo, cuerpo, tag) {
     try {
@@ -1346,7 +1362,9 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     const o = onlineCfg(cfg);
     const tipo = ['DELIVERY', 'RETIRO', 'MESA'].includes(body.tipo) ? body.tipo : fail(400, 'Elegí cómo querés tu pedido');
     if (tipo === 'MESA' ? !o.mesa : (!o[tipo === 'DELIVERY' ? 'delivery' : 'retiro'])) fail(400, `${local.nombre} no ofrece ${tipo === 'DELIVERY' ? 'delivery' : tipo === 'RETIRO' ? 'retiro en el local' : 'pedidos desde la mesa'}`);
-    if (tipo !== 'MESA' && !o.abierto) fail(409, `${local.nombre} no está tomando pedidos en este momento`);
+    if (tipo !== 'MESA' && !tomando(o)) fail(409, `${local.nombre} no está tomando pedidos en este momento${o.desde && o.hasta ? ` (de ${o.desde} a ${o.hasta})` : ''}`);
+    const para = tipo !== 'MESA' && body.para ? String(body.para).slice(0, 5) : null;
+    if (para && !HOR.turnos(o).includes(para)) fail(409, 'Ese horario ya no está disponible: elegí otro');
     let mesa = null;
     if (tipo === 'MESA') { const { rows } = await query('SELECT id, nombre FROM pos_mesas WHERE id = $1 AND sucursal_id = $2 AND activa', [toInt(body.mesa_id), suc]); if (!rows[0]) fail(400, 'No encontramos tu mesa: escaneá de nuevo el QR'); mesa = rows[0]; }
     const nombre = str(body.nombre, 80); if (!nombre || nombre.length < 2) fail(400, 'Poné tu nombre');
@@ -1354,26 +1372,27 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     if (tipo !== 'MESA' && tel.replace(/\D/g, '').length < 8) fail(400, 'Poné un teléfono de contacto');
     const direccion = str(body.direccion, 200); if (tipo === 'DELIVERY' && (!direccion || direccion.length < 5)) fail(400, 'Poné la dirección de entrega');
     const pago = tipo === 'MESA' ? 'EFECTIVO' : (PAGOS[body.pago] ? body.pago : 'EFECTIVO');
-    const cat = await leerCatalogo(suc, { canal: 'ONLINE' }), porId = new Map(cat.productos.map((p) => [p.id, p]));
+    const cat = await leerCatalogo(suc, { canal: tipo === 'MESA' ? 'SALON' : 'ONLINE' }), porId = new Map(cat.productos.map((p) => [p.id, p]));
     const lineas = (Array.isArray(items0) ? items0 : []).slice(0, 40);
     if (!lineas.length) fail(400, `Tu pedido a ${local.nombre} está vacío`);
-    const items = [];
+    const items = [], a = HOR.ahora(), entrega = para ? HOR.min(para) : (a.min + o.demora) % 1440;
     for (const it of lineas) {
       const p = porId.get(toInt(it.id)); if (!p) fail(409, `Un producto de ${local.nombre} ya no está disponible: actualizá la carta`);
+      if (tipo !== 'MESA' && HOR.esAlcohol(p) && !HOR.alcoholOk(entrega, a.mes)) fail(409, `Las bebidas con alcohol se entregan hasta las ${HOR.hhmm(HOR.alcoholHasta(a.mes))}: sacá ${p.nombre} para seguir`);
       const c = toInt(it.cantidad); if (!(c >= 1 && c <= 30)) fail(400, 'Cantidad inválida');
-      items.push({ producto_id: p.id, nombre: p.nombre, cantidad: c, precio: p.precio, nota: str(it.nota, 120) });
+      items.push({ producto_id: p.id, nombre: p.nombre, cantidad: c, precio: p.precio, nota: str(it.nota, 180) });
     }
     const subtotal = r2(items.reduce((a, x) => a + x.cantidad * x.precio, 0));
     if (tipo !== 'MESA' && o.minimo && subtotal < o.minimo) fail(400, `El pedido mínimo en ${local.nombre} es ${pesos(o.minimo)}`);
     const envio = tipo === 'DELIVERY' ? o.envio : 0;
     const pagaCon = pago === 'EFECTIVO' && n(pagaCon0) > 0 ? r2(n(pagaCon0)) : null;
-    return { suc, local, o, tipo, mesa, nombre, tel, direccion: tipo === 'DELIVERY' ? direccion : null, nota: str(body.nota, 300), pago, pagaCon, items, subtotal, envio, total: r2(subtotal + envio) };
+    return { suc, local, o, tipo, mesa, nombre, tel, direccion: tipo === 'DELIVERY' ? direccion : null, nota: str(body.nota, 300), para, pago, pagaCon, items, subtotal, envio, total: r2(subtotal + envio) };
   }
   async function guardarPedido(db, x, ip, grupo = null) {
     const token = crypto.randomBytes(16).toString('hex');
-    const { rows } = await db.query(`INSERT INTO pos_pedidos_online (sucursal_id, token, tipo, mesa_id, nombre, telefono, direccion, nota, pago, paga_con, items, subtotal, envio, total, ip, grupo)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
-    [x.suc, token, x.tipo, x.mesa && x.mesa.id, x.nombre, x.tel || null, x.direccion, x.nota, x.pago, x.pagaCon, JSON.stringify(x.items), x.subtotal, x.envio, x.total, ip, grupo]);
+    const { rows } = await db.query(`INSERT INTO pos_pedidos_online (sucursal_id, token, tipo, mesa_id, nombre, telefono, direccion, nota, pago, paga_con, items, subtotal, envio, total, ip, grupo, para)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+    [x.suc, token, x.tipo, x.mesa && x.mesa.id, x.nombre, x.tel || null, x.direccion, x.nota, x.pago, x.pagaCon, JSON.stringify(x.items), x.subtotal, x.envio, x.total, ip, grupo, x.para || null]);
     return { id: Number(rows[0].id), token };
   }
   function limiteIp(req) {
@@ -1385,7 +1404,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   async function despuesDeGuardar(x, id, extra = '') {
     bump(x.suc);
     if (x.tipo === 'MESA' && x.o.auto) { try { await aceptarPedido(id, null, { enviar: true }); } catch (e) { console.error('Auto-aceptar pedido de mesa:', e.message); } }
-    avisarPersonal(x.suc, x.tipo === 'MESA' ? `🛎️ Pedido desde la mesa ${x.mesa.nombre}` : `🛎️ Pedido online · ${x.tipo === 'DELIVERY' ? 'delivery' : 'para retirar'}${extra}`, `${x.nombre} · ${x.items.reduce((a, i) => a + i.cantidad, 0)} productos · ${pesos(x.total)}`, `pos-online-${id}`);
+    avisarPersonal(x.suc, x.tipo === 'MESA' ? `🛎️ Pedido desde la mesa ${x.mesa.nombre}` : `🛎️ Pedido online · ${x.tipo === 'DELIVERY' ? 'delivery' : 'para retirar'}${extra}`, `${x.para ? `Para las ${x.para} · ` : ''}${x.nombre} · ${x.items.reduce((a, i) => a + i.cantidad, 0)} productos · ${pesos(x.total)}`, `pos-online-${id}`);
   }
   // Pedido a un local (también el de la mesa)
   route('POST', '/api/online/pedido', async ({ req, body }) => {
@@ -1428,7 +1447,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   }
   const pedidoOut = (p) => ({ id: Number(p.id), tipo: p.tipo, mesa: p.mesa || null, nombre: p.nombre, telefono: p.telefono, direccion: p.direccion, nota: p.nota, pago: p.pago, pago_txt: PAGOS[p.pago] || p.pago,
     paga_con: p.paga_con == null ? null : n(p.paga_con), items: typeof p.items === 'string' ? JSON.parse(p.items) : p.items, subtotal: n(p.subtotal), envio: n(p.envio), total: n(p.total),
-    estado: p.estado, motivo: p.motivo, demora: p.demora == null ? null : Number(p.demora), venta_id: p.venta_id && Number(p.venta_id), creado_en: p.creado_en, atendido_en: p.atendido_en });
+    para: p.para || null, estado: p.estado, motivo: p.motivo, demora: p.demora == null ? null : Number(p.demora), venta_id: p.venta_id && Number(p.venta_id), creado_en: p.creado_en, atendido_en: p.atendido_en });
   route('GET', '/api/online/pedido/:token', async ({ params }) => {
     const { rows } = await query('SELECT o.*, m.nombre AS mesa, s.nombre AS local, c.online_alias FROM pos_pedidos_online o JOIN sucursales s ON s.id = o.sucursal_id LEFT JOIN pos_mesas m ON m.id = o.mesa_id LEFT JOIN pos_config c ON c.sucursal_id = o.sucursal_id WHERE o.token = $1', [String(params.token).slice(0, 40)]);
     if (!rows[0]) fail(404, 'Pedido inexistente');
@@ -1452,7 +1471,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
   // ---- Para el agente de WhatsApp: carta, opciones y pedido con las mismas reglas que la web ----
   module.exports.agente = {
     async carta(suc) { const cat = await leerCatalogo(suc, { canal: 'ONLINE' }); return cat.productos.map((p) => ({ id: p.id, nombre: p.nombre, categoria: p.categoria, descripcion: p.descripcion, precio: p.precio })); },
-    async opciones(suc) { const c = await config({ query }, suc); const o = onlineCfg(c); return { activo: si(c.online_activo), ...o, pagos: PAGOS }; },
+    async opciones(suc) { const c = await config({ query }, suc); const o = onlineCfg(c); return { activo: si(c.online_activo), ...o, abierto: tomando(o), pagos: PAGOS }; },
     async pedir(body) {
       const x = await prepararPedido(body.l, body, body.items, { pagaCon0: body.paga_con });
       const r = await guardarPedido({ query }, x, 'WHATSAPP');
@@ -1485,7 +1504,7 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
         const { rows: nv } = await db.query(`INSERT INTO pos_ventas (sucursal_id, numero, tipo, mesa_id, mozo_id, comensales, cliente_nombre, telefono, direccion, delivery_estado, envio, nota, abierta_por)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
         [suc, Number(nx[0].n), tipoV, p.tipo === 'MESA' ? p.mesa_id : null, uid, p.tipo === 'MESA' ? 1 : null, p.nombre, p.telefono, p.direccion, tipoV === 'DELIVERY' ? 'PENDIENTE' : null, n(p.envio),
-          [p.tipo === 'MESA' ? null : pagoTxt, p.nota].filter(Boolean).join(' · ') || null, uid]);
+          [p.para ? `PARA LAS ${p.para}` : null, p.tipo === 'MESA' ? null : pagoTxt, p.nota].filter(Boolean).join(' · ') || null, uid]);
         ventaId = Number(nv[0].id);
       } else if (p.nota) await db.query("UPDATE pos_ventas SET nota = CONCAT_WS(' · ', NULLIF(nota, ''), $2::text) WHERE id = $1", [ventaId, `Online: ${p.nota}`]);
       for (const it of items) {
@@ -1535,9 +1554,10 @@ module.exports = function registrarPos({ route, query, tx, fail, permitir, permi
     // Abrir / cerrar la toma de pedidos lo puede hacer cualquiera que venda; el resto, configuración
     if (Object.keys(body).every((k) => k === 'abierto')) { permitir(user, 'posVender'); await query('UPDATE pos_config SET online_abierto = $2 WHERE sucursal_id = $1', [suc, isTrue(body.abierto)]); bump(suc); return { ok: true }; }
     permitir(user, 'posConfig');
-    const c = { ...onlineCfg(await config({ query }, suc)), ...body };
-    await query(`UPDATE pos_config SET online_activo=$2, online_abierto=$3, online_delivery=$4, online_retiro=$5, online_mesa=$6, online_envio=$7, online_minimo=$8, online_demora=$9, online_alias=$10, online_mensaje=$11, online_auto=$12 WHERE sucursal_id=$1`,
-      [suc, isTrue(c.activo), isTrue(c.abierto), isTrue(c.delivery), isTrue(c.retiro), isTrue(c.mesa), Math.max(0, r2(n(c.envio))), Math.max(0, r2(n(c.minimo))), Math.max(5, Math.min(240, toInt(c.demora) || 40)), str(c.alias, 80), str(c.mensaje, 300), isTrue(c.auto)]);
+    const c = { ...onlineCfg(await config({ query }, suc)), ...body }, hor = (v) => (HOR.min(v) == null ? null : HOR.hhmm(HOR.min(v)));
+    if (!hor(c.desde) !== !hor(c.hasta)) fail(400, 'Poné el horario completo (desde y hasta) o dejalo vacío');
+    await query(`UPDATE pos_config SET online_activo=$2, online_abierto=$3, online_delivery=$4, online_retiro=$5, online_mesa=$6, online_envio=$7, online_minimo=$8, online_demora=$9, online_alias=$10, online_mensaje=$11, online_auto=$12, online_desde=$13, online_hasta=$14 WHERE sucursal_id=$1`,
+      [suc, isTrue(c.activo), isTrue(c.abierto), isTrue(c.delivery), isTrue(c.retiro), isTrue(c.mesa), Math.max(0, r2(n(c.envio))), Math.max(0, r2(n(c.minimo))), Math.max(5, Math.min(240, toInt(c.demora) || 40)), str(c.alias, 80), str(c.mensaje, 300), isTrue(c.auto), hor(c.desde), hor(c.hasta)]);
     bump(suc); return { ok: true };
   });
 };

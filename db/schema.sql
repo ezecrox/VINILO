@@ -1147,6 +1147,8 @@ ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_demora INT NOT NULL DEFAU
 ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_alias VARCHAR(80);
 ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_mensaje VARCHAR(300);
 ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_auto BOOLEAN NOT NULL DEFAULT FALSE;   -- aceptar solo los pedidos desde la mesa
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_desde TIME;   -- horario en que se toman pedidos online (vacío = sin horario)
+ALTER TABLE pos_config ADD COLUMN IF NOT EXISTS online_hasta TIME;
 CREATE TABLE IF NOT EXISTS pos_pedidos_online (
   id           SERIAL PRIMARY KEY,
   sucursal_id  INT NOT NULL REFERENCES sucursales(id),
@@ -1175,6 +1177,7 @@ CREATE TABLE IF NOT EXISTS pos_pedidos_online (
 CREATE INDEX IF NOT EXISTS idx_pos_online_suc ON pos_pedidos_online (sucursal_id, estado, creado_en);
 -- Pedido online combinado (el cliente le pide a los dos locales a la vez: un pedido por local, unidos por "grupo")
 ALTER TABLE pos_pedidos_online ADD COLUMN IF NOT EXISTS grupo VARCHAR(40);
+ALTER TABLE pos_pedidos_online ADD COLUMN IF NOT EXISTS para VARCHAR(5);   -- hora pedida por el cliente (vacío = lo antes posible)
 CREATE INDEX IF NOT EXISTS idx_pos_online_grupo ON pos_pedidos_online (grupo) WHERE grupo IS NOT NULL;
 
 -- ===== Configuración del POS por sucursal: categorías, ajustes de producto y medios de pago =====

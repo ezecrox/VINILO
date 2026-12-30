@@ -3,329 +3,359 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#c0221f">
+<meta name="theme-color" content="#fdf6ec">
 <title>Pedí online · Vinilo</title>
+<meta name="description" content="Pedí a Vinilo Bar y El Galpón: burgers, pizzas al horno, empanadas y más. Delivery o retiro.">
 <link rel="icon" href="/gato.png">
+<link rel="preload" href="/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root { --rojo: #c0221f; --azul: #165f96; --tinta: #1b1a18; --gris: #6d6a63; --linea: #e8e3da; --fondo: #f7f3ec; --ok: #2f7d4f; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+:root { --rojo: #c0221f; --azul: #0f3557; --tinta: #1d2430; --gris: #4b5563; --linea: #efe4d2; --fondo: #fdf6ec; --ok: #2f7d4f; --bc: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; font: 16px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--tinta); background: var(--fondo); padding-bottom: 96px; }
-button, input, select, textarea { font: inherit; }
-header { background: var(--tinta); color: #fff; padding: 16px 16px 14px; padding-top: calc(16px + env(safe-area-inset-top)); }
-header .top { display: flex; align-items: center; gap: 12px; max-width: 760px; margin: 0 auto; }
-header #h-logos { display: flex; gap: 6px; flex: none; }
-header img { height: 46px; width: 46px; border-radius: 12px; background: #fdf6ec; padding: 3px; object-fit: contain; }
-header h1 { margin: 0; font-size: 1.3rem; }
-header small { color: #cfc9bf; display: block; }
-.estado { display: inline-block; margin-top: 4px; font-size: .78rem; font-weight: 800; border-radius: 99px; padding: 2px 10px; }
-.estado.ab { background: #2f7d4f; } .estado.ce { background: #8a847a; }
-.aviso { max-width: 760px; margin: 12px auto 0; padding: 10px 14px; border-radius: 12px; background: #fff6e5; border: 1px solid #f3d9a4; font-size: .92rem; }
-.aviso.mesa { background: #e8f4ec; border-color: #b9dcc6; font-weight: 700; }
-.cats { position: sticky; top: 0; z-index: 5; background: var(--fondo); display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; max-width: 760px; margin: 0 auto; scrollbar-width: none; }
-.cats button { white-space: nowrap; border: 2px solid var(--tinta); background: #fff; border-radius: 99px; padding: 6px 14px; font-weight: 800; cursor: pointer; }
-.cats button.on { background: var(--tinta); color: #fff; }
-main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
-h2 { margin: 18px 0 8px; font-size: 1.15rem; }
-.prod { display: flex; gap: 12px; background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; border: 1px solid var(--linea); align-items: center; }
-.prod .txt { flex: 1; min-width: 0; }
-.prod b { display: block; }
-.prod p { margin: 3px 0 0; color: var(--gris); font-size: .86rem; }
-.prod .precio { font-weight: 800; color: var(--azul); margin-top: 4px; display: block; }
-.mas { flex: none; width: 42px; height: 42px; border-radius: 12px; border: 0; background: var(--rojo); color: #fff; font-size: 1.5rem; font-weight: 800; cursor: pointer; }
-.paso { display: flex; align-items: center; gap: 6px; flex: none; }
-.paso button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--linea); background: #fff; font-size: 1.2rem; font-weight: 800; cursor: pointer; }
-.paso span { min-width: 20px; text-align: center; font-weight: 800; }
-.barra { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fondo) 30%); z-index: 10; }
-.barra button { display: flex; width: 100%; max-width: 728px; margin: 0 auto; justify-content: space-between; align-items: center; border: 0; border-radius: 16px; padding: 16px 20px; background: var(--rojo); color: #fff; font-weight: 800; font-size: 1.05rem; box-shadow: 0 6px 20px rgba(192,34,31,.35); cursor: pointer; }
-.barra button:disabled { background: #a8a39a; box-shadow: none; }
-.hoja { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
-.hoja .in { background: var(--fondo); width: 100%; max-width: 760px; max-height: 92vh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 18px 16px 24px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
-.hoja h2 { margin-top: 0; display: flex; justify-content: space-between; align-items: center; }
-.cerrar { border: 0; background: #e8e3da; border-radius: 99px; width: 34px; height: 34px; font-size: 1.1rem; cursor: pointer; }
-.linea { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; border: 1px solid var(--linea); }
-.linea .f1 { display: flex; gap: 10px; align-items: center; }
-.linea .f1 b { flex: 1; }
-.linea input { margin-top: 6px; width: 100%; border: 1px dashed var(--linea); border-radius: 8px; padding: 6px 8px; font-size: .88rem; background: #fcfbf8; }
-.tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
-.tipos button { border: 2px solid var(--linea); background: #fff; border-radius: 14px; padding: 12px; font-weight: 800; cursor: pointer; }
-.tipos button.on { border-color: var(--rojo); color: var(--rojo); background: #fff3f2; }
-.tipos small { display: block; font-weight: 400; color: var(--gris); }
-label { display: block; font-size: .82rem; font-weight: 700; color: var(--gris); margin: 10px 0 4px; }
-.campo { width: 100%; border: 1px solid #d6d0c5; border-radius: 12px; padding: 12px; background: #fff; }
-.pagos { display: grid; gap: 6px; }
-.pagos label { margin: 0; display: flex; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 10px 12px; color: var(--tinta); font-size: .95rem; font-weight: 600; cursor: pointer; }
-.tot { margin: 14px 0; background: #fff; border-radius: 14px; padding: 12px 14px; border: 1px solid var(--linea); }
-.tot div { display: flex; justify-content: space-between; color: var(--gris); }
-.tot .t { color: var(--tinta); font-weight: 800; font-size: 1.25rem; margin-top: 4px; }
-.err { color: var(--rojo); font-weight: 700; margin: 8px 0; }
-.btn { display: block; width: 100%; border: 0; border-radius: 16px; padding: 16px; background: var(--rojo); color: #fff; font-weight: 800; font-size: 1.05rem; cursor: pointer; }
-.btn.sec { background: #fff; color: var(--tinta); border: 1px solid #d6d0c5; margin-top: 8px; }
-.btn:disabled { opacity: .6; }
-.seg { background: #fff; border-radius: 18px; padding: 20px 16px; margin-top: 16px; border: 1px solid var(--linea); text-align: center; }
-.seg .grande { font-size: 3rem; }
-.seg h2 { margin: 6px 0; }
-.pasos { display: flex; justify-content: space-between; margin: 18px 0 8px; position: relative; }
-.pasos::before { content: ''; position: absolute; left: 8%; right: 8%; top: 13px; height: 4px; background: var(--linea); }
-.pasos div { position: relative; flex: 1; font-size: .66rem; line-height: 1.15; color: var(--gris); padding: 0 2px; }
-.pasos i { display: block; width: 30px; height: 30px; margin: 0 auto 4px; border-radius: 50%; background: #e8e3da; font-style: normal; line-height: 30px; font-weight: 800; color: #fff; }
-.pasos .ok i { background: var(--ok); } .pasos .ac i { background: var(--rojo); animation: late 1s infinite alternate; } .pasos .ok, .pasos .ac { color: var(--tinta); font-weight: 700; }
-@keyframes late { to { transform: scale(1.15); } }
-.resumen { text-align: left; margin-top: 14px; font-size: .92rem; }
-.resumen div { display: flex; justify-content: space-between; padding: 3px 0; }
-.alias { background: #f5f9fd; border: 1px solid #d6e5f3; border-radius: 12px; padding: 10px; margin-top: 12px; }
-.locales a { display: block; background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 10px; text-decoration: none; color: inherit; border: 1px solid var(--linea); }
-.vacio { text-align: center; color: var(--gris); padding: 40px 0; }
-.toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--tinta); color: #fff; padding: 10px 16px; border-radius: 99px; font-size: .9rem; z-index: 30; opacity: 0; transition: opacity .2s; pointer-events: none; }
-.toast.on { opacity: 1; }
-.locs { display: flex; gap: 8px; max-width: 760px; margin: 12px auto 0; padding: 0 16px; }
-.locs button { position: relative; flex: 1; text-align: left; border: 2px solid var(--linea); background: #fff; border-radius: 14px; padding: 10px 12px; cursor: pointer; }
-.locs button.on { border-color: var(--rojo); background: #fff3f2; }
-.locs button { display: flex; align-items: center; gap: 10px; } .locs .lg { flex: none; width: 34px; height: 34px; border-radius: 9px; object-fit: contain; background: #fdf6ec; padding: 2px; } .locs .tx { min-width: 0; }
-.g-loc img, .seg-loc img { width: 22px; height: 22px; border-radius: 6px; object-fit: contain; vertical-align: -6px; margin-right: 6px; background: #fdf6ec; }
-.locs b { display: block; } .locs small { color: var(--gris); font-size: .78rem; }
-.locs i { position: absolute; top: -8px; right: -6px; background: var(--rojo); color: #fff; font-style: normal; font-weight: 800; font-size: .8rem; border-radius: 99px; padding: 1px 8px; }
-.g-loc { margin: 12px 0 6px; font-size: .95rem; } .g-loc .cerr { color: var(--rojo); font-size: .8rem; font-weight: 700; }
-.tipos button:disabled { opacity: .45; cursor: default; }
-.nota-multi { margin-top: 8px; font-size: .85rem; color: var(--azul) !important; }
-.seg-loc { font-weight: 800; color: var(--rojo); text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; }
-/* Capa calma: minimalista y tranquila, misma paleta */
-body { line-height: 1.55; -webkit-font-smoothing: antialiased; }
-h1, h2 { font-weight: 600; letter-spacing: -.01em; }
-.prod b, .linea .f1 b, .locs b { font-weight: 600; }
-.prod { border-color: #efe7da; box-shadow: 0 1px 2px rgba(27,26,24,.03); padding: 14px 16px; transition: box-shadow .2s; }
-.prod .precio { font-weight: 600; }
-.cats button { border-width: 1px; font-weight: 500; border-color: #d9d1c4; transition: background .2s, color .2s; }
-.cats button.on { border-color: var(--tinta); }
-.mas { border-radius: 50%; font-weight: 400; width: 40px; height: 40px; transition: transform .15s; }
-.mas:active { transform: scale(.94); }
-.paso button { font-weight: 400; border-color: #e6ddcf; border-radius: 50%; }
-.barra button { font-weight: 600; box-shadow: 0 8px 24px rgba(192,34,31,.22); border-radius: 18px; }
-.btn { font-weight: 600; border-radius: 16px; }
-.campo { border-color: #e2d9cb; transition: border-color .2s, box-shadow .2s; }
-.campo:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 4px rgba(22,95,150,.12); }
-.tipos button, .locs button { border-width: 1px; font-weight: 600; transition: border-color .2s, background .2s; }
-.tipos button.on, .locs button.on { box-shadow: inset 0 0 0 1px var(--rojo); }
-.aviso { border-color: #f1e3c4; border-radius: 14px; }
-.seg, .tot, .linea { border-color: #efe7da; box-shadow: 0 1px 2px rgba(27,26,24,.03); }
-.pasos .ac i { animation-duration: 2.4s; }
-@keyframes late { to { transform: scale(1.06); } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+html { scroll-behavior: smooth; }
+body { margin: 0; font: 16px/1.45 Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--tinta); background: var(--fondo); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--azul); text-decoration: none; }
+h1, h2, h3 { margin: 0; font-family: var(--bc); font-weight: 700; color: var(--azul); line-height: 1.05; }
+p { margin: 0; }
+:focus-visible { outline: 3px solid #4a90c4; outline-offset: 2px; }
+.ancho { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+.lk { min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 600; background: none; border: 0; padding: 0; color: var(--azul); }
+/* Inicio */
+.ini { padding-top: calc(24px + env(safe-area-inset-top)); padding-bottom: 120px; display: flex; flex-direction: column; gap: 28px; }
+.ini .lgs { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; } .ini .lgs img { height: 44px; width: 44px; object-fit: contain; }
+.ini h1 { font-size: 46px; line-height: 1; } .ini .sub { margin-top: 6px; color: var(--gris); }
+.locs { display: grid; gap: 12px; }
+.loc { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: var(--azul); color: #fff; } .loc.g { background: var(--rojo); }
+.loc img { width: 100%; height: 176px; object-fit: cover; object-position: 50% 62%; display: block; } .loc.g img { object-position: 50% 78%; }
+.loc .t { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 16px; }
+.loc b { display: block; font: 700 28px/1.05 var(--bc); } .loc small { display: block; font-size: 14px; line-height: 1.4; margin-top: 2px; }
+.loc .v { flex: none; background: #fff; color: var(--azul); border-radius: 99px; padding: 11px 16px; font-size: 15px; font-weight: 600; }
+.mas-sale h2 { font-size: 28px; margin-bottom: 12px; }
+.ms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ms a { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; border-radius: 20px; padding: 16px; color: var(--tinta); }
+.ms a:nth-child(4n+1) { background: #f8cfd6; } .ms a:nth-child(4n+2) { background: #c3e3cd; } .ms a:nth-child(4n+3) { background: #fbe0a0; } .ms a:nth-child(4n) { background: #bfdcee; }
+.ms b { display: block; font: 700 21px/1.08 var(--bc); color: var(--azul); } .ms small { display: block; font-size: 13px; margin-top: 4px; } .ms strong { font-size: 17px; }
+/* Carta */
+.cab { background: var(--azul); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 0 20px; } .cab.g { background: var(--rojo); }
+.cab .f { display: flex; justify-content: space-between; min-height: 44px; margin-bottom: 8px; } .cab .lk { color: #fff; }
+.cab .n { display: flex; align-items: center; gap: 14px; } .cab .n > span { flex: none; width: 64px; height: 64px; border-radius: 18px; background: #fff; display: grid; place-items: center; } .cab .n img { width: 52px; height: 52px; object-fit: contain; }
+.cab h1 { color: #fff; font-size: 40px; line-height: 1; } .cab p { font-size: 14px; margin-top: 3px; }
+.cats { position: sticky; top: 0; z-index: 5; background: var(--fondo); } .cats .r { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 12px 16px; max-width: 640px; margin: 0 auto; } .cats .r::-webkit-scrollbar { display: none; }
+.cats button { flex: none; min-height: 44px; border: 0; border-radius: 22px; padding: 0 16px; background: #fff; color: var(--azul); font-size: 15px; font-weight: 600; } .cats button.on { background: var(--azul); color: #fff; }
+.avisos { display: grid; gap: 8px; } .aviso { padding: 12px 16px; border-radius: 16px; background: #fbe0a0; font-size: 15px; } .aviso.mesa { background: #c3e3cd; font-weight: 600; } .aviso a { font-weight: 600; text-decoration: underline; }
+.secs { display: flex; flex-direction: column; gap: 32px; padding-top: 14px; padding-bottom: 130px; }
+.sec { scroll-margin-top: 76px; } .sec > img { width: 100%; height: 190px; object-fit: cover; border-radius: 20px; display: block; margin-bottom: 12px; }
+.sec h2 { font-size: 30px; } .sec > p { font-size: 14px; color: var(--gris); margin-top: 6px; }
+.lista { list-style: none; margin: 10px 0 0; padding: 2px 16px; background: #fff; border-radius: 20px; }
+.lista li { display: flex; align-items: center; gap: 14px; padding: 14px 0; } .lista li + li { border-top: 1px solid var(--linea); }
+.pr { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; display: block; }
+.pr b { display: block; font: 700 21px/1.1 var(--bc); color: var(--azul); } .pr span { display: block; font-size: 14px; line-height: 1.4; color: var(--gris); margin-top: 4px; } .pr strong { display: flex; flex-wrap: wrap; column-gap: 14px; margin-top: 4px; font-size: 16px; }
+.mas { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0; background: var(--rojo); display: grid; place-items: center; position: relative; } .mas svg { display: block; } .mas:disabled { background: #a59d90; cursor: default; }
+.mas i { position: absolute; top: -5px; right: -5px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 99px; background: var(--azul); color: #fff; font: 700 13px/22px Inter, sans-serif; text-align: center; }
+.paso { flex: none; display: flex; align-items: center; background: #f6ecdc; border-radius: 22px; } .paso button { width: 40px; height: 44px; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--azul); } .paso span { min-width: 20px; text-align: center; font-weight: 700; }
+.barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 10px 0 calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fondo) 34%); }
+.barra a, .btn { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 58px; border: 0; border-radius: 20px; padding: 0 20px; background: var(--rojo); color: #fff; font-size: 17px; font-weight: 600; }
+.btn { justify-content: center; } .btn.sec { background: #fff; color: var(--azul); } .btn:disabled { background: #a59d90; cursor: default; }
+/* Ficha del producto */
+.hoja { position: fixed; inset: 0; z-index: 20; background: rgba(15, 26, 40, .5); display: flex; align-items: flex-end; justify-content: center; }
+.hoja .in { background: var(--fondo); width: 100%; max-width: 640px; max-height: 94vh; max-height: 94dvh; overflow-y: auto; border-radius: 24px 24px 0 0; position: relative; }
+.hoja .foto { width: 100%; height: 230px; object-fit: cover; object-position: 50% 60%; display: block; }
+.hoja .cu { padding: 18px 16px 0; display: flex; flex-direction: column; gap: 24px; } .hoja h1 { font-size: 38px; line-height: 1; padding-right: 50px; } .hoja .de { color: var(--gris); margin-top: 6px; }
+.hoja h3 { font-size: 24px; margin-bottom: 10px; }
+.x { position: absolute; top: 12px; right: 12px; z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; color: var(--azul); font-size: 20px; line-height: 1; box-shadow: 0 2px 8px rgba(0,0,0,.14); }
+.op { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; background: #fff; border-radius: 16px; cursor: pointer; } .op + .op { margin-top: 10px; } .op > span { flex: 1; font-weight: 600; } .op small { display: block; font-size: 14px; font-weight: 400; color: var(--gris); } .op strong { font-weight: 700; }
+.ch { display: flex; align-items: center; gap: 12px; min-height: 46px; cursor: pointer; }
+input[type=radio], input[type=checkbox] { accent-color: var(--rojo); width: 22px; height: 22px; margin: 0; flex: none; }
+.cam { display: block; font-size: 15px; font-weight: 600; } .cam + .cam { margin-top: 14px; } .cam input, .cam select, .sel { display: block; width: 100%; min-height: 50px; margin-top: 8px; border: 1px solid #b9ab94; border-radius: 14px; padding: 0 14px; background: #fff; font-size: 16px; font-weight: 400; }
+.pie { position: sticky; bottom: 0; display: flex; gap: 12px; margin: 24px 0 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--fondo); } .pie .paso { background: #fff; border-radius: 20px; } .pie .paso button { width: 46px; height: 58px; } .pie .btn { justify-content: space-between; }
+/* Tu pedido */
+.ped { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 32px; display: flex; flex-direction: column; gap: 28px; } .ped h1 { font-size: 42px; line-height: 1; } .ped h2 { font-size: 26px; margin-bottom: 10px; }
+.gl { display: flex; align-items: center; gap: 8px; font: 700 22px/1 var(--bc); color: var(--azul); margin-bottom: 10px; } .gl img { width: 28px; height: 28px; object-fit: contain; } .gl em { font: 600 14px Inter, sans-serif; color: var(--rojo); } .gl:not(:first-child) { margin-top: 20px; }
+.li { background: #fff; border-radius: 20px; padding: 2px 16px; } .li > div { display: flex; align-items: center; gap: 12px; padding: 12px 0; } .li > div + div { border-top: 1px solid var(--linea); }
+.li .x1 { flex: 1; min-width: 0; } .li b { display: block; font: 700 20px/1.1 var(--bc); color: var(--azul); } .li small { display: block; font-size: 14px; color: var(--gris); margin-top: 3px; } .li strong { display: block; font-size: 15px; margin-top: 3px; } .li .paso { margin-left: auto; }
+.dulce { background: #f8cfd6; border-radius: 20px; padding: 16px; display: flex; align-items: center; gap: 12px; } .dulce h2 { margin: 0 0 4px; } .dulce > div { flex: 1; font-size: 15px; } .dulce button { flex: none; min-height: 44px; border: 0; border-radius: 22px; padding: 0 18px; background: var(--azul); color: #fff; font-size: 15px; font-weight: 600; }
+.tot div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; } .tot .t { border-top: 1px solid #d9cbb3; margin-top: 6px; padding-top: 10px; font-size: 22px; font-weight: 700; } .tot p { font-size: 14px; color: var(--gris); margin-top: 6px; }
+.err { color: var(--rojo); font-weight: 600; } .err:empty { display: none; }
+/* Seguimiento */
+.seg { background: #fff; border-radius: 22px; padding: 22px 16px; } .seg h2 { font-size: 30px; text-align: center; margin: 0; } .seg .c { text-align: center; color: var(--gris); margin-top: 6px; }
+.pasos { display: flex; margin: 20px 0 8px; position: relative; } .pasos::before { content: ''; position: absolute; left: 8%; right: 8%; top: 13px; height: 4px; background: var(--linea); }
+.pasos div { position: relative; flex: 1; font-size: 11.5px; line-height: 1.2; color: var(--gris); text-align: center; padding: 0 2px; } .pasos i { display: block; width: 30px; height: 30px; margin: 0 auto 5px; border-radius: 50%; background: #d9cbb3; color: var(--tinta); font: 700 14px/30px Inter, sans-serif; } .pasos .ok i { background: var(--ok); color: #fff; } .pasos .ac i { background: var(--rojo); color: #fff; } .pasos .ok, .pasos .ac { color: var(--tinta); font-weight: 600; }
+.res { margin-top: 16px; font-size: 15px; } .res div { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; } .res span:last-child { text-align: right; } .alias { background: #bfdcee; border-radius: 14px; padding: 12px; margin-top: 14px; font-size: 15px; }
+.seg .btn { margin-top: 14px; background: #f6ecdc; color: var(--azul); }
+.vacio { text-align: center; color: var(--gris); padding: 60px 0; }
+.toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--azul); color: #fff; padding: 11px 18px; border-radius: 99px; font-size: 15px; font-weight: 600; z-index: 30; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; } .toast.on { opacity: 1; }
+@media (min-width: 640px) { .hoja { align-items: center; } .hoja .in { border-radius: 24px; max-height: 90vh; } .locs { grid-template-columns: 1fr 1fr; } .loc .t { flex-direction: column; align-items: flex-start; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header><div class="top"><span id="h-logos"><img src="/gato.png" alt="Vinilo Bar"></span><div><h1 id="h-nom">Vinilo</h1><small id="h-sub">Pedí online</small><span id="h-est"></span></div></div></header>
-<nav class="locs" id="locs" hidden></nav>
-<div id="avisos"></div>
-<nav class="cats" id="cats"></nav>
-<main id="main"><p class="vacio">Cargando la carta…</p></main>
-<div class="barra" id="barra" hidden><button id="b-ver"><span id="b-n">Ver pedido</span><span id="b-t"></span></button></div>
-<div class="toast" id="toast"></div>
+<div id="app"><p class="vacio">Cargando la carta…</p></div>
+<div class="barra" id="barra" hidden><div class="ancho"><a href="#/pedido"><span id="b-n"></span><span id="b-t"></span></a></div></div>
+<div id="ficha"></div>
+<div class="toast" id="toast" role="status"></div>
 <script>
 (() => {
-  const $ = (q) => document.querySelector(q);
+  const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const pesos = (v) => '$ ' + Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  const pesos = (v) => '$\u00a0' + Number(v || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
   const qs = new URLSearchParams(location.search);
   const L = Number(qs.get('l')) || null, M = Number(qs.get('m')) || null, MESA = !!(L && M);
   const kc = MESA ? `pedir_carrito_${L}_m${M}` : 'pedir_carrito', kp = MESA ? `pedir_pedido_${L}_m${M}` : 'pedir_seg';
-  // El Galpón usa la G; Vinilo Bar, el gato
-  const logoDe = (nombre) => (/galp/i.test(String(nombre || '')) ? '/logo.png' : '/gato.png');
-  const altDe = (nombre) => (/galp/i.test(String(nombre || '')) ? 'El Galpón' : 'Vinilo Bar');
-  const imgLogo = (nombre, cls = '') => `<img${cls ? ` class="${cls}"` : ''} src="${logoDe(nombre)}" alt="${altDe(nombre)}">`;
-  const ponerLogos = (nombres) => { $('#h-logos').innerHTML = [...new Set(nombres.map(logoDe))].map((u) => `<img src="${u}" alt="${u === '/logo.png' ? 'El Galpón' : 'Vinilo Bar'}">`).join(''); };
-  let locales = [], cartas = new Map(), actual = null, carrito = [], tipo = MESA ? 'MESA' : null, pollT = null;
-  const guardado = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
+  const esGalpon = (nombre) => /galp/i.test(String(nombre || ''));
+  const NOM = (nombre) => (esGalpon(nombre) ? 'EL GALPÓN' : String(nombre || '').toUpperCase());
+  const logo = (nombre) => (esGalpon(nombre) ? '/logo.png' : '/gato.png');
+  const FOTO = [[/BURGER|HAMBURG/i, 'burger', '50% 62%'], [/^PIZZAS NAPOLITANAS$/i, 'pizzas', '50% 80%'], [/EN LATA/i, 'latas', '50% 40%']];
+  const foto = (sec) => FOTO.find((f) => f[0].test(sec));
+  const MAS = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>';
+  // Los textos cargados todos en mayúsculas se leen mejor como oración
+  const frase = (t) => { const s = String(t || '').trim(); return s && s === s.toUpperCase() ? s.toLowerCase().replace(/(^|\. )(\S)/g, (m, a, b) => a + b.toUpperCase()) : s; };
+  const hora = (h) => (h ? String(h).replace(/^0(\d)/, '$1').replace(/:00$/, '') : '');
+  const mins = (h) => { const [a, b] = String(h).split(':').map(Number); return a * 60 + (b || 0); };
+  let locales = [], cartas = new Map(), carrito = [], tipo = MESA ? 'MESA' : null, pollT = null, para = null, obs = null;
+  const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
   const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* nada */ } };
-  let tt; const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1500); };
+  const olvidar = (k) => { try { localStorage.removeItem(k); } catch (_) { /* nada */ } };
+  let tt; const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1600); };
   async function api(p, o = {}) {
     const r = await fetch(p, { method: o.method || 'GET', headers: { 'Content-Type': 'application/json' }, body: o.body ? JSON.stringify(o.body) : undefined });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || `Error ${r.status}`);
     return d;
   }
-  const C = () => cartas.get(actual);
   const abierto = (d) => d.opciones.abierto || MESA;
+  const franja = (d) => (d.opciones.desde && d.opciones.hasta ? `de ${hora(d.opciones.desde)} a ${hora(d.opciones.hasta)}` : '');
+  const linea = (d) => (!abierto(d) ? `Cerrado ahora${franja(d) ? `. Pedidos ${franja(d)}` : ''}` : franja(d) ? `Pedidos ${franja(d)}` : d.opciones.mensaje || 'Tomando pedidos');
+
+  // Productos con tamaños (simple / doble) van juntos en una sola fila
+  function agrupar(d) {
+    const g = new Map();
+    for (const p of d.productos) { const k = `${p.categoria}|${p.grupo ? 'g' + p.grupo : p.id}`; if (!g.has(k)) g.set(k, { id: p.id, cat: p.categoria, ops: [] }); g.get(k).ops.push(p); }
+    d.grupos = [...g.values()].map((x) => { x.ops.sort((a, b) => a.precio - b.precio); const p = x.ops[0], varios = x.ops.length > 1; const desc = frase((x.ops.find((o) => o.descripcion) || {}).descripcion);
+      return { ...x, varios, titulo: p.titulo || (varios ? p.grupo : p.nombre), desc: desc.toUpperCase() === String(p.titulo || p.nombre).toUpperCase() ? '' : desc, alcohol: !!p.alcohol }; });
+    d.porId = new Map(d.productos.map((p) => [p.id, p]));
+  }
+  const armable = (g) => g.varios || /BURGER|CRISPY|HAMBURG/i.test(g.cat);
+  const sacables = (g) => (/BURGER|CRISPY|HAMBURG/i.test(g.cat) ? g.desc.split(/,\s*|\s+y\s+/).map((x) => x.replace(/^dobles?\s+/i, '').replace(/\.$/, '').trim()).filter((x) => x && !/^(carne|pollo)/i.test(x)) : []);
 
   async function inicio() {
-    const prev = guardado(kp, null);
-    if (prev && Date.now() - prev.t < 12 * 3600e3 && !prev.oculto) return seguimiento(prev);
     try {
-      if (MESA) locales = [{ id: L }];
-      else { locales = await api('/api/online/locales'); if (L) locales.sort((a, b) => (b.id === L) - (a.id === L)); }
+      if (MESA) locales = [{ id: L }]; else locales = await api('/api/online/locales');
       if (!locales.length) throw new Error('Por ahora no hay locales tomando pedidos online.');
       const res = await Promise.allSettled(locales.map((l) => api(`/api/online/carta?l=${l.id}${MESA ? '&m=' + M : ''}`)));
-      res.forEach((r, i) => { if (r.status === 'fulfilled') cartas.set(locales[i].id, r.value); });
+      res.forEach((r, i) => { if (r.status === 'fulfilled') { agrupar(r.value); cartas.set(locales[i].id, r.value); } });
       if (!cartas.size) throw (res[0].reason || new Error('No se pudo cargar la carta'));
       locales = locales.filter((l) => cartas.has(l.id));
-    } catch (e) { $('#main').innerHTML = `<p class="vacio">${esc(e.message)}</p>`; $('#cats').hidden = true; return; }
-    actual = locales[0].id;
-    if (MESA && !C().mesa) tipo = null;
-    const validos = new Map(); for (const [l, d] of cartas) validos.set(l, new Set(d.productos.map((p) => p.id)));
-    carrito = guardado(kc, []).filter((i) => validos.has(i.l) && validos.get(i.l).has(i.id));
-    pintarTodo(prev);
+    } catch (e) { const p = leer(kp, null); if (!p) { $('#app').innerHTML = `<p class="vacio">${esc(e.message)}</p>`; return; } }
+    if (MESA && cartas.size && !cartas.get(L).mesa) tipo = null;
+    carrito = leer(kc, []).filter((i) => cartas.has(i.l) && cartas.get(i.l).porId.has(i.id)).map((i) => ({ ...i, precio: cartas.get(i.l).porId.get(i.id).precio }));
+    const prev = leer(kp, null);
+    if (prev && Date.now() - prev.t < 12 * 3600e3 && !prev.oculto) location.replace('#/estado');
+    else if (!location.hash || location.hash === '#/') location.replace(L && cartas.has(L) ? `#/l/${L}` : '#/');
+    window.addEventListener('hashchange', ruta); ruta();
   }
-  function pintarTodo(prev) {
-    const d = C(), varios = cartas.size > 1;
-    $('#h-nom').textContent = varios ? 'Vinilo · Pedí online' : d.local.nombre;
-    ponerLogos(varios ? locales.map((l) => cartas.get(l.id).local.nombre) : [d.local.nombre]);
-    $('#h-sub').textContent = varios ? 'Pedile a uno o a los dos locales en el mismo pedido' : (d.local.direccion || 'Pedí online');
-    document.title = `Pedí online · ${varios ? 'Vinilo' : d.local.nombre}`;
-    $('#h-est').innerHTML = varios ? '' : estadoTxt(d);
-    $('#locs').innerHTML = varios ? locales.map((l) => { const x = cartas.get(l.id), n = carrito.filter((i) => i.l === l.id).reduce((a, i) => a + i.cantidad, 0); return `<button data-l="${l.id}" class="${l.id === actual ? 'on' : ''}">${imgLogo(x.local.nombre, 'lg')}<span class="tx"><b>${esc(x.local.nombre)}</b><small>${abierto(x) ? `🟢 Abierto · ${x.opciones.demora} min` : '🔴 Cerrado'}</small></span>${n ? `<i>${n}</i>` : ''}</button>`; }).join('') : '';
-    $('#locs').hidden = !varios;
-    document.querySelectorAll('#locs [data-l]').forEach((b) => (b.onclick = () => { actual = Number(b.dataset.l); pintarTodo(guardado(kp, null)); window.scrollTo({ top: 0 }); }));
-    $('#avisos').innerHTML = (d.mesa ? `<div class="aviso mesa">📍 Estás en ${d.mesa.banqueta ? 'la banqueta' : 'la mesa'} ${esc(d.mesa.nombre)}${d.mesa.sector && d.mesa.sector !== 'Salón' ? ' · ' + esc(d.mesa.sector) : ''}: pedí y te lo llevamos.</div>` : '')
-      + (prev && prev.oculto && Date.now() - prev.t < 12 * 3600e3 ? '<div class="aviso"><a href="#" id="ver-pedido">📦 Ver el estado de mi pedido</a></div>' : '')
-      + (varios ? `<div class="aviso">Estás viendo la carta de <b>${esc(d.local.nombre)}</b>${d.local.direccion ? ` (${esc(d.local.direccion)})` : ''}. Podés sumar cosas de ${locales.filter((l) => l.id !== actual).map((l) => esc(cartas.get(l.id).local.nombre)).join(' y ')} en el mismo pedido: a cada local le llega su parte y cada uno te lo manda por separado.</div>` : '')
-      + (d.opciones.mensaje ? `<div class="aviso">${esc(d.opciones.mensaje)}</div>` : '')
-      + (!abierto(d) ? `<div class="aviso">${esc(d.local.nombre)} no está tomando pedidos en este momento. Podés mirar la carta igual.</div>` : '');
-    if ($('#ver-pedido')) $('#ver-pedido').onclick = (e) => { e.preventDefault(); const p = guardado(kp, null); guardar(kp, { ...p, oculto: false }); seguimiento(p); };
-    $('#cats').hidden = false;
-    pintarCarta(); pintarBarra();
+  let enCarta = null, cartaY = 0;
+  function ruta() {
+    const p = location.hash.replace(/^#\/?/, '').split('/'); clearTimeout(pollT); cerrarFicha(); if (/^(pedido|estado)/.test(p[0])) $('#toast').classList.remove('on');
+    if (p[0] === 'estado' && leer(kp, null)) { enCarta = null; return seguimiento(leer(kp, null)); }
+    if (!cartas.size) return;
+    if (p[0] === 'pedido') { cartaY = enCarta ? scrollY : 0; if (!carrito.length) return history.length > 1 ? history.back() : location.replace('#/'); enCarta = null; return vistaPedido(); }
+    if (p[0] === 'l' && cartas.has(Number(p[1]))) {
+      const l = Number(p[1]); if (enCarta !== l) vistaCarta(l);
+      if (p[2]) return abrirFicha(l, Number(p[2]));
+      return pintarBarra();
+    }
+    if (cartas.size === 1) return location.replace(`#/l/${locales[0].id}`);
+    enCarta = null; vistaInicio();
   }
-  const estadoTxt = (d) => `<span class="estado ${abierto(d) ? 'ab' : 'ce'}">${abierto(d) ? `Abierto · ${tipo === 'MESA' ? 'te lo traemos a la mesa' : `demora aprox. ${d.opciones.demora} min`}` : 'Cerrado por ahora'}</span>`;
-  function pintarCarta() {
-    const d = C(), cats = d.categorias.map((c) => c.nombre);
-    $('#cats').innerHTML = cats.map((c, i) => `<button data-c="${i}">${esc(c)}</button>`).join('');
-    $('#main').innerHTML = cats.map((c, i) => `<h2 id="cat-${i}">${esc(c)}</h2>${d.productos.filter((p) => p.categoria === c).map((p) => `<div class="prod" data-p="${p.id}"><div class="txt"><b>${esc(p.nombre)}</b>${p.descripcion ? `<p>${esc(p.descripcion)}</p>` : ''}<span class="precio">${pesos(p.precio)}</span></div><div class="ctl"></div></div>`).join('')}`).join('') || '<p class="vacio">La carta está vacía.</p>';
-    document.querySelectorAll('#cats button').forEach((b) => (b.onclick = () => { const h = document.getElementById('cat-' + b.dataset.c); window.scrollTo({ top: h.getBoundingClientRect().top + scrollY - 64, behavior: 'smooth' }); }));
-    const obs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) document.querySelectorAll('#cats button').forEach((b) => b.classList.toggle('on', 'cat-' + b.dataset.c === e.target.id)); }), { rootMargin: '-70px 0px -70% 0px' });
-    document.querySelectorAll('main h2').forEach((h) => obs.observe(h));
-    pintarControles();
+  const verPrevio = () => { const p = leer(kp, null); return p && Date.now() - p.t < 12 * 3600e3 ? '<div class="aviso"><a href="#/estado">Ver el estado de mi pedido</a></div>' : ''; };
+
+  function vistaInicio() {
+    const ds = locales.map((l) => cartas.get(l.id));
+    const rub = (d) => (esGalpon(d.local.nombre) ? 'Pizzas al horno y empanadas' : 'Burgers, crispys, papas y pizzas');
+    const top = []; for (const l of locales) for (const id of cartas.get(l.id).destacados || []) { const g = cartas.get(l.id).grupos.find((x) => x.ops.some((o) => o.id === id)); if (g) top.push({ l: l.id, g }); }
+    document.title = 'Pedí online · Vinilo';
+    $('#app').innerHTML = `<main class="ancho ini"><div><div class="lgs">${ds.map((d) => `<img src="${logo(d.local.nombre)}" alt="${esc(NOM(d.local.nombre))}">`).join('')}</div><h1>¿DE DÓNDE PEDÍS?</h1><p class="sub">Delivery o retiro. También podés sumar cosas de los dos locales.</p></div>
+      ${verPrevio()}
+      <nav class="locs" aria-label="Locales">${ds.map((d) => { const g = esGalpon(d.local.nombre); return `<a class="loc ${g ? 'g' : ''}" href="#/l/${d.local.id}"><img src="/fotos/${g ? 'pizzas' : 'burger'}-m.jpg" alt=""><span class="t"><span><b>${esc(NOM(d.local.nombre))}</b><small>${rub(d)}</small><small>${esc(linea(d))}</small></span><span class="v">Ver carta</span></span></a>`; }).join('')}</nav>
+      ${top.length ? `<section class="mas-sale"><h2>LO QUE MÁS SALE</h2><div class="ms">${top.map(({ l, g }) => `<a href="#/l/${l}/${g.id}"><span><b>${esc(g.varios ? g.ops[0].grupo : g.ops[0].nombre)}</b><small>${esc(esGalpon(cartas.get(l).local.nombre) ? 'El Galpón' : 'Vinilo Bar')}</small></span><strong>${pesos(g.ops[0].precio)}</strong></a>`).join('')}</div></section>` : ''}</main>`;
+    pintarBarra(); scrollTo({ top: 0, behavior: 'instant' });
   }
-  const enCarrito = (l, id) => carrito.filter((i) => i.l === l && i.id === id).reduce((a, i) => a + i.cantidad, 0);
+
+  const notaAlcohol = (d) => { if (MESA) return ''; const a = d.opciones.alcohol; return a.ahora || !abierto(d) ? `Se entrega hasta las ${hora(a.hasta)}, solo a mayores de 18 años. Mostrá el documento al recibir.` : `Las bebidas con alcohol se entregan de 10 a ${hora(a.hasta)}. Ahora no se pueden pedir.`; };
+  const bloqueado = (d, g) => !MESA && g.alcohol && abierto(d) && !d.opciones.alcohol.ahora;
+  function vistaCarta(l) {
+    enCarta = l; const d = cartas.get(l), g = esGalpon(d.local.nombre), otro = locales.find((x) => x.id !== l), secs = d.categorias.map((c) => c.nombre).filter((c) => d.grupos.some((x) => x.cat === c));
+    document.title = `Pedí online · ${NOM(d.local.nombre)}`;
+    const avisos = (d.mesa ? `<div class="aviso mesa">Estás en ${d.mesa.banqueta ? 'la banqueta' : 'la mesa'} ${esc(d.mesa.nombre)}${d.mesa.sector && d.mesa.sector !== 'Salón' ? ' · ' + esc(d.mesa.sector) : ''}: pedí y te lo llevamos.</div>` : '') + verPrevio()
+      + (d.opciones.mensaje && !franja(d) && abierto(d) ? '' : d.opciones.mensaje && !MESA && !/^delivery de/i.test(d.opciones.mensaje) ? `<div class="aviso">${esc(d.opciones.mensaje)}</div>` : '')
+      + (!abierto(d) ? '<div class="aviso">Ahora no estamos tomando pedidos. Podés mirar la carta igual.</div>' : '');
+    $('#app').innerHTML = `<header class="cab ${g ? 'g' : ''}"><div class="ancho">${MESA ? '' : `<nav class="f" aria-label="Locales">${cartas.size > 1 ? '<a class="lk" href="#/">Volver</a>' : '<span></span>'}${otro ? `<a class="lk" href="#/l/${otro.id}">Ver ${esGalpon(cartas.get(otro.id).local.nombre) ? 'El Galpón' : 'Vinilo Bar'}</a>` : ''}</nav>`}
+        <div class="n"><span><img src="${logo(d.local.nombre)}" alt=""></span><div><h1>${esc(NOM(d.local.nombre))}</h1><p>${MESA ? 'Te lo llevamos a la mesa' : esc(linea(d)) + (abierto(d) ? `. Demora unos ${d.opciones.demora} minutos.` : '')}</p></div></div></div></header>
+      <nav class="cats" aria-label="Secciones"><div class="r">${secs.map((s, i) => `<button type="button" data-c="${i}">${esc(frase(s))}</button>`).join('')}</div></nav>
+      <main class="ancho secs">${avisos ? `<div class="avisos">${avisos}</div>` : ''}${secs.map((s, i) => { const f = foto(s), gs = d.grupos.filter((x) => x.cat === s), alc = gs.some((x) => x.alcohol); return `<section class="sec" id="s-${i}">${f ? `<img src="/fotos/${f[1]}.jpg" alt="" loading="${i ? 'lazy' : 'eager'}" style="object-position:${f[2]}">` : ''}<h2>${esc(s)}</h2>${alc && !MESA ? `<p>${notaAlcohol(d)}</p>` : ''}
+        <ul class="lista">${gs.map((x) => `<li data-g="${x.id}"><button type="button" class="pr"><b>${esc(x.titulo)}</b>${x.desc ? `<span>${esc(x.desc)}</span>` : ''}<strong>${x.varios ? x.ops.map((o) => `<em style="font-style:normal">${esc(frase(o.variante || ''))} ${pesos(o.precio)}</em>`).join('') : pesos(x.ops[0].precio)}</strong></button><span class="ctl"></span></li>`).join('')}</ul></section>`; }).join('') || '<p class="vacio">La carta está vacía por ahora.</p>'}</main>`;
+    $$('.lista li').forEach((li) => { $('.pr', li).onclick = () => { location.hash = `#/l/${l}/${li.dataset.g}`; }; });
+    $$('.cats button').forEach((b) => (b.onclick = () => $(`#s-${b.dataset.c}`).scrollIntoView()));
+    if (obs) obs.disconnect();
+    obs = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; $$('.cats button').forEach((b) => { const on = 's-' + b.dataset.c === e.target.id; b.classList.toggle('on', on); if (on) b.parentNode.scrollTo({ left: b.offsetLeft - 60, behavior: 'smooth' }); }); }), { rootMargin: '-90px 0px -75% 0px' });
+    $$('.sec').forEach((s) => obs.observe(s)); const b0 = $('.cats button'); if (b0) b0.classList.add('on');
+    pintarControles(); pintarBarra(); scrollTo({ top: cartaY, behavior: 'instant' }); cartaY = 0;
+  }
+  const cantDe = (l, ids) => carrito.filter((i) => i.l === l && ids.includes(i.id)).reduce((a, i) => a + i.cantidad, 0);
   function pintarControles() {
-    document.querySelectorAll('.prod').forEach((el) => {
-      const id = Number(el.dataset.p), c = enCarrito(actual, id), ctl = el.querySelector('.ctl');
-      ctl.innerHTML = c ? `<div class="paso"><button data-a="-">−</button><span>${c}</span><button data-a="+">+</button></div>` : '<button class="mas" aria-label="Agregar">+</button>';
-      ctl.querySelectorAll('button').forEach((b) => (b.onclick = () => cambiar(id, b.dataset.a === '-' ? -1 : 1)));
+    if (!enCarta) return; const l = enCarta, d = cartas.get(l);
+    $$('.lista li').forEach((li) => {
+      const g = d.grupos.find((x) => x.id === Number(li.dataset.g)), c = cantDe(l, g.ops.map((o) => o.id)), ctl = $('.ctl', li);
+      if (c && !armable(g)) { ctl.innerHTML = `<span class="paso"><button type="button" aria-label="Quitar uno">−</button><span>${c}</span><button type="button" aria-label="Agregar otro">+</button></span>`; const [a, b] = $$('button', ctl); a.onclick = () => cambiar(l, g.id, -1); b.onclick = () => cambiar(l, g.id, 1); return; }
+      ctl.innerHTML = `<button type="button" class="mas" aria-label="Agregar ${esc(g.titulo)}" ${bloqueado(d, g) ? 'disabled' : ''}>${MAS}${c ? `<i>${c}</i>` : ''}</button>`;
+      $('button', ctl).onclick = () => (armable(g) ? (location.hash = `#/l/${l}/${g.id}`) : cambiar(l, g.id, 1));
     });
   }
-  function cambiar(id, dlt) {
-    const p = C().productos.find((x) => x.id === id);
-    let it = carrito.find((i) => i.l === actual && i.id === id && !i.nota) || (dlt < 0 ? carrito.filter((i) => i.l === actual && i.id === id).pop() : null);
-    if (!it && dlt > 0) { it = { l: actual, id, nombre: p.nombre, precio: p.precio, cantidad: 0, nota: '' }; carrito.push(it); }
-    if (!it) return;
-    it.cantidad += dlt; if (it.cantidad <= 0) carrito = carrito.filter((x) => x !== it);
-    if (dlt > 0) toast(`+ ${p.nombre}`);
-    guardar(kc, carrito); pintarControles(); pintarBarra(); refrescarTabs();
+  function sumar(l, p, cantidad, nota = '') {
+    const it = carrito.find((i) => i.l === l && i.id === p.id && (i.nota || '') === nota);
+    if (it) it.cantidad = Math.min(30, it.cantidad + cantidad); else carrito.push({ l, id: p.id, nombre: p.nombre, precio: p.precio, cantidad, nota });
+    guardar(kc, carrito);
   }
-  function refrescarTabs() { document.querySelectorAll('#locs [data-l]').forEach((b) => { const n = carrito.filter((i) => i.l === Number(b.dataset.l)).reduce((a, i) => a + i.cantidad, 0); let e = b.querySelector('i'); if (n) { if (!e) { e = document.createElement('i'); b.appendChild(e); } e.textContent = n; } else if (e) e.remove(); }); }
-  const subtotalDe = (l) => carrito.filter((i) => i.l === l).reduce((a, i) => a + i.cantidad * i.precio, 0);
-  const localesEnCarrito = () => locales.map((l) => l.id).filter((l) => carrito.some((i) => i.l === l));
+  function cambiar(l, id, dlt) {
+    const p = cartas.get(l).porId.get(id);
+    if (dlt > 0) { sumar(l, p, 1); toast(`Agregado: ${p.nombre}`); }
+    else { const it = carrito.find((i) => i.l === l && i.id === id && !i.nota) || carrito.filter((i) => i.l === l && i.id === id).pop(); if (it && --it.cantidad <= 0) carrito = carrito.filter((x) => x !== it); guardar(kc, carrito); }
+    pintarControles(); pintarBarra();
+  }
+  const total = () => carrito.reduce((a, i) => a + i.cantidad * i.precio, 0);
   function pintarBarra() {
-    const n = carrito.reduce((a, i) => a + i.cantidad, 0), ls = localesEnCarrito();
-    $('#barra').hidden = !n; $('#b-n').textContent = ls.length > 1 ? `Ver mi pedido (${n}) · ${ls.length} locales` : `Ver mi pedido (${n})`;
-    $('#b-t').textContent = pesos(carrito.reduce((a, i) => a + i.cantidad * i.precio, 0));
-    $('#b-ver').onclick = abrirCarrito;
+    const n = carrito.reduce((a, i) => a + i.cantidad, 0), fuera = /^#\/(pedido|estado)/.test(location.hash);
+    $('#barra').hidden = !n || fuera; $('#b-n').textContent = `Ver pedido (${n})`; $('#b-t').textContent = pesos(total());
   }
 
-  function abrirCarrito() {
-    const datos = guardado('pedir_datos', {}), ls = () => localesEnCarrito(), opc = (l) => cartas.get(l).opciones;
-    const puedeTodos = (t) => ls().every((l) => opc(l)[t === 'DELIVERY' ? 'delivery' : 'retiro']);
-    if (tipo !== 'MESA' && (!tipo || !puedeTodos(tipo))) tipo = puedeTodos('DELIVERY') ? 'DELIVERY' : puedeTodos('RETIRO') ? 'RETIRO' : null;
-    const pagos = C().pagos;
-    const h = document.createElement('div'); h.className = 'hoja';
-    h.innerHTML = `<div class="in"><h2>Tu pedido <button class="cerrar" id="c-x" aria-label="Cerrar">✕</button></h2><div id="c-l"></div>
-      ${tipo === 'MESA' ? '' : '<div class="tipos" id="c-tipos"></div>'}
-      <label>Tu nombre</label><input class="campo" id="c-n" value="${esc(datos.nombre || '')}" autocomplete="name">
-      ${tipo === 'MESA' ? '' : `<label>Teléfono / WhatsApp</label><input class="campo" id="c-t" inputmode="tel" value="${esc(datos.telefono || '')}" autocomplete="tel">`}
-      <div id="c-dir"><label>Dirección de entrega</label><input class="campo" id="c-d" value="${esc(datos.direccion || '')}" autocomplete="street-address" placeholder="Calle, número, piso, entre calles"></div>
-      ${tipo === 'MESA' ? '' : `<label>¿Cómo pagás?</label><div class="pagos">${Object.entries(pagos).map(([k, t]) => `<label><input type="radio" name="pago" value="${k}" ${k === (datos.pago || 'EFECTIVO') ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div><div id="c-pc"></div>`}
-      <label>Aclaraciones</label><input class="campo" id="c-no" placeholder="${tipo === 'MESA' ? 'Ej.: traer cubiertos, sin hielo' : 'Ej.: timbre B, sin cebolla'}">
-      <div class="tot" id="c-tot"></div><div class="err" id="c-err"></div>
-      <button class="btn" id="c-ok"></button></div>`;
-    document.body.appendChild(h); document.body.style.overflow = 'hidden';
-    const cerrar = () => { h.remove(); document.body.style.overflow = ''; pintarControles(); pintarBarra(); refrescarTabs(); };
-    h.onclick = (e) => { if (e.target === h) cerrar(); };
-    h.querySelector('#c-x').onclick = cerrar;
-    const pagaCon = {};
-    const pintar = () => {
-      if (!carrito.length) return cerrar();
-      const grupos = ls(), varios = grupos.length > 1;
-      h.querySelector('#c-l').innerHTML = grupos.map((l) => { const d = cartas.get(l); return `${cartas.size > 1 ? `<div class="g-loc">${imgLogo(d.local.nombre)}<b>${esc(d.local.nombre)}</b>${!abierto(d) ? ' <span class="cerr">cerrado ahora</span>' : ''}</div>` : ''}${carrito.map((i, k) => (i.l !== l ? '' : `<div class="linea"><div class="f1"><b>${esc(i.nombre)}</b><div class="paso"><button data-k="${k}" data-a="-">−</button><span>${i.cantidad}</span><button data-k="${k}" data-a="+">+</button></div><span>${pesos(i.cantidad * i.precio)}</span></div><input data-n="${k}" value="${esc(i.nota || '')}" placeholder="Aclaración para la cocina (opcional)" maxlength="120"></div>`)).join('')}`; }).join('');
-      h.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { const it = carrito[Number(b.dataset.k)]; it.cantidad += b.dataset.a === '-' ? -1 : 1; if (it.cantidad <= 0) carrito.splice(Number(b.dataset.k), 1); guardar(kc, carrito); pintar(); }));
-      h.querySelectorAll('[data-n]').forEach((i) => (i.onchange = () => { carrito[Number(i.dataset.n)].nota = i.value; guardar(kc, carrito); }));
-      const tp = h.querySelector('#c-tipos');
-      if (tp) {
-        if (tipo && !puedeTodos(tipo)) tipo = null;
-        const env = grupos.reduce((a, l) => a + opc(l).envio, 0);
-        tp.innerHTML = `<button data-t="DELIVERY" ${puedeTodos('DELIVERY') ? '' : 'disabled'}>🛵 Delivery<small>${puedeTodos('DELIVERY') ? (env ? `Envío ${pesos(env)}${varios ? ' (cada local)' : ''}` : 'Envío sin cargo') : 'No disponible'}</small></button><button data-t="RETIRO" ${puedeTodos('RETIRO') ? '' : 'disabled'}>🏪 Retiro${varios ? ' en cada local' : ' en el local'}<small>${puedeTodos('RETIRO') ? 'Sin cargo' : 'No disponible'}</small></button>`;
-        tp.querySelectorAll('[data-t]').forEach((b) => { b.classList.toggle('on', b.dataset.t === tipo); b.onclick = () => { tipo = b.dataset.t; pintar(); }; });
-      }
-      h.querySelector('#c-dir').hidden = tipo !== 'DELIVERY';
-      const efectivo = ((h.querySelector('[name=pago]:checked') || {}).value || 'EFECTIVO') === 'EFECTIVO';
-      const pc = h.querySelector('#c-pc');
-      if (pc) { pc.innerHTML = efectivo ? grupos.map((l) => `<label>¿Con cuánto pagás${varios ? ` a ${esc(cartas.get(l).local.nombre)}` : ''}? (opcional, para el vuelto)</label><input class="campo" data-pc="${l}" inputmode="numeric" value="${esc(pagaCon[l] || '')}">`).join('') : ''; pc.querySelectorAll('[data-pc]').forEach((i) => (i.oninput = () => { pagaCon[i.dataset.pc] = i.value; })); }
-      let errores = [], total = 0;
-      const filas = grupos.map((l) => {
-        const d = cartas.get(l), o = d.opciones, sub = subtotalDe(l), env = tipo === 'DELIVERY' ? o.envio : 0; total += sub + env;
-        if (tipo !== 'MESA' && o.minimo && sub < o.minimo) errores.push(`Te faltan ${pesos(o.minimo - sub)} para el mínimo de ${d.local.nombre}`);
-        if (tipo !== 'MESA' && !o.abierto) errores.push(`${d.local.nombre} está cerrado ahora: sacá sus productos para poder pedir`);
-        return varios ? `<div><span><b>${esc(d.local.nombre)}</b>${env ? ` + envío ${pesos(env)}` : ''}</span><span>${pesos(sub + env)}</span></div>` : `<div><span>Subtotal</span><span>${pesos(sub)}</span></div>${env ? `<div><span>Envío</span><span>${pesos(env)}</span></div>` : ''}`;
-      });
-      if (!tipo) errores.push('Los locales de tu pedido no tienen una forma de entrega en común');
-      h.querySelector('#c-tot').innerHTML = filas.join('') + `<div class="t"><span>Total${varios ? ' (los dos pedidos)' : ''}</span><span>${pesos(total)}</span></div>${varios ? '<div class="nota-multi">A cada local le llega su parte por separado: cada uno lo prepara, te lo manda y te lo cobra aparte.</div>' : ''}`;
-      h.querySelector('#c-err').innerHTML = errores.map(esc).join('<br>');
-      const ok = h.querySelector('#c-ok'); ok.disabled = errores.length > 0;
-      ok.textContent = tipo === 'MESA' ? 'Pedir a la mesa' : varios ? `Confirmar los ${grupos.length} pedidos` : 'Confirmar pedido';
+  let antes = null;
+  function cerrarFicha() { if (!$('#ficha').innerHTML) return; $('#ficha').innerHTML = ''; document.body.style.overflow = ''; if (antes && antes.isConnected) antes.focus({ preventScroll: true }); }
+  function abrirFicha(l, id) {
+    const d = cartas.get(l), g = d.grupos.find((x) => x.id === id || x.ops.some((o) => o.id === id)); if (!g) return;
+    antes = document.activeElement; let op = g.ops[0], n = 1; const sac = sacables(g), blo = bloqueado(d, g), f = foto(g.cat);
+    const papas = /BURGER|CRISPY|HAMBURG/i.test(g.cat) ? d.productos.find((p) => /^PAPAS CHEDDAR$/i.test(p.nombre)) || d.productos.find((p) => /^PAPAS/i.test(p.categoria)) : null;
+    $('#ficha').innerHTML = `<div class="hoja"><div class="in" role="dialog" aria-modal="true" aria-label="${esc(g.titulo)}"><button type="button" class="x" aria-label="Cerrar">✕</button>
+      ${f && f[1] === 'burger' ? '<img class="foto" src="/fotos/burger.jpg" alt="">' : ''}
+      <div class="cu"><div><h1>${esc(g.varios ? g.ops[0].grupo : g.ops[0].nombre)}</h1>${g.desc ? `<p class="de">${esc(g.desc)}</p>` : ''}</div>
+      ${g.varios ? `<div><h3>${g.ops.some((o) => /SIMPLE/i.test(o.variante)) ? '¿SIMPLE O DOBLE?' : 'ELEGÍ EL TAMAÑO'}</h3>${g.ops.map((o, i) => `<label class="op"><input type="radio" name="f-op" value="${o.id}" ${i ? '' : 'checked'}><span>${esc(frase(o.variante || o.nombre))}</span><strong>${pesos(o.precio)}</strong></label>`).join('')}</div>` : ''}
+      ${sac.length ? `<div><h3>¿LE SACAMOS ALGO?</h3>${sac.map((s) => `<label class="ch"><input type="checkbox" data-sin="${esc(s)}"> Sin ${esc(s.charAt(0).toLowerCase() + s.slice(1))}</label>`).join('')}</div>` : ''}
+      ${papas && !blo ? `<div><h3>SUMALE PAPAS</h3><label class="op"><input type="checkbox" id="f-pa"><span>${esc(frase(papas.nombre))}</span><strong>+ ${pesos(papas.precio)}</strong></label></div>` : ''}
+      ${blo ? `<div class="aviso">${notaAlcohol(d)}</div>` : '<label class="cam">Aclaración para la cocina<input id="f-no" maxlength="80" autocomplete="off"></label>'}</div>
+      ${blo ? '<div class="pie"><button type="button" class="btn" id="f-ce">Volver a la carta</button></div>' : `<div class="pie"><span class="paso"><button type="button" id="f-m" aria-label="Uno menos">−</button><span id="f-n">1</span><button type="button" id="f-s" aria-label="Uno más">+</button></span><button type="button" class="btn" id="f-ok"><span>Agregar</span><span id="f-t"></span></button></div>`}</div></div>`;
+    document.body.style.overflow = 'hidden'; const h = $('.hoja'), salir = () => { location.hash = `#/l/${l}`; };
+    $('.x', h).onclick = salir; h.onclick = (e) => { if (e.target === h) salir(); }; h.onkeydown = (e) => { if (e.key === 'Escape') salir(); }; $('.x', h).focus({ preventScroll: true });
+    if (blo) { $('#f-ce').onclick = salir; return; }
+    const pinta = () => { const pa = $('#f-pa'); $('#f-n').textContent = n; $('#f-t').textContent = pesos((op.precio + (pa && pa.checked ? papas.precio : 0)) * n); };
+    $$('[name=f-op]', h).forEach((r) => (r.onchange = () => { op = d.porId.get(Number(r.value)); pinta(); })); if ($('#f-pa')) $('#f-pa').onchange = pinta;
+    $('#f-m').onclick = () => { n = Math.max(1, n - 1); pinta(); }; $('#f-s').onclick = () => { n = Math.min(30, n + 1); pinta(); }; pinta();
+    $('#f-ok').onclick = () => {
+      const nota = [...$$('[data-sin]:checked', h).map((c) => `Sin ${c.dataset.sin.toLowerCase()}`), $('#f-no').value.trim()].filter(Boolean).join(', ').slice(0, 180);
+      sumar(l, op, n, nota); if ($('#f-pa') && $('#f-pa').checked) sumar(l, papas, n);
+      toast(`Agregado: ${op.nombre}`); salir(); pintarControles(); pintarBarra();
     };
-    h.querySelectorAll('[name=pago]').forEach((r) => (r.onchange = pintar));
-    pintar();
-    h.querySelector('#c-ok').onclick = async () => {
-      const b = h.querySelector('#c-ok'), txt = b.textContent; b.disabled = true; b.textContent = 'Enviando…'; h.querySelector('#c-err').textContent = '';
-      const v = (id) => (h.querySelector(id) ? h.querySelector(id).value.trim() : '');
-      const pago = (h.querySelector('[name=pago]:checked') || {}).value || 'EFECTIVO';
-      const comun = { tipo, nombre: v('#c-n'), telefono: v('#c-t'), direccion: v('#c-d'), nota: v('#c-no'), pago };
+  }
+  document.addEventListener('focusin', (e) => { const h = $('.hoja .in'); if (h && !h.contains(e.target)) $('.x', h).focus(); });
+
+  function vistaPedido() {
+    const datos = leer('pedir_datos', {}), opc = (l) => cartas.get(l).opciones, ls = () => locales.map((l) => l.id).filter((l) => carrito.some((i) => i.l === l));
+    const puede = (t) => ls().every((l) => opc(l)[t === 'DELIVERY' ? 'delivery' : 'retiro']);
+    if (tipo !== 'MESA' && (!tipo || !puede(tipo))) tipo = puede('DELIVERY') ? 'DELIVERY' : puede('RETIRO') ? 'RETIRO' : null;
+    const pagos = cartas.get(ls()[0]).pagos, volver = ls()[0], esMesa = tipo === 'MESA'; document.title = 'Tu pedido · Vinilo';
+    $('#app').innerHTML = `<main class="ancho ped"><div><a class="lk" href="#/l/${volver}">Volver a la carta</a><h1>TU PEDIDO</h1></div><div id="c-l"></div><div id="c-du"></div>
+      ${esMesa ? '' : '<section><h2>¿CÓMO LO RECIBÍS?</h2><div id="c-ti"></div></section><section id="c-cu"></section>'}
+      <section><h2>TUS DATOS</h2><label class="cam">Nombre<input id="c-n" value="${esc(datos.nombre || '')}" autocomplete="name"></label>
+        ${esMesa ? '' : `<label class="cam">WhatsApp<input id="c-t" inputmode="tel" value="${esc(datos.telefono || '')}" autocomplete="tel"></label><label class="cam" id="c-dir">Dirección<input id="c-d" value="${esc(datos.direccion || '')}" autocomplete="street-address" placeholder="Calle, número, piso y entre calles"></label>`}
+        <label class="cam">Aclaraciones<input id="c-no" maxlength="200" placeholder="${esMesa ? 'Ej.: traer cubiertos' : 'Ej.: timbre B'}"></label></section>
+      ${esMesa ? '' : `<section><h2>¿CÓMO PAGÁS?</h2>${Object.entries(pagos).map(([k, t]) => `<label class="op"><input type="radio" name="pago" value="${k}" ${k === (pagos[datos.pago] ? datos.pago : 'EFECTIVO') ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}<div id="c-pc"></div></section>`}
+      <section class="tot" id="c-tot"></section><p class="err" id="c-err" role="alert"></p><button type="button" class="btn" id="c-ok"></button></main>`;
+    $('#barra').hidden = true; scrollTo({ top: 0, behavior: 'instant' });
+    const pagaCon = {}; let conHora = false;
+    const turnos = () => { const t = ls().map((l) => opc(l).turnos || []); return t.length ? t[0].filter((x) => t.every((y) => y.includes(x))) : []; };
+    const pintar = () => {
+      if (!carrito.length) { location.hash = `#/l/${volver}`; return; }
+      const gs = ls(), varios = gs.length > 1;
+      $('#c-l').innerHTML = gs.map((l) => { const d = cartas.get(l); return `${cartas.size > 1 ? `<div class="gl"><img src="${logo(d.local.nombre)}" alt="">${esc(NOM(d.local.nombre))}${!abierto(d) ? '<em>cerrado ahora</em>' : ''}</div>` : ''}<div class="li">${carrito.map((i, k) => (i.l !== l ? '' : `<div><span class="x1"><b>${esc(i.nombre)}</b>${i.nota ? `<small>${esc(i.nota)}</small>` : ''}<strong>${pesos(i.precio * i.cantidad)}</strong></span><span class="paso"><button type="button" data-k="${k}" data-a="-1" aria-label="Quitar uno de ${esc(i.nombre)}">−</button><span>${i.cantidad}</span><button type="button" data-k="${k}" data-a="1" aria-label="Agregar otro ${esc(i.nombre)}">+</button></span></div>`)).join('')}</div>`; }).join('');
+      $$('[data-k]').forEach((b) => (b.onclick = () => { const it = carrito[Number(b.dataset.k)]; it.cantidad = Math.min(30, it.cantidad + Number(b.dataset.a)); if (it.cantidad <= 0) carrito.splice(Number(b.dataset.k), 1); guardar(kc, carrito); pintar(); }));
+      // Un postre, si todavía no hay ninguno
+      const lp = gs.find((l) => cartas.get(l).productos.some((p) => /POSTRE/i.test(p.categoria))), po = lp && cartas.get(lp).productos.find((p) => /POSTRE/i.test(p.categoria)), hay = carrito.some((i) => /POSTRE/i.test(cartas.get(i.l).porId.get(i.id).categoria));
+      $('#c-du').innerHTML = po && !hay ? `<div class="dulce"><div><h2>¿ALGO DULCE?</h2>${esc(frase(po.nombre))}${po.descripcion ? ' ' + esc(frase(po.descripcion).toLowerCase()) : ''}, ${pesos(po.precio)}</div><button type="button">Sumar</button></div>` : ''; if ($('#c-du button')) $('#c-du button').onclick = () => { sumar(lp, po, 1); pintar(); };
+      if (!esMesa) {
+        if (tipo && !puede(tipo)) tipo = null; const env = gs.reduce((a, l) => a + opc(l).envio, 0);
+        $('#c-ti').innerHTML = [['DELIVERY', 'Delivery', env ? `Envío ${pesos(env)}${varios ? ', uno por local' : ''}` : 'Envío sin cargo'], ['RETIRO', 'Lo paso a buscar', varios ? 'En cada local' : 'Sin cargo']].map(([k, t, s]) => `<label class="op"><input type="radio" name="tipo" value="${k}" ${k === tipo ? 'checked' : ''} ${puede(k) ? '' : 'disabled'}><span>${t}<small>${puede(k) ? s : 'No disponible'}</small></span></label>`).join('');
+        $$('[name=tipo]').forEach((r) => (r.onchange = () => { tipo = r.value; pintar(); }));
+        const ts = turnos(); if (para && !ts.includes(para)) para = null; if (!ts.length) conHora = false; const dem = Math.max(...gs.map((l) => opc(l).demora));
+        $('#c-cu').hidden = !ts.length;
+        $('#c-cu').innerHTML = ts.length ? `<h2>¿PARA CUÁNDO?</h2><label class="op"><input type="radio" name="cu" value="" ${conHora ? '' : 'checked'}><span>Lo antes posible<small>Unos ${dem} minutos</small></span></label><label class="op"><input type="radio" name="cu" value="1" ${conHora ? 'checked' : ''}><span>Elegir un horario</span></label>${conHora ? `<select class="sel" id="c-h" aria-label="Horario">${ts.map((t) => `<option ${t === para ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}` : '';
+        $$('[name=cu]').forEach((r) => (r.onchange = () => { conHora = !!r.value; para = conHora ? ts[0] : null; pintar(); })); if ($('#c-h')) $('#c-h').onchange = (e) => { para = e.target.value; pintar(); };
+        $('#c-dir').hidden = tipo !== 'DELIVERY';
+        const ef = (($('[name=pago]:checked') || {}).value || 'EFECTIVO') === 'EFECTIVO';
+        $('#c-pc').innerHTML = ef ? gs.map((l) => `<label class="cam" style="margin-top:14px">¿Con cuánto pagás${varios ? ` a ${esGalpon(cartas.get(l).local.nombre) ? 'El Galpón' : 'Vinilo Bar'}` : ''}? (opcional, para el vuelto)<input data-pc="${l}" inputmode="numeric" value="${esc(pagaCon[l] || '')}"></label>`).join('') : '';
+        $$('[data-pc]').forEach((i) => (i.oninput = () => { pagaCon[i.dataset.pc] = i.value; }));
+      }
+      const errores = []; let t = 0;
+      const filas = gs.map((l) => {
+        const d = cartas.get(l), o = d.opciones, nom = esGalpon(d.local.nombre) ? 'El Galpón' : 'Vinilo Bar', sub = carrito.filter((i) => i.l === l).reduce((a, i) => a + i.cantidad * i.precio, 0), env = tipo === 'DELIVERY' ? o.envio : 0; t += sub + env;
+        if (!esMesa && o.minimo && sub < o.minimo) errores.push(`Te faltan ${pesos(o.minimo - sub)} para el pedido mínimo de ${nom}.`);
+        if (!esMesa && !o.abierto) errores.push(`${nom} no está tomando pedidos ahora${varios ? ': sacá sus productos para seguir' : franja(d) ? `. Pedidos ${franja(d)}` : ''}.`);
+        if (!esMesa && o.abierto && carrito.some((i) => i.l === l && d.porId.get(i.id).alcohol) && !(para ? mins(para) >= 600 && mins(para) <= mins(o.alcohol.hasta) : o.alcohol.ahora)) errores.push(`Las bebidas con alcohol se entregan hasta las ${hora(o.alcohol.hasta)}: sacalas del pedido de ${nom}${para ? ' o elegí un horario más temprano' : ''}.`);
+        return varios ? `<div><span>${nom}${env ? ` + envío ${pesos(env)}` : ''}</span><span>${pesos(sub + env)}</span></div>` : `<div><span>Productos</span><span>${pesos(sub)}</span></div>${env ? `<div><span>Envío</span><span>${pesos(env)}</span></div>` : ''}`;
+      });
+      if (!tipo) errores.push('Los locales de tu pedido no tienen una forma de entrega en común.');
+      $('#c-tot').innerHTML = `${filas.join('')}<div class="t"><span>Total</span><span>${pesos(t)}</span></div>${varios ? '<p>A cada local le llega su parte: cada uno lo prepara, te lo manda y te lo cobra por separado.</p>' : ''}`;
+      $('#c-err').innerHTML = errores.map(esc).join('<br>');
+      const ok = $('#c-ok'); ok.disabled = errores.length > 0; ok.textContent = esMesa ? 'Pedir a la mesa' : varios ? 'Confirmar los dos pedidos' : 'Confirmar pedido';
+    };
+    $$('[name=pago]').forEach((r) => (r.onchange = pintar)); para = null; pintar();
+    $('#c-ok').onclick = async () => {
+      const b = $('#c-ok'), txt = b.textContent, v = (id) => ($(id) ? $(id).value.trim() : ''), err = (m, id) => { $('#c-err').textContent = m; if (id) $(id).focus(); };
+      if (v('#c-n').length < 2) return err('Poné tu nombre.', '#c-n');
+      if (!esMesa && v('#c-t').replace(/\D/g, '').length < 8) return err('Poné tu WhatsApp, con característica.', '#c-t');
+      if (tipo === 'DELIVERY' && v('#c-d').length < 5) return err('Poné la dirección de entrega.', '#c-d');
+      b.disabled = true; b.textContent = 'Enviando…'; err('');
+      const pago = ($('[name=pago]:checked') || {}).value || 'EFECTIVO', comun = { tipo, nombre: v('#c-n'), telefono: v('#c-t'), direccion: v('#c-d'), nota: v('#c-no'), pago, para };
+      const its = (l) => carrito.filter((i) => i.l === l).map((i) => ({ id: i.id, cantidad: i.cantidad, nota: i.nota }));
       try {
         let seg;
-        if (tipo === 'MESA') {
-          const r = await api('/api/online/pedido', { method: 'POST', body: { ...comun, l: L, mesa_id: C().mesa.id, items: carrito.map((i) => ({ id: i.id, cantidad: i.cantidad, nota: i.nota })) } });
-          seg = { token: r.token, t: Date.now() };
-        } else {
-          const r = await api('/api/online/pedidos', { method: 'POST', body: { ...comun, pedidos: ls().map((l) => ({ l, paga_con: String(pagaCon[l] || '').replace(/\D/g, ''), items: carrito.filter((i) => i.l === l).map((i) => ({ id: i.id, cantidad: i.cantidad, nota: i.nota })) })) } });
-          seg = r.grupo ? { grupo: r.grupo, t: Date.now() } : { token: r.pedidos[0].token, t: Date.now() };
-        }
+        if (esMesa) { const r = await api('/api/online/pedido', { method: 'POST', body: { ...comun, l: L, mesa_id: cartas.get(L).mesa.id, items: its(L) } }); seg = { token: r.token, t: Date.now() }; }
+        else { const r = await api('/api/online/pedidos', { method: 'POST', body: { ...comun, pedidos: ls().map((l) => ({ l, paga_con: String(pagaCon[l] || '').replace(/\D/g, ''), items: its(l) })) } }); seg = r.grupo ? { grupo: r.grupo, t: Date.now() } : { token: r.pedidos[0].token, t: Date.now() }; }
         guardar('pedir_datos', { nombre: comun.nombre, telefono: comun.telefono || datos.telefono, direccion: comun.direccion || datos.direccion, pago });
-        carrito = []; guardar(kc, []); guardar(kp, seg);
-        h.remove(); document.body.style.overflow = '';
-        seguimiento(seg);
-      } catch (e) { h.querySelector('#c-err').textContent = e.message; b.disabled = false; b.textContent = txt; }
+        carrito = []; guardar(kc, []); guardar(kp, seg); location.replace('#/estado');
+      } catch (e) { err(e.message); b.disabled = false; b.textContent = txt; }
     };
   }
 
-  const ICO = { ESPERA: '⏳', CONFIRMADO: '✅', PREPARANDO: '👨‍🍳', LISTO: '🔔', EN_CAMINO: '🛵', ENTREGADO: '🍕', RECHAZADO: '😔', CANCELADO: '✖️' };
   const FINALES = ['ENTREGADO', 'RECHAZADO', 'CANCELADO'];
-  function tarjeta(p, varios) {
+  function tarjeta(p) {
     const s = p.seguimiento, fin = FINALES.includes(s.codigo);
-    const flujo = p.tipo === 'DELIVERY' ? [['ESPERA', 'Enviado'], ['CONFIRMADO', 'Confirmado'], ['PREPARANDO', 'Preparando'], ['LISTO', 'Listo'], ['EN_CAMINO', 'En camino'], ['ENTREGADO', 'Entregado']]
-      : p.tipo === 'RETIRO' ? [['ESPERA', 'Enviado'], ['CONFIRMADO', 'Confirmado'], ['PREPARANDO', 'Preparando'], ['LISTO', 'Listo'], ['ENTREGADO', 'Retirado']] : [['ESPERA', 'Enviado'], ['CONFIRMADO', 'Confirmado'], ['PREPARANDO', 'Preparando'], ['LISTO', 'Listo']];
+    const flujo = [['ESPERA', 'Enviado'], ['CONFIRMADO', 'Confirmado'], ['PREPARANDO', 'Preparando'], ['LISTO', 'Listo'], ...(p.tipo === 'DELIVERY' ? [['EN_CAMINO', 'En camino'], ['ENTREGADO', 'Entregado']] : p.tipo === 'RETIRO' ? [['ENTREGADO', 'Retirado']] : [])];
     const idx = flujo.findIndex((f) => f[0] === s.codigo), paso = idx >= 0 ? idx + 1 : 0;
-    return `<div class="seg">${varios ? `<div class="seg-loc">${imgLogo(p.local)}${esc(p.local)} · pedido #${p.id}</div>` : ''}<div class="grande">${ICO[s.codigo]}</div><h2>${esc(s.texto)}</h2>
-      ${p.demora && !fin && paso < 4 ? `<p>Tiempo estimado: <b>${p.demora} min</b> (${new Date(new Date(p.atendido_en).getTime() + p.demora * 60000).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} aprox.)</p>` : ''}
-      ${paso ? `<div class="pasos">${flujo.map((f, i) => `<div class="${i + 1 < paso || (fin && i + 1 === paso) ? 'ok' : i + 1 === paso ? 'ac' : ''}"><i>${i + 1 < paso || (fin && i + 1 <= paso) ? '✓' : i + 1}</i>${f[1]}</div>`).join('')}</div>` : ''}
-      <div class="resumen">${p.items.map((i) => `<div><span>${i.cantidad} × ${esc(i.nombre)}${i.nota ? ` <small>(${esc(i.nota)})</small>` : ''}</span><span>${pesos(i.cantidad * i.precio)}</span></div>`).join('')}
-        ${p.envio ? `<div><span>Envío</span><span>${pesos(p.envio)}</span></div>` : ''}<div><b>Total</b><b>${pesos(p.total)}</b></div>
-        ${p.tipo !== 'MESA' ? `<div><span>Pago</span><span>${esc(p.pago_txt)}${p.paga_con ? ` · con ${pesos(p.paga_con)}` : ''}</span></div>` : ''}${p.direccion ? `<div><span>Entrega</span><span>${esc(p.direccion)}</span></div>` : ''}</div>
+    return `<section class="seg"><h2>${esc(s.texto)}</h2><p class="c">${esc(NOM(p.local))} · pedido ${p.id}</p>
+      ${p.para && !fin ? `<p class="c">Lo pediste para las <b>${esc(p.para)}</b></p>` : p.demora && !fin && paso < 4 ? `<p class="c">Tiempo estimado: <b>${p.demora} min</b>, a eso de las ${new Date(new Date(p.atendido_en).getTime() + p.demora * 60000).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</p>` : ''}
+      ${paso ? `<div class="pasos">${flujo.map((f, i) => { const ok = i + 1 < paso || (fin && i + 1 === paso); return `<div class="${ok ? 'ok' : i + 1 === paso ? 'ac' : ''}"><i>${ok ? '✓' : i + 1}</i>${f[1]}</div>`; }).join('')}</div>` : ''}
+      <div class="res">${p.items.map((i) => `<div><span>${i.cantidad} × ${esc(i.nombre)}${i.nota ? ` (${esc(i.nota)})` : ''}</span><span>${pesos(i.cantidad * i.precio)}</span></div>`).join('')}${p.envio ? `<div><span>Envío</span><span>${pesos(p.envio)}</span></div>` : ''}<div><b>Total</b><b>${pesos(p.total)}</b></div>
+        ${p.tipo !== 'MESA' ? `<div><span>Pago</span><span>${esc(p.pago_txt)}${p.paga_con ? `, con ${pesos(p.paga_con)}` : ''}</span></div>` : ''}${p.direccion ? `<div><span>Entrega</span><span>${esc(p.direccion)}</span></div>` : ''}</div>
       ${p.alias && !fin ? `<div class="alias">Transferí <b>${pesos(p.total)}</b> al alias <b>${esc(p.alias)}</b> y mostrá el comprobante al recibir.</div>` : ''}
-      ${s.codigo === 'ESPERA' ? `<button class="btn sec" data-can="${esc(p.token)}">Cancelar ${varios ? 'este pedido' : 'el pedido'}</button>` : ''}</div>`;
+      ${s.codigo === 'ESPERA' ? `<button type="button" class="btn" data-can="${esc(p.token || '')}">Cancelar el pedido</button>` : ''}</section>`;
   }
-  async function seguimiento(seg) {
-    $('#cats').hidden = true; $('#barra').hidden = true; $('#avisos').innerHTML = ''; $('#locs').hidden = true;
-    clearTimeout(pollT);
+  let firma = '';
+  async function seguimiento(seg, sigue) {
+    $('#barra').hidden = true; clearTimeout(pollT);
     let lista;
-    try { lista = seg.grupo ? await api(`/api/online/grupo/${seg.grupo}`) : [await api(`/api/online/pedido/${seg.token}`)]; }
-    catch (e) { localStorage.removeItem(kp); return location.reload(); }
-    const varios = lista.length > 1, fin = lista.every((p) => FINALES.includes(p.seguimiento.codigo));
-    ponerLogos(lista.map((p) => p.local));
-    $('#h-nom').textContent = varios ? 'Tu pedido a los dos locales' : lista[0].local; $('#h-sub').textContent = varios ? lista.map((p) => `${p.local} #${p.id}`).join(' · ') : `Pedido #${lista[0].id}`; $('#h-est').innerHTML = '';
-    $('#main').innerHTML = (varios ? `<div class="aviso" style="margin-top:14px">Cada local prepara y envía su parte por separado. ${(() => { const vivos = lista.filter((p) => !['RECHAZADO', 'CANCELADO'].includes(p.seguimiento.codigo)); return vivos.length > 1 ? `Total de los dos: <b>${pesos(vivos.reduce((a, p) => a + p.total, 0))}</b>` : vivos.length ? `Total a pagar: <b>${pesos(vivos[0].total)}</b> (${esc(vivos[0].local)})` : ''; })()}</div>` : '')
-      + lista.map((p) => tarjeta(p, varios)).join('')
-      + `<button class="btn ${fin ? '' : 'sec'}" id="s-nuevo" style="margin-top:12px">${fin ? 'Hacer otro pedido' : 'Volver a la carta'}</button>`;
-    document.querySelectorAll('[data-can]').forEach((b) => (b.onclick = async () => { if (!confirm('¿Cancelar el pedido?')) return; try { await api(`/api/online/pedido/${b.dataset.can}/cancelar`, { method: 'POST' }); seguimiento(seg); } catch (e) { alert(e.message); } }));
-    $('#s-nuevo').onclick = () => { if (fin) localStorage.removeItem(kp); else guardar(kp, { ...seg, oculto: true }); location.reload(); };
-    if (!fin) pollT = setTimeout(() => seguimiento(seg), 6000); else localStorage.removeItem(kp);
+    try { lista = seg.grupo ? await api(`/api/online/grupo/${seg.grupo}`) : [{ ...(await api(`/api/online/pedido/${seg.token}`)), token: seg.token }]; }
+    catch (e) { if (/inexistente/i.test(e.message)) { olvidar(kp); location.replace('#/'); return; } pollT = setTimeout(() => seguimiento(seg, sigue), 8000); return; }
+    if (!/^#\/estado/.test(location.hash)) return;
+    const fin = lista.every((p) => FINALES.includes(p.seguimiento.codigo)), f = JSON.stringify(lista);
+    if (!sigue || f !== firma) {
+      firma = f; document.title = 'Tu pedido · Vinilo'; const vivos = lista.filter((p) => !['RECHAZADO', 'CANCELADO'].includes(p.seguimiento.codigo));
+      $('#app').innerHTML = `<main class="ancho ped" style="padding-top:calc(24px + env(safe-area-inset-top));gap:16px"><h1>${lista.length > 1 ? 'TUS PEDIDOS' : 'TU PEDIDO'}</h1>${lista.length > 1 && vivos.length > 1 ? `<div class="aviso">Cada local prepara y envía su parte. Total de los dos: <b>${pesos(vivos.reduce((a, p) => a + p.total, 0))}</b></div>` : ''}${lista.map(tarjeta).join('')}<button type="button" class="btn ${fin ? '' : 'sec'}" id="s-nu">${fin ? 'Hacer otro pedido' : 'Volver a la carta'}</button></main>`;
+      if (!sigue) scrollTo({ top: 0, behavior: 'instant' });
+      $$('[data-can]').forEach((b) => { let seguro = false; b.onclick = async () => { if (!seguro) { seguro = true; b.textContent = '¿Seguro? Tocá de nuevo para cancelar'; return; } try { await api(`/api/online/pedido/${b.dataset.can}/cancelar`, { method: 'POST' }); } catch (e) { toast(e.message); } seguimiento(seg, true); }; });
+      $('#s-nu').onclick = () => { if (fin) olvidar(kp); else guardar(kp, { ...seg, oculto: true }); location.hash = ''; location.reload(); };
+    }
+    if (!fin) pollT = setTimeout(() => seguimiento(seg, true), 6000); else olvidar(kp);
   }
   inicio();
 })();

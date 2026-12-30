@@ -72,6 +72,7 @@ async function migrate() {
   // Copia de los maestros de la app anterior (una sola vez, si está ORIGEN_DATABASE_URL)
   await require('./copia_inicial').copiar(pool);
   await require('./canillas').sincronizarTodas(pool);
+  await require('./carta_online').crear(pool);
 }
 
 module.exports = { pool, query, tx, migrate };
