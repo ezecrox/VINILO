@@ -176,3 +176,5 @@ body:has(.ps-kds) #cinta-nueva { display: none; } .gs-locales .v-loc { min-heigh
 #of-n { margin-top: 12px; } .of a.pv-f, .of a.pv-f * { text-decoration: none; }
 
 .of-ver { grid-template-columns: repeat(3, 1fr); --c: #f3e9d8; } .of-ver input { width: 100%; min-height: 50px; text-align: center; font-weight: 700; }
+
+.cz { flex-wrap: wrap; cursor: default; } .cz .cz-u { flex: 1 0 100%; min-height: 48px; margin-top: 4px; } .cz .cz-c { display: inline; font: 700 17px/1 var(--bc); letter-spacing: .06em; color: var(--side); } .cz-b { width: 100%; min-height: 50px; margin: 0 0 10px; } #cz-f { margin-bottom: 12px; }

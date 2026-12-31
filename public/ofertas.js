@@ -1,7 +1,7 @@
 /* VINILO APP — Cazador de ofertas: gestión de las ofertas de Vinilo Bar y El Galpón. Se carga al entrar en VINILOS → Ofertas. */
 (function () {
   const RAR = { COMUN: ['Común', '#c3e3cd', 'Para todos los días'], RARA: ['Rara', '#bfdcee', 'Más tentadora, menos cantidad'], LEGENDARIA: ['Legendaria', '#fbe0a0', 'La que todos quieren'] };
-  let C, d = null, suc = '', ver = 'activas';
+  let C, d = null, suc = '', ver = 'activas', caz = [], fil = 'VIGENTE', busca = '';
   const cargarMapa = () => new Promise((ok, mal) => {
     if (window.L) return ok(); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/vendor/leaflet/leaflet.css'; document.head.appendChild(l);
     const s = document.createElement('script'); s.src = '/vendor/leaflet/leaflet.js'; s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar el mapa')); document.head.appendChild(s);
@@ -16,30 +16,49 @@
   const pin = (color, t = '%') => L.divIcon({ className: '', html: `<div class="of-pin" style="--c:${color}">${t}</div>`, iconSize: [40, 40], iconAnchor: [20, 20] });
 
   async function vista(main, c, tabs) {
-    C = c; const { api, $, $$, esc, puede, toast, menuHoja, chipsLoc } = C, edita = puede('coinsConfig');
+    C = c; const { api, $, $$, esc, puede, toast, menuHoja, chipsLoc } = C, edita = puede('coinsConfig'), adm = C.S.user.rol === 'ADMIN';
+    ver = adm && /[?&]ver=cazadas/.test(location.hash) ? 'cazadas' : 'activas';
     main.innerHTML = `${tabs}<div class="pv of"><div class="pv-cab"><h1>Cazador de ofertas</h1></div><div id="of-c"><p class="muted">Cargando…</p></div></div>`;
-    [d] = await Promise.all([api('/api/caza/ofertas'), cargarMapa()]);
+    [d, caz] = await Promise.all([api('/api/caza/ofertas'), adm ? api('/api/caza/capturas') : [], cargarMapa()]);
     const pintar = () => {
       const l = d.ofertas.filter((o) => !suc || o.sucursal_id == null || String(o.sucursal_id) === String(suc)), vivas = l.filter(enMapa), otras = l.filter((o) => !enMapa(o)), lista = ver === 'activas' ? vivas : otras;
-      const caz = l.reduce((a, o) => a + o.cazadas, 0), usa = l.reduce((a, o) => a + o.usadas, 0), sinLugar = d.locales.filter((x) => x.lat == null);
-      $('#of-c').innerHTML = `<p class="muted">Escondé ofertas en el mapa. El cliente se acerca, la atrapa con la cámara y la usa en el local. El premio es sorpresa: recién lo ve cuando lo caza. Cada uno puede cazarla una sola vez, y espera 2 horas para cazar otra.</p>
+      const nCaz = l.reduce((a, o) => a + o.cazadas, 0), mias = caz.filter((x) => !suc || x.sucursal_id == null || String(x.sucursal_id) === String(suc)), pend = mias.filter((x) => x.estado === 'VIGENTE').length, usa = l.reduce((a, o) => a + o.usadas, 0), sinLugar = d.locales.filter((x) => x.lat == null);
+      $('#of-c').innerHTML = `${ver === 'cazadas' ? '' : `<p class="muted">Escondé ofertas en el mapa. El cliente se acerca, la atrapa con la cámara y la usa en el local. El premio es sorpresa: recién lo ve cuando lo caza. Cada uno puede cazarla una sola vez, y espera 2 horas para cazar otra.</p>`}
         ${d.locales.length > 1 ? chipsLoc(d.locales, suc, 'data-suc', true) : ''}
-        ${edita ? '<button class="btn lgt-ok" id="of-n">+ Nueva oferta</button>' : ''}
-        <div class="of-res"><div style="--c:#c3e3cd"><b>${vivas.length}</b><small>en el mapa</small></div><div style="--c:#bfdcee"><b>${caz}</b><small>cazadas</small></div><div style="--c:#fbe0a0"><b>${usa}</b><small>usadas en el local</small></div></div>
-        ${edita && sinLugar.length ? `<button type="button" class="pv-f of-av" id="of-ub">${VIC.svg('pin', 42)}<span class="pv-n"><b>Marcá dónde ${sinLugar.length > 1 ? 'están los locales' : `está ${esc(nom(sinLugar[0].nombre))}`}</b><small class="muted">Así las ofertas nuevas arrancan desde ahí</small></span><span class="lgt-fl" aria-hidden="true">›</span></button>` : ''}
-        ${vivas.length ? '<div id="of-mapa" class="of-mapa" aria-label="Mapa de las ofertas"></div>' : ''}
-        <div class="tabs"><a href="#" data-v="activas" class="${ver === 'activas' ? 'on' : ''}">En el mapa</a><a href="#" data-v="otras" class="${ver === 'otras' ? 'on' : ''}">Pausadas y terminadas</a></div>
-        ${lista.length ? `<div class="pv-l">${lista.map((o) => { const e = estado(o); return `<button type="button" class="pv-f of-f" data-o="${o.id}"><span class="of-d" style="--c:${RAR[o.rareza][1]}">${esc(o.descuento || '%')}</span><span class="pv-n"><b>${esc(o.titulo)}</b><small class="muted">${esc(o.local)} · hasta el ${fch(o.hasta)}</small><small><span class="of-e ${e[1]}">${e[0]}</span> ${o.cazadas}${o.cupo != null ? ` de ${o.cupo}` : ''} ${o.cazadas === 1 && o.cupo == null ? 'cazada' : 'cazadas'} · ${o.usadas} ${o.usadas === 1 ? 'usada' : 'usadas'}</small><small class="muted">${o.ver_m ? `Aparece a ${o.ver_m}\u00a0m` : 'Se ve siempre'} · se caza a ${o.radio_m}\u00a0m</small></span><span class="lgt-fl" aria-hidden="true">›</span></button>`; }).join('')}</div>` : `<div class="card lgt-fin">${VIC.svg('premio', 72)}<h2>${ver === 'activas' ? 'No hay ofertas en el mapa' : 'Nada por acá'}</h2>${ver === 'activas' && edita ? '<p class="muted">Creá la primera con el botón de arriba.</p>' : ''}</div>`}
+        ${edita && ver !== 'cazadas' ? '<button class="btn lgt-ok" id="of-n">+ Nueva oferta</button>' : ''}
+        <div class="of-res"><div style="--c:#c3e3cd"><b>${vivas.length}</b><small>en el mapa</small></div><div style="--c:#bfdcee"><b>${nCaz}</b><small>cazadas</small></div><div style="--c:#fbe0a0"><b>${usa}</b><small>usadas en el local</small></div></div>
+        ${edita && ver !== 'cazadas' && sinLugar.length ? `<button type="button" class="pv-f of-av" id="of-ub">${VIC.svg('pin', 42)}<span class="pv-n"><b>Marcá dónde ${sinLugar.length > 1 ? 'están los locales' : `está ${esc(nom(sinLugar[0].nombre))}`}</b><small class="muted">Así las ofertas nuevas arrancan desde ahí</small></span><span class="lgt-fl" aria-hidden="true">›</span></button>` : ''}
+        ${vivas.length && ver !== 'cazadas' ? '<div id="of-mapa" class="of-mapa" aria-label="Mapa de las ofertas"></div>' : ''}
+        <div class="tabs"><a href="#" data-v="activas" class="${ver === 'activas' ? 'on' : ''}">En el mapa</a>${adm ? `<a href="#" data-v="cazadas" class="${ver === 'cazadas' ? 'on' : ''}">Cazadas${pend ? ` (${pend})` : ''}</a>` : ''}<a href="#" data-v="otras" class="${ver === 'otras' ? 'on' : ''}">${adm ? 'Pausadas' : 'Pausadas y terminadas'}</a></div>
+        ${ver === 'cazadas' ? `<input id="cz-b" type="search" class="cz-b" placeholder="Buscar por cliente o código" aria-label="Buscar por cliente o código" value="${esc(busca)}"><div class="of-op tres" id="cz-f">${[['VIGENTE', 'Sin usar'], ['USADA', 'Usadas'], ['VENCIDA', 'Vencidas']].map(([k, t]) => `<button type="button" data-cf="${k}" aria-pressed="${k === fil}" class="${k === fil ? 'on' : ''}">${t} ${mias.filter((x) => x.estado === k).length}</button>`).join('')}</div><div id="cz-l"></div>` : lista.length ? `<div class="pv-l">${lista.map((o) => { const e = estado(o); return `<button type="button" class="pv-f of-f" data-o="${o.id}"><span class="of-d" style="--c:${RAR[o.rareza][1]}">${esc(o.descuento || '%')}</span><span class="pv-n"><b>${esc(o.titulo)}</b><small class="muted">${esc(o.local)} · hasta el ${fch(o.hasta)}</small><small><span class="of-e ${e[1]}">${e[0]}</span> ${o.cazadas}${o.cupo != null ? ` de ${o.cupo}` : ''} ${o.cazadas === 1 && o.cupo == null ? 'cazada' : 'cazadas'} · ${o.usadas} ${o.usadas === 1 ? 'usada' : 'usadas'}</small><small class="muted">${o.ver_m ? `Aparece a ${o.ver_m}\u00a0m` : 'Se ve siempre'} · se caza a ${o.radio_m}\u00a0m</small></span><span class="lgt-fl" aria-hidden="true">›</span></button>`; }).join('')}</div>` : `<div class="card lgt-fin">${VIC.svg('premio', 72)}<h2>${ver === 'activas' ? 'No hay ofertas en el mapa' : 'Nada por acá'}</h2>${ver === 'activas' && edita ? '<p class="muted">Creá la primera con el botón de arriba.</p>' : ''}</div>`}
         <div class="pv-l"><button type="button" class="pv-f" id="of-qr">${VIC.svg('qr', 42)}<span class="pv-n"><b>QR y link para los clientes</b><small class="muted">Para la mesa, el mostrador o Instagram</small></span><span class="lgt-fl" aria-hidden="true">›</span></button>
           <a class="pv-f" href="/cazar?prueba" target="_blank" rel="noopener">${VIC.svg('celular', 42)}<span class="pv-n"><b>Probar como cliente</b><small class="muted">Te movés tocando el mapa. No gasta ofertas</small></span><span class="lgt-fl" aria-hidden="true">›</span></a>
           ${edita && !sinLugar.length ? `<button type="button" class="pv-f" id="of-ub">${VIC.svg('pin', 42)}<span class="pv-n"><b>Ubicación de los locales</b></span><span class="lgt-fl" aria-hidden="true">›</span></button>` : ''}</div>`;
       $$('[data-suc]').forEach((b) => (b.onclick = () => { suc = b.dataset.suc; pintar(); })); $$('.of [data-v]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); ver = b.dataset.v; pintar(); }));
+      if (ver === 'cazadas') {
+        const listar = () => {
+          const q = busca.trim().toLowerCase(), v = mias.filter((x) => (q ? `${x.cliente} ${x.codigo}`.toLowerCase().includes(q) : x.estado === fil)); // al buscar, mira en todas
+          $('#cz-l').innerHTML = v.length ? `<div class="pv-l">${v.map((x) => `<div class="pv-f of-f cz"><span class="of-d" style="--c:${RAR[x.rareza][1]}">${esc(x.descuento || '%')}</span><span class="pv-n"><b>${esc(x.cliente)}</b><small>${esc(x.titulo)} · ${esc(x.local)}</small><small class="muted">Código <b class="cz-c">${esc(x.codigo)}</b> · cazada el ${fch(x.creado_en)}</small><small>${x.estado === 'USADA' ? `<span class="of-e viva">Usada</span> el ${fch(x.usado_en)}${x.usada_en ? ` en ${esc(x.usada_en)}` : ''}${x.usada_por ? ` · la marcó ${esc(x.usada_por)}` : ''}` : x.estado === 'VENCIDA' ? `<span class="of-e">Venció</span> el ${fch(x.vence)}` : `<span class="of-e prog">Sin usar</span> vale hasta el ${fch(x.vence)}`}</small></span>${x.estado === 'VIGENTE' ? `<button type="button" class="btn cz-u" data-usar="${x.id}">Dar como utilizada</button>` : x.estado === 'USADA' ? `<button type="button" class="btn sec cz-u" data-deshacer="${x.id}">Deshacer</button>` : ''}</div>`).join('')}</div>` : `<div class="card lgt-fin">${VIC.svg('premio', 72)}<h2>${q ? 'Nadie coincide' : fil === 'VIGENTE' ? 'No hay ofertas sin usar' : fil === 'USADA' ? 'Todavía no se usó ninguna' : 'No venció ninguna'}</h2></div>`;
+          $$('[data-usar]').forEach((b) => (b.onclick = () => usar(mias.find((x) => x.id === Number(b.dataset.usar)), recargar))); $$('[data-deshacer]').forEach((b) => (b.onclick = () => deshacer(mias.find((x) => x.id === Number(b.dataset.deshacer)), recargar)));
+        };
+        $('#cz-b').oninput = (e) => { busca = e.target.value; listar(); }; $$('[data-cf]').forEach((b) => (b.onclick = () => { fil = b.dataset.cf; busca = ''; pintar(); })); listar();
+      }
       if ($('#of-n')) $('#of-n').onclick = () => editar(null, recargar); if ($('#of-ub')) $('#of-ub').onclick = () => ubicar(recargar); $('#of-qr').onclick = qr;
       $$('[data-o]').forEach((b) => (b.onclick = () => abrir(d.ofertas.find((o) => o.id === Number(b.dataset.o)), recargar)));
       if ($('#of-mapa')) { const m = nuevoMapa($('#of-mapa'), vivas[0]); vivas.forEach((o) => L.marker([o.lat, o.lng], { icon: pin(RAR[o.rareza][1]), title: o.titulo }).addTo(m).on('click', () => abrir(o, recargar))); d.locales.filter((x) => x.lat != null).forEach((x) => L.marker([x.lat, x.lng], { icon: L.divIcon({ className: '', html: `<img class="of-loc" src="${/galp/i.test(x.nombre) ? '/logo.png' : '/gato.png'}" alt="${esc(nom(x.nombre))}">`, iconSize: [38, 38] }), interactive: false }).addTo(m)); m.fitBounds([...vivas, ...d.locales.filter((x) => x.lat != null)].map((x) => [x.lat, x.lng]), { padding: [36, 36], maxZoom: 16 }); }
     };
-    const recargar = async () => { d = await api('/api/caza/ofertas'); if ($('#of-c')) pintar(); };
+    const recargar = async () => { [d, caz] = await Promise.all([api('/api/caza/ofertas'), adm ? api('/api/caza/capturas') : []]); if ($('#of-c')) pintar(); };
     if (suc && !d.locales.some((x) => String(x.id) === String(suc))) suc = ''; pintar();
+  }
+
+  // Dar como utilizada: misma validación que la caja (vigencia, local y una sola vez)
+  function usar(x, listo) {
+    const { api, toast, menuHoja } = C, locs = d.locales.filter((l) => x.sucursal_id == null || l.id === x.sucursal_id);
+    menuHoja(`${x.cliente}: ${[x.descuento, x.titulo].filter(Boolean).join(' · ')}`, [...locs.map((l) => ['ok', locs.length > 1 ? `Sí, la usó en ${nom(l.nombre)}` : 'Sí, darla como utilizada', `Código ${x.codigo}`, async () => { try { await api(`/api/coins/cupones/${encodeURIComponent(x.codigo)}/usar`, { method: 'POST', body: { sucursal_id: l.id } }); toast('Marcada como utilizada'); } catch (e) { toast(e.message, true); } listo(); }]), ['flechas', 'No, dejarla sin usar', '', () => {}]], x.descripcion || '');
+  }
+  function deshacer(x, listo) {
+    const { api, toast, menuHoja } = C;
+    menuHoja(`¿${x.cliente} no la usó?`, [['flechas', 'Sí, volver a dejarla sin usar', x.coins ? `Se le quitan los ${x.coins} vinilos de regalo` : 'Va a poder usar el código', async () => { try { await api(`/api/caza/capturas/${x.id}/deshacer`, { method: 'POST' }); toast('Quedó sin usar'); } catch (e) { toast(e.message, true); } listo(); }], ['ok', 'No, está bien', '', () => {}]]);
   }
 
   function abrir(o, listo) {

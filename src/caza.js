@@ -46,7 +46,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
   async function avisarCaptura(o, cliente, cazadas) {
     const { rows } = await query("SELECT u.id, s.nombre AS local FROM usuarios u LEFT JOIN sucursales s ON s.id = $1 WHERE u.activo AND u.rol = 'ADMIN'", [o.sucursal_id]); if (!rows.length) return;
     const quedan = o.cupo == null ? null : Math.max(0, Number(o.cupo) - cazadas);
-    await push.enviarAUsuarios(rows.map((u) => Number(u.id)), { title: `${cliente} cazó una oferta`, body: `${[o.descuento, o.titulo].filter(Boolean).join(' · ')}. Para usar en ${nomLocal(rows[0].local)}.${quedan == null ? '' : quedan ? ` Quedan ${quedan}.` : ' Era la última.'}`.slice(0, 180), url: '/#/coins?tab=ofertas', tag: `caza-${o.id}-${cazadas}` });
+    await push.enviarAUsuarios(rows.map((u) => Number(u.id)), { title: `${cliente} cazó una oferta`, body: `${[o.descuento, o.titulo].filter(Boolean).join(' · ')}. Para usar en ${nomLocal(rows[0].local)}.${quedan == null ? '' : quedan ? ` Quedan ${quedan}.` : ' Era la última.'}`.slice(0, 180), url: '/#/coins?tab=ofertas&ver=cazadas', tag: `caza-${o.id}-${cazadas}` });
   }
   route('POST', '/api/caza/publico/:id/cazar', async ({ req, params, body }) => {
     const cli = await clienteDeToken(req), cfg = await config(); if (!cfg.activo) fail(403, 'El programa no está disponible en este momento');
@@ -108,6 +108,23 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
   route('DELETE', '/api/caza/ofertas/:id', async ({ user, params }) => {
     permitir(user, 'coinsConfig'); const { rows } = await query('SELECT * FROM caza_ofertas WHERE id = $1 AND NOT borrada', [toInt(params.id)]); if (!rows[0]) fail(404, 'Oferta inexistente');
     local(user, n(rows[0].sucursal_id)); await query('UPDATE caza_ofertas SET borrada = TRUE, activa = FALSE WHERE id = $1', [rows[0].id]); return { ok: true };
+  });
+  // Todo lo cazado, para administradores. Se marca como usada con la misma ruta que valida los códigos en la caja.
+  const admin = (user) => { if (user.rol !== 'ADMIN') fail(403, 'Solo para administradores'); };
+  route('GET', '/api/caza/capturas', async ({ user }) => {
+    admin(user);
+    const { rows } = await query(`SELECT c.id, c.codigo, c.creado_en, c.vence, c.usado_en, k.nombre AS cliente, o.titulo, o.descuento, o.descripcion, o.rareza, o.coins, o.sucursal_id, so.nombre AS sucursal, s.nombre AS usada_en, u.nombre AS usada_por
+      FROM caza_capturas c JOIN caza_ofertas o ON o.id = c.oferta_id JOIN coins_clientes k ON k.id = c.cliente_id LEFT JOIN sucursales so ON so.id = o.sucursal_id LEFT JOIN sucursales s ON s.id = c.sucursal_id LEFT JOIN usuarios u ON u.id = c.usado_por
+      ORDER BY (c.usado_en IS NULL AND c.vence > now()) DESC, COALESCE(c.usado_en, c.creado_en) DESC LIMIT 1000`);
+    return rows.map((r) => ({ id: Number(r.id), codigo: r.codigo, creado_en: r.creado_en, vence: r.vence, usado_en: r.usado_en, cliente: r.cliente, titulo: r.titulo, descuento: r.descuento, descripcion: r.descripcion, rareza: r.rareza, coins: Number(r.coins), sucursal_id: n(r.sucursal_id), local: nomLocal(r.sucursal), usada_en: r.usada_en ? nomLocal(r.usada_en) : null, usada_por: r.usada_por, estado: r.usado_en ? 'USADA' : new Date(r.vence) < new Date() ? 'VENCIDA' : 'VIGENTE' }));
+  });
+  route('POST', '/api/caza/capturas/:id/deshacer', async ({ user, params }) => {
+    admin(user);
+    return tx(async (c) => {
+      const r = (await c.query('SELECT * FROM caza_capturas WHERE id = $1 FOR UPDATE', [toInt(params.id)])).rows[0]; if (!r) fail(404, 'No existe'); if (!r.usado_en) fail(409, 'Todavía no figura como usada');
+      await c.query("UPDATE coins_movimientos m SET anulado = TRUE FROM caza_capturas x WHERE x.id = $1 AND m.cliente_id = x.cliente_id AND m.tipo = 'BONO' AND m.creado_en = x.usado_en AND m.detalle LIKE 'Oferta cazada:%'", [r.id]); // los vinilos que se dieron al usarla
+      await c.query('UPDATE caza_capturas SET usado_en = NULL, usado_por = NULL, sucursal_id = NULL WHERE id = $1', [r.id]); return { ok: true };
+    });
   });
   route('GET', '/api/caza/ofertas/:id/capturas', async ({ user, params }) => {
     permitir(user, 'coins'); const { rows: o } = await query('SELECT sucursal_id FROM caza_ofertas WHERE id = $1', [toInt(params.id)]); if (!o[0]) fail(404, 'Oferta inexistente'); if (o[0].sucursal_id != null) local(user, n(o[0].sucursal_id));
