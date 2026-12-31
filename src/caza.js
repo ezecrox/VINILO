@@ -29,7 +29,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
     const { rows } = cfg.activo ? await query(`${SQL} WHERE o.activa AND NOT o.borrada AND o.desde <= now() AND o.hasta > now() ORDER BY o.id LIMIT 300`) : { rows: [] };
     const mias = new Set(cli ? (await query('SELECT oferta_id FROM caza_capturas WHERE cliente_id = $1', [cli.id])).rows.map((r) => Number(r.oferta_id)) : []);
     const todas = rows.map(salida).map(({ usadas, cazadas, activa, sucursal_id, desde, cupo, ...o }) => ({ ...o, mia: mias.has(o.id), quedan: cupo == null ? null : Math.max(0, cupo - cazadas) })).filter((o) => o.quedan !== 0 || o.mia);
-    const seVe = (o) => o.mia || o.ver_m == null || (!!yo && distancia(yo, o) <= o.ver_m + (vistas.has(o.id) ? 25 : 0)), ofertas = todas.filter(seVe);
+    const seVe = (o) => o.mia || o.ver_m == null || (!!yo && distancia(yo, o) <= o.ver_m + (vistas.has(o.id) ? 25 : 0)), ofertas = todas.filter(seVe).map((o) => (o.mia ? o : { ...o, titulo: null, descuento: null, descripcion: null })); // el premio es sorpresa: no sale del servidor hasta que lo cazan
     return { activo: cfg.activo, cliente: cli ? { nombre: cli.nombre } : null, espera: cli ? await espera({ query }, cli.id) : 0, espera_horas: ESPERA_MIN / 60, centro: JUNIN,
       ofertas, escondidas: todas.length - ofertas.length };
   }, { auth: false });
@@ -49,7 +49,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
       let codigo; do { codigo = cod(6); } while ((await c.query('SELECT 1 FROM caza_capturas WHERE codigo = $1 UNION ALL SELECT 1 FROM coins_cupones WHERE codigo = $1', [codigo])).rows.length);
       const vence = new Date(Date.now() + Number(o.dias_uso) * 86400e3);
       await c.query('INSERT INTO caza_capturas (oferta_id, cliente_id, codigo, vence) VALUES ($1,$2,$3,$4)', [o.id, cli.id, codigo, vence.toISOString()]);
-      return { codigo, vence, titulo: o.titulo, descuento: o.descuento, rareza: o.rareza, coins: Number(o.coins), espera: ESPERA_MIN * 60 };
+      return { codigo, vence, titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, rareza: o.rareza, coins: Number(o.coins), espera: ESPERA_MIN * 60 };
     });
   }, { auth: false });
   route('GET', '/api/caza/publico/mochila', async ({ req }) => {
