@@ -73,7 +73,6 @@ async function migrate() {
   await require('./copia_inicial').copiar(pool);
   await require('./canillas').sincronizarTodas(pool);
   await require('./carta_online').crear(pool);
-  await require('./ofertas_descuento').crear(pool); // TEMPORAL
 }
 
 module.exports = { pool, query, tx, migrate };
