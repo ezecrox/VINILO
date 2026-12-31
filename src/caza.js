@@ -14,7 +14,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
   const SQL = `SELECT o.*, s.nombre AS sucursal, (SELECT count(*) FROM caza_capturas c WHERE c.oferta_id = o.id)::int AS cazadas,
       (SELECT count(*) FROM caza_capturas c WHERE c.oferta_id = o.id AND c.usado_en IS NOT NULL)::int AS usadas FROM caza_ofertas o LEFT JOIN sucursales s ON s.id = o.sucursal_id`;
   const salida = (o) => ({ id: Number(o.id), sucursal_id: n(o.sucursal_id), local: nomLocal(o.sucursal), titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, lat: n(o.lat), lng: n(o.lng), radio_m: Number(o.radio_m), ver_m: n(o.ver_m),
-    desde: o.desde, hasta: o.hasta, cupo: n(o.cupo), rareza: o.rareza, coins: Number(o.coins), dias_uso: Number(o.dias_uso), activa: si(o.activa), cazadas: Number(o.cazadas), usadas: Number(o.usadas) });
+    desde: o.desde, hasta: o.hasta, cupo: n(o.cupo), rareza: o.rareza, coins: Number(o.coins), dias_uso: Number(o.dias_uso), usar_hasta: o.usar_hasta || null, activa: si(o.activa), cazadas: Number(o.cazadas), usadas: Number(o.usadas) });
 
   // Segundos que le faltan al cliente para poder cazar otra (0 = ya puede)
   const espera = async (c, id) => Math.max(0, Math.ceil(Number((await c.query("SELECT COALESCE(EXTRACT(EPOCH FROM max(creado_en) + ($2 || ' minutes')::interval - now()), 0) AS s FROM caza_capturas WHERE cliente_id = $1", [id, String(ESPERA_MIN)])).rows[0].s)));
@@ -62,7 +62,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
       const seg = await espera(c, cli.id); if (seg > 0) fail(429, `Podés cazar una oferta cada ${ESPERA_MIN / 60} horas. Podés volver a cazar en ${falta(seg)}.`);
       const van = Number((await c.query('SELECT count(*) AS c FROM caza_capturas WHERE oferta_id = $1', [o.id])).rows[0].c); if (o.cupo != null && van >= Number(o.cupo)) fail(410, 'Se agotó: otro cazador llegó primero');
       let codigo; do { codigo = cod(6); } while ((await c.query('SELECT 1 FROM caza_capturas WHERE codigo = $1 UNION ALL SELECT 1 FROM coins_cupones WHERE codigo = $1', [codigo])).rows.length);
-      const vence = new Date(Date.now() + Number(o.dias_uso) * 86400e3);
+      const vence = o.usar_hasta ? new Date(o.usar_hasta) : new Date(Date.now() + Number(o.dias_uso) * 86400e3);
       await c.query('INSERT INTO caza_capturas (oferta_id, cliente_id, codigo, vence) VALUES ($1,$2,$3,$4)', [o.id, cli.id, codigo, vence.toISOString()]);
       aviso = [o, cli.nombre, van + 1]; return { codigo, vence, titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, rareza: o.rareza, coins: Number(o.coins), espera: ESPERA_MIN * 60 };
     });
@@ -95,11 +95,12 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
     const suc = local(user, toInt(body.sucursal_id) || null), titulo = str(body.titulo, 80); if (!titulo) fail(400, 'Poné qué se lleva el cliente');
     const p = coord(body.lat, body.lng); if (!p) fail(400, 'Marcá en el mapa dónde se esconde la oferta');
     const f = (v, que) => { const d = new Date(v || NaN); if (Number.isNaN(d.getTime())) fail(400, `Revisá la fecha ${que}`); return d; }, desde = f(body.desde, 'de inicio'), hasta = f(body.hasta, 'de fin'); if (hasta <= desde) fail(400, 'La oferta tiene que terminar después de empezar');
+    const usar = body.usar_hasta ? f(/^\d{4}-\d\d-\d\d$/.test(body.usar_hasta) ? `${body.usar_hasta}T23:59:00-03:00` : body.usar_hasta, 'para usarla') : null; if (usar && usar < hasta) fail(400, 'La fecha para usarla no puede ser anterior al fin de la oferta');
     const ent = (v, min, max, def) => { const x = Math.round(Number(v)); return v === '' || v == null || !Number.isFinite(x) ? def : Math.min(max, Math.max(min, x)); };
     const radio = ent(body.radio_m, 15, 500, 60), verM = ent(body.ver_m, 15, 5000, null); if (verM != null && verM < radio) fail(400, `Tiene que verse antes de poder cazarla: poné ${radio} metros o más para que aparezca en el mapa`);
-    const vals = [suc, titulo, str(body.descuento, 20), str(body.descripcion, 250), p.lat, p.lng, radio, desde.toISOString(), hasta.toISOString(), ent(body.cupo, 1, 100000, null), RAREZAS.includes(body.rareza) ? body.rareza : 'COMUN', ent(body.coins, 0, 100000, 0), ent(body.dias_uso, 1, 90, 7), body.activa !== false, verM];
-    if (previa) { await query('UPDATE caza_ofertas SET sucursal_id=$2, titulo=$3, descuento=$4, descripcion=$5, lat=$6, lng=$7, radio_m=$8, desde=$9, hasta=$10, cupo=$11, rareza=$12, coins=$13, dias_uso=$14, activa=$15, ver_m=$16 WHERE id=$1', [id, ...vals]); return { ok: true, id }; }
-    const { rows } = await query('INSERT INTO caza_ofertas (sucursal_id, titulo, descuento, descripcion, lat, lng, radio_m, desde, hasta, cupo, rareza, coins, dias_uso, activa, ver_m, creado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id', [...vals, user.id]);
+    const vals = [suc, titulo, str(body.descuento, 20), str(body.descripcion, 250), p.lat, p.lng, radio, desde.toISOString(), hasta.toISOString(), ent(body.cupo, 1, 100000, null), RAREZAS.includes(body.rareza) ? body.rareza : 'COMUN', ent(body.coins, 0, 100000, 0), ent(body.dias_uso, 1, 90, 7), body.activa !== false, verM, usar && usar.toISOString()];
+    if (previa) { await query('UPDATE caza_ofertas SET sucursal_id=$2, titulo=$3, descuento=$4, descripcion=$5, lat=$6, lng=$7, radio_m=$8, desde=$9, hasta=$10, cupo=$11, rareza=$12, coins=$13, dias_uso=$14, activa=$15, ver_m=$16, usar_hasta=$17 WHERE id=$1', [id, ...vals]); return { ok: true, id }; }
+    const { rows } = await query('INSERT INTO caza_ofertas (sucursal_id, titulo, descuento, descripcion, lat, lng, radio_m, desde, hasta, cupo, rareza, coins, dias_uso, activa, ver_m, usar_hasta, creado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id', [...vals, user.id]);
     return { ok: true, id: Number(rows[0].id) };
   }
   route('POST', '/api/caza/ofertas', ({ user, body }) => guardar(user, body, null));
