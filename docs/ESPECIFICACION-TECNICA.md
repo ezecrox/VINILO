@@ -1,6 +1,6 @@
 # VINILO APP · Especificación técnica
 
-Versión del 29 de diciembre de 2026 · rama `sin-fudo` · código `e693474`
+Versión del 29 de diciembre de 2026 · rama `sin-fudo` · código `8294bce`
 
 Este documento describe cómo está construida la app: componentes, datos, seguridad, integraciones, despliegue y mantenimiento. Las listas de rutas, tablas, permisos y variables salen del propio código y de la base, no de memoria. No contiene claves ni contraseñas.
 
@@ -15,9 +15,9 @@ VINILO APP maneja los dos locales, **Vinilo Bar** y **El Galpón**: ventas, stoc
 | Base de datos | PostgreSQL |
 | Pantallas | HTML, CSS y JavaScript sin framework ni compilación |
 | Alojamiento | Render, región Oregon: un servicio web y una base |
-| Código | 13.194 líneas de servidor. 12.507 de pantallas |
-| API | 449 rutas, 41 públicas |
-| Datos | 124 tablas y 4 vistas |
+| Código | 13.294 líneas de servidor. 12.507 de pantallas |
+| API | 455 rutas, 44 públicas |
+| Datos | 126 tablas y 4 vistas |
 
 ### Direcciones
 
@@ -61,7 +61,7 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 
 | Archivo | Líneas | Qué hace |
 |---|---|---|
-| `server.js` | 1156 | Servidor HTTP, ruteo, archivos estáticos, usuarios, productos, stock, movimientos y notas de pedido. |
+| `server.js` | 1157 | Servidor HTTP, ruteo, archivos estáticos, usuarios, productos, stock, movimientos y notas de pedido. |
 | `src/arca.js` | 189 | Factura electrónica de ARCA (ex AFIP): WSAA (login con certificado) + WSFEv1 (CAE). |
 | `src/auth.js` | 49 | Contraseñas (scrypt) y tokens de sesión (HMAC-SHA256). |
 | `src/avisos.js` | 103 | Avisos del administrador en el Panel: aparecen arriba de todo para los usuarios elegidos hasta que los marcan como leídos. |
@@ -71,10 +71,10 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 | `src/carta_online.js` | 119 | Carta de venta online: arma, una sola vez, la carta corta de cada local para la página /pedir (canal ONLINE). |
 | `src/cartas.js` | 264 | Cartas por local: secciones, precios propios, diseño y versión pública. |
 | `src/categorias.js` | 161 | Categorías y subcategorías de productos e ingredientes (dos niveles, separadas por tipo). |
-| `src/caza.js` | 163 | Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca. |
+| `src/caza.js` | 164 | Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca. |
 | `src/checklist.js` | 290 | Checklists de apertura y cierre: plantillas por sucursal, un registro por jornada que varios completan desde el celular. |
 | `src/clima.js` | 141 | Pronóstico de la noche (18 a 3 h) para el panel, desde Open-Meteo (sin clave). |
-| `src/coins.js` | 443 | VINILOS (antes Vinilo Coins; por dentro sigue como "coins"): programa de fidelidad común a todas las sucursales. |
+| `src/coins.js` | 444 | VINILOS (antes Vinilo Coins; por dentro sigue como "coins"): programa de fidelidad común a todas las sucursales. |
 | `src/compras.js` | 372 | Notas de pedido a proveedores (órdenes de compra), archivos de remito/factura y recepción validada. |
 | `src/consumo_personal.js` | 45 | Consumo del personal: cada empleado tiene su cliente con cuenta corriente en el punto de venta (pos_clientes.usuario_id). |
 | `src/conteos.js` | 173 | Conteo de inventario desde el celular: varios usuarios cuentan a la vez, se guarda cada producto al instante y quien tiene "Ajuste de inventario" revisa diferencias y aplica (genera un movimiento de AJUSTE). |
@@ -114,6 +114,7 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 | `src/tareas.js` | 237 | Tareas pendientes del panel inicial, según los permisos de cada usuario. |
 | `src/texto_stock.js` | 230 | Stock desde texto: el usuario pega o dicta una lista ("harina 000 25 kg", "muzza x 10", "3 cajas de tomate") y la app propone, para cada renglón, el producto o ingrediente más parecido y la cantidad (convertida a su unidad). |
 | `src/ticket_texto.js` | 166 | Interpreta el texto de un ticket o factura argentina (el que saca el lector de texto del celular) y arma los datos del gasto: proveedor, CUIT, tipo y número de comprobante, fecha, total, medio de pago, ítems y una categoría sugerida. |
+| `src/tiro.js` | 97 | Tiro al trago: el cliente apunta la cámara a la barra, un trago cruza volando y si le pega con un corcho se lo gana. |
 | `src/ventas_producto.js` | 27 | Ventas por producto: lo vendido en la app en un período, por producto y categoría, con el promedio por día. |
 | `src/ventas_semana.js` | 219 | Tablero semanal de ventas: las ventas cobradas en la app (y, si hace falta historia, un archivo CSV), por día y tipo de cobro, de lunes a domingo, de los dos locales. |
 | `src/wa_agente.js` | 341 | Agente de WhatsApp: contesta a los clientes en el número de cada local (WhatsApp Cloud API de Meta + Claude). |
@@ -452,7 +453,7 @@ En cada tabla, **PK** es la clave y la flecha indica a qué tabla apunta. El ast
 | `avisos` | **PK** id <em>integer</em>, titulo\* <em>varchar(120)</em>, mensaje\* <em>text</em>, tipo\* <em>varchar(12)</em>, roles\* <em>text</em>, sucursales\* <em>text</em>, desde\* <em>timestamptz</em>, hasta <em>timestamptz</em>, activo\* <em>boolean</em>, push\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em> |
 | `avisos_leidos` | **PK** aviso_id <em>integer</em> → avisos, **PK** usuario_id <em>integer</em> → usuarios, leido_en\* <em>timestamptz</em> |
 | `caza_capturas` | **PK** id <em>integer</em>, oferta_id\* <em>integer</em> → caza_ofertas, cliente_id\* <em>integer</em> → coins_clientes, codigo\* <em>varchar(10)</em>, vence\* <em>timestamptz</em>, creado_en\* <em>timestamptz</em>, usado_en <em>timestamptz</em>, usado_por <em>integer</em> → usuarios, sucursal_id <em>integer</em> → sucursales |
-| `caza_ofertas` | **PK** id <em>integer</em>, sucursal_id <em>integer</em> → sucursales, titulo\* <em>varchar(80)</em>, descuento <em>varchar(20)</em>, descripcion <em>varchar(250)</em>, lat\* <em>numeric(10,7)</em>, lng\* <em>numeric(10,7)</em>, radio_m\* <em>integer</em>, desde\* <em>timestamptz</em>, hasta\* <em>timestamptz</em>, cupo <em>integer</em>, rareza\* <em>varchar(10)</em>, coins\* <em>integer</em>, dias_uso\* <em>integer</em>, activa\* <em>boolean</em>, borrada\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em>, ver_m <em>integer</em> |
+| `caza_ofertas` | **PK** id <em>integer</em>, sucursal_id <em>integer</em> → sucursales, titulo\* <em>varchar(80)</em>, descuento <em>varchar(20)</em>, descripcion <em>varchar(250)</em>, lat\* <em>numeric(10,7)</em>, lng\* <em>numeric(10,7)</em>, radio_m\* <em>integer</em>, desde\* <em>timestamptz</em>, hasta\* <em>timestamptz</em>, cupo <em>integer</em>, rareza\* <em>varchar(10)</em>, coins\* <em>integer</em>, dias_uso\* <em>integer</em>, activa\* <em>boolean</em>, borrada\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em>, ver_m <em>integer</em>, usar_hasta <em>timestamptz</em>, juego <em>text</em>, noche <em>date</em> |
 | `checklist_items` | **PK** id <em>integer</em>, plantilla_id\* <em>integer</em> → checklist_plantillas, seccion <em>varchar(60)</em>, texto\* <em>varchar(200)</em>, orden\* <em>integer</em>, tipo_valor <em>varchar(10)</em>, unidad <em>varchar(20)</em>, obligatorio\* <em>boolean</em>, activo\* <em>boolean</em> |
 | `checklist_plantillas` | **PK** id <em>integer</em>, nombre\* <em>varchar(80)</em>, tipo\* <em>varchar(20)</em>, sucursal_id <em>integer</em> → sucursales, hora_limite <em>varchar(5)</em>, activo\* <em>boolean</em>, orden\* <em>integer</em>, creado_en\* <em>timestamptz</em> |
 | `checklist_registros` | **PK** id <em>integer</em>, plantilla_id\* <em>integer</em> → checklist_plantillas, sucursal_id\* <em>integer</em> → sucursales, jornada\* <em>date</em>, estado\* <em>varchar(20)</em>, iniciado_por <em>integer</em> → usuarios, iniciado_en\* <em>timestamptz</em>, completado_por <em>integer</em> → usuarios, completado_en <em>timestamptz</em>, observacion <em>text</em> |
@@ -462,6 +463,8 @@ En cada tabla, **PK** es la clave y la flecha indica a qué tabla apunta. El ast
 | `push_programadas` | **PK** id <em>integer</em>, titulo\* <em>varchar(80)</em>, mensaje\* <em>varchar(300)</em>, link <em>varchar(120)</em>, roles\* <em>text</em>, dias\* <em>varchar(20)</em>, hora\* <em>varchar(5)</em>, activo\* <em>boolean</em>, creado_por <em>integer</em> → usuarios, creado_en\* <em>timestamptz</em>, ultimo_envio <em>timestamptz</em> |
 | `push_suscripciones` | **PK** id <em>integer</em>, usuario_id\* <em>integer</em> → usuarios, endpoint\* <em>text</em>, p256dh\* <em>varchar(200)</em>, auth\* <em>varchar(100)</em>, dispositivo <em>varchar(200)</em>, creado_en\* <em>timestamptz</em>, ultimo_ok <em>timestamptz</em>, fallos\* <em>integer</em> |
 | `sync_log` | **PK** id <em>integer</em>, entidad\* <em>varchar(30)</em>, origen\* <em>varchar(20)</em>, inicio\* <em>timestamptz</em>, fin <em>timestamptz</em>, ok <em>boolean</em>, leidos <em>integer</em>, creados <em>integer</em>, actualizados <em>integer</em>, desactivados <em>integer</em>, detalle <em>text</em> |
+| `tiro_config` | **PK** sucursal_id <em>integer</em> → sucursales, activo\* <em>boolean</em>, premio\* <em>text</em>, condiciones <em>text</em>, por_noche\* <em>integer</em>, intentos\* <em>integer</em>, tiros\* <em>integer</em>, dificultad\* <em>integer</em>, dias_uso\* <em>integer</em>, radio_m\* <em>integer</em> |
+| `tiro_partidas` | **PK** id <em>bigint</em>, sucursal_id\* <em>integer</em> → sucursales, cliente_id\* <em>bigint</em> → coins_clientes, noche\* <em>date</em>, vuelos\* <em>jsonb</em>, creado_en\* <em>timestamptz</em>, terminada_en <em>timestamptz</em>, gano\* <em>boolean</em> |
 
 **Vistas:** `gastos_diarios`, `consumos_equipo`, `ventas_dias`, `ventas_cobros`. Las vistas de ventas juntan lo vendido en la app con lo cargado por archivo.
 
@@ -1095,6 +1098,17 @@ Todas las rutas empiezan con `/api/`, salvo `/healthz`. La columna Acceso es el 
 | Método | Ruta | Acceso |
 |---|---|---|
 | POST | `/api/stock/interpretar` | ajustar o recibir o consumir |
+
+#### `src/tiro.js`
+
+| Método | Ruta | Acceso |
+|---|---|---|
+| GET | `/api/tiro/publico/estado` | pública |
+| POST | `/api/tiro/publico/empezar` | pública |
+| POST | `/api/tiro/publico/:id/terminar` | pública |
+| GET | `/api/tiro/config` | coins |
+| PUT | `/api/tiro/config/:id` | coinsConfig |
+| POST | `/api/tiro/prueba` | coins |
 
 #### `src/ventas_producto.js`
 

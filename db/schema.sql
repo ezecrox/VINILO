@@ -2196,4 +2196,32 @@ CREATE TABLE IF NOT EXISTS caza_capturas (
   sucursal_id INT REFERENCES sucursales(id) ON DELETE SET NULL, -- dónde la usó
   UNIQUE (oferta_id, cliente_id)
 );
+-- Tiro al trago: juego con la cámara dentro del local. Cada premio de cada noche usa una fila de caza_ofertas (juego = 'TIRO', borrada, fuera del mapa),
+-- así el premio usa los mismos códigos, la misma mochila y la misma validación en caja.
+ALTER TABLE caza_ofertas ADD COLUMN IF NOT EXISTS juego TEXT;
+ALTER TABLE caza_ofertas ADD COLUMN IF NOT EXISTS noche DATE;
+CREATE INDEX IF NOT EXISTS caza_ofertas_tiro ON caza_ofertas (sucursal_id, noche) WHERE juego = 'TIRO';
+CREATE TABLE IF NOT EXISTS tiro_config (
+  sucursal_id INT PRIMARY KEY REFERENCES sucursales(id),
+  activo BOOLEAN NOT NULL DEFAULT FALSE,
+  premio TEXT NOT NULL DEFAULT 'TRAGO DE LA CASA',
+  condiciones TEXT,
+  por_noche INT NOT NULL DEFAULT 5 CHECK (por_noche BETWEEN 1 AND 200),
+  intentos INT NOT NULL DEFAULT 1 CHECK (intentos BETWEEN 1 AND 10),
+  tiros INT NOT NULL DEFAULT 3 CHECK (tiros BETWEEN 1 AND 12),
+  dificultad INT NOT NULL DEFAULT 2 CHECK (dificultad BETWEEN 1 AND 3),
+  dias_uso INT NOT NULL DEFAULT 1 CHECK (dias_uso BETWEEN 1 AND 60),
+  radio_m INT NOT NULL DEFAULT 150 CHECK (radio_m BETWEEN 30 AND 1000)
+);
+CREATE TABLE IF NOT EXISTS tiro_partidas (
+  id BIGSERIAL PRIMARY KEY,
+  sucursal_id INT NOT NULL REFERENCES sucursales(id),
+  cliente_id BIGINT NOT NULL REFERENCES coins_clientes(id) ON DELETE CASCADE,
+  noche DATE NOT NULL,
+  vuelos JSONB NOT NULL,
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+  terminada_en TIMESTAMPTZ,
+  gano BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE INDEX IF NOT EXISTS tiro_partidas_noche ON tiro_partidas (sucursal_id, noche);
 CREATE INDEX IF NOT EXISTS idx_caza_capt_cli ON caza_capturas (cliente_id, creado_en);

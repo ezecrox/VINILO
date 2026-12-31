@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f3557">
+<title>Tiro al trago · Vinilo</title>
+<meta name="description" content="Un trago cruza volando la barra. Si le pegás con un corcho, es tuyo.">
+<link rel="icon" href="/gato.png">
+<style>
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+:root { --rojo: #c0221f; --azul: #0f3557; --tinta: #1d2430; --gris: #4b5563; --fondo: #fdf6ec; --bc: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; } [hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; font: 17px/1.45 Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--tinta); background: var(--fondo); }
+button, input { font: inherit; color: inherit; } button { cursor: pointer; } p { margin: 0; } :focus-visible { outline: 3px solid #4a90c4; outline-offset: 2px; }
+h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1; color: var(--azul); }
+#panel { min-height: 100%; max-width: 560px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.cab { display: flex; align-items: center; gap: 10px; } .cab img { height: 44px; } .cab span { margin-left: auto; font-size: 15px; color: var(--gris); }
+#panel h1 { font-size: clamp(50px, 16vw, 78px); color: var(--rojo); } #panel h1:focus { outline: none; } #dib { width: 100%; height: 200px; background: var(--azul); border-radius: 26px; display: block; }
+.pr { background: #fbe0a0; border-radius: 20px; padding: 14px 18px; } .pr b { display: block; font: 700 30px/1.05 var(--bc); color: var(--azul); }
+.btn { width: 100%; min-height: 58px; border: 0; border-radius: 18px; background: var(--rojo); color: #fff; font-size: 18px; font-weight: 600; display: grid; place-items: center; text-decoration: none; } .btn.sec { background: #fff; color: var(--azul); } .btn:disabled { background: #d9cbb3; color: #4a4238; }
+.may { display: flex; align-items: center; gap: 12px; min-height: 48px; font-weight: 600; } .may input { width: 26px; height: 26px; accent-color: var(--rojo); } .mut { color: var(--gris); font-size: 15px; } .err { color: #a61b18; font-weight: 600; } .err:empty { display: none; }
+.tabs { display: flex; background: #f4e8d5; border-radius: 16px; padding: 4px; } .tabs button { flex: 1; min-height: 46px; border: 0; border-radius: 13px; background: none; font-weight: 600; } .tabs .on { background: #fff; color: var(--azul); }
+form { display: grid; gap: 14px; } form label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; } form input { min-height: 52px; border: 1px solid #d9cbb3; border-radius: 14px; padding: 0 14px; background: #fff; font-size: 17px; }
+.cod { font: 700 60px/1 var(--bc); letter-spacing: .08em; background: #fff; border: 3px dashed var(--rojo); border-radius: 20px; padding: 16px; text-align: center; color: var(--azul); }
+#juego { position: fixed; inset: 0; background: #14100c; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; } #juego video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } #lz { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hud { position: absolute; left: 14px; right: 76px; top: calc(14px + env(safe-area-inset-top)); display: flex; gap: 8px; align-items: center; } .hud span { background: rgba(15,53,87,.88); color: #fff; border-radius: 99px; padding: 8px 16px; font: 700 24px/1 var(--bc); font-variant-numeric: tabular-nums; } #co { letter-spacing: 3px; }
+.x { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 14px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: #fff; color: var(--azul); font-size: 19px; }
+#av { position: absolute; left: 14px; right: 14px; top: 27%; text-align: center; pointer-events: none; font: 700 44px/1.05 var(--bc); color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.9), 0 0 3px #000; } #av.g { font-size: 130px; }
+.pie { position: absolute; left: 18px; right: 18px; bottom: calc(26px + env(safe-area-inset-bottom)); display: grid; gap: 10px; } .pie p { text-align: center; color: #fff; text-shadow: 0 1px 8px #000, 0 0 2px #000; font-weight: 600; } .pie .btn { min-height: 74px; font: 700 32px/1 var(--bc); border-radius: 24px; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<main id="panel"></main>
+<div id="juego" hidden></div>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const leer = (k) => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } }, guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* privado */ } };
+  const prueba = /[?&]prueba/.test(location.search), locPrueba = Number((location.search.match(/local=(\d+)/) || [])[1]) || 0, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let token = leer('vc_token'), est = { locales: [], cliente: null };
+  async function api(p, o = {}) {
+    let r; try { r = await fetch(p, { method: o.method || 'GET', headers: { 'Content-Type': 'application/json', ...(prueba ? { Authorization: `Bearer ${leer('vinilo_token')}` } : {}), ...(token ? { 'x-coins-token': token } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined }); } catch (_) { throw Object.assign(new Error('Sin conexión. Probá otra vez.'), { status: 0 }); }
+    const d = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 401 && prueba) d.error = 'Para probar, entrá primero a la app con tu usuario'; else if (r.status === 401) { token = ''; guardar('vc_token', ''); } throw Object.assign(new Error(d.error || 'No se pudo. Probá otra vez.'), { status: r.status }); } return d;
+  }
+
+  // ---------- Dibujos (canvas) ----------
+  function trago(x, s, t) { // copa con alas; s = radio del blanco en píxeles
+    x.save(); x.scale(s / 50, s / 50); const a = Math.sin(t * 16) * .55;
+    for (const d of [-1, 1]) { x.save(); x.scale(d, 1); x.translate(20, -8); x.rotate(-.35 + a); x.fillStyle = '#fff'; x.strokeStyle = '#0f3557'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, 6); x.bezierCurveTo(12, -26, 44, -34, 58, -22); x.bezierCurveTo(54, -14, 50, -12, 46, -10); x.bezierCurveTo(48, -4, 42, 2, 36, 2); x.bezierCurveTo(34, 8, 26, 12, 22, 10); x.bezierCurveTo(14, 16, 6, 14, 0, 6); x.fill(); x.stroke(); x.restore(); }
+    const g = x.createRadialGradient(0, -8, 4, 0, -8, 62); g.addColorStop(0, 'rgba(251,224,160,.55)'); g.addColorStop(1, 'rgba(251,224,160,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, -8, 62, 0, 7); x.fill();
+    x.lineJoin = 'round'; x.beginPath(); x.moveTo(-26, -40); x.bezierCurveTo(-32, 0, -18, 14, 0, 14); x.bezierCurveTo(18, 14, 32, 0, 26, -40); x.closePath(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fill();
+    x.save(); x.clip(); const l = x.createLinearGradient(0, -30, 0, 14); l.addColorStop(0, '#ffb347'); l.addColorStop(1, '#f0532d'); x.fillStyle = l; x.beginPath(); x.moveTo(-40, -26 + Math.sin(t * 7) * 3); x.quadraticCurveTo(0, -26 - Math.sin(t * 7) * 6, 40, -26 - Math.sin(t * 7) * 3); x.lineTo(40, 20); x.lineTo(-40, 20); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; for (const [a1, b1, r1] of [[-9, -20, .3], [8, -16, -.2]]) { x.save(); x.translate(a1, b1); x.rotate(r1); x.fillRect(-7, -7, 14, 14); x.restore(); } x.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 5; i++) { x.beginPath(); x.arc(-14 + i * 7, 10 - ((t * 24 + i * 9) % 34), 1.8, 0, 7); x.fill(); } x.restore();
+    x.strokeStyle = '#fff'; x.lineWidth = 3.5; x.stroke(); x.beginPath(); x.moveTo(0, 14); x.lineTo(0, 38); x.moveTo(-17, 40); x.lineTo(17, 40); x.lineWidth = 4.5; x.stroke();
+    x.save(); x.translate(26, -40); x.fillStyle = '#ff9f1c'; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, 12, 0, 7); x.fill(); x.stroke(); x.strokeStyle = '#ffe0ac'; for (let i = 0; i < 3; i++) { x.rotate(Math.PI / 3); x.beginPath(); x.moveTo(-9, 0); x.lineTo(9, 0); x.stroke(); } x.restore(); x.restore();
+  }
+  function vinilo(x, s, t) { x.save(); x.rotate(t * 5); x.fillStyle = '#1b1816'; x.beginPath(); x.arc(0, 0, s, 0, 7); x.fill(); x.strokeStyle = '#6a615a'; x.lineWidth = 1; for (const k of [.55, .7, .85]) { x.beginPath(); x.arc(0, 0, s * k, 0, 7); x.stroke(); } x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, s * .92, -.4, .5); x.stroke(); x.beginPath(); x.arc(0, 0, s, 0, 7); x.stroke(); x.fillStyle = '#c0221f'; x.beginPath(); x.arc(0, 0, s * .36, 0, 7); x.fill(); x.fillStyle = '#fff'; x.fillRect(-s * .2, -1.5, s * .4, 3); x.beginPath(); x.arc(0, 0, s * .06, 0, 7); x.fill(); x.restore(); }
+  function corcho(x, s, g) { x.save(); x.rotate(g); x.fillStyle = '#d9a566'; x.strokeStyle = '#7a4f22'; x.lineWidth = Math.max(1, s * .08); x.beginPath(); x.roundRect ? x.roundRect(-s * .5, -s * .8, s, s * 1.6, s * .2) : x.rect(-s * .5, -s * .8, s, s * 1.6); x.fill(); x.stroke(); x.fillStyle = '#a87437'; for (const [a, b] of [[-.2, -.4], [.2, -.1], [-.1, .35], [.25, .5]]) { x.beginPath(); x.arc(a * s, b * s, s * .08, 0, 7); x.fill(); } x.restore(); }
+  function lienzo(c) { const d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h]; }
+  let rafD = 0; function portada() { cancelAnimationFrame(rafD); const c = $('#dib'); if (!c) return; const f = (ms) => { if (!c.isConnected) return; const t = quieto ? 1 : ms / 1000, [x, w, h] = lienzo(c); x.save(); x.translate(((t * 60) % (w + 160)) - 80, h * .42 + Math.sin(t * 2.4) * 18); vinilo(x, 24, t); x.restore(); x.save(); x.translate(w / 2 + Math.sin(t * .9) * w * .2, h * .52 + Math.sin(t * 2) * 14); trago(x, 58, t); x.restore(); if (!quieto) rafD = requestAnimationFrame(f); }; rafD = requestAnimationFrame(f); }
+
+  // ---------- Sonidos hechos en el momento ----------
+  let au = null; const sonido = (tipo) => { try { au = au || new (window.AudioContext || window.webkitAudioContext)(); if (au.state === 'suspended') au.resume(); const t = au.currentTime, nota = (f, a, d, w = 'sine', v = .18, f2 = f) => { const o = au.createOscillator(), g = au.createGain(); o.type = w; o.frequency.setValueAtTime(f, t + a); o.frequency.exponentialRampToValueAtTime(f2, t + a + d); g.gain.setValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.001, t + a + d); o.connect(g).connect(au.destination); o.start(t + a); o.stop(t + a + d); }; if (tipo === 'corcho') nota(300, 0, .12, 'sine', .4, 900); else if (tipo === 'pasa') { nota(700, 0, .1); nota(950, .1, .16); } else if (tipo === 'gana') [523, 659, 784, 1047].forEach((f, i) => nota(f, i * .11, .3, 'triangle', .28)); else if (tipo === 'disco') nota(180, 0, .15, 'square', .08, 80); else nota(300, 0, .4, 'triangle', .15, 140); } catch (_) { /* sin sonido */ } };
+
+  // ---------- Pantallas ----------
+  const cab = () => `<div class="cab"><img src="/gato.png" alt="Vinilo Bar"><img src="/logo.png" alt="El Galpón"><span>${prueba ? 'Prueba: sin premios' : est.cliente ? esc(est.cliente.nombre.split(' ')[0]) : ''}</span></div>`;
+  const pinta = (h) => { $('#panel').innerHTML = cab() + h; const t = $('#panel h1'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); } scrollTo(0, 0); portada(); };
+  function inicio(msg = '') {
+    const l = est.locales; if (!prueba && !l.length) return pinta('<h1>TIRO AL TRAGO</h1><canvas id="dib" aria-hidden="true"></canvas><p>El juego no está abierto en este momento. Volvé a mirar cuando estés en el local.</p><a class="btn" href="/cazar">Ir al cazador de ofertas</a>');
+    if (!prueba && l.every((x) => !x.quedan)) return pinta('<h1>TIRO AL TRAGO</h1><canvas id="dib" aria-hidden="true"></canvas><p>Por hoy ya salieron todos los tragos. ¡Mañana hay más!</p><a class="btn" href="/cazar">Ir al cazador de ofertas</a>');
+    if (!prueba && !token) return cuenta();
+    pinta(`<h1>TIRO AL TRAGO</h1><canvas id="dib" aria-hidden="true"></canvas><p>Un trago va a cruzar volando la barra. Si le pegás con un corcho, es tuyo.</p>${l.map((x) => `<div class="pr">${l.length > 1 ? `${esc(x.local)}: ` : ''}Te ganás<b>${esc(x.premio)}</b>${x.quedan ? `${x.quedan === 1 ? 'Queda 1' : `Quedan ${x.quedan}`} esta noche · ${x.tiros} corchazos por partida` : 'Por hoy ya salieron todos'}</div>`).join('')}
+      ${prueba ? '' : '<label class="may"><input type="checkbox" id="may"> Soy mayor de 18 años</label>'}<p class="err" role="alert">${esc(msg)}</p><button type="button" class="btn" id="ir">Abrir la cámara</button><p class="mut">Quedate parado mientras jugás y mirá a tu alrededor. Usamos la cámara y la ubicación solo para el juego: no grabamos, no sacamos fotos y no guardamos dónde estás.</p>`);
+    $('#ir').onclick = () => { if (!prueba && !$('#may').checked) { $('.err').textContent = 'Marcá que sos mayor de 18 para jugar'; return; } abrir(); };
+  }
+  function cuenta(modo = 'registro') {
+    const reg = modo === 'registro'; pinta(`<h1>TIRO AL TRAGO</h1><p>${reg ? 'Creá tu cuenta para jugar.' : 'Entrá para jugar.'} Es la misma de VINILOS y del cazador de ofertas.</p><div class="tabs"><button type="button" data-m="registro" class="${reg ? 'on' : ''}">Soy nuevo</button><button type="button" data-m="ingresar" class="${reg ? '' : 'on'}">Ya tengo cuenta</button></div>
+      <form>${reg ? '<label>Nombre<input name="nombre" maxlength="80" autocomplete="name"></label>' : ''}<label>Celular, con característica<input name="celular" inputmode="tel" autocomplete="tel" placeholder="Ej.: 2364 555555"></label><label>${reg ? 'Elegí un PIN de 4 a 6 números' : 'PIN'}<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="${reg ? 'new' : 'current'}-password"></label><p class="err" role="alert"></p><button class="btn">${reg ? 'Crear mi cuenta y jugar' : 'Entrar y jugar'}</button></form>`);
+    document.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => cuenta(b.dataset.m)));
+    $('form').onsubmit = async (e) => { e.preventDefault(); const f = e.target, b = $('.btn', f); b.disabled = true; try { const r = await api(`/api/coins/publico/${reg ? 'registro' : 'ingresar'}`, { method: 'POST', body: { ...(reg ? { nombre: f.nombre.value } : {}), celular: f.celular.value, pin: f.pin.value } }); token = r.token; guardar('vc_token', token); await cargar(); } catch (x) { $('.err', f).textContent = x.message; b.disabled = false; } };
+  }
+  const sinCamara = (por) => { pinta(`<h1>FALTA LA CÁMARA</h1><p>Este juego se juega con la cámara del celular.</p><p>${por === 'NotAllowedError' ? 'Tocá el candado o los ajustes al lado de la dirección, elegí Permitir en Cámara y recargá la página.' : 'Si entraste desde Instagram o WhatsApp, abrí esta página en Chrome o Safari. Cerrá otras aplicaciones que estén usando la cámara.'}</p><button type="button" class="btn">Volver</button>`); $('#panel .btn').onclick = () => inicio(); };
+  function final(r) {
+    if (r.gano) { sonido('gana'); if (navigator.vibrate) navigator.vibrate([80, 50, 80, 50, 260]); }
+    pinta(r.gano ? `<h1>¡LE PEGASTE!</h1><canvas id="dib" aria-hidden="true"></canvas><div class="pr">Ganaste<b>${esc(r.premio)}</b>${r.condiciones ? esc(r.condiciones) : ''}</div>${prueba ? '<p>Es una prueba: no hay código ni premio.</p>' : `<div class="cod">${esc(r.codigo)}</div><p>Mostrá este código en la barra de ${esc(r.local)}. Vale hasta el ${new Date(r.vence).toLocaleString('es-AR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}. También queda en tu mochila.</p><p class="mut">Te pueden pedir el documento. Si manejás, dejalo para otro día o pedilo sin alcohol.</p>`}<button type="button" class="btn">${prueba ? 'Probar otra vez' : 'Listo'}</button>`
+      : `<h1>¡SE ESCAPÓ!</h1><canvas id="dib" aria-hidden="true"></canvas><p>El trago siguió de largo. Apuntá un poquito adelante, para donde va.</p><button type="button" class="btn">${prueba ? 'Probar otra vez' : 'Volver'}</button><a class="btn sec" href="/cazar">Buscar premios en el mapa</a>`);
+    $('#panel button.btn').onclick = () => cargar();
+  }
+
+  // ---------- El juego ----------
+  const HF = 50, rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI, n180 = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+  const lugar = (v, t) => { const k = (t - v.t0) / v.dur; return k < 0 || k > 1 ? null : { x: v.x0 + (v.x1 - v.x0) * k, y: v.y + v.amp * Math.sin(v.fase + v.vueltas * k * 2 * Math.PI) }; }; // igual que en el servidor
+  const G = { on: false }; let ultGiro = null;
+  // Hacia dónde mira la cámara: giro (0-360) y altura, en grados
+  const mira = (al, be, ga) => { const a = rad(al), b = rad(be), g = rad(ga); return { h: (deg(Math.atan2(-Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g), -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g))) + 360) % 360, p: deg(Math.asin(Math.max(-1, Math.min(1, -Math.cos(b) * Math.cos(g))))) }; };
+  const girar = (e) => { if (e.alpha == null || e.beta == null) return; const m = mira(e.alpha, e.beta, e.gamma || 0); G.giro = true; G.h = G.h == null ? m.h : (G.h + n180(m.h - G.h) * .45 + 360) % 360; G.p = G.p == null ? m.p : G.p + (m.p - G.p) * .45; ultGiro = G.h; };
+  async function abrir() {
+    if (G.on) return; const b = $('#ir'); b.disabled = true; b.textContent = 'Abriendo…'; sonido('pasa'); let por = ''; const D = window.DeviceOrientationEvent;
+    const perm = D && D.requestPermission ? D.requestPermission().catch(() => 'denied') : null, cam = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).catch((e) => { por = e.name; return null; }) : Promise.resolve(null);
+    const donde = prueba ? null : new Promise((ok, mal) => { if (!navigator.geolocation) return mal(new Error('Tu celular no comparte la ubicación')); navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy }), (e) => mal(new Error(e.code === 1 ? 'Permití la ubicación: es para saber que estás en el local' : 'No te ubicamos. Acercate a la puerta y probá otra vez.')), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }); }); if (donde) donde.catch(() => {});
+    await perm; const st = await cam; if (!st && !prueba) return sinCamara(por);
+    Object.assign(G, { on: true, st, donde, h: null, p: null, giro: false, fase: 'apuntar', drag: null, part: null, tiros: [], corchos: [], chispas: [], rotos: new Set(), dado: null, ref: null, av: -1 });
+    $('#juego').hidden = false; $('#panel').inert = true; $('#juego').innerHTML = '<video playsinline muted></video><canvas id="lz" aria-hidden="true"></canvas><div class="hud" hidden><span id="ti">26</span><span id="co"></span></div><button type="button" class="x" aria-label="Salir del juego">✕</button><div id="av" role="status">Apuntá a la barra</div><div class="pie"><p id="pi">Apoyá bien los pies y poné la barra en el centro</p><button type="button" class="btn" id="go">EMPEZAR</button></div>';
+    const v = $('#juego video'); if (st) { v.srcObject = st; v.play().catch(() => {}); } $('#juego .x').onclick = () => { if (G.part && G.fase === 'jugar') return terminar(); cerrar(); inicio(); }; $('#go').onclick = empezar; window.addEventListener('deviceorientation', girar);
+    setTimeout(() => { if (G.on && !G.giro) { G.h = 0; G.p = 0; if (G.fase === 'apuntar') $('#pi').textContent = 'Tu celular no detecta el giro: deslizá el dedo para apuntar'; } }, 1500);
+    $('#juego').onpointerdown = (e) => { if (e.target.closest('button')) return; if (G.giro) { if (G.fase === 'jugar') tirar(); } else G.drag = { x: e.clientX, y: e.clientY, h: G.h || 0, p: G.p || 0 }; };
+    G.raf = requestAnimationFrame(cuadro);
+  }
+  window.addEventListener('pointermove', (e) => { if (!G.on || !G.drag) return; G.h = (G.drag.h - ((e.clientX - G.drag.x) * HF) / innerWidth + 360) % 360; G.p = G.drag.p + ((e.clientY - G.drag.y) * HF) / innerWidth; }); window.addEventListener('pointerup', () => { G.drag = null; });
+  function cerrar() { G.on = false; cancelAnimationFrame(G.raf); window.removeEventListener('deviceorientation', girar); if (G.st) G.st.getTracks().forEach((t) => t.stop()); $('#juego').hidden = true; $('#juego').innerHTML = ''; $('#panel').inert = false; }
+  const aviso = (t, g) => { const e = $('#av'); if (e && e.textContent !== t) { e.textContent = t; e.className = g ? 'g' : ''; } };
+  async function empezar() {
+    const b = $('#go'); b.disabled = true; b.textContent = 'Un segundo…'; if (G.h == null) { G.h = 0; G.p = 0; }
+    try { const yo = prueba ? null : await G.donde; if (!G.on) return; G.part = await api(prueba ? '/api/tiro/prueba' : '/api/tiro/publico/empezar', { method: 'POST', body: prueba ? { local: locPrueba } : { ...yo, mayor: true } }); }
+    catch (e) { if (!G.on) return; cerrar(); if (e.status === 401 && !prueba) return cuenta('ingresar'); return inicio(e.message); }
+    if (!G.on) return; $('#pi').textContent = 'Quedate apuntando a la barra'; b.hidden = true;
+    for (const x of ['3', '2', '1']) { aviso(x, true); if (navigator.vibrate) navigator.vibrate(30); await new Promise((ok) => setTimeout(ok, 700)); if (!G.on) return; }
+    G.ref = { h: G.h, p: G.p }; G.t0 = performance.now(); G.fase = 'jugar'; aviso('¡Atento!'); $('.hud').hidden = false; $('#pi').textContent = 'Apuntá adelante del trago y tirá'; b.hidden = false; b.disabled = false; b.textContent = '¡TIRAR!'; b.onclick = null; b.onpointerdown = (e) => { e.stopPropagation(); tirar(); }; b.onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tirar(); } }; balas();
+  }
+  const balas = () => { $('#co').textContent = '●'.repeat(G.part.tiros - G.tiros.length) + '○'.repeat(G.tiros.length); $('#co').setAttribute('aria-label', `${G.part.tiros - G.tiros.length} corchos`); };
+  const ahora = () => (performance.now() - G.t0) / 1000, vista = () => ({ x: n180(G.h - G.ref.h), y: G.p - G.ref.p });
+  function tirar() {
+    if (G.fase !== 'jugar' || G.dado) return; const t = ahora(), u = G.tiros[G.tiros.length - 1]; if (G.tiros.length >= G.part.tiros || (u && t - u.t < .3) || t > G.part.dura) return;
+    const s = { t: Math.round(t * 1000) / 1000, ...vista() }; G.tiros.push({ t: s.t, x: Math.round(s.x * 100) / 100, y: Math.round(s.y * 100) / 100 }); G.corchos.push({ ...s, vio: false }); sonido('corcho'); if (navigator.vibrate) navigator.vibrate(35); balas();
+  }
+  function llega(c, t) { // el corcho llegó: ¿le pegó a algo?
+    c.vio = true; const en = c.t + G.part.vuela; let casi = false;
+    for (const [i, v] of G.part.vuelos.entries()) { const l = lugar(v, en); if (!l || G.rotos.has(i)) continue; const d = Math.hypot(l.x - c.x, l.y - c.y); if (d <= G.part.radio) { G.rotos.add(i); chispas(l, v.tipo); if (v.tipo === 'TRAGO') { G.dado = { t, l }; aviso('¡LE DISTE!'); if (navigator.vibrate) navigator.vibrate([60, 40, 200]); setTimeout(terminar, quieto ? 300 : 1300); return; } sonido('disco'); } else if (v.tipo === 'TRAGO' && d < G.part.radio * 2.2) casi = true; }
+    if (casi) { aviso('¡Casi!'); G.av = t + .9; }
+  }
+  function chispas(l, tipo) { const K = tipo === 'TRAGO' ? ['#ff9f1c', '#f0532d', '#fff', '#fbe0a0'] : ['#1b1816', '#c0221f', '#8b8179']; for (let i = 0; i < (quieto ? 8 : tipo === 'TRAGO' ? 70 : 22); i++) { const a = Math.random() * 6.3, v = 4 + Math.random() * 26; G.chispas.push({ x: l.x, y: l.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 6, n: ahora(), r: 2 + Math.random() * 6, c: K[i % K.length] }); } }
+  function cuadro() {
+    if (!G.on) return; G.raf = requestAnimationFrame(cuadro); const [x, w, h] = lienzo($('#lz')), f = w / HF, cx = w / 2, cy = h * .46;
+    if (G.fase !== 'apuntar') {
+      const t = ahora(), v = vista(), P = (p) => [cx + n180(p.x - v.x) * f, cy - (p.y - v.y) * f], R = G.part.radio * f; let lado = null;
+      if (G.fase === 'jugar') { $('#ti').textContent = Math.max(0, Math.ceil(G.part.dura - t)); if (!G.dado && (t > G.part.dura || (G.tiros.length >= G.part.tiros && G.corchos.every((c) => c.vio) && t - G.tiros[G.tiros.length - 1].t > 1))) return terminar(); }
+      G.part.vuelos.forEach((q, i) => { if (G.rotos.has(i)) return; const l = lugar(q, t); if (!l) return; const [a, b] = P(l); if (q.tipo === 'TRAGO') { if (q.visto !== true) { q.visto = true; sonido('pasa'); aviso('¡AHÍ VA!'); G.av = t + 1; } lado = a < -R * .5 ? -1 : a > w + R * .5 ? 1 : 0; } if (a < -120 || a > w + 120) return; x.save(); x.translate(a, b); q.tipo === 'TRAGO' ? trago(x, R * 1.5, t) : vinilo(x, R * .72, t); x.restore(); });
+      if (lado) { x.fillStyle = '#fbe0a0'; x.strokeStyle = '#0f3557'; x.lineWidth = 4; x.save(); x.translate(lado < 0 ? 34 : w - 34, cy); x.scale(lado, 1); x.beginPath(); x.moveTo(-14, -26); x.lineTo(20, 0); x.lineTo(-14, 26); x.closePath(); x.stroke(); x.fill(); x.restore(); }
+      for (const c of G.corchos) { const k = (t - c.t) / G.part.vuela; if (k >= 1) { if (!c.vio) llega(c, t); if (k > 2.6 || G.dado) continue; } const [a, b] = P(c), kk = Math.min(1, k), sx = w / 2 + (a - w / 2) * kk, sy = h * .9 + (b - h * .9) * kk - Math.sin(kk * Math.PI) * 40 + (k > 1 ? (k - 1) * (k - 1) * 160 : 0); x.save(); x.translate(sx, sy); corcho(x, 30 - 18 * kk, k * 9); x.restore(); }
+      G.chispas = G.chispas.filter((c) => t - c.n < 1.2); for (const c of G.chispas) { const e = t - c.n, [a, b] = P({ x: c.x + c.vx * e, y: c.y + c.vy * e - 18 * e * e }); x.globalAlpha = 1 - e / 1.2; x.fillStyle = c.c; x.beginPath(); x.arc(a, b, c.r, 0, 7); x.fill(); } x.globalAlpha = 1;
+      if (G.av > 0 && t > G.av && !G.dado) { aviso(''); G.av = -1; } else if (G.av === -1 && t > 1.4 && $('#av').textContent === '¡Atento!') aviso('');
+    }
+    for (const [c, l] of [['rgba(0,0,0,.65)', 7], ['#fff', 3]]) { x.strokeStyle = c; x.lineWidth = l; x.beginPath(); x.arc(cx, cy, 30, 0, 7); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(cx + a * 24, cy + b * 24); x.lineTo(cx + a * 40, cy + b * 40); } x.stroke(); } x.fillStyle = '#c0221f'; x.beginPath(); x.arc(cx, cy, 4, 0, 7); x.fill();
+  }
+  async function terminar() {
+    if (G.fase === 'fin') return; G.fase = 'fin'; const p = G.part, gano = !!G.dado, tiros = G.tiros; cerrar(); if (prueba) return final({ gano, premio: p.premio, local: p.local });
+    const enviar = async () => { pinta('<h1>…</h1><p role="status">Mirando si le pegaste…</p>'); try { final(await api(`/api/tiro/publico/${p.id}/terminar`, { method: 'POST', body: { tiros } })); } catch (e) { pinta(`<h1>UN MOMENTO</h1><p>${esc(e.message)}</p><button type="button" class="btn">Reintentar</button>`); $('#panel .btn').onclick = enviar; } }; enviar();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.on) { if (G.part && G.fase === 'jugar') terminar(); else { cerrar(); inicio(); } } });
+  async function cargar() { try { est = prueba ? { locales: [], cliente: null } : await api('/api/tiro/publico/estado'); if (!prueba && token && !est.cliente) { token = ''; guardar('vc_token', ''); } inicio(); } catch (e) { pinta(`<h1>TIRO AL TRAGO</h1><p>${esc(e.message)}</p><button type="button" class="btn">Reintentar</button>`); $('#panel .btn').onclick = cargar; } }
+  if (window.__prueba) window.__G = G; cargar();
+})();
+</script>
+</body>
+</html>

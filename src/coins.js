@@ -152,7 +152,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
 
   route('POST', '/api/coins/publico/registro', async ({ req, body }) => {
     const cfg = await config(); if (!cfg.activo) fail(403, 'El programa no está disponible en este momento');
-    limitar('reg:' + ipDe(req), 8, 3600e3);
+    limitar('reg:' + ipDe(req), 80, 3600e3); // en el local todos salen por el mismo Wi-Fi
     const nombre = str(body.nombre, 80); if (!nombre || nombre.length < 2) fail(400, 'Poné tu nombre');
     const celular = celularOk(body.celular), pin = pinOk(body.pin);
     const nac = /^\d{4}-\d{2}-\d{2}$/.test(body.nacimiento || '') ? body.nacimiento : null;
@@ -171,7 +171,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
 
   route('POST', '/api/coins/publico/ingresar', async ({ req, body }) => {
     const celular = celularOk(body.celular);
-    limitar('pin:' + celular, 6, 15 * 60e3); limitar('ing:' + ipDe(req), 30, 3600e3);
+    limitar('pin:' + celular, 6, 15 * 60e3); limitar('ing:' + ipDe(req), 300, 3600e3);
     const { rows } = await query('SELECT id, pin_hash, token, activo FROM coins_clientes WHERE celular = $1', [celular]);
     if (!rows[0] || !verifyPassword(String(body.pin || ''), rows[0].pin_hash)) fail(401, 'Celular o PIN incorrectos');
     if (!(rows[0].activo === true || rows[0].activo === 't')) fail(403, 'Tu cuenta está deshabilitada. Consultá en el local.');
@@ -223,6 +223,7 @@ module.exports = function registrarCoins({ route, query, tx, fail, permitir, toI
 
   // ---------- cazador de ofertas (misma cuenta de clientes) ----------
   const CAZA = require('./caza')({ route, query, tx, fail, permitir, toInt, str, clienteDeToken, limitar, cod, config, ipDe, qr, baseUrl });
+  require('./tiro')({ route, query, tx, fail, permitir, toInt, str, clienteDeToken, limitar, cod, ipDe, qr, baseUrl }); // tiro al trago
 
   // ---------- caja (personal) ----------
   async function clientePorId(id) { const { rows } = await query('SELECT * FROM coins_clientes WHERE id = $1', [toInt(id)]); if (!rows[0]) fail(404, 'Cliente inexistente'); return rows[0]; }

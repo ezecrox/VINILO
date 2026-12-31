@@ -78,6 +78,7 @@ function serveStatic(req, res, pathname) {
   if (['/web', '/web/', '/reserva', '/reserva/', '/reservas', '/carta'].includes(pathname)) file = path.join(PUBLIC_DIR, 'web.html'); // página web para clientes
   if (pathname === '/canillas-tv' || pathname === '/canillas-tv/') file = path.join(PUBLIC_DIR, 'canillas-tv.html'); // pizarra de canillas para la TV
   if (pathname === '/fichar-qr' || pathname === '/fichar-qr/') file = path.join(PUBLIC_DIR, 'fichar-qr.html'); // pantalla de fichaje con QR (tablet del local)
+  if (['/tiro', '/tiro/'].includes(pathname)) file = path.join(PUBLIC_DIR, 'tiro.html'); // tiro al trago (juego en el local)
   if (['/cazar', '/cazar/', '/ofertas'].includes(pathname)) file = path.join(PUBLIC_DIR, 'cazar.html'); // cazador de ofertas (mapa para clientes)
   if (['/vinilos', '/vinilos/', '/coins', '/coins/'].includes(pathname)) file = path.join(PUBLIC_DIR, 'coins.html'); // portal de clientes de VINILOS
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC_DIR, 'index.html');

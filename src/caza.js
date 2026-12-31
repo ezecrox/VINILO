@@ -17,7 +17,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
     desde: o.desde, hasta: o.hasta, cupo: n(o.cupo), rareza: o.rareza, coins: Number(o.coins), dias_uso: Number(o.dias_uso), usar_hasta: o.usar_hasta || null, activa: si(o.activa), cazadas: Number(o.cazadas), usadas: Number(o.usadas) });
 
   // Segundos que le faltan al cliente para poder cazar otra (0 = ya puede)
-  const espera = async (c, id) => Math.max(0, Math.ceil(Number((await c.query("SELECT COALESCE(EXTRACT(EPOCH FROM max(creado_en) + ($2 || ' minutes')::interval - now()), 0) AS s FROM caza_capturas WHERE cliente_id = $1", [id, String(ESPERA_MIN)])).rows[0].s)));
+  const espera = async (c, id) => Math.max(0, Math.ceil(Number((await c.query("SELECT COALESCE(EXTRACT(EPOCH FROM max(creado_en) + ($2 || ' minutes')::interval - now()), 0) AS s FROM caza_capturas WHERE cliente_id = $1 AND oferta_id NOT IN (SELECT id FROM caza_ofertas WHERE juego IS NOT NULL)", [id, String(ESPERA_MIN)])).rows[0].s)));
   const falta = (s) => { const m = Math.ceil(s / 60), h = Math.floor(m / 60), r = m % 60; return [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, r && `${r} ${r === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y '); };
 
   // ---------- cliente ----------
