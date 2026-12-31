@@ -73,9 +73,6 @@ async function migrate() {
   await require('./copia_inicial').copiar(pool);
   await require('./canillas').sincronizarTodas(pool);
   await require('./carta_online').crear(pool);
-  // TEMPORAL (una vez): direcciones de los dos locales
-  await pool.query(`WITH k AS (INSERT INTO app_config (clave, valor) VALUES ('direcciones_locales_1', now()::text) ON CONFLICT (clave) DO NOTHING RETURNING 1)
-    UPDATE sucursales SET direccion = CASE WHEN nombre ILIKE '%galp%' THEN 'Urquiza 77, Junín' ELSE 'Av. Roque Sáenz Peña 212, Junín' END WHERE activo AND direccion IS NULL AND (nombre ILIKE '%galp%' OR nombre ILIKE '%bar%') AND EXISTS (SELECT 1 FROM k)`);
 }
 
 module.exports = { pool, query, tx, migrate };
