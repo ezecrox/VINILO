@@ -73,6 +73,9 @@ async function migrate() {
   await require('./copia_inicial').copiar(pool);
   await require('./canillas').sincronizarTodas(pool);
   await require('./carta_online').crear(pool);
+  // TEMPORAL (una vez): borrar la oferta de prueba «prueba eze», a pedido del dueño
+  await pool.query(`WITH k AS (INSERT INTO app_config (clave, valor) VALUES ('borrar_prueba_eze_1', now()::text) ON CONFLICT (clave) DO NOTHING RETURNING 1)
+    UPDATE caza_ofertas SET borrada = TRUE, activa = FALSE WHERE id = 10 AND titulo = 'eze' AND descuento = 'prueba' AND EXISTS (SELECT 1 FROM k)`);
 }
 
 module.exports = { pool, query, tx, migrate };
