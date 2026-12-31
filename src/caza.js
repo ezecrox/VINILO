@@ -1,6 +1,7 @@
 // Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca.
 // Usa la cuenta de VINILOS. El servidor valida distancia, vigencia, cupo y una captura por cliente.
 // No se guarda la ubicación del cliente: solo se usa para medir la distancia en el momento.
+const push = require('./push');
 const JUNIN = { lat: -34.5869, lng: -60.9466 }, RAREZAS = ['COMUN', 'RARA', 'LEGENDARIA'], PRECISION_MAX = 100, ESPERA_MIN = 120; // minutos entre una captura y la siguiente
 const n = (v) => (v == null || v === '' ? null : Number(v)), si = (v) => v === true || v === 't';
 function distancia(a, b) {
@@ -39,24 +40,31 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
     return { activo: cfg.activo, cliente: cli ? { nombre: cli.nombre } : null, espera: cli ? await espera({ query }, cli.id) : 0, espera_horas: ESPERA_MIN / 60, centro: JUNIN,
       ofertas, escondidas: todas.length - ofertas.length };
   }
+  // Push a los administradores por cada captura. Va después de confirmar y sin esperar: si falla, el cliente ya tiene su premio.
+  async function avisarCaptura(o, cliente, cazadas) {
+    const { rows } = await query("SELECT u.id, s.nombre AS local FROM usuarios u LEFT JOIN sucursales s ON s.id = $1 WHERE u.activo AND u.rol = 'ADMIN'", [o.sucursal_id]); if (!rows.length) return;
+    const quedan = o.cupo == null ? null : Math.max(0, Number(o.cupo) - cazadas);
+    await push.enviarAUsuarios(rows.map((u) => Number(u.id)), { title: `${cliente} cazó una oferta`, body: `${[o.descuento, o.titulo].filter(Boolean).join(' · ')}. Para usar en ${nomLocal(rows[0].local)}.${quedan == null ? '' : quedan ? ` Quedan ${quedan}.` : ' Era la última.'}`.slice(0, 180), url: '/#/coins?tab=ofertas', tag: `caza-${o.id}-${cazadas}` });
+  }
   route('POST', '/api/caza/publico/:id/cazar', async ({ req, params, body }) => {
     const cli = await clienteDeToken(req), cfg = await config(); if (!cfg.activo) fail(403, 'El programa no está disponible en este momento');
     limitar('cazar:' + cli.id, 20, 60e3);
     const yo = coord(body.lat, body.lng); if (!yo) fail(400, 'Falta tu ubicación');
     const pre = n(body.precision); if (pre == null || !(pre >= 0 && pre <= PRECISION_MAX)) fail(422, 'Tu GPS está impreciso. Probá al aire libre.');
-    return tx(async (c) => {
+    let aviso = null; const r = await tx(async (c) => {
       await c.query('SELECT id FROM coins_clientes WHERE id = $1 FOR UPDATE', [cli.id]); // de a una captura por cliente
       const { rows } = await c.query('SELECT * FROM caza_ofertas WHERE id = $1 AND activa AND NOT borrada AND desde <= now() AND hasta > now() FOR UPDATE', [toInt(params.id)]);
       const o = rows[0]; if (!o) fail(404, 'Esta oferta ya no está disponible');
       const d = distancia(yo, { lat: n(o.lat), lng: n(o.lng) }); if (d > Number(o.radio_m)) fail(403, `Estás a ${Math.round(d)} m. Acercate a menos de ${o.radio_m} m.`);
       if ((await c.query('SELECT 1 FROM caza_capturas WHERE oferta_id = $1 AND cliente_id = $2', [o.id, cli.id])).rows.length) fail(409, 'Ya cazaste esta oferta');
       const seg = await espera(c, cli.id); if (seg > 0) fail(429, `Podés cazar una oferta cada ${ESPERA_MIN / 60} horas. Podés volver a cazar en ${falta(seg)}.`);
-      if (o.cupo != null && Number((await c.query('SELECT count(*) AS c FROM caza_capturas WHERE oferta_id = $1', [o.id])).rows[0].c) >= Number(o.cupo)) fail(410, 'Se agotó: otro cazador llegó primero');
+      const van = Number((await c.query('SELECT count(*) AS c FROM caza_capturas WHERE oferta_id = $1', [o.id])).rows[0].c); if (o.cupo != null && van >= Number(o.cupo)) fail(410, 'Se agotó: otro cazador llegó primero');
       let codigo; do { codigo = cod(6); } while ((await c.query('SELECT 1 FROM caza_capturas WHERE codigo = $1 UNION ALL SELECT 1 FROM coins_cupones WHERE codigo = $1', [codigo])).rows.length);
       const vence = new Date(Date.now() + Number(o.dias_uso) * 86400e3);
       await c.query('INSERT INTO caza_capturas (oferta_id, cliente_id, codigo, vence) VALUES ($1,$2,$3,$4)', [o.id, cli.id, codigo, vence.toISOString()]);
-      return { codigo, vence, titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, rareza: o.rareza, coins: Number(o.coins), espera: ESPERA_MIN * 60 };
+      aviso = [o, cli.nombre, van + 1]; return { codigo, vence, titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, rareza: o.rareza, coins: Number(o.coins), espera: ESPERA_MIN * 60 };
     });
+    avisarCaptura(...aviso).catch((e) => console.warn('Aviso de captura:', e.message)); return r;
   }, { auth: false });
   route('GET', '/api/caza/publico/mochila', async ({ req }) => {
     const cli = await clienteDeToken(req);
