@@ -73,9 +73,6 @@ async function migrate() {
   await require('./copia_inicial').copiar(pool);
   await require('./canillas').sincronizarTodas(pool);
   await require('./carta_online').crear(pool);
-  // TEMPORAL (una vez): El Galpón en el mapa del cazador, en Urquiza 77
-  await pool.query(`WITH k AS (INSERT INTO app_config (clave, valor) VALUES ('galpon_urquiza77_1', now()::text) ON CONFLICT (clave) DO NOTHING RETURNING 1), g AS (SELECT id FROM sucursales WHERE nombre ILIKE '%galp%' AND activo)
-    UPDATE app_config SET valor = jsonb_set(valor::jsonb, ARRAY[(SELECT id::text FROM g)], '{"lat":-34.5958335,"lng":-60.9486471}'::jsonb)::text WHERE clave = 'caza_locales' AND EXISTS (SELECT 1 FROM k) AND (SELECT count(*) FROM g) = 1`);
 }
 
 module.exports = { pool, query, tx, migrate };
