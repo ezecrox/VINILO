@@ -1,6 +1,6 @@
 # VINILO APP · Especificación técnica
 
-Versión del 29 de diciembre de 2026 · rama `sin-fudo` · código `596eef5`
+Versión del 29 de diciembre de 2026 · rama `sin-fudo` · código `e693474`
 
 Este documento describe cómo está construida la app: componentes, datos, seguridad, integraciones, despliegue y mantenimiento. Las listas de rutas, tablas, permisos y variables salen del propio código y de la base, no de memoria. No contiene claves ni contraseñas.
 
@@ -15,8 +15,8 @@ VINILO APP maneja los dos locales, **Vinilo Bar** y **El Galpón**: ventas, stoc
 | Base de datos | PostgreSQL |
 | Pantallas | HTML, CSS y JavaScript sin framework ni compilación |
 | Alojamiento | Render, región Oregon: un servicio web y una base |
-| Código | 13.167 líneas de servidor. 12.507 de pantallas |
-| API | 447 rutas, 41 públicas |
+| Código | 13.194 líneas de servidor. 12.507 de pantallas |
+| API | 449 rutas, 41 públicas |
 | Datos | 124 tablas y 4 vistas |
 
 ### Direcciones
@@ -71,7 +71,7 @@ El POS no usa WebSocket. Cada pantalla consulta `/api/pos/version` cada 2 a 4 se
 | `src/carta_online.js` | 119 | Carta de venta online: arma, una sola vez, la carta corta de cada local para la página /pedir (canal ONLINE). |
 | `src/cartas.js` | 264 | Cartas por local: secciones, precios propios, diseño y versión pública. |
 | `src/categorias.js` | 161 | Categorías y subcategorías de productos e ingredientes (dos niveles, separadas por tipo). |
-| `src/caza.js` | 136 | Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca. |
+| `src/caza.js` | 163 | Cazador de ofertas: cada local esconde ofertas en el mapa y el cliente las atrapa cuando está cerca. |
 | `src/checklist.js` | 290 | Checklists de apertura y cierre: plantillas por sucursal, un registro por jornada que varios completan desde el celular. |
 | `src/clima.js` | 141 | Pronóstico de la noche (18 a 3 h) para el panel, desde Open-Meteo (sin clave). |
 | `src/coins.js` | 443 | VINILOS (antes Vinilo Coins; por dentro sigue como "coins"): programa de fidelidad común a todas las sucursales. |
@@ -596,6 +596,8 @@ Todas las rutas empiezan con `/api/`, salvo `/healthz`. La columna Acceso es el 
 | POST | `/api/caza/ofertas` | sesión iniciada |
 | PUT | `/api/caza/ofertas/:id` | sesión iniciada |
 | DELETE | `/api/caza/ofertas/:id` | coinsConfig |
+| GET | `/api/caza/capturas` | sesión iniciada |
+| POST | `/api/caza/capturas/:id/deshacer` | sesión iniciada |
 | GET | `/api/caza/ofertas/:id/capturas` | coins |
 | PUT | `/api/caza/locales/:id` | coinsConfig |
 | GET | `/api/caza/qr` | coins |
