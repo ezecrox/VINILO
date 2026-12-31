@@ -68,6 +68,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
 .toast { pointer-events: none; bottom: auto; top: calc(126px + env(safe-area-inset-top)); }
 .tik .sor { font-size: 64px; line-height: .8; animation: late 1.1s ease-in-out infinite; } @keyframes late { 50% { transform: scale(1.18) rotate(-6deg); } }
 .prem { background: #fff; color: var(--tinta); border-radius: 18px; padding: 14px 20px; margin: 4px auto 12px; max-width: 340px; animation: sale .7s cubic-bezier(.2,1.6,.4,1) .35s both; } .prem b { display: block; font: 700 42px/1 var(--bc); color: var(--rojo); overflow-wrap: anywhere; } .prem span { display: block; font: 700 23px/1.15 var(--bc); color: var(--azul); } .prem small { display: block; margin-top: 6px; font-size: 15px; } @keyframes sale { from { transform: scale(0) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.panel h1:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
@@ -87,8 +88,8 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   let token = leer('vc_token'), cliente = null, centro = { lat: -34.5869, lng: -60.9466 }, pos = null, ofertas = [], sel = null, prueba = false, watch = null, despues = null;
   const marcas = new Map();
   async function api(p, o = {}) {
-    const r = await fetch(p, { method: o.method || 'GET', headers: { 'Content-Type': 'application/json', ...(token ? { 'x-coins-token': token } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined });
-    const d = await r.json().catch(() => ({})); if (r.status === 401 && token && !/ingresar/.test(p)) { token = ''; guardar('vc_token', ''); cliente = null; pintarYo(); }
+    const r = await fetch(p, { method: o.method || 'GET', headers: { 'Content-Type': 'application/json', ...(prueba ? { Authorization: `Bearer ${leer('vinilo_token')}` } : {}), ...(token ? { 'x-coins-token': token } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined });
+    const d = await r.json().catch(() => ({})); if (r.status === 401 && prueba && /prueba/.test(p)) d.error = 'Para probar, entrá primero a la app con tu usuario'; else if (r.status === 401 && token && !/ingresar/.test(p)) { token = ''; guardar('vc_token', ''); cliente = null; pintarYo(); }
     if (!r.ok) { const e = new Error(d.error || 'Error de conexión'); e.status = r.status; throw e; } return d;
   }
   let tt; const toast = (m) => { $$('.toast').forEach((x) => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = m; document.body.appendChild(d); clearTimeout(tt); tt = setTimeout(() => d.remove(), 3500); };
@@ -146,13 +147,14 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   let encuadrado = false, escondidas = 0, ultima = null, turno = 0, recien = null;
   async function cargar() {
     try {
-      const yoEn = pos, mi = ++turno; ultima = { p: yoEn, t: Date.now() }; const d = await api('/api/caza/publico/cerca', { method: 'POST', body: { ...(yoEn ? { lat: yoEn.lat, lng: yoEn.lng } : {}), vistas: ofertas.map((o) => o.id) } }); if (mi !== turno) return;
+      const yoEn = pos, mi = ++turno; ultima = { p: yoEn, t: Date.now() }; const d = await api(prueba ? '/api/caza/prueba' : '/api/caza/publico/cerca', { method: 'POST', body: { ...(yoEn ? { lat: yoEn.lat, lng: yoEn.lng } : {}), vistas: ofertas.map((o) => o.id) } }); if (mi !== turno) return;
+      if (!prueba && !d.cliente) { ofertas = []; escondidas = d.escondidas; cliente = null; cerrarAR(); cerrarHoja(); pintarYo(); pintarMapa(); if (token) { token = ''; guardar('vc_token', ''); } if (!$('#panel section')) puerta(); return cuantas(); }
       const antes = new Set(ofertas.map((o) => o.id)), nuevas = yoEn && encuadrado ? d.ofertas.filter((o) => !o.mia && o.ver_m != null && !antes.has(o.id)) : []; ofertas = d.ofertas; escondidas = d.escondidas; recien = new Set(nuevas.map((o) => o.id)); setTimeout(() => { recien = null; }, 900); cliente = d.cliente; centro = d.centro; horas = d.espera_horas; esperar(d.espera); pintarYo(); pintarMapa(); mochilaN();
       if (nuevas.length && !ar.on) { if (navigator.vibrate) navigator.vibrate([50, 50, 120]); toast(nuevas.length > 1 ? `¡Aparecieron ${nuevas.length} ofertas!` : `¡Apareció una oferta a ${metros(dist(pos, nuevas[0]))}!`); }
       if (!encuadrado) { encuadrado = true; const ps = ofertas.map((o) => [o.lat, o.lng]); if (pos) ps.push([pos.lat, pos.lng]); if (ps.length) mapa.fitBounds(ps, { padding: [70, 110], maxZoom: 16 }); }
     } catch (e) { estado(e.message); }
   }
-  setInterval(() => { if (!document.hidden) cargar(); }, 45000);
+  setInterval(() => { if (!document.hidden && (token || prueba)) cargar(); }, 45000);
 
   // ---------- Ubicación ----------
   let sinGps = '';
@@ -202,7 +204,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
 
   // ---------- Mochila y cuenta (la misma de VINILOS) ----------
   window.addEventListener('hashchange', () => { if (location.hash === '#mochila') mochila(); });
-  const cerrarPanel = () => { $('#panel').innerHTML = ''; };
+  const cerrarPanel = () => { $('#panel').innerHTML = ''; if (!token && !prueba) puerta(); };
   const panel = (t, h) => { $('#panel').innerHTML = `<section class="panel" role="dialog" aria-modal="true" aria-label="${esc(t)}"><div class="in"><button type="button" class="x" aria-label="Cerrar">✕</button><h1>${esc(t)}</h1>${h}</div></section>`; $('#panel .x').onclick = cerrarPanel; $('#panel .x').focus(); };
   function pintarYo() { $('#b-yo').hidden = !cliente || !$('#b-ins').hidden; if (cliente) $('#b-yo').textContent = String(cliente.nombre).split(' ')[0]; }
   async function mochilaN() { if (!token) { $('#n-mo').hidden = true; return []; } try { const l = await api('/api/caza/publico/mochila'), n = l.filter((x) => x.estado === 'VIGENTE').length; $('#n-mo').hidden = !n; $('#n-mo').textContent = n; return l; } catch (_) { return []; } }
@@ -210,10 +212,13 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
     if (!token) return cuenta(mochila); const l = await mochilaN(); if (!token) return cuenta(mochila);
     panel('MI MOCHILA', (l.map((x) => `<div class="ti ${x.estado === 'VIGENTE' ? '' : 'no'}"><h2>${esc([x.descuento, x.titulo].filter(Boolean).join(' · '))}</h2>${x.descripcion && x.estado === 'VIGENTE' ? `<p>${esc(x.descripcion)}</p>` : ''}<div class="co">${esc(x.codigo)}</div><p class="mut">${x.estado === 'USADA' ? `La usaste el ${fecha(x.usado_en)}` : x.estado === 'VENCIDA' ? 'Venció' : `Mostralo en ${esc(x.local)}. Vale hasta el ${fecha(x.vence)}.`}</p></div>`).join('') || '<p>Todavía no cazaste nada. ¡Salí a caminar!</p>') + '<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" href="/vinilos">Ver mis vinilos y premios</a>' + botonIns());
   }
+  // Sin cuenta no se juega: esta pantalla no se puede cerrar
+  const puerta = () => cuenta(empezar), cuantas = () => { const e = $('#pu-n'); if (e) { e.hidden = !escondidas; e.textContent = escondidas === 1 ? 'Hay 1 premio escondido en Junín.' : `Hay ${escondidas} premios escondidos en Junín.`; } };
+  function empezar() { if (!leer('caza_vista')) ayuda(); else { gps(); if (location.hash === '#mochila') mochila(); } }
   function cuenta(sigue, modo = 'registro', msg = '') {
     despues = sigue; const reg = modo === 'registro';
-    panel(reg ? 'SUMATE PARA CAZAR' : 'ENTRÁ PARA CAZAR', `<p>Es la misma cuenta de VINILOS: con ella también sumás puntos.</p><div class="tabs"><button type="button" data-m="registro" class="${reg ? 'on' : ''}">Soy nuevo</button><button type="button" data-m="ingresar" class="${reg ? '' : 'on'}">Ya tengo cuenta</button></div>
-      <form style="display:grid;gap:14px">${reg ? '<label class="cam2">Nombre<input name="nombre" maxlength="80" autocomplete="name"></label>' : ''}<label class="cam2">Celular, con característica<input name="celular" inputmode="tel" autocomplete="tel" placeholder="Ej.: 2364 555555"></label><label class="cam2">${reg ? 'Elegí un PIN de 4 a 6 números' : 'PIN'}<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="${reg ? 'new' : 'current'}-password"></label><p class="err" role="alert">${esc(msg)}</p><button class="btn">${reg ? 'Crear mi cuenta' : 'Entrar'}</button></form>`);
+    panel(reg ? 'CREÁ TU CUENTA PARA JUGAR' : 'ENTRÁ PARA JUGAR', `<p id="pu-n" style="font-weight:700;font-size:18px" hidden></p><p>Los premios que caces quedan guardados en tu cuenta. Es la misma de VINILOS.</p><div class="tabs"><button type="button" data-m="registro" class="${reg ? 'on' : ''}">Soy nuevo</button><button type="button" data-m="ingresar" class="${reg ? '' : 'on'}">Ya tengo cuenta</button></div>
+      <form style="display:grid;gap:14px">${reg ? '<label class="cam2">Nombre<input name="nombre" maxlength="80" autocomplete="name"></label>' : ''}<label class="cam2">Celular, con característica<input name="celular" inputmode="tel" autocomplete="tel" placeholder="Ej.: 2364 555555"></label><label class="cam2">${reg ? 'Elegí un PIN de 4 a 6 números' : 'PIN'}<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="${reg ? 'new' : 'current'}-password"></label><p class="err" role="alert">${esc(msg)}</p><button class="btn">${reg ? 'Crear mi cuenta y jugar' : 'Entrar y jugar'}</button></form>${botonIns()}`); $('#panel .x').hidden = !prueba; $('#panel h1').tabIndex = -1; $('#panel h1').focus(); cuantas();
     $$('#panel [data-m]').forEach((b) => (b.onclick = () => cuenta(despues, b.dataset.m)));
     $('#panel form').onsubmit = async (e) => { e.preventDefault(); const f = e.target, b = $('.btn', f); b.disabled = true; $('.err', f).textContent = '';
       try { const r = await api(`/api/coins/publico/${reg ? 'registro' : 'ingresar'}`, { method: 'POST', body: { ...(reg ? { nombre: f.nombre.value } : {}), celular: f.celular.value, pin: f.pin.value } }); token = r.token; guardar('vc_token', token); cerrarPanel(); if (r.bienvenida) toast(`¡Bienvenido! Te regalamos ${r.bienvenida} vinilos.`); await cargar(); const s = despues; despues = null; if (s) s(); }
@@ -260,8 +265,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   $('#b-ar').onclick = () => abrirAR(); $('#b-mo').onclick = mochila; $('#b-yo').onclick = mochila;
   $('#b-cen').onclick = () => { if (pos) mapa.setView([pos.lat, pos.lng], 17); else { sinGps = ''; gps(); toast('Buscando tu ubicación…'); } };
   if (PRUEBA) { prueba = true; mover({ ...centro, precision: 5 }); }
-  cargar(); if (!leer('caza_vista') && !PRUEBA) ayuda(); else if (!prueba) gps();
-  if (location.hash === '#mochila') mochila();
+  if (!prueba) { if (token) empezar(); else puerta(); } cargar();
 })();
 </script>
 </body>

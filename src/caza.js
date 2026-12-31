@@ -24,7 +24,13 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
   // La ubicación va en el cuerpo (no en la dirección) para que no quede en los registros.
   route('POST', '/api/caza/publico/cerca', async ({ req, body }) => {
     limitar('caza:' + ipDe(req), 6000, 3600e3);
-    const cfg = await config(); let cli = null; if (req.headers['x-coins-token']) { try { cli = await clienteDeToken(req); } catch (_) { /* sin sesión: igual ve el mapa */ } }
+    let cli = null; if (req.headers['x-coins-token']) { try { cli = await clienteDeToken(req); } catch (_) { /* sin sesión: solo sabe cuántas hay */ } }
+    const r = await cerca(body, cli); return cli ? r : { ...r, ofertas: [], escondidas: r.ofertas.length + r.escondidas }; // para jugar hay que tener cuenta
+  }, { auth: false });
+  // «Probar como cliente»: el equipo ve el mapa sin cuenta de VINILOS, con su sesión de la app
+  route('POST', '/api/caza/prueba', async ({ user, body }) => { permitir(user, 'coins'); return cerca(body, null); });
+  async function cerca(body, cli) {
+    const cfg = await config();
     const yo = coord(body.lat, body.lng), vistas = new Set((Array.isArray(body.vistas) ? body.vistas : []).slice(0, 300).map(Number)); // las que ya veía tienen 25 m de margen, para que no titilen con el GPS
     const { rows } = cfg.activo ? await query(`${SQL} WHERE o.activa AND NOT o.borrada AND o.desde <= now() AND o.hasta > now() ORDER BY o.id LIMIT 300`) : { rows: [] };
     const mias = new Set(cli ? (await query('SELECT oferta_id FROM caza_capturas WHERE cliente_id = $1', [cli.id])).rows.map((r) => Number(r.oferta_id)) : []);
@@ -32,7 +38,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
     const seVe = (o) => o.mia || o.ver_m == null || (!!yo && distancia(yo, o) <= o.ver_m + (vistas.has(o.id) ? 25 : 0)), ofertas = todas.filter(seVe).map((o) => (o.mia ? o : { ...o, titulo: null, descuento: null, descripcion: null })); // el premio es sorpresa: no sale del servidor hasta que lo cazan
     return { activo: cfg.activo, cliente: cli ? { nombre: cli.nombre } : null, espera: cli ? await espera({ query }, cli.id) : 0, espera_horas: ESPERA_MIN / 60, centro: JUNIN,
       ofertas, escondidas: todas.length - ofertas.length };
-  }, { auth: false });
+  }
   route('POST', '/api/caza/publico/:id/cazar', async ({ req, params, body }) => {
     const cli = await clienteDeToken(req), cfg = await config(); if (!cfg.activo) fail(403, 'El programa no está disponible en este momento');
     limitar('cazar:' + cli.id, 20, 60e3);
