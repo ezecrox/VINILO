@@ -73,10 +73,6 @@ async function migrate() {
   await require('./copia_inicial').copiar(pool);
   await require('./canillas').sincronizarTodas(pool);
   await require('./carta_online').crear(pool);
-  // TEMPORAL (una vez): todo lo cazado y lo que se cace de las ofertas actuales se usa hasta el 6/1/2027 inclusive
-  await pool.query(`WITH k AS (INSERT INTO app_config (clave, valor) VALUES ('usar_hasta_6ene_1', now()::text) ON CONFLICT (clave) DO NOTHING RETURNING 1),
-    a AS (UPDATE caza_ofertas SET usar_hasta = '2027-01-06 23:59:00-03' WHERE NOT borrada AND EXISTS (SELECT 1 FROM k) RETURNING 1)
-    UPDATE caza_capturas SET vence = '2027-01-06 23:59:00-03' WHERE usado_en IS NULL AND EXISTS (SELECT 1 FROM k)`);
 }
 
 module.exports = { pool, query, tx, migrate };
