@@ -2,7 +2,7 @@
 // Usa la cuenta de VINILOS. El servidor valida distancia, vigencia, cupo y una captura por cliente.
 // No se guarda la ubicación del cliente: solo se usa para medir la distancia en el momento.
 const push = require('./push');
-const JUNIN = { lat: -34.5869, lng: -60.9466 }, RAREZAS = ['COMUN', 'RARA', 'LEGENDARIA'], PRECISION_MAX = 100, ESPERA_MIN = 120; // minutos entre una captura y la siguiente
+const JUNIN = { lat: -34.5869, lng: -60.9466 }, RAREZAS = ['COMUN', 'RARA', 'LEGENDARIA'], PRECISION_MAX = 100, ESPERA_MIN = 120, TOPE = 3; // TOPE: ofertas sin usar que puede tener un cliente a la vez · minutos entre una captura y la siguiente
 const n = (v) => (v == null || v === '' ? null : Number(v)), si = (v) => v === true || v === 't';
 function distancia(a, b) {
   const r = (g) => (g * Math.PI) / 180, x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
@@ -18,6 +18,8 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
 
   // Segundos que le faltan al cliente para poder cazar otra (0 = ya puede)
   const espera = async (c, id) => Math.max(0, Math.ceil(Number((await c.query("SELECT COALESCE(EXTRACT(EPOCH FROM max(creado_en) + ($2 || ' minutes')::interval - now()), 0) AS s FROM caza_capturas WHERE cliente_id = $1 AND oferta_id NOT IN (SELECT id FROM caza_ofertas WHERE juego IS NOT NULL)", [id, String(ESPERA_MIN)])).rows[0].s)));
+  // Ofertas del mapa que el cliente tiene sin usar y sin vencer (los tragos del tiro van aparte)
+  const sinUsar = async (c, id) => Number((await c.query('SELECT count(*) AS c FROM caza_capturas c JOIN caza_ofertas o ON o.id = c.oferta_id WHERE c.cliente_id = $1 AND c.usado_en IS NULL AND c.vence > now() AND o.juego IS NULL', [id])).rows[0].c);
   const falta = (s) => { const m = Math.ceil(s / 60), h = Math.floor(m / 60), r = m % 60; return [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, r && `${r} ${r === 1 ? 'minuto' : 'minutos'}`].filter(Boolean).join(' y '); };
 
   // ---------- cliente ----------
@@ -39,7 +41,7 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
     // Leyenda para el cliente: unidades que quedan por cazar. Descuento = dice %, OFF, descuento o 2x1; lo demás es premio
     const hay = { descuentos: 0, premios: 0 }; for (const o of todas) hay[/%|\boff\b|descuento|\b\dx\d\b/i.test(`${o.descuento || ''} ${o.titulo}`) ? 'descuentos' : 'premios'] += o.quedan == null ? 1 : o.quedan;
     const seVe = (o) => o.mia || o.ver_m == null || (!!yo && distancia(yo, o) <= o.ver_m + (vistas.has(o.id) ? 25 : 0)), ofertas = todas.filter(seVe).map((o) => (o.mia ? o : { ...o, titulo: null, descuento: null, descripcion: null })); // el premio es sorpresa: no sale del servidor hasta que lo cazan
-    return { activo: cfg.activo, cliente: cli ? { nombre: cli.nombre } : null, espera: cli ? await espera({ query }, cli.id) : 0, espera_horas: ESPERA_MIN / 60, centro: JUNIN,
+    return { activo: cfg.activo, cliente: cli ? { nombre: cli.nombre } : null, espera: cli ? await espera({ query }, cli.id) : 0, espera_horas: ESPERA_MIN / 60, tope: TOPE, tengo: cli ? await sinUsar({ query }, cli.id) : 0, centro: JUNIN,
       ofertas, escondidas: todas.length - ofertas.length, hay };
   }
   // Push a los administradores por cada captura. Va después de confirmar y sin esperar: si falla, el cliente ya tiene su premio.
@@ -59,12 +61,13 @@ module.exports = function caza({ route, query, tx, fail, permitir, toInt, str, c
       const o = rows[0]; if (!o) fail(404, 'Esta oferta ya no está disponible');
       const d = distancia(yo, { lat: n(o.lat), lng: n(o.lng) }); if (d > Number(o.radio_m)) fail(403, `Estás a ${Math.round(d)} m. Acercate a menos de ${o.radio_m} m.`);
       if ((await c.query('SELECT 1 FROM caza_capturas WHERE oferta_id = $1 AND cliente_id = $2', [o.id, cli.id])).rows.length) fail(409, 'Ya cazaste esta oferta');
+      const tengo = await sinUsar(c, cli.id); if (tengo >= TOPE) fail(409, `Ya tenés ${tengo} ofertas sin usar. Usá ${tengo === TOPE ? 'una' : tengo - TOPE + 1} en el local, o esperá el vencimiento, para cazar otra.`);
       const seg = await espera(c, cli.id); if (seg > 0) fail(429, `Podés cazar una oferta cada ${ESPERA_MIN / 60} horas. Podés volver a cazar en ${falta(seg)}.`);
       const van = Number((await c.query('SELECT count(*) AS c FROM caza_capturas WHERE oferta_id = $1', [o.id])).rows[0].c); if (o.cupo != null && van >= Number(o.cupo)) fail(410, 'Se agotó: otro cazador llegó primero');
       let codigo; do { codigo = cod(6); } while ((await c.query('SELECT 1 FROM caza_capturas WHERE codigo = $1 UNION ALL SELECT 1 FROM coins_cupones WHERE codigo = $1', [codigo])).rows.length);
       const vence = o.usar_hasta ? new Date(o.usar_hasta) : new Date(Date.now() + Number(o.dias_uso) * 86400e3);
       await c.query('INSERT INTO caza_capturas (oferta_id, cliente_id, codigo, vence) VALUES ($1,$2,$3,$4)', [o.id, cli.id, codigo, vence.toISOString()]);
-      aviso = [o, cli.nombre, van + 1]; return { codigo, vence, titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, rareza: o.rareza, coins: Number(o.coins), espera: ESPERA_MIN * 60 };
+      aviso = [o, cli.nombre, van + 1]; return { codigo, vence, titulo: o.titulo, descuento: o.descuento, descripcion: o.descripcion, rareza: o.rareza, coins: Number(o.coins), espera: ESPERA_MIN * 60, tengo: tengo + 1 };
     });
     avisarCaptura(...aviso).catch((e) => console.warn('Aviso de captura:', e.message)); return r;
   }, { auth: false });

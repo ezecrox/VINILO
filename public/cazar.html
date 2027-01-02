@@ -109,8 +109,11 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   const falta = () => (prueba ? 0 : Math.max(0, Math.ceil((libre - Date.now()) / 1000)));
   const reloj = (s) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   const cartel = () => `<div class="reloj" role="timer">Podés cazar una oferta cada ${horas} horas.<br>Te falta<b data-reloj>${reloj(falta())}</b></div>`;
+  // Mochila llena: con 3 sin usar no se puede cazar hasta usar una o que venza
+  let tengo = 0, tope = 3; const llena = () => !prueba && tengo >= tope, traba = () => llena() || falta() > 0;
+  const cartelLleno = () => `<div class="reloj"><b style="font-size:34px">MOCHILA LLENA</b>Tenés ${tengo} ofertas sin usar y el máximo es ${tope}. Usá ${tengo === tope ? 'una' : tengo - tope + 1} en el local, o esperá el vencimiento, para cazar otra.</div><button type="button" class="btn" id="h-mo">Ver mi mochila</button>`;
   const esperar = (seg) => { const nuevo = seg > 0 ? Date.now() + seg * 1000 : 0; if (!nuevo || Math.abs(nuevo - libre) > 3000) libre = nuevo; };
-  setInterval(() => { if (!libre || prueba) return; const s = falta(); if (s > 0) { $$('[data-reloj]').forEach((x) => { x.textContent = reloj(s); }); textoEstado(); return; } libre = 0; if (navigator.vibrate) navigator.vibrate([80, 60, 80]); toast('¡Ya podés cazar otra oferta!'); $$('.gano .rl').forEach((x) => { x.textContent = '¡Ya podés cazar otra!'; }); pintarMapa(); }, 1000);
+  setInterval(() => { if (!libre || prueba) return; const s = falta(); if (s > 0) { $$('[data-reloj]').forEach((x) => { x.textContent = reloj(s); }); textoEstado(); return; } libre = 0; if (navigator.vibrate) navigator.vibrate([80, 60, 80]); if (!llena()) toast('¡Ya podés cazar otra oferta!'); if (!llena()) $$('.gano .rl').forEach((x) => { x.textContent = '¡Ya podés cazar otra!'; }); pintarMapa(); }, 1000);
 
   // ---------- Instalar en el celular ----------
   // Android ofrece el cartel propio (beforeinstallprompt); iPhone no lo permite y hay que mostrar los pasos.
@@ -132,7 +135,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(mapa);
   const yo = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="yo"></div>', iconSize: [22, 22] }), zIndexOffset: -1000, keyboard: false, interactive: false });
   mapa.on('click', (e) => { if (prueba) mover({ lat: e.latlng.lat, lng: e.latlng.lng, precision: 5 }); else cerrarHoja(); });
-  const alcance = (o) => pos && dist(pos, o) <= o.radio_m, lista = (o) => alcance(o) && !falta();
+  const alcance = (o) => pos && dist(pos, o) <= o.radio_m, lista = (o) => alcance(o) && !traba();
   function pintarMapa() {
     const ids = new Set(ofertas.map((o) => o.id)); for (const [id, m] of marcas) if (!ids.has(id)) { m.remove(); marcas.delete(id); }
     for (const o of ofertas) {
@@ -140,11 +143,12 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
       let m = marcas.get(o.id); if (!m) { m = L.marker([o.lat, o.lng], { title: 'Premio sorpresa', alt: `Premio sorpresa, oferta ${RAR[o.rareza].toLowerCase()}` }).addTo(mapa).on('click', (e) => { L.DomEvent.stopPropagation(e); abrir(o.id); }); marcas.set(o.id, m); }
       m.setLatLng([o.lat, o.lng]).setIcon(ic);
     }
-    $('#b-ar').hidden = !candidatas().length || (!prueba && falta() > 0); if (sel) abrir(sel); textoEstado();
+    $('#b-ar').hidden = !candidatas().length || (!prueba && traba()); if (sel) abrir(sel); textoEstado();
   }
   function textoEstado() {
-    $('#est').classList.toggle('es', falta() > 0);
+    $('#est').classList.toggle('es', !!traba());
     if (prueba) return estado(`Prueba: tocá el mapa para moverte${escondidas ? ` (${escondidas} oculta${escondidas > 1 ? 's' : ''})` : ''}`, true);
+    if (llena()) return estado(`Mochila llena: usá ${tengo === tope ? 'una' : tengo - tope + 1} de tus ${tengo} ofertas`);
     if (falta()) return estado(`Podés cazar otra en ${reloj(falta())}`);
     const libres = ofertas.filter((o) => !o.mia); if (!libres.length && escondidas) return estado(pos ? 'Caminá: aparecen cuando te acercás' : sinGps || 'Activá tu ubicación para verlas'); if (!libres.length) return estado(ofertas.length ? '¡Las cazaste todas! Volvé pronto.' : 'Por ahora no hay ofertas escondidas. Volvé pronto.');
     if (!pos) return estado(sinGps || `${libres.length + escondidas === 1 ? 'Hay 1 oferta escondida' : `Hay ${libres.length + escondidas} ofertas escondidas`}`);
@@ -155,7 +159,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
     try {
       const yoEn = pos, mi = ++turno; ultima = { p: yoEn, t: Date.now() }; const d = await api(prueba ? '/api/caza/prueba' : '/api/caza/publico/cerca', { method: 'POST', body: { ...(yoEn ? { lat: yoEn.lat, lng: yoEn.lng } : {}), vistas: ofertas.map((o) => o.id) } }); if (mi !== turno) return; hay = d.hay || hay; leyenda();
       if (!prueba && !d.cliente) { ofertas = []; escondidas = d.escondidas; cliente = null; cerrarAR(); cerrarHoja(); pintarYo(); pintarMapa(); if (token) { token = ''; guardar('vc_token', ''); } if (!$('#panel section')) puerta(); return cuantas(); }
-      const antes = new Set(ofertas.map((o) => o.id)), nuevas = yoEn && encuadrado ? d.ofertas.filter((o) => !o.mia && o.ver_m != null && !antes.has(o.id)) : []; ofertas = d.ofertas; escondidas = d.escondidas; recien = new Set(nuevas.map((o) => o.id)); setTimeout(() => { recien = null; }, 900); cliente = d.cliente; centro = d.centro; horas = d.espera_horas; esperar(d.espera); pintarYo(); pintarMapa(); mochilaN();
+      const antes = new Set(ofertas.map((o) => o.id)), nuevas = yoEn && encuadrado ? d.ofertas.filter((o) => !o.mia && o.ver_m != null && !antes.has(o.id)) : []; ofertas = d.ofertas; escondidas = d.escondidas; recien = new Set(nuevas.map((o) => o.id)); setTimeout(() => { recien = null; }, 900); cliente = d.cliente; centro = d.centro; horas = d.espera_horas; tengo = d.tengo || 0; tope = d.tope || 3; esperar(d.espera); pintarYo(); pintarMapa(); mochilaN();
       if (nuevas.length && !ar.on) { if (navigator.vibrate) navigator.vibrate([50, 50, 120]); toast(nuevas.length > 1 ? `¡Aparecieron ${nuevas.length} ofertas!` : `¡Apareció una oferta a ${metros(dist(pos, nuevas[0]))}!`); }
       if (!encuadrado) { encuadrado = true; const ps = ofertas.map((o) => [o.lat, o.lng]); if (pos) ps.push([pos.lat, pos.lng]); if (ps.length) mapa.fitBounds(ps, { padding: [70, 110], maxZoom: 16 }); }
     } catch (e) { estado(e.message); }
@@ -179,9 +183,9 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
     const o = ofertas.find((x) => x.id === id); if (!o) return cerrarHoja(); sel = id; const d = pos ? dist(pos, o) : null, cerca = d != null && d <= o.radio_m;
     $('#hoja').innerHTML = `<section class="hoja"><button type="button" class="x" aria-label="Cerrar">✕</button><span class="tag ${o.rareza}">${RAR[o.rareza]}</span>${o.mia ? `${o.descuento ? `<div class="gr">${esc(o.descuento)}</div>` : ''}<h2>${esc(o.titulo)}</h2>` : '<div class="gr">PREMIO SORPRESA</div><p>Vas a saber qué es cuando lo caces.</p>'}${o.descripcion ? `<p>${esc(o.descripcion)}</p>` : ''}
       <p class="mut">Se usa en ${esc(o.local)}.${o.coins ? ` Te suma ${o.coins} vinilos.` : ''}${o.quedan != null && !o.mia ? ` ${o.quedan === 1 ? 'Queda 1' : `Quedan ${o.quedan}`}.` : ''} Está hasta el ${fecha(o.hasta)}.</p>
-      ${o.mia ? '<button type="button" class="btn" disabled>Ya la cazaste</button>' : falta() ? cartel() : cerca ? '<p>Está flotando acá cerca. Buscala con la cámara para cazarla.</p><button type="button" class="btn" id="h-ok">Abrir la cámara</button>' : d == null ? '<button type="button" class="btn" id="h-gps">Activar mi ubicación</button>' : `<button type="button" class="btn" disabled>Acercate ${metros(d - o.radio_m)} más</button>`}
+      ${o.mia ? '<button type="button" class="btn" disabled>Ya la cazaste</button>' : llena() ? cartelLleno() : falta() ? cartel() : cerca ? '<p>Está flotando acá cerca. Buscala con la cámara para cazarla.</p><button type="button" class="btn" id="h-ok">Abrir la cámara</button>' : d == null ? '<button type="button" class="btn" id="h-gps">Activar mi ubicación</button>' : `<button type="button" class="btn" disabled>Acercate ${metros(d - o.radio_m)} más</button>`}
       ${o.mia ? '' : `<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}&travelmode=walking">Cómo llegar</a>`}</section>`;
-    $('#hoja .x').onclick = cerrarHoja; if ($('#h-ok')) $('#h-ok').onclick = () => abrirAR(o.id); if ($('#h-gps')) $('#h-gps').onclick = () => { sinGps = ''; gps(); toast('Buscando tu ubicación…'); };
+    $('#hoja .x').onclick = cerrarHoja; if ($('#h-ok')) $('#h-ok').onclick = () => abrirAR(o.id); if ($('#h-mo')) $('#h-mo').onclick = () => { cerrarHoja(); mochila(); }; if ($('#h-gps')) $('#h-gps').onclick = () => { sinGps = ''; gps(); toast('Buscando tu ubicación…'); };
   }
   const doble = (l) => /bar/i.test(l) && /galp/i.test(l), CARA = { bar: '<img class="r" src="/gato.png" alt="">', gal: '<img src="/logo.png" alt="">' };
   // Medalla 3D con el logo del local (los dos logos si vale en ambos; si no, atrás va un vinilo)
@@ -194,17 +198,17 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   }
   // Solo se llega desde la cámara: tocando el logo que flota
   async function cazar(o) {
-    if (!ar.on || ar.ocupada) return; if (!prueba && falta()) { cerrarAR(); return abrir(o.id); }
+    if (!ar.on || ar.ocupada) return; if (!prueba && traba()) { cerrarAR(); return abrir(o.id); }
     if (!prueba && !token) { cerrarAR(); return cuenta(() => { toast('Listo. Ahora abrí la cámara y tocá el logo.'); abrir(o.id); }); }
     const el = ar.els.get(o.id); ar.ocupada = true; if (el) el.classList.add('ya');
     try {
       const [r] = await Promise.all([prueba ? { codigo: 'PRUEBA', prueba: true } : api(`/api/caza/publico/${o.id}/cazar`, { method: 'POST', body: { lat: pos.lat, lng: pos.lng, precision: pos.precision } }), dormir(quieto ? 0 : 900)]);
-      if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 200]); if (!prueba) esperar(r.espera); if (el && !quieto) { el.classList.add('pum'); const f = document.createElement('div'); f.className = 'fla'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); await dormir(480); }
+      if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 200]); if (!prueba) { esperar(r.espera); tengo = r.tengo || tengo; } if (el && !quieto) { el.classList.add('pum'); const f = document.createElement('div'); f.className = 'fla'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); await dormir(480); }
       cerrarAR(); gano({ ...o, ...r }); papelitos(); if (!prueba) cargar();
     } catch (e) { ar.ocupada = false; if (el) el.classList.remove('ya'); if (e.status === 401) { cerrarAR(); return cuenta(() => abrir(o.id)); } toast(e.message); if ([404, 409, 410, 429].includes(e.status)) { cerrarAR(); cargar(); } }
   }
   function gano(r) {
-    $('#panel').innerHTML = `<section class="gano" role="dialog" aria-modal="true">${medalla(r)}<h1>¡LA ATRAPASTE!</h1><div class="prem">${r.prueba ? '<b>PREMIO SORPRESA</b><span>En la prueba no se revela</span>' : `${r.descuento ? `<b>${esc(r.descuento)}</b>` : ''}<span>${esc(r.titulo)}</span>${r.descripcion ? `<small>${esc(r.descripcion)}</small>` : ''}`}</div><div class="cod">${esc(r.codigo)}</div><p>${r.prueba ? 'Es una prueba: este código no sirve en el local.' : `Mostrá este código en ${esc(r.local)}.<br>Vale hasta el ${fecha(r.vence)}.`}</p>${r.prueba ? '' : `<p class="rl" role="timer">Podés cazar otra en<b data-reloj>${reloj(falta())}</b></p>`}<button type="button" class="btn">${r.prueba ? 'Seguir cazando' : 'Listo'}</button></section>`;
+    $('#panel').innerHTML = `<section class="gano" role="dialog" aria-modal="true">${medalla(r)}<h1>¡LA ATRAPASTE!</h1><div class="prem">${r.prueba ? '<b>PREMIO SORPRESA</b><span>En la prueba no se revela</span>' : `${r.descuento ? `<b>${esc(r.descuento)}</b>` : ''}<span>${esc(r.titulo)}</span>${r.descripcion ? `<small>${esc(r.descripcion)}</small>` : ''}`}</div><div class="cod">${esc(r.codigo)}</div><p>${r.prueba ? 'Es una prueba: este código no sirve en el local.' : `Mostrá este código en ${esc(r.local)}.<br>Vale hasta el ${fecha(r.vence)}.`}</p>${r.prueba ? '' : llena() ? `<p class="rl">Ya tenés ${tengo} sin usar. Usá una en el local para cazar otra.</p>` : `<p class="rl" role="timer">Podés cazar otra en<b data-reloj>${reloj(falta())}</b></p>`}<button type="button" class="btn">${r.prueba ? 'Seguir cazando' : 'Listo'}</button></section>`;
     $('#panel .btn').onclick = () => { $('#panel').innerHTML = ''; }; $('#panel .btn').focus({ preventScroll: true });
   }
 
@@ -216,7 +220,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
   async function mochilaN() { if (!token) { $('#n-mo').hidden = true; return []; } try { const l = await api('/api/caza/publico/mochila'), n = l.filter((x) => x.estado === 'VIGENTE').length; $('#n-mo').hidden = !n; $('#n-mo').textContent = n; return l; } catch (_) { return []; } }
   async function mochila() {
     if (!token) return cuenta(mochila); const l = await mochilaN(); if (!token) return cuenta(mochila);
-    panel('MI MOCHILA', (l.map((x) => `<div class="ti ${x.estado === 'VIGENTE' ? '' : 'no'}"><h2>${esc([x.descuento, x.titulo].filter(Boolean).join(' · '))}</h2>${x.descripcion && x.estado === 'VIGENTE' ? `<p>${esc(x.descripcion)}</p>` : ''}<div class="co">${esc(x.codigo)}</div><p class="mut">${x.estado === 'USADA' ? `La usaste el ${fecha(x.usado_en)}` : x.estado === 'VENCIDA' ? 'Venció' : `Mostralo en ${esc(x.local)}. Vale hasta el ${fecha(x.vence)}.`}</p></div>`).join('') || '<p>Todavía no cazaste nada. ¡Salí a caminar!</p>') + '<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" href="/vinilos">Ver mis vinilos y premios</a>' + botonIns());
+    panel('MI MOCHILA', `<p class="mut">Del mapa podés tener hasta ${tope} ofertas sin usar. ${tengo ? `Ahora tenés ${tengo}.` : 'Ahora no tenés ninguna.'}</p>` + (l.map((x) => `<div class="ti ${x.estado === 'VIGENTE' ? '' : 'no'}"><h2>${esc([x.descuento, x.titulo].filter(Boolean).join(' · '))}</h2>${x.descripcion && x.estado === 'VIGENTE' ? `<p>${esc(x.descripcion)}</p>` : ''}<div class="co">${esc(x.codigo)}</div><p class="mut">${x.estado === 'USADA' ? `La usaste el ${fecha(x.usado_en)}` : x.estado === 'VENCIDA' ? 'Venció' : `Mostralo en ${esc(x.local)}. Vale hasta el ${fecha(x.vence)}.`}</p></div>`).join('') || '<p>Todavía no cazaste nada. ¡Salí a caminar!</p>') + '<a class="btn sec" style="display:grid;place-items:center;text-decoration:none" href="/vinilos">Ver mis vinilos y premios</a>' + botonIns());
   }
   // Sin cuenta no se juega: esta pantalla no se puede cerrar
   const puerta = () => cuenta(empezar), cuantas = () => { const e = $('#pu-n'); if (e) { const t = cuantosHay(); e.hidden = !t; e.innerHTML = `${t}<small>escondidos en Junín</small>`; } };
@@ -230,7 +234,7 @@ h1, h2 { margin: 0; font-family: var(--bc); font-weight: 700; line-height: 1.05;
       try { const r = await api(`/api/coins/publico/${reg ? 'registro' : 'ingresar'}`, { method: 'POST', body: { ...(reg ? { nombre: f.nombre.value } : {}), celular: f.celular.value, pin: f.pin.value } }); token = r.token; guardar('vc_token', token); cerrarPanel(); if (r.bienvenida) toast(`¡Bienvenido! Te regalamos ${r.bienvenida} vinilos.`); await cargar(); const s = despues; despues = null; if (s) s(); }
       catch (x) { $('.err', f).textContent = x.message; b.disabled = false; } };
   }
-  const ayuda = () => { panel('¿CÓMO SE JUEGA?', '<ol class="pasos"><li>Caminá por Junín mirando el mapa: cada círculo es una oferta. Algunas aparecen recién cuando te acercás.</li><li>Cuando estés cerca, el círculo salta. Abrí la cámara y girá hasta ver el logo flotando.</li><li>Tocá el logo para cazarla. El premio es sorpresa: ahí te enterás qué ganaste.</li><li>Te queda un código en la mochila. Mostralo en el local antes de que venza.</li><li>Cada oferta se caza una sola vez. Para cazar otra tenés que esperar 2 horas.</li></ol><p class="mut">Usamos tu ubicación y la cámara solo para jugar: no guardamos dónde estás ni sacamos fotos. Mirá por dónde caminás.</p><button type="button" class="btn">Empezar a cazar</button>' + botonIns()); $('#panel .btn').onclick = () => { cerrarPanel(); guardar('caza_vista', '1'); if (!prueba) gps(); }; $('#panel .x').onclick = $('#panel .btn').onclick; };
+  const ayuda = () => { panel('¿CÓMO SE JUEGA?', '<ol class="pasos"><li>Caminá por Junín mirando el mapa: cada círculo es una oferta. Algunas aparecen recién cuando te acercás.</li><li>Cuando estés cerca, el círculo salta. Abrí la cámara y girá hasta ver el logo flotando.</li><li>Tocá el logo para cazarla. El premio es sorpresa: ahí te enterás qué ganaste.</li><li>Te queda un código en la mochila. Mostralo en el local antes de que venza.</li><li>Cada oferta se caza una sola vez. Para cazar otra tenés que esperar 2 horas.</li><li>Podés tener hasta 3 sin usar. Usá una en el local, o esperá a que venza, para seguir cazando.</li></ol><p class="mut">Usamos tu ubicación y la cámara solo para jugar: no guardamos dónde estás ni sacamos fotos. Mirá por dónde caminás.</p><button type="button" class="btn">Empezar a cazar</button>' + botonIns()); $('#panel .btn').onclick = () => { cerrarPanel(); guardar('caza_vista', '1'); if (!prueba) gps(); }; $('#panel .x').onclick = $('#panel .btn').onclick; };
 
   // ---------- Cámara (GPS + brújula) ----------
   const HF = 50, rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI, n180 = (a) => ((((a + 180) % 360) + 360) % 360) - 180, rango = (o) => Math.max(50, o.radio_m);
